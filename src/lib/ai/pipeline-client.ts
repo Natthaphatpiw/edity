@@ -38,6 +38,7 @@ import { localBrief, localPlan } from "./local-planner";
 import { applyPatches, timelineContext } from "./revise";
 import { styleToPreferences, type StyleDNA } from "./reference";
 import { api } from "../api/client";
+import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
 
 export type StepId = "signals" | "style" | "refine" | "analyze" | "clarify" | "plan" | "review" | "apply" | "revise" | "render";
@@ -147,16 +148,61 @@ function rememberFile(assetId: string, f: GemFile) {
   localStorage.setItem(FILES_KEY, JSON.stringify(all));
 }
 
+/** The API on Vercel refuses request bodies over 4.5 MB, so bigger clips go browser → Blob → Gemini. */
+const DIRECT_MAX = 4 * 1024 * 1024;
+
+type Uploaded = { uri: string; mimeType: string; name: string; state?: string };
+
+const aborted = () => new DOMException("ยกเลิกแล้ว", "AbortError");
+function wait(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(aborted());
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => (clearTimeout(t), reject(aborted())), { once: true });
+  });
+}
+
+/** Gemini processes a video for a while after the upload; the stages can use it once ACTIVE. */
+async function untilActive(file: Uploaded, signal?: AbortSignal): Promise<Uploaded> {
+  const id = encodeURIComponent(file.name.replace(/^files\//, ""));
+  const deadline = Date.now() + 10 * 60_000;
+  let f = file;
+  while (f.state && f.state !== "ACTIVE") {
+    if (Date.now() > deadline) throw new Error("Gemini ใช้เวลาเตรียมคลิปนานเกินไป ลองคลิปที่สั้นลง");
+    await wait(3000, signal);
+    f = await api<Uploaded>(`/v1/ai/files/${id}`, { signal });
+  }
+  return f;
+}
+
 async function uploadBlob(key: string, blob: Blob, name: string, signal?: AbortSignal): Promise<GemFile> {
   const cached = cachedFile(key);
   if (cached) return cached;
-  const form = new FormData();
-  form.append("file", blob, name);
   const inferredMime = /\.mov$/i.test(name) ? "video/quicktime" : /\.webm$/i.test(name) ? "video/webm" : "video/mp4";
-  form.append("mimeType", blob.type && blob.type !== "application/octet-stream" ? blob.type : inferredMime);
-  form.append("name", name);
-  const j = await api<{ uri: string; mimeType: string; name: string }>("/v1/ai/upload", { form, signal });
-  const f = { uri: j.uri, mimeType: j.mimeType, name: j.name, uploadedAt: Date.now() };
+  const mimeType = blob.type && blob.type !== "application/octet-stream" ? blob.type : inferredMime;
+  const staging = blob.size > DIRECT_MAX ? await uploadStatus() : null;
+  let j: Uploaded;
+  if (staging?.ready) {
+    if (blob.size > staging.maxBytes) throw new Error(`คลิปใหญ่เกิน ${Math.round(staging.maxBytes / 1048576)} MB ลองตัดให้สั้นลง`);
+    let blobUrl: string;
+    try {
+      blobUrl = await uploadToBlob(`${staging.prefix}/ai/${blobFileName(name, "clip")}`, blob, { status: staging, clientPayload: { kind: "ai" }, contentType: mimeType, signal });
+    } catch (e) {
+      if (signal?.aborted) throw aborted();
+      console.warn("[ai] blob upload failed", e);
+      throw new Error("อัปโหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
+    }
+    j = await api<Uploaded>("/v1/ai/upload", { body: { blobUrl, name, mimeType }, signal });
+  } else {
+    // small clip, or a backend without Blob (local dev runs on Node, which has no body limit)
+    const form = new FormData();
+    form.append("file", blob, name);
+    form.append("mimeType", mimeType);
+    form.append("name", name);
+    j = await api<Uploaded>("/v1/ai/upload", { form, signal });
+  }
+  const ready = await untilActive(j, signal);
+  const f = { uri: ready.uri, mimeType: ready.mimeType, name: ready.name, uploadedAt: Date.now() };
   rememberFile(key, f);
   return f;
 }

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Paperclip, Send, Star } from "lucide-react";
-import { api, API_URL, getToken } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
+import { blobFileName, isStoredFile, uploadToBlob, type UploadStatus } from "@/lib/api/blob-upload";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { CreatorProfile, Order, OrderAction, OrderParty, OrderStatus } from "@/lib/api/types";
@@ -213,10 +214,7 @@ function Room({ d, onChange }: { d: RoomData; onChange: (d: RoomData) => void })
 }
 
 /** files uploaded through Edity live in Vercel Blob */
-const isStoredFile = (url: string) => /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(url);
 const isStoredVideo = (url: string) => isStoredFile(url) && /\.(mp4|mov|webm|m4v)$/i.test(url.split("?")[0]);
-
-type UploadStatus = { ready: boolean; maxBytes: number; prefix: string };
 
 /** uploads a draft clip straight from the browser to Vercel Blob, then hands back its URL */
 function AttachFile({ orderId, onUploaded }: { orderId: string; onUploaded: (url: string) => void }) {
@@ -234,21 +232,12 @@ function AttachFile({ orderId, onUploaded }: { orderId: string; onUploaded: (url
     if (f.size > data.maxBytes) return setErr(`ไฟล์ใหญ่เกิน ${mb} MB แนบเป็นลิงก์แทนได้`);
     setPct(0);
     try {
-      const { upload } = await import("@vercel/blob/client");
-      const token = getToken();
-      // Blob paths are ASCII-safe; keep the extension so the player knows the type
-      const ext = (/\.[a-z0-9]{2,5}$/i.exec(f.name)?.[0] ?? "").toLowerCase();
-      const base = f.name.slice(0, f.name.length - ext.length).replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
-      const name = `${base || "draft"}${ext}`;
-      const blob = await upload(`${data.prefix}/orders/${orderId}/${name}`, f, {
-        access: "public",
-        handleUploadUrl: `${API_URL}/v1/uploads`,
-        headers: token ? { authorization: `Bearer ${token}` } : undefined,
-        clientPayload: JSON.stringify({ orderId }),
-        multipart: f.size > 50 * 1024 * 1024,
-        onUploadProgress: (p) => setPct(Math.round(p.percentage)),
+      const url = await uploadToBlob(`${data.prefix}/orders/${orderId}/${blobFileName(f.name, "draft")}`, f, {
+        status: data,
+        clientPayload: { orderId },
+        onProgress: setPct,
       });
-      onUploaded(blob.url);
+      onUploaded(url);
       setDone(f.name);
     } catch {
       setErr("อัปโหลดไม่สำเร็จ ลองใหม่ หรือแนบเป็นลิงก์แทน");

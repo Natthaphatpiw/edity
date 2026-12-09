@@ -55,7 +55,8 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
     throw new ApiError(0, "ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจว่า backend เปิดอยู่");
   }
   const j = (await r.json().catch(() => ({}))) as { error?: string };
-  if (!r.ok) throw new ApiError(r.status, j.error || `เกิดข้อผิดพลาด (HTTP ${r.status})`);
+  // Vercel answers an oversized body (over 4.5 MB) with its own non-JSON 413 page
+  if (!r.ok) throw new ApiError(r.status, j.error || (r.status === 413 ? "ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้" : `เกิดข้อผิดพลาด (HTTP ${r.status})`));
   return j as T;
 }
 
