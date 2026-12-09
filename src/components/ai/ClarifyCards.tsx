@@ -96,10 +96,11 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
     <div className={light ? "mx-auto w-full max-w-2xl px-4 py-7 md:py-10" : "space-y-2.5 rounded-2xl border border-ed-line bg-ed-panel-2 p-3 text-[12px]"}>
       {/* Header */}
       <div className={light ? "text-left" : "space-y-1"}>
-        <p className={light ? "text-xs font-semibold text-ink-2" : "text-[10px] font-semibold text-ed-accent"}>
-          ปรับแต่งสไตล์ · {clarify.questions.length} ข้อ
-        </p>
-        {light && <h2 className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">เลือกแนวทางที่ต้องการ</h2>}
+        {light ? (
+          <h2 className="text-[1.5rem] font-bold leading-snug md:text-[1.8rem]">ขอถามก่อนตัด {clarify.questions.length} ข้อ</h2>
+        ) : (
+          <p className="text-[10px] font-semibold text-ed-accent">ปรับแต่งสไตล์ · {clarify.questions.length} ข้อ</p>
+        )}
         <p className={light ? "mt-1 text-sm text-ink-2" : "text-[12px] leading-snug text-ed-text/90"}>{introText}</p>
       </div>
 
@@ -132,9 +133,9 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className={light ? "text-[15px] font-bold text-ink" : "font-semibold leading-snug text-white"}>{cleanCopy(q.question)}</p>
+                  <p className={light ? "text-[15px] font-semibold leading-snug text-ink" : "font-semibold leading-snug text-white"}>{cleanCopy(q.question)}</p>
                   {q.inputType === "multi" && (
-                    <span className={light ? "rounded-md bg-paper px-1.5 py-0.5 text-[10px] font-medium text-ink-2" : "rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-ed-muted"}>
+                    <span className={light ? "rounded-md bg-n-50 px-1.5 py-0.5 text-[10px] font-medium text-ink-2" : "rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-ed-muted"}>
                       เลือกได้หลายข้อ
                     </span>
                   )}
@@ -251,7 +252,7 @@ function SliderControl({
       {/* Current readout + active zone title */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={light ? "text-sm font-bold text-ink" : "text-xs font-semibold text-white"}>{cleanCopy(zone.label)}</span>
+          <span className={light ? "text-sm font-semibold text-ink" : "text-xs font-semibold text-white"}>{cleanCopy(zone.label)}</span>
           {zone.recommended && (
             <span
               className={
@@ -325,7 +326,7 @@ function SliderControl({
               className={
                 light
                   ? `rounded-lg border px-2 py-1 text-[11px] font-medium tabular-nums transition ${
-                      isCurrent ? "border-ink bg-ink text-white" : "border-line bg-paper/60 text-ink-2 hover:border-ink/40 hover:text-ink"
+                      isCurrent ? "border-ink bg-ink text-white" : "border-line bg-n-50 text-ink-2 hover:border-ink/40 hover:text-ink"
                     }`
                   : `rounded-md border px-2 py-0.5 text-[10px] font-medium tabular-nums transition ${
                       isCurrent ? "border-ed-accent bg-ed-accent/20 text-ed-accent" : "border-ed-line bg-ed-panel text-ed-muted hover:text-white"
@@ -343,7 +344,7 @@ function SliderControl({
       <div
         className={
           light
-            ? "rounded-xl border border-line bg-paper/70 px-3.5 py-2.5 text-xs leading-relaxed text-ink-2"
+            ? "rounded-xl border border-line bg-n-50 px-3.5 py-2.5 text-xs leading-relaxed text-ink-2"
             : "rounded-lg border border-ed-line bg-ed-panel px-2.5 py-2 text-[11px] leading-snug text-ed-text/80"
         }
       >
@@ -369,7 +370,7 @@ function ToggleControl({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div className={light ? "mt-3 grid grid-cols-2 gap-2 rounded-xl bg-paper p-1" : "mt-2 grid grid-cols-2 gap-1.5 rounded-lg bg-black/30 p-1"}>
+    <div className={light ? "mt-3 grid grid-cols-2 gap-2 rounded-xl bg-n-50 p-1" : "mt-2 grid grid-cols-2 gap-1.5 rounded-lg bg-black/30 p-1"}>
       {options.map((opt) => {
         const active = selected.includes(opt.id);
         return (
@@ -440,7 +441,7 @@ function MultiControl({
             className={
               light
                 ? `inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
-                    active ? "border-ink bg-ink text-white" : "border-line bg-paper/60 text-ink hover:border-ink/40 hover:bg-white"
+                    active ? "border-ink bg-ink text-white" : "border-line bg-n-50 text-ink hover:border-ink/40 hover:bg-white"
                   }`
                 : `inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-[11px] font-medium transition ${
                     active ? "border-ed-accent bg-ed-accent/20 text-white" : "border-ed-line bg-ed-panel text-ed-text/80 hover:border-white/30"
@@ -489,7 +490,7 @@ function ChoiceControl({
             className={
               light
                 ? `group relative flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
-                    active ? "border-ink bg-ink text-white" : "border-line bg-paper/50 text-ink hover:border-ink/40 hover:bg-white"
+                    active ? "border-ink bg-ink text-white" : "border-line bg-n-50 text-ink hover:border-ink/40 hover:bg-white"
                   }`
                 : `flex w-full items-start justify-between gap-2.5 rounded-lg border px-2.5 py-2 text-left transition ${
                     active ? "border-ed-accent bg-ed-accent/15 text-white" : "border-ed-line bg-ed-panel text-ed-text/85 hover:border-white/30"

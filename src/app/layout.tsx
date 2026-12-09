@@ -1,21 +1,25 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { notoSansThai } from "./fonts";
+import { itim, plexThai } from "./fonts";
 import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: `${BRAND.name} — ตัดต่อคลิปด้วยการพิมพ์บอก AI`,
+  // absolute base for og:image; set NEXT_PUBLIC_SITE_URL to the deployed origin
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  title: { default: `${BRAND.name} · ตัดคลิปแบบที่คุณตัด จ้างครีเอเตอร์ เทมเพลตพร้อมใช้`, template: `%s · ${BRAND.short}` },
   description:
-    "เว็บตัดต่อวิดีโอสำหรับครีเอเตอร์และ KOL — ตัด แยก ใส่ข้อความ ซับ เสียงเอฟเฟกต์ เพลง และให้ AI วางแผนตัดต่อให้จากคำสั่งภาษาไทย",
+    "ส่งคลิปที่เคยตัดมาหนึ่งคลิป Edity ตัดคลิปใหม่ให้ในสไตล์เดียวกัน มีเทมเพลตพร้อมใช้ สร้างเทมเพลตขายได้ และจ้างครีเอเตอร์ผ่าน Safe Pay",
+  icons: { icon: "/brand/favicon.svg" },
+  openGraph: { images: ["/brand/og-edity-v2.jpg"] },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0b0c",
+  themeColor: "#ffffff",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={`${notoSansThai.variable} h-full antialiased`}>
+    <html lang="th" className={`${plexThai.variable} ${itim.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

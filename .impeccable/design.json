@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T00:00:00Z",
+  "title": "Design System: Edity",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "primary", "displayName": "Desk Ink", "canonical": "#16191d", "tonalRamp": ["#16191d", "#262b31", "#3a424b", "#525c67", "#6c7783", "#9aa6b2", "#c7d1da", "#edf2f6"] },
+      "sky": { "role": "primary", "displayName": "Signal Sky", "canonical": "#2eb6ff", "tonalRamp": ["#064a72", "#0a6fa8", "#1592d6", "#2eb6ff", "#06cdff", "#9fdcff", "#d9f1ff", "#e6f5ff"] },
+      "sky-deep": { "role": "primary", "displayName": "Deep Sky", "canonical": "#0a6fa8" },
+      "sky-ink": { "role": "primary", "displayName": "Sky Ink", "canonical": "#064a72" },
+      "sky-tint": { "role": "primary", "displayName": "Sky Wash", "canonical": "#e6f5ff" },
+      "lime": { "role": "secondary", "displayName": "Logo-dot Lime", "canonical": "#c2ec4b", "tonalRamp": ["#2c3d00", "#3f5800", "#557800", "#6f9a00", "#99c62a", "#c2ec4b", "#ecf8c2", "#f1fad6"] },
+      "lime-deep": { "role": "secondary", "displayName": "Lime Deep", "canonical": "#6f9a00" },
+      "lime-tint": { "role": "secondary", "displayName": "Lime Wash", "canonical": "#f1fad6" },
+      "note-sky": { "role": "tertiary", "displayName": "Sky Note Paper", "canonical": "#d9f1ff" },
+      "note-lime": { "role": "tertiary", "displayName": "Lime Note Paper", "canonical": "#ecf8c2" },
+      "note-ink": { "role": "tertiary", "displayName": "Note Ink", "canonical": "#1d2a33" },
+      "desk": { "role": "neutral", "displayName": "Desk", "canonical": "#ffffff", "tonalRamp": ["#16191d", "#262b31", "#3a424b", "#525c67", "#6c7783", "#9aa6b2", "#c7d1da", "#dfe6ec", "#edf2f6", "#f6f9fb", "#ffffff"] },
+      "desk-2": { "role": "neutral", "displayName": "Desk Shade", "canonical": "#f6f9fb" },
+      "line": { "role": "neutral", "displayName": "Hairline", "canonical": "#dfe6ec" },
+      "muted": { "role": "neutral", "displayName": "Muted", "canonical": "#6c7783" },
+      "ink-2": { "role": "neutral", "displayName": "Second Ink", "canonical": "#525c67" },
+      "good": { "role": "neutral", "displayName": "Done Green", "canonical": "#1e8456" },
+      "bad": { "role": "neutral", "displayName": "Error Red", "canonical": "#c2391b" },
+      "warn": { "role": "neutral", "displayName": "Caution Amber", "canonical": "#8a5a0f" },
+      "star": { "role": "neutral", "displayName": "Review Star", "canonical": "#c98a00" },
+      "ed-bg": { "role": "neutral", "displayName": "Editor Room", "canonical": "#0e1114", "tonalRamp": ["#0e1114", "#161a1f", "#1d2228", "#2a3038", "#39414a", "#8c97a3", "#c5ced6", "#e9eef2"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Home first-viewport headline only; 2.05rem to 3.1rem across breakpoints." },
+      "headline": { "displayName": "Headline", "purpose": "Operate page h1 and home section h2; 1.7-1.9rem mobile to 2.1-2.4rem desktop." },
+      "title": { "displayName": "Title", "purpose": "Sub-section h3 and panel headings." },
+      "body": { "displayName": "Body", "purpose": "All running copy; line-height 1.65 for Thai stacked vowels and tone marks." },
+      "label": { "displayName": "Label", "purpose": "Meta lines, captions, form labels, the SampleTag (11px)." },
+      "note": { "displayName": "Note Hand (Itim)", "purpose": "Sticky notes and note-paper brief fields only." }
+    },
+    "shadows": [
+      { "name": "object", "value": "0 1px 1px rgb(22 25 29 / 0.06), 0 10px 24px -14px rgb(22 25 29 / 0.32)", "purpose": "Phones, hovered cards, small chips resting on covers." },
+      { "name": "note", "value": "0 1px 0 rgb(22 25 29 / 0.05), 0 7px 14px -9px rgb(22 25 29 / 0.38)", "purpose": "Every sticky note at rest." },
+      { "name": "lift", "value": "0 2px 3px rgb(22 25 29 / 0.08), 0 22px 40px -18px rgb(22 25 29 / 0.38)", "purpose": "A note mid-peel in the stick animation." },
+      { "name": "focus", "value": "outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--lime)", "purpose": "Global :focus-visible; the lime halo is where lime means you are here." }
+    ],
+    "motion": [
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Rise entrance (420ms, 8px)." },
+      { "name": "ease-settle", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Note peel-and-stick (620ms): lift with growing shadow, settle at a fresh tilt." },
+      { "name": "read-sweep", "value": "1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite", "purpose": "Strip of light down a phone while the AI reads it." },
+      { "name": "button-state", "value": "150ms; active scale 0.98", "purpose": "Button colour transitions and press." },
+      { "name": "reduced-motion", "value": "animation: none", "purpose": "note-stick, rise, read-sweep are removed under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Ink Button",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "Primary action pill; one per area.",
+      "html": "<button class=\"ds-btn-ink\">ตัดตามสไตล์นี้</button>",
+      "css": ".ds-btn-ink { display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 20px; border:0; border-radius:9999px; background:var(--ink,#16191d); color:#fff; font-family:'IBM Plex Sans Thai',system-ui,sans-serif; font-size:15px; font-weight:600; white-space:nowrap; cursor:pointer; transition:background-color 150ms, transform 150ms; } .ds-btn-ink:hover { background:var(--n-700,#3a424b); } .ds-btn-ink:active { transform:scale(0.98); } .ds-btn-ink:focus-visible { outline:2px solid var(--ink,#16191d); outline-offset:2px; box-shadow:0 0 0 5px var(--lime,#c2ec4b); }"
+    },
+    {
+      "name": "Line Button",
+      "kind": "button",
+      "refersTo": "button-line",
+      "description": "Secondary action: white pill with a hairline.",
+      "html": "<button class=\"ds-btn-line\">ดูเทมเพลตทั้งหมด</button>",
+      "css": ".ds-btn-line { display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 20px; border:1px solid var(--line,#dfe6ec); border-radius:9999px; background:#fff; color:var(--ink,#16191d); font-family:'IBM Plex Sans Thai',system-ui,sans-serif; font-size:15px; font-weight:600; cursor:pointer; transition:border-color 150ms, transform 150ms; } .ds-btn-line:hover { border-color:var(--n-400,#9aa6b2); } .ds-btn-line:active { transform:scale(0.98); } .ds-btn-line:focus-visible { outline:2px solid var(--ink,#16191d); outline-offset:2px; box-shadow:0 0 0 5px var(--lime,#c2ec4b); }"
+    },
+    {
+      "name": "Sky Button",
+      "kind": "button",
+      "refersTo": "button-sky",
+      "description": "Soft AI-adjacent action.",
+      "html": "<button class=\"ds-btn-sky\">ให้ AI ช่วย</button>",
+      "css": ".ds-btn-sky { display:inline-flex; align-items:center; height:44px; padding:0 20px; border:0; border-radius:9999px; background:var(--sky-tint,#e6f5ff); color:var(--sky-ink,#064a72); font-family:'IBM Plex Sans Thai',system-ui,sans-serif; font-size:15px; font-weight:600; cursor:pointer; transition:background-color 150ms; } .ds-btn-sky:hover { background:var(--note-sky,#d9f1ff); } .ds-btn-sky:focus-visible { outline:2px solid var(--ink,#16191d); outline-offset:2px; box-shadow:0 0 0 5px var(--lime,#c2ec4b); }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive action: white pill, bad text and border.",
+      "html": "<button class=\"ds-btn-danger\">ลบ</button>",
+      "css": ".ds-btn-danger { display:inline-flex; align-items:center; height:44px; padding:0 20px; border:1px solid rgb(194 57 27 / 0.3); border-radius:9999px; background:#fff; color:var(--bad,#c2391b); font-family:'IBM Plex Sans Thai',system-ui,sans-serif; font-size:15px; font-weight:600; cursor:pointer; transition:background-color 150ms; } .ds-btn-danger:hover { background:var(--bad-tint,#fcebe6); } .ds-btn-danger:focus-visible { outline:2px solid var(--ink,#16191d); outline-offset:2px; box-shadow:0 0 0 5px var(--lime,#c2ec4b); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "44px white field, hairline border, sky-deep focus border.",
+      "html": "<label class=\"ds-label\">ชื่อที่แสดง<input class=\"ds-input\" placeholder=\"เช่น มายด์ รีวิวทุกอย่าง\"></label>",
+      "css": ".ds-label { display:block; font-family:'IBM Plex Sans Thai',system-ui,sans-serif; font-size:14px; font-weight:500; color:var(--ink,#16191d); } .ds-input { display:block; margin-top:6px; width:100%; height:44px; padding:0 14px; border:1px solid var(--line,#dfe6ec); border-radius:12px; background:#fff; font:inherit; font-size:15px; font-weight:400; color:var(--ink,#16191d); caret-color:var(--sky-deep,#0a6fa8); outline:none; transition:border-color 150ms; } .ds-input::placeholder { color:var(--muted,#6c7783); } .ds-input:focus { border-color:var(--sky-deep,#0a6fa8); } .ds-input:focus-visible { outline:2px solid var(--ink,#16191d); outline-offset:2px; box-shadow:0 0 0 5px var(--lime,#c2ec4b); }"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "description": "Desktop header links; the active link carries the lime dot.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" class=\"ds-nav-link\" aria-current=\"page\">ตัดคลิป</a><a href=\"#\" class=\"ds-nav-link\">เทมเพลต</a><a href=\"#\" class=\"ds-nav-link\">จ้างครีเอเตอร์</a><a href=\"#\" class=\"ds-nav-link\">งาน</a></nav>",
+      "css": ".ds-nav { display:flex; gap:4px; height:64px; align-items:center; padding:0 16px; background:rgb(255 255 255 / 0.9); border-bottom:1px solid var(--line-2,#edf2f6); font-family:'IBM Plex Sans Thai',system-ui,sans-serif; } .ds-nav-link { position:relative; padding:8px 14px; border-radius:9999px; font-size:15px; font-weight:500; color:var(--ink-2,#525c67); text-decoration:none; transition:color 150ms; } .ds-nav-link:hover, .ds-nav-link[aria-current=page] { color:var(--ink,#16191d); } .ds-nav-link[aria-current=page]::after { content:''; position:absolute; bottom:2px; left:50%; width:6px; height:6px; translate:-50% 0; border-radius:9999px; background:var(--lime,#c2ec4b); box-shadow:0 0 0 1px rgb(111 154 0 / 0.4); } .ds-nav-link:focus-visible { outline:2px solid var(--ink,#16191d); outline-offset:2px; box-shadow:0 0 0 5px var(--lime,#c2ec4b); }"
+    },
+    {
+      "name": "Sample Tag",
+      "kind": "chip",
+      "refersTo": "sample-tag",
+      "description": "Dashed ตัวอย่าง stamp on every seeded or illustrative item.",
+      "html": "<span class=\"ds-sample\">ตัวอย่าง</span>",
+      "css": ".ds-sample { display:inline-flex; align-items:center; height:20px; padding:0 6px; border:1px dashed var(--n-400,#9aa6b2); border-radius:4px; font-family:'IBM Plex Sans Thai',system-ui,sans-serif; font-size:11px; font-weight:500; line-height:1; color:var(--n-600,#525c67); }"
+    },
+    {
+      "name": "Sticky Note",
+      "kind": "custom",
+      "refersTo": "note-sky",
+      "description": "Signature device: paper note with tape and a small tilt, written in Itim. Only for traits, habits, brief lines, next steps.",
+      "html": "<div class=\"ds-note\">ชอบซับขาวขอบดำ ไม่ใส่กล่อง</div><div class=\"ds-note ds-note-lime\">เสียงป๊อปเฉพาะหัวข้อ</div>",
+      "css": ".ds-note { position:relative; display:inline-block; width:180px; margin:16px 12px; padding:14px 14px 12px; background:var(--note-sky,#d9f1ff); color:var(--note-ink,#1d2a33); border-radius:2px 2px 3px 14px / 2px 2px 3px 6px; box-shadow:0 1px 0 rgb(22 25 29 / 0.05), 0 7px 14px -9px rgb(22 25 29 / 0.38); font-family:Itim,'IBM Plex Sans Thai',cursive; font-size:15px; line-height:1.375; rotate:-1.4deg; transition:translate 200ms; } .ds-note::before { content:''; position:absolute; top:-9px; left:50%; width:46px; height:18px; translate:-50% 0; rotate:3deg; background:rgb(255 255 255 / 0.55); box-shadow:0 0 0 1px rgb(22 25 29 / 0.05); } .ds-note-lime { background:var(--note-lime,#ecf8c2); rotate:1.1deg; } .ds-note:hover { translate:0 -2px; }"
+    },
+    {
+      "name": "Phone Frame",
+      "kind": "card",
+      "refersTo": "phone-frame",
+      "description": "A clip at real 9:16 proportion with a hairline ink ring and object shadow.",
+      "html": "<figure class=\"ds-phone\"><div class=\"ds-phone-screen\"></div><figcaption class=\"ds-phone-cap\">คลิปที่เคยตัด</figcaption></figure>",
+      "css": ".ds-phone { display:flex; flex-direction:column; gap:8px; width:150px; margin:0; font-family:'IBM Plex Sans Thai',system-ui,sans-serif; } .ds-phone-screen { aspect-ratio:9/16; border-radius:18px; background:#16191d; box-shadow:0 0 0 1px rgb(22 25 29 / 0.8), 0 1px 1px rgb(22 25 29 / 0.06), 0 10px 24px -14px rgb(22 25 29 / 0.32); overflow:hidden; } .ds-phone-cap { padding:0 2px; font-size:13px; line-height:1.25; color:var(--ink-2,#525c67); }"
+    },
+    {
+      "name": "Service Card",
+      "kind": "card",
+      "description": "Gig card: cover, seller, title, rating, starting price; flat with hairline, object shadow on hover.",
+      "html": "<a href=\"#\" class=\"ds-card\"><div class=\"ds-card-cover\"></div><div class=\"ds-card-body\"><p class=\"ds-card-title\">รีวิวสกินแคร์ 1 คลิป พร้อมลงโพสต์</p><p class=\"ds-card-meta\">ตอบใน ~2 ชม.</p><p class=\"ds-card-price\">฿1,200</p></div></a>",
+      "css": ".ds-card { display:flex; flex-direction:column; width:260px; overflow:hidden; border:1px solid var(--line,#dfe6ec); border-radius:16px; background:#fff; color:var(--ink,#16191d); text-decoration:none; font-family:'IBM Plex Sans Thai',system-ui,sans-serif; transition:box-shadow 150ms; } .ds-card:hover { box-shadow:0 1px 1px rgb(22 25 29 / 0.06), 0 10px 24px -14px rgb(22 25 29 / 0.32); } .ds-card:focus-visible { outline:2px solid var(--ink,#16191d); outline-offset:2px; box-shadow:0 0 0 5px var(--lime,#c2ec4b); } .ds-card-cover { aspect-ratio:4/3; background:var(--n-100,#edf2f6); } .ds-card-body { padding:14px; } .ds-card-title { margin:0; font-size:15px; font-weight:500; line-height:1.375; } .ds-card-meta { margin:6px 0 0; font-size:12px; color:var(--muted,#6c7783); } .ds-card-price { margin:12px 0 0; text-align:right; font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Filming Corner",
+    "overview": "Edity is drawn as the creator's own filming corner seen straight on: a white desk, clips standing on it at true 9:16 phone proportion, and the things that carry meaning written on sticky notes in a Thai hand. The interface is the desk, not a dashboard laid over it. Depth comes from objects resting on the surface (a soft offset shadow under phones and cards, a lighter one under notes), never from tinted panels or glows.\n\nThe system is restrained by default and lets one device do the talking: the note. Notes carry style traits, remembered habits, brief lines, and the next step of an order. Everything else is ink type on white, separated by space and hairlines. Sky marks AI work and links; ink pills are the primary action; lime is the logo's dot, kept for \"you are here\". The home page persuades with this desk; every other light surface (studio, templates, hire, jobs, orders, account, login) operates in the same world with fewer notes. The editor is the one dark room, a workspace for judging footage.\n\nThai is the primary script, so type is set for tall vowels and tone marks: generous line height, balanced headings, and phrase units held together so a line never breaks inside a word group.",
+    "keyCharacteristics": [
+      "White desk ground; one sky-tinted neutral ramp (n-0 to n-900), no ad-hoc grays.",
+      "Clips as real 9:16 frames with a hairline ink ring, never device bezels.",
+      "Sticky notes (sky, lime, white paper) with matte tape and a tilt within ±2.5°, set in Itim.",
+      "State drawn as marks (tick, strike, folded flag, dashed ring), not colour chips.",
+      "Pill buttons, 12px fields, 16px panels; hairline borders over fills.",
+      "A dark editor (ed-*) as the only exception to the white desk."
+    ],
+    "rules": [
+      { "name": "The One Ramp Rule", "body": "Every gray is a step of the sky-tinted n-ramp. A new gray is a defect, not a token.", "section": "colors" },
+      { "name": "The Logo Dot Rule", "body": "Full-strength lime means \"focus, active, or current\". It never fills a button, a section, a badge, or a decoration on the light surfaces.", "section": "colors" },
+      { "name": "The Untinted Desk Rule", "body": "Content sections sit on white and are separated by space and a line-2 hairline. No section gets a tinted band.", "section": "colors" },
+      { "name": "The Thai Line Rule", "body": "Body line height is 1.65. Headings balance; paragraphs, list items and definitions wrap \"pretty\".", "section": "typography" },
+      { "name": "The Phrase Unit Rule", "body": "In display and headline text, each Thai phrase unit is wrapped so it cannot break internally (whitespace-nowrap spans, or inline-block spans in the home h1).", "section": "typography" },
+      { "name": "The One Hand Rule", "body": "Itim is used only on note paper: notes and the note-styled brief fields. Never for headings or UI labels.", "section": "typography" },
+      { "name": "The Resting Object Rule", "body": "Shadows describe an object on a desk, never a glow or a hard offset block. Panels without a physical reading stay flat with a hairline.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** keep every light surface on the white desk (#ffffff) and separate sections with space and a line-2 hairline.",
+      "**Do** reserve full-strength lime for focus, active nav and the current step; focus is always a 2px ink outline plus a 5px lime halo.",
+      "**Do** draw state with Marks: tick for done, strike for blocked, the flag for now, the dashed ring for waiting; use Dash for includes and deliverables and numerals for explainer steps.",
+      "**Do** attach SampleTag to every seeded or illustrative item, and give sample creators a SampleCover note instead of a face.",
+      "**Do** keep Thai phrase units unbroken in display and headline text, and body line height at 1.65.",
+      "**Do** show clips as 9:16 Phone frames with a hairline ring, at real proportion."
+    ],
+    "donts": [
+      "**Don't** introduce a gray outside the n-ramp or a tinted background band behind a content section.",
+      "**Don't** use lime as a fill for buttons, badges, highlights or decoration.",
+      "**Don't** put a tick on something that is not yet done.",
+      "**Don't** display invented usage counts, earnings, testimonials or press.",
+      "**Don't** use emoji in UI copy, eyebrow labels above headings, or gradient text.",
+      "**Don't** show the mascot outside the home close, and never write its internal codename in the UI.",
+      "**Don't** use Itim outside note paper, and don't tilt a note beyond ±2.5°.",
+      "**Don't** wrap a clip in a device bezel or float it among decorative chips."
+    ]
+  }
+}

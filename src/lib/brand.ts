@@ -1,6 +1,6 @@
 // Change the product name in one place.
 export const BRAND = {
-  name: "Edity Studio",
+  name: "Edity",
   short: "Edity",
-  tagline: "ตัดต่อคลิปด้วยการพิมพ์บอก",
+  tagline: "Create more. Edit less.",
 };

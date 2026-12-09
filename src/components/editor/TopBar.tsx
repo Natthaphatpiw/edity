@@ -18,7 +18,8 @@ export function TopBar({ saved }: { saved: boolean }) {
     <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-ed-line bg-ed-panel px-2 sm:gap-3 sm:px-3">
       <Link href="/" className="flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-sm text-ed-muted hover:bg-white/10 hover:text-white">
         <ArrowLeft size={15} />
-        <span className="hidden font-semibold text-white sm:inline">{BRAND.short}</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/edity-wordmark-light@2x.png" alt={BRAND.short} className="hidden h-[18px] w-auto sm:block" />
       </Link>
       <span className="hidden h-5 w-px bg-ed-line sm:inline-block" />
       <input

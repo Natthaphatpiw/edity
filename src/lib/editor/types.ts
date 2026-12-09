@@ -21,7 +21,10 @@ export interface MediaAsset {
   width?: number;
   height?: number;
   hasAudio?: boolean;
-  source: "upload" | "library";
+  /** "placeholder" = an empty template slot waiting for the user's footage */
+  source: "upload" | "library" | "placeholder";
+  /** template slot this placeholder stands for */
+  slot?: { index: number; label: string; hint: string };
   /** library id for SFX / music, so plans can refer to it */
   libraryId?: string;
   /** small JPEG data URL used in the media bin */

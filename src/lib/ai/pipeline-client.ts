@@ -3,14 +3,17 @@
 /**
  * Browser-side orchestrator of the AI editor:
  *
- *  0. signal pass (local)          – exact silences per asset
- *  1. LLM1   /api/ai/refine        – prompt → CreativeBrief
- *  1.5 LLM1.5 /api/ai/analyze      – one Gemini upload per asset, then 2-min chunks in parallel → merge
- *  2. LLM2   /api/ai/plan          – EditScript draft
- *  3. LLM3   /api/ai/review        – QA'd EditScript
+ *  0. signal pass (local)            – exact silences per asset
+ *  0.5 style  /v1/ai/style-reference – (optional) the creator's own edited clip → StyleDNA
+ *  1. LLM1   /v1/ai/refine           – prompt → CreativeBrief
+ *  1.5 LLM1.5 /v1/ai/analyze         – one Gemini upload per asset, then 2-min chunks in parallel → merge
+ *  1.8 clarify /v1/ai/clarify        – a few tap-to-answer questions (skipped when only a reference is given)
+ *  2. LLM2   /v1/ai/plan             – EditScript draft
+ *  3. LLM3   /v1/ai/review           – QA'd EditScript
  *  4. validator (+1 repair round with LLM3) → compiler → one undoable commit
  *
- * Without GEMINI_API_KEY the same contracts are produced by the local planner.
+ * All /v1 calls go to edity_backend (NEXT_PUBLIC_API_URL). When the backend has no
+ * GEMINI_API_KEY or can't be reached, the same contracts come from the local planner.
  */
 import { useEditor, type AssetSignals } from "../editor/store";
 import { analyzeAudio } from "../editor/audio-analysis";
@@ -33,8 +36,11 @@ import { chunkWindows, compact, mergeChunks } from "./merge";
 import { compileScript, validateScript, type CompileStats } from "./compiler";
 import { localBrief, localPlan } from "./local-planner";
 import { applyPatches, timelineContext } from "./revise";
+import { styleToPreferences, type StyleDNA } from "./reference";
+import { api } from "../api/client";
+import { rememberEdit, rememberRequest } from "../api/session";
 
-export type StepId = "signals" | "refine" | "analyze" | "clarify" | "plan" | "review" | "apply" | "revise" | "render";
+export type StepId = "signals" | "style" | "refine" | "analyze" | "clarify" | "plan" | "review" | "apply" | "revise" | "render";
 export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
 export interface StepState {
   id: StepId;
@@ -46,6 +52,7 @@ export interface StepState {
 
 export const STEP_LABELS: Record<StepId, string> = {
   signals: "ฟังเสียง หาช่วงเงียบ",
+  style: "อ่านสไตล์จากคลิปตัวอย่าง",
   refine: "เข้าใจสิ่งที่คุณต้องการ",
   analyze: "ดูคลิปทีละช่วง ถอดเสียงพูด",
   clarify: "ถามความต้องการเพิ่มเติม",
@@ -58,6 +65,7 @@ export const STEP_LABELS: Record<StepId, string> = {
 
 /** which model does what — shown as a small tag for curious users */
 export const STEP_TAGS: Partial<Record<StepId, string>> = {
+  style: "LLM_style",
   refine: "LLM1",
   analyze: "LLM1.5",
   clarify: "LLM_tool",
@@ -76,6 +84,9 @@ export interface ClarifyResponse {
   skipped?: boolean;
 }
 
+/** a clip the creator edited before; either a file to read now or a style already read/saved */
+export type StyleReference = { kind: "file"; file: File; duration: number } | { kind: "saved"; dna: StyleDNA; name: string };
+
 export interface PipelineResult {
   mode: "gemini" | "local";
   /** stages that Gemini could not do (busy / error) and the local planner covered instead */
@@ -86,6 +97,8 @@ export interface PipelineResult {
   prompt: string;
   brief: CreativeBrief;
   preferences?: UserPreferences | null;
+  /** style read from the reference clip (when one was given) */
+  style?: StyleDNA | null;
   understanding: VideoUnderstanding | null;
   script: EditScript;
   stats: CompileStats;
@@ -100,22 +113,13 @@ export interface AIStatus {
 let statusCache: Promise<AIStatus> | null = null;
 export function aiStatus(refresh = false): Promise<AIStatus> {
   if (!statusCache || refresh)
-    statusCache = fetch("/api/ai/status")
-      .then((r) => r.json() as Promise<AIStatus>)
-      .catch(() => ({ configured: false, models: {} }));
+    statusCache = api<AIStatus>("/v1/ai/status").catch(() => ({ configured: false, models: {} }));
   return statusCache;
 }
 
-async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const r = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
-  const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-  return j as T;
+/** POST /v1/ai/<stage> on the backend (session token attached, so memory reaches the prompts) */
+function post<T>(stage: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  return api<T>(`/v1/ai/${stage}`, { body, signal });
 }
 
 /* ---------------- Gemini file cache (files live 48h on Gemini) ---------------- */
@@ -133,8 +137,8 @@ function readFiles(): Record<string, GemFile> {
     return {};
   }
 }
-function fileFor(asset: MediaAsset): GemFile | null {
-  const f = readFiles()[asset.id];
+function cachedFile(key: string): GemFile | null {
+  const f = readFiles()[key];
   return f && Date.now() - f.uploadedAt < 46 * 3600 * 1000 ? f : null;
 }
 function rememberFile(assetId: string, f: GemFile) {
@@ -143,30 +147,34 @@ function rememberFile(assetId: string, f: GemFile) {
   localStorage.setItem(FILES_KEY, JSON.stringify(all));
 }
 
-async function uploadAsset(asset: MediaAsset, signal?: AbortSignal): Promise<GemFile> {
-  const cached = fileFor(asset);
+async function uploadBlob(key: string, blob: Blob, name: string, signal?: AbortSignal): Promise<GemFile> {
+  const cached = cachedFile(key);
   if (cached) return cached;
-  const blob = await blobForAsset(asset.id, asset.url);
   const form = new FormData();
-  form.append("file", blob, asset.name);
-  const inferredMime = /\.mov$/i.test(asset.name) ? "video/quicktime" : /\.webm$/i.test(asset.name) ? "video/webm" : "video/mp4";
+  form.append("file", blob, name);
+  const inferredMime = /\.mov$/i.test(name) ? "video/quicktime" : /\.webm$/i.test(name) ? "video/webm" : "video/mp4";
   form.append("mimeType", blob.type && blob.type !== "application/octet-stream" ? blob.type : inferredMime);
-  form.append("name", asset.name);
-  const r = await fetch("/api/ai/upload", {
-    method: "POST",
-    body: form,
-    signal,
-  });
-  const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-  if (!r.ok) throw new Error(j.error || "อัปโหลดไม่สำเร็จ");
-  const f = {
-    uri: j.uri,
-    mimeType: j.mimeType,
-    name: j.name,
-    uploadedAt: Date.now(),
-  };
-  rememberFile(asset.id, f);
+  form.append("name", name);
+  const j = await api<{ uri: string; mimeType: string; name: string }>("/v1/ai/upload", { form, signal });
+  const f = { uri: j.uri, mimeType: j.mimeType, name: j.name, uploadedAt: Date.now() };
+  rememberFile(key, f);
   return f;
+}
+
+async function uploadAsset(asset: MediaAsset, signal?: AbortSignal): Promise<GemFile> {
+  if (cachedFile(asset.id)) return cachedFile(asset.id)!;
+  return uploadBlob(asset.id, await blobForAsset(asset.id, asset.url), asset.name, signal);
+}
+
+/**
+ * Reads the style of a clip the creator edited before. The reference never goes on the
+ * timeline; it is only shown to the AI as an example.
+ */
+export async function readStyleReference(file: File, duration: number, opts: { note?: string; signal?: AbortSignal } = {}): Promise<StyleDNA> {
+  const key = `ref:${file.name}:${file.size}:${file.lastModified}`;
+  const f = await uploadBlob(key, file, file.name, opts.signal);
+  const r = await post<{ dna: StyleDNA }>("style-reference", { file: { uri: f.uri, mimeType: f.mimeType }, name: file.name, duration, note: opts.note }, opts.signal);
+  return r.dna;
 }
 
 /* ---------------- helpers ---------------- */
@@ -278,6 +286,7 @@ type Memory = {
   brief: CreativeBrief;
   understanding: VideoUnderstanding | null;
   preferences?: UserPreferences | null;
+  style?: StyleDNA | null;
 };
 const MEMORY_KEY = "edity:ai-memory";
 let memory: Memory | null = null;
@@ -313,6 +322,10 @@ export async function runAIEdit(
     /** interactive LLM2 ↔ LLM_tool Q&A callback (returns user's chosen options) */
     askUser?: (req: ClarifyRequest) => Promise<ClarifyResponse>;
     skipClarify?: boolean;
+    /** edit in the style of a clip the creator made before */
+    reference?: StyleReference;
+    /** called once the reference has been read (to offer "remember this style") */
+    onStyle?: (dna: StyleDNA) => void;
   },
 ): Promise<PipelineResult> {
   const { onStep, signal } = opts;
@@ -326,8 +339,11 @@ export async function runAIEdit(
   const assets = sourceAssets(project);
   if (assets.length === 0) throw new Error("ยังไม่มีวิดีโอในโปรเจกต์ — อัปโหลดคลิปก่อน แล้วค่อยสั่ง AI นะครับ");
   const key = assets.map((a) => a.id).join("|");
-  const followUp = loadMemory()?.key === key;
-  (["signals", "refine", "analyze", "clarify", "plan", "review", "apply"] as StepId[]).forEach((id) => step(id, "pending"));
+  const followUp = loadMemory()?.key === key && !opts.reference;
+  const userPrompt = prompt.trim();
+  if (!userPrompt && !opts.reference) throw new Error("พิมพ์บอกสิ่งที่อยากได้ หรือใส่คลิปตัวอย่างก่อน");
+  const stepIds: StepId[] = ["signals", ...(opts.reference ? (["style"] as StepId[]) : []), "refine", "analyze", "clarify", "plan", "review", "apply"];
+  stepIds.forEach((id) => step(id, "pending"));
 
   const status = opts.forceLocal ? { configured: false, models: {} } : await aiStatus();
   const mode: PipelineResult["mode"] = status.configured ? "gemini" : "local";
@@ -362,6 +378,34 @@ export async function runAIEdit(
   );
   abortCheck();
 
+  // 0.5 — style reference (the creator's own edited clip)
+  let style: StyleDNA | null = followUp ? (memory!.style ?? null) : null;
+  if (opts.reference?.kind === "saved") {
+    style = opts.reference.dna;
+    step("style", "done", `ใช้สไตล์ "${opts.reference.name}" ที่บันทึกไว้`);
+  } else if (opts.reference?.kind === "file") {
+    if (mode === "local") {
+      step("style", "skipped", "อ่านสไตล์จากคลิปตัวอย่างต้องเชื่อมต่อ AI");
+      warnings.push("ยังอ่านสไตล์จากคลิปตัวอย่างไม่ได้ เพราะไม่ได้เชื่อมต่อ AI ระบบตัดตามค่าเริ่มต้นแทน");
+    } else {
+      step("style", "running", "อัปโหลดคลิปตัวอย่าง แล้วให้ AI ดูวิธีตัดของคุณ");
+      try {
+        style = await readStyleReference(opts.reference.file, opts.reference.duration, { note: userPrompt || undefined, signal });
+        opts.onStyle?.(style);
+        step("style", "done", style.summary);
+      } catch (e) {
+        if ((e as Error).name === "AbortError") throw e;
+        step("style", "error", "อ่านสไตล์ไม่สำเร็จ ตัดตามคำสั่งแทน");
+        warnings.push(`อ่านสไตล์จากคลิปตัวอย่างไม่สำเร็จ: ${(e as Error).message}`);
+      }
+    }
+  }
+  abortCheck();
+  /** what the brief/plan stages read when the user gave only a reference */
+  const effectivePrompt =
+    userPrompt || (style ? `ตัดคลิปนี้ให้เหมือนสไตล์คลิปตัวอย่างของฉัน: ${style.summary}` : "ตัดคลิปให้กระชับ ใส่ซับ พร้อมลง TikTok");
+  const styleReference = style ?? undefined;
+
   let brief: CreativeBrief;
   let understanding: VideoUnderstanding | null = null;
   let preferences: UserPreferences | null = followUp ? (memory!.preferences ?? null) : null;
@@ -377,7 +421,7 @@ export async function runAIEdit(
 
   if (mode === "local") {
     step("refine", "running");
-    brief = localBrief(prompt);
+    brief = localBrief(effectivePrompt);
     step("refine", "done", `สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio}`);
     step("analyze", "skipped", "โหมดจำลองไม่ได้ดูภาพ ใช้ช่วงเงียบจากการฟังเสียงแทน");
     step("clarify", "skipped", "โหมดจำลองข้ามขั้นถามคำถาม");
@@ -393,11 +437,11 @@ export async function runAIEdit(
       previousBrief: followUp ? memory!.brief : undefined,
     };
     try {
-      brief = (await post<{ brief: CreativeBrief }>("/api/ai/refine", { prompt, context: ctx }, signal)).brief;
+      brief = (await post<{ brief: CreativeBrief }>("refine", { prompt: effectivePrompt, context: ctx, styleReference }, signal)).brief;
       step("refine", "done", `สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio} · ${brief.audience}`);
     } catch (e) {
       degrade("refine", e, "AI อ่านคำขอไม่สำเร็จ");
-      brief = followUp ? memory!.brief : localBrief(prompt);
+      brief = followUp ? memory!.brief : localBrief(effectivePrompt);
       brief = { ...brief, refinedPrompt: brief.refinedPrompt.replace("(โหมดจำลอง)", "(ระบบสำรอง)") };
       step("refine", "done", `ระบบสำรอง · สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio}`);
     }
@@ -430,7 +474,7 @@ export async function runAIEdit(
           const sil = (signals[a.id]?.silences ?? []).filter((s) => s.end > win.start && s.start < win.end);
           try {
             const r = await post<{ analysis: ChunkAnalysis }>(
-              "/api/ai/analyze",
+              "analyze",
               {
                 file: {
                   uri: files.get(a.id)!.uri,
@@ -484,12 +528,16 @@ export async function runAIEdit(
 
     // 1.8 — LLM2 Assess ↔ LLM_tool Interactive Clarification (before final planning)
     const u = compact(understanding);
-    if (understanding && opts.askUser && !opts.skipClarify && !followUp) {
+    if (style && !userPrompt && !followUp) {
+      // only a reference clip: its style answers what the Q&A would ask
+      preferences = styleToPreferences(style);
+      step("clarify", "skipped", "ใช้สไตล์จากคลิปตัวอย่างแทนการถามคำถาม");
+    } else if (understanding && opts.askUser && !opts.skipClarify && !followUp) {
       step("clarify", "running", "AI กำลังคิดคำถามสั้นๆ ให้ตรงใจคุณ…");
       try {
         const cl = await post<{ assessment: PlannerAssessment; clarify: ClarifyPayload }>(
-          "/api/ai/clarify",
-          { prompt, brief, understanding: u },
+          "clarify",
+          { prompt: effectivePrompt, brief, understanding: u, styleReference },
           signal,
         );
         abortCheck();
@@ -503,9 +551,9 @@ export async function runAIEdit(
           step("clarify", "running", "กำลังสรุปความต้องการส่งให้ทีมวางแผนตัดต่อ…");
           try {
             const syn = await post<{ preferences: UserPreferences }>(
-              "/api/ai/synthesize",
+              "synthesize",
               {
-                prompt,
+                prompt: effectivePrompt,
                 clarify: cl.clarify,
                 answers: ans.answers,
                 extraNote: ans.extraNote,
@@ -551,13 +599,16 @@ export async function runAIEdit(
             step("clarify", "done", preferences.summaryForUser);
           }
         } else {
-          step("clarify", "skipped", "ข้อมูลครบแล้ว เริ่มวางแผนเลย");
+          if (style) preferences = styleToPreferences(style, userPrompt);
+          step("clarify", "skipped", style ? "ข้อมูลครบแล้ว ใช้สไตล์จากคลิปตัวอย่าง" : "ข้อมูลครบแล้ว เริ่มวางแผนเลย");
         }
       } catch (e) {
         if ((e as Error).name === "AbortError") throw e;
-        step("clarify", "skipped", "ข้ามขั้นถามคำถาม ใช้ค่าแนะนำจาก AI");
+        if (style) preferences = styleToPreferences(style, userPrompt);
+        step("clarify", "skipped", style ? "ใช้สไตล์จากคลิปตัวอย่าง" : "ข้ามขั้นถามคำถาม ใช้ค่าแนะนำจาก AI");
       }
     } else {
+      if (style && !preferences) preferences = styleToPreferences(style, userPrompt);
       step("clarify", "skipped", followUp && preferences ? "ใช้ความต้องการเดิมที่คุณเลือกไว้" : "ใช้ค่าเริ่มต้นจากคำสั่ง");
     }
     abortCheck();
@@ -569,13 +620,14 @@ export async function runAIEdit(
       try {
         draft = (
           await post<{ script: EditScript }>(
-            "/api/ai/plan",
+            "plan",
             {
               brief,
               understanding: u,
               project: projectContext(project, assets),
               preferences: preferences ?? undefined,
               request: followUp ? prompt : undefined,
+              styleReference,
             },
             signal,
           )
@@ -598,7 +650,7 @@ export async function runAIEdit(
     step("review", "running");
     if (draft) {
       try {
-        script = (await post<{ script: EditScript }>("/api/ai/review", { brief, understanding: u, script: draft, preferences: preferences ?? undefined }, signal)).script;
+        script = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: draft, preferences: preferences ?? undefined, styleReference }, signal)).script;
       } catch (e) {
         degrade("review", e, "AI ตรวจงานไม่สำเร็จ");
         script = draft;
@@ -608,7 +660,7 @@ export async function runAIEdit(
     if (v.errors.length && draft && !fallbacks.includes("review")) {
       step("review", "running", `แก้ ${v.errors.length} จุดที่ระบบรันไม่ได้`);
       try {
-        const fixed = (await post<{ script: EditScript }>("/api/ai/review", { brief, understanding: u, script: v.script, preferences: preferences ?? undefined, errors: v.errors }, signal)).script;
+        const fixed = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: v.script, preferences: preferences ?? undefined, errors: v.errors, styleReference }, signal)).script;
         const v2 = validateScript(fixed, ensureOnMain(project, assets));
         if (v2.script.segments.length) v = v2;
       } catch (e) {
@@ -639,7 +691,8 @@ export async function runAIEdit(
   step("apply", "done", `${out.stats.originalDuration.toFixed(1)}s → ${out.stats.finalDuration.toFixed(1)}s`);
 
   // don't cache a degraded run as "the" analysis — the next request should try Gemini again
-  if (!fallbacks.includes("analyze")) saveMemory({ key, brief, understanding, preferences });
+  if (!fallbacks.includes("analyze")) saveMemory({ key, brief, understanding, preferences, style });
+  if (mode === "gemini") rememberEdit(preferences, userPrompt || v.script.summary);
   return {
     mode,
     fallbacks,
@@ -647,6 +700,7 @@ export async function runAIEdit(
     prompt,
     brief,
     preferences,
+    style,
     understanding,
     script: v.script,
     stats: out.stats,
@@ -682,6 +736,8 @@ export async function runAIRequest(
     full?: boolean;
     askUser?: (req: ClarifyRequest) => Promise<ClarifyResponse>;
     skipClarify?: boolean;
+    reference?: StyleReference;
+    onStyle?: (dna: StyleDNA) => void;
   },
 ): Promise<AIRunResult> {
   const { onStep, signal } = opts;
@@ -689,14 +745,15 @@ export async function runAIRequest(
   const p = useEditor.getState().project;
   const hasEdit = p.clips.some((c) => c.aiNote);
   const status = await aiStatus();
-  if (opts.full || !hasEdit || !status.configured) return { kind: "edit", ...(await runAIEdit(prompt, opts)) };
+  if (opts.full || opts.reference || !hasEdit || !status.configured) return { kind: "edit", ...(await runAIEdit(prompt, opts)) };
 
   step("revise", "running");
+  rememberRequest(prompt);
   const timeline = timelineContext(p, {
     selection: opts.selection ?? [],
     playhead: opts.playhead ?? 0,
   });
-  const r = await post<{ result: ReviseResult }>("/api/ai/revise", { request: prompt, timeline, brief: loadMemory()?.brief }, signal);
+  const r = await post<{ result: ReviseResult }>("revise", { request: prompt, timeline, brief: loadMemory()?.brief }, signal);
   if (r.result.action === "replan" || !r.result.patches?.length) {
     step("revise", "done", r.result.reply || "ต้องวางแผนตัดใหม่ทั้งคลิป");
     return { kind: "edit", ...(await runAIEdit(prompt, opts)) };

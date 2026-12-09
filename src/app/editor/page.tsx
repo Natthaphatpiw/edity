@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { EditorApp } from "@/components/editor/EditorApp";
-import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: `Editor · ${BRAND.name}`,
+  title: "Editor",
 };
 
 export default function EditorPage() {

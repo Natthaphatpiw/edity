@@ -1,41 +1,130 @@
 @import "tailwindcss";
 
+/*
+ * Edity: "the filming corner". White desk, ink type, phones standing at real size,
+ * sticky notes for the things that carry meaning. All neutrals come from one sky-tinted ramp.
+ */
 :root {
-  /* landing (light) */
-  --ink: #111113;
-  --ink-2: #4a4a52;
-  --paper: #fbfbf8;
-  --card: #ffffff;
-  --line: #ececea;
-  --lime: #c9f26b;
-  --lime-deep: #8fc31f;
-  --pink: #ffd6e7;
-  --sky: #d6ecff;
-  --lilac: #e6dcff;
+  /* neutral ramp (sky-tinted), the only grays in the app */
+  --n-0: #ffffff;
+  --n-50: #f6f9fb;
+  --n-100: #edf2f6;
+  --n-200: #dfe6ec;
+  --n-300: #c7d1da;
+  --n-400: #9aa6b2;
+  --n-500: #6c7783;
+  --n-600: #525c67;
+  --n-700: #3a424b;
+  --n-800: #262b31;
+  --n-900: #16191d;
 
-  /* editor (dark) */
-  --ed-bg: #0b0b0c;
-  --ed-panel: #151517;
-  --ed-panel-2: #1c1c1f;
-  --ed-line: #2a2a2e;
-  --ed-text: #ececef;
-  --ed-muted: #8b8b94;
-  --ed-accent: #c9f26b;
-  --ed-select: #5ee0ff;
+  --ink: var(--n-900);
+  --ink-2: var(--n-600);
+  --muted: var(--n-500);
+  --line: var(--n-200);
+  --line-2: var(--n-100);
+  --desk: var(--n-0);
+  --desk-2: var(--n-50);
+
+  /* brand */
+  --sky: #2eb6ff;
+  --sky-2: #06cdff;
+  --sky-deep: #0a6fa8;
+  --sky-ink: #064a72;
+  --sky-tint: #e6f5ff;
+  --lime: #c2ec4b;
+  --lime-tint: #f1fad6;
+  --lime-ink: #3f5800;
+
+  /* sticky notes */
+  --note-sky: #d9f1ff;
+  --note-lime: #ecf8c2;
+  --note-white: #ffffff;
+  --note-ink: #1d2a33;
+  --tape: rgb(255 255 255 / 0.55);
+
+  /* state */
+  --good: #1e8456;
+  --star: #c98a00;
+  --good-tint: #e5f4ec;
+  --bad: #c2391b;
+  --bad-tint: #fcebe6;
+  --warn: #8a5a0f;
+  --warn-tint: #fbf1dc;
+
+  /* depth: offset + soft blur, as objects resting on a desk */
+  --sh-object: 0 1px 1px rgb(22 25 29 / 0.06), 0 10px 24px -14px rgb(22 25 29 / 0.32);
+  --sh-note: 0 1px 0 rgb(22 25 29 / 0.05), 0 7px 14px -9px rgb(22 25 29 / 0.38);
+  --sh-lift: 0 2px 3px rgb(22 25 29 / 0.08), 0 22px 40px -18px rgb(22 25 29 / 0.38);
+
+  /* editor (dark workspace for judging footage) */
+  --ed-bg: #0e1114;
+  --ed-panel: #161a1f;
+  --ed-panel-2: #1d2228;
+  --ed-line: #2a3038;
+  --ed-text: #e9eef2;
+  --ed-muted: #8c97a3;
+  --ed-accent: #c2ec4b;
+  --ed-select: #2eb6ff;
+
+  /* legacy names still used by editor and clarify components */
+  --paper: var(--n-50);
+  --card: #ffffff;
+  --lime-deep: #6f9a00;
+  --pink: #ffe1ea;
+  --lilac: #ebe6ff;
 }
 
 @theme inline {
-  --font-sans: var(--font-noto-thai), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex-thai), ui-sans-serif, system-ui, sans-serif;
+  --font-hand: var(--font-itim), var(--font-plex-thai), cursive;
+
+  --color-n-50: var(--n-50);
+  --color-n-100: var(--n-100);
+  --color-n-200: var(--n-200);
+  --color-n-300: var(--n-300);
+  --color-n-400: var(--n-400);
+  --color-n-500: var(--n-500);
+  --color-n-600: var(--n-600);
+  --color-n-700: var(--n-700);
+  --color-n-800: var(--n-800);
+  --color-n-900: var(--n-900);
+
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-desk: var(--desk);
+  --color-desk-2: var(--desk-2);
+
+  --color-sky: var(--sky);
+  --color-sky-2: var(--sky-2);
+  --color-sky-deep: var(--sky-deep);
+  --color-sky-ink: var(--sky-ink);
+  --color-sky-tint: var(--sky-tint);
+  --color-lime: var(--lime);
+  --color-lime-tint: var(--lime-tint);
+  --color-lime-ink: var(--lime-ink);
+  --color-lime-deep: var(--lime-deep);
+
+  --color-note-sky: var(--note-sky);
+  --color-note-lime: var(--note-lime);
+  --color-note-ink: var(--note-ink);
+
+  --color-good: var(--good);
+  --color-star: var(--star);
+  --color-good-tint: var(--good-tint);
+  --color-bad: var(--bad);
+  --color-bad-tint: var(--bad-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+
   --color-paper: var(--paper);
   --color-card: var(--card);
-  --color-line: var(--line);
-  --color-lime: var(--lime);
-  --color-lime-deep: var(--lime-deep);
   --color-pink: var(--pink);
-  --color-sky: var(--sky);
   --color-lilac: var(--lilac);
+
   --color-ed-bg: var(--ed-bg);
   --color-ed-panel: var(--ed-panel);
   --color-ed-panel-2: var(--ed-panel-2);
@@ -44,57 +133,190 @@
   --color-ed-muted: var(--ed-muted);
   --color-ed-accent: var(--ed-accent);
   --color-ed-select: var(--ed-select);
+
+  --shadow-object: var(--sh-object);
+  --shadow-note: var(--sh-note);
+  --shadow-lift: var(--sh-lift);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
 body {
-  background: var(--paper);
+  background: var(--desk);
   color: var(--ink);
   font-family: var(--font-sans);
+  /* Thai needs room for stacked vowels and tone marks */
+  line-height: 1.65;
+}
+::selection {
+  background: var(--lime);
+  color: var(--ink);
+}
+input,
+textarea {
+  caret-color: var(--sky-deep);
+}
+:focus-visible {
+  /* ink keeps 3:1 on white; the lime halo is the one place lime means "you are here" */
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--lime);
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+a {
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
-/* editor scrollbars */
-.ed-scroll::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* scrollbars, light surfaces */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--n-300) transparent;
 }
-.ed-scroll::-webkit-scrollbar-thumb {
-  background: #34343a;
-  border-radius: 8px;
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
-.ed-scroll::-webkit-scrollbar-track {
+*::-webkit-scrollbar-thumb {
+  background: var(--n-300);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-track {
   background: transparent;
 }
 
+/* editor scrollbars */
+.ed-scroll {
+  scrollbar-color: #39414a transparent;
+}
+.ed-scroll::-webkit-scrollbar-thumb {
+  background: #39414a;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
 input[type="range"].ed-range {
   accent-color: var(--ed-accent);
 }
+input[type="range"] {
+  accent-color: var(--sky-deep);
+}
 
-@keyframes floaty {
-  0%,
+/* ---------------- sticky notes ---------------- */
+.note {
+  position: relative;
+  background: var(--note-white);
+  color: var(--note-ink);
+  border-radius: 2px 2px 3px 14px / 2px 2px 3px 6px;
+  box-shadow: var(--sh-note);
+  font-family: var(--font-hand);
+}
+.note[data-tone="sky"] {
+  background: var(--note-sky);
+}
+.note[data-tone="lime"] {
+  background: var(--note-lime);
+}
+.note[data-tone="white"] {
+  background: var(--note-white);
+  box-shadow: var(--sh-note), inset 0 0 0 1px var(--line);
+}
+/* matte tape strip across the top edge */
+.note[data-tape]::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 46px;
+  height: 18px;
+  translate: -50% 0;
+  rotate: var(--tape-tilt, -3deg);
+  background: var(--tape);
+  box-shadow: 0 0 0 1px rgb(22 25 29 / 0.05);
+  backdrop-filter: saturate(0.9);
+}
+
+/* peel-and-stick: lifts with a growing shadow, then settles at a fresh tilt */
+@keyframes note-stick {
+  0% {
+    opacity: 0;
+    transform: translate(var(--from-x, -24px), var(--from-y, -10px)) rotate(var(--from-r, -6deg)) scale(1.05);
+    box-shadow: var(--sh-lift);
+  }
+  55% {
+    opacity: 1;
+    box-shadow: var(--sh-lift);
+  }
   100% {
-    transform: translateY(0);
+    opacity: 1;
+    transform: translate(0, 0) rotate(var(--r, 0deg)) scale(1);
+    box-shadow: var(--sh-note);
   }
-  50% {
-    transform: translateY(-6px);
+}
+.note-stick {
+  animation: note-stick 620ms var(--ease-settle) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* the strip of light a phone gets while the AI reads it */
+@keyframes read-sweep {
+  0% {
+    transform: translateY(-100%);
   }
+  100% {
+    transform: translateY(100%);
+  }
+}
+.read-sweep {
+  animation: read-sweep 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 420ms var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* kept for older components */
+.scan {
+  animation: read-sweep 1.8s ease-in-out infinite;
 }
 .floaty {
-  animation: floaty 5s ease-in-out infinite;
+  animation: none;
 }
-@keyframes scan {
-  0% {
-    top: -20%;
-  }
-  100% {
-    top: 100%;
-  }
-}
-.scan {
-  animation: scan 1.8s ease-in-out infinite;
-}
+
 @media (prefers-reduced-motion: reduce) {
-  .floaty,
+  .note-stick,
+  .rise,
+  .read-sweep,
   .scan {
-    animation: none;
+    animation: none !important;
   }
 }

@@ -1,4 +1,5 @@
 import {
+  IBM_Plex_Sans_Thai,
   Noto_Sans_Thai,
   Kanit,
   Prompt,
@@ -10,8 +11,14 @@ import {
 } from "next/font/google";
 import { FONT_META, type VideoFontKey } from "@/lib/editor/font-meta";
 
-// UI font + the Thai-capable fonts offered for on-video text.
-// All are SIL Open Font License (free for commercial use).
+// UI font (Edity CI: IBM Plex Sans Thai), the hand face for sticky notes (Itim),
+// and the Thai-capable fonts offered for on-video text. All SIL Open Font License.
+export const plexThai = IBM_Plex_Sans_Thai({
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-thai",
+  display: "swap",
+});
 export const notoSansThai = Noto_Sans_Thai({
   subsets: ["thai", "latin"],
   weight: ["400", "500", "600", "700", "800"],
@@ -21,7 +28,7 @@ export const notoSansThai = Noto_Sans_Thai({
 const kanit = Kanit({ subsets: ["thai", "latin"], weight: ["400", "600", "800"], display: "swap" });
 const prompt = Prompt({ subsets: ["thai", "latin"], weight: ["400", "600", "800"], display: "swap" });
 const mitr = Mitr({ subsets: ["thai", "latin"], weight: ["400", "600"], display: "swap" });
-const itim = Itim({ subsets: ["thai", "latin"], weight: ["400"], display: "swap" });
+export const itim = Itim({ subsets: ["thai", "latin"], weight: ["400"], variable: "--font-itim", display: "swap" });
 const sriracha = Sriracha({ subsets: ["thai", "latin"], weight: ["400"], display: "swap" });
 const chakraPetch = Chakra_Petch({ subsets: ["thai", "latin"], weight: ["400", "600", "700"], display: "swap" });
 const pridi = Pridi({ subsets: ["thai", "latin"], weight: ["400", "600"], display: "swap" });

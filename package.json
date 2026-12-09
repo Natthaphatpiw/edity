@@ -9,7 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@google/genai": "^3.8.0",
+    "@vercel/blob": "^2.9.0",
     "lucide-react": "^1.89.0",
     "mediabunny": "^1.66.5",
     "next": "16.5.1",

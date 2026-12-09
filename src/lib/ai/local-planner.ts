@@ -214,6 +214,6 @@ export function localPlan(brief: CreativeBrief, project: Project, signals: Recor
     sourceVolume: 1,
     segments,
     ops,
-    review: { issues: [], fixes: [], warnings: ["นี่คือผลจากโหมดจำลอง (ไม่มี GEMINI_API_KEY) — ใส่คีย์ใน .env.local เพื่อให้ AI ดูวิดีโอ ถอดเสียง และวางแผนจริง"] },
+    review: { issues: [], fixes: [], warnings: ["นี่คือผลจากโหมดจำลอง (ไม่มี GEMINI_API_KEY) — ใส่คีย์ใน .env ของ backend เพื่อให้ AI ดูวิดีโอ ถอดเสียง และวางแผนจริง"] },
   };
 }

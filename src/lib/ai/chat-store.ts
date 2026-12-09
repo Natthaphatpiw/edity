@@ -7,7 +7,8 @@
 import { create } from "zustand";
 import { useEditor } from "../editor/store";
 import type { ClarifyAnswers } from "./contracts";
-import { runAIRequest, type AIRunResult, type ClarifyRequest, type ClarifyResponse, type StepState } from "./pipeline-client";
+import { runAIRequest, type AIRunResult, type ClarifyRequest, type ClarifyResponse, type StepState, type StyleReference } from "./pipeline-client";
+import type { StyleDNA } from "./reference";
 
 export type ChatMsg =
   | { id: number; role: "user"; text: string; context?: string }
@@ -81,7 +82,15 @@ export function clearChat() {
  */
 export async function sendToAI(
   display: string,
-  opts: { prompt?: string; context?: string; selection?: string[]; full?: boolean; skipClarify?: boolean } = {},
+  opts: {
+    prompt?: string;
+    context?: string;
+    selection?: string[];
+    full?: boolean;
+    skipClarify?: boolean;
+    reference?: StyleReference;
+    onStyle?: (dna: StyleDNA) => void;
+  } = {},
 ): Promise<AIRunResult | null> {
   if (useAIChat.getState().busy || !display.trim()) return null;
   const uid = nextId++;
@@ -112,6 +121,8 @@ export async function sendToAI(
       playhead: ed.currentTime,
       full: opts.full,
       skipClarify: opts.skipClarify,
+      reference: opts.reference,
+      onStyle: opts.onStyle,
       askUser,
       onStep: (st) =>
         patch((m) => {

@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "edity-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 }
+    { "name": "edity-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "edity-backend", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--prefix", "../edity_backend"], "port": 8787 }
   ]
 }

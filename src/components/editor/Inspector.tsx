@@ -7,6 +7,7 @@ import { ANIMATION_LABELS, EFFECT_LABELS, FILTER_PRESETS, TEXT_PRESETS, TRANSITI
 import { VIDEO_FONTS } from "@/app/fonts";
 import { setSpeed, updateClip } from "@/lib/editor/ops";
 import { ColorField, NumberField, Row, Section, Select, Slider, Toggle } from "./ui";
+import { SlotFiller } from "./SlotFiller";
 
 const animOptions = Object.entries(ANIMATION_LABELS).map(([value, label]) => ({ value: value as AnimationType, label }));
 
@@ -40,6 +41,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
 
   return (
     <div className="ed-scroll h-full overflow-y-auto pb-10 text-ed-text">
+      {clip.type === "image" && <SlotFiller clip={clip} />}
       {clip.aiNote && (
         <div className="m-3 flex gap-2 rounded-lg bg-ed-accent/10 p-2.5 text-[11px] leading-relaxed text-ed-accent ring-1 ring-ed-accent/30">
           <Sparkles size={14} className="mt-0.5 shrink-0" />
