@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* landing (light) */
+  --ink: #111113;
+  --ink-2: #4a4a52;
+  --paper: #fbfbf8;
+  --card: #ffffff;
+  --line: #ececea;
+  --lime: #c9f26b;
+  --lime-deep: #8fc31f;
+  --pink: #ffd6e7;
+  --sky: #d6ecff;
+  --lilac: #e6dcff;
+
+  /* editor (dark) */
+  --ed-bg: #0b0b0c;
+  --ed-panel: #151517;
+  --ed-panel-2: #1c1c1f;
+  --ed-line: #2a2a2e;
+  --ed-text: #ececef;
+  --ed-muted: #8b8b94;
+  --ed-accent: #c9f26b;
+  --ed-select: #5ee0ff;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-noto-thai), ui-sans-serif, system-ui, sans-serif;
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-lime: var(--lime);
+  --color-lime-deep: var(--lime-deep);
+  --color-pink: var(--pink);
+  --color-sky: var(--sky);
+  --color-lilac: var(--lilac);
+  --color-ed-bg: var(--ed-bg);
+  --color-ed-panel: var(--ed-panel);
+  --color-ed-panel-2: var(--ed-panel-2);
+  --color-ed-line: var(--ed-line);
+  --color-ed-text: var(--ed-text);
+  --color-ed-muted: var(--ed-muted);
+  --color-ed-accent: var(--ed-accent);
+  --color-ed-select: var(--ed-select);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+/* editor scrollbars */
+.ed-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.ed-scroll::-webkit-scrollbar-thumb {
+  background: #34343a;
+  border-radius: 8px;
+}
+.ed-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+input[type="range"].ed-range {
+  accent-color: var(--ed-accent);
+}
+
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.floaty {
+  animation: floaty 5s ease-in-out infinite;
+}
+@keyframes scan {
+  0% {
+    top: -20%;
+  }
+  100% {
+    top: 100%;
+  }
+}
+.scan {
+  animation: scan 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .floaty,
+  .scan {
+    animation: none;
+  }
 }

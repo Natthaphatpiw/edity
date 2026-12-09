@@ -1,0 +1,716 @@
+"use client";
+
+/**
+ * Browser-side orchestrator of the AI editor:
+ *
+ *  0. signal pass (local)          – exact silences per asset
+ *  1. LLM1   /api/ai/refine        – prompt → CreativeBrief
+ *  1.5 LLM1.5 /api/ai/analyze      – one Gemini upload per asset, then 2-min chunks in parallel → merge
+ *  2. LLM2   /api/ai/plan          – EditScript draft
+ *  3. LLM3   /api/ai/review        – QA'd EditScript
+ *  4. validator (+1 repair round with LLM3) → compiler → one undoable commit
+ *
+ * Without GEMINI_API_KEY the same contracts are produced by the local planner.
+ */
+import { useEditor, type AssetSignals } from "../editor/store";
+import { analyzeAudio } from "../editor/audio-analysis";
+import { blobForAsset } from "../editor/persist";
+import { mainTrack, projectDuration } from "../editor/ops";
+import type { MediaAsset, Project } from "../editor/types";
+import type {
+  AssetUnderstanding,
+  ChunkAnalysis,
+  ClarifyAnswers,
+  ClarifyPayload,
+  CreativeBrief,
+  EditScript,
+  PlannerAssessment,
+  ReviseResult,
+  UserPreferences,
+  VideoUnderstanding,
+} from "./contracts";
+import { chunkWindows, compact, mergeChunks } from "./merge";
+import { compileScript, validateScript, type CompileStats } from "./compiler";
+import { localBrief, localPlan } from "./local-planner";
+import { applyPatches, timelineContext } from "./revise";
+
+export type StepId = "signals" | "refine" | "analyze" | "clarify" | "plan" | "review" | "apply" | "revise" | "render";
+export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
+export interface StepState {
+  id: StepId;
+  label: string;
+  status: StepStatus;
+  detail?: string;
+  progress?: { done: number; total: number };
+}
+
+export const STEP_LABELS: Record<StepId, string> = {
+  signals: "ฟังเสียง หาช่วงเงียบ",
+  refine: "เข้าใจสิ่งที่คุณต้องการ",
+  analyze: "ดูคลิปทีละช่วง ถอดเสียงพูด",
+  clarify: "ถามความต้องการเพิ่มเติม",
+  plan: "วางแผนการตัดต่อ",
+  review: "ตรวจงาน + เช็กคำต้องห้าม",
+  apply: "ประกอบคลิปลงไทม์ไลน์",
+  revise: "อ่านคำขอ หาจุดที่ต้องแก้",
+  render: "สร้างไฟล์วิดีโอ",
+};
+
+/** which model does what — shown as a small tag for curious users */
+export const STEP_TAGS: Partial<Record<StepId, string>> = {
+  refine: "LLM1",
+  analyze: "LLM1.5",
+  clarify: "LLM_tool",
+  plan: "LLM2",
+  review: "LLM3",
+  revise: "AI",
+};
+
+export interface ClarifyRequest {
+  clarify: ClarifyPayload;
+  videoSummary: string;
+}
+export interface ClarifyResponse {
+  answers: ClarifyAnswers;
+  extraNote?: string;
+  skipped?: boolean;
+}
+
+export interface PipelineResult {
+  mode: "gemini" | "local";
+  /** stages that Gemini could not do (busy / error) and the local planner covered instead */
+  fallbacks: StepId[];
+  /** why each fallback happened (technical; shown in the editor chat details) */
+  fallbackReasons: string[];
+  /** the prompt this edit was made from (used for "try again with Gemini") */
+  prompt: string;
+  brief: CreativeBrief;
+  preferences?: UserPreferences | null;
+  understanding: VideoUnderstanding | null;
+  script: EditScript;
+  stats: CompileStats;
+  warnings: string[];
+}
+
+export interface AIStatus {
+  configured: boolean;
+  models: Record<string, string>;
+}
+
+let statusCache: Promise<AIStatus> | null = null;
+export function aiStatus(refresh = false): Promise<AIStatus> {
+  if (!statusCache || refresh)
+    statusCache = fetch("/api/ai/status")
+      .then((r) => r.json() as Promise<AIStatus>)
+      .catch(() => ({ configured: false, models: {} }));
+  return statusCache;
+}
+
+async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j as T;
+}
+
+/* ---------------- Gemini file cache (files live 48h on Gemini) ---------------- */
+type GemFile = {
+  uri: string;
+  mimeType: string;
+  name: string;
+  uploadedAt: number;
+};
+const FILES_KEY = "edity:gemini-files";
+function readFiles(): Record<string, GemFile> {
+  try {
+    return JSON.parse(localStorage.getItem(FILES_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+function fileFor(asset: MediaAsset): GemFile | null {
+  const f = readFiles()[asset.id];
+  return f && Date.now() - f.uploadedAt < 46 * 3600 * 1000 ? f : null;
+}
+function rememberFile(assetId: string, f: GemFile) {
+  const all = readFiles();
+  all[assetId] = f;
+  localStorage.setItem(FILES_KEY, JSON.stringify(all));
+}
+
+async function uploadAsset(asset: MediaAsset, signal?: AbortSignal): Promise<GemFile> {
+  const cached = fileFor(asset);
+  if (cached) return cached;
+  const blob = await blobForAsset(asset.id, asset.url);
+  const form = new FormData();
+  form.append("file", blob, asset.name);
+  const inferredMime = /\.mov$/i.test(asset.name) ? "video/quicktime" : /\.webm$/i.test(asset.name) ? "video/webm" : "video/mp4";
+  form.append("mimeType", blob.type && blob.type !== "application/octet-stream" ? blob.type : inferredMime);
+  form.append("name", asset.name);
+  const r = await fetch("/api/ai/upload", {
+    method: "POST",
+    body: form,
+    signal,
+  });
+  const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (!r.ok) throw new Error(j.error || "อัปโหลดไม่สำเร็จ");
+  const f = {
+    uri: j.uri,
+    mimeType: j.mimeType,
+    name: j.name,
+    uploadedAt: Date.now(),
+  };
+  rememberFile(asset.id, f);
+  return f;
+}
+
+/* ---------------- helpers ---------------- */
+async function signalsFor(asset: MediaAsset): Promise<AssetSignals | null> {
+  const s = useEditor.getState().signals[asset.id];
+  if (s && s !== "pending") return s;
+  const sig = await analyzeAudio(asset.id, asset.url);
+  if (sig) useEditor.getState().setSignals(asset.id, sig);
+  return sig;
+}
+
+/** Video assets the AI should edit: those on the main track, else every uploaded video. */
+function sourceAssets(p: Project): MediaAsset[] {
+  const main = mainTrack(p);
+  const onMain = [
+    ...new Set(
+      p.clips
+        .filter((c) => c.trackId === main.id && c.type === "video")
+        .sort((a, b) => a.start - b.start)
+        .map((c) => (c as { assetId: string }).assetId),
+    ),
+  ];
+  const assets = onMain.map((id) => p.assets.find((a) => a.id === id)).filter((a): a is MediaAsset => !!a && a.kind === "video");
+  return assets.length ? assets : p.assets.filter((a) => a.kind === "video" && a.source === "upload");
+}
+
+/** Make sure every source video is on the main track once (the AI rebuilds from sources). */
+function ensureOnMain(p: Project, assets: MediaAsset[]): Project {
+  const main = mainTrack(p);
+  if (p.clips.some((c) => c.trackId === main.id)) return p;
+  let t = 0;
+  const clips = assets.map((a) => {
+    const c = {
+      id: `clp_src_${a.id}`,
+      type: "video" as const,
+      trackId: main.id,
+      assetId: a.id,
+      start: t,
+      duration: a.duration,
+      trimStart: 0,
+      speed: 1,
+      volume: 1,
+      muted: false,
+      fadeIn: 0,
+      fadeOut: 0,
+    };
+    t += a.duration;
+    return c;
+  });
+  return {
+    ...p,
+    clips: [...p.clips, ...(clips as unknown as Project["clips"])],
+  };
+}
+
+function projectContext(p: Project, assets: MediaAsset[]) {
+  const main = mainTrack(p);
+  return compact({
+    aspectRatio: p.aspectRatio,
+    currentDuration: projectDuration(p),
+    sourceVideos: assets.map((a) => ({
+      assetId: a.id,
+      name: a.name,
+      duration: a.duration,
+      width: a.width,
+      height: a.height,
+      hasAudio: a.hasAudio,
+    })),
+    currentMainTrack: p.clips
+      .filter((c) => c.trackId === main.id && c.type === "video")
+      .sort((a, b) => a.start - b.start)
+      .map((c) => {
+        const v = c as { assetId: string; trimStart: number; speed: number };
+        return {
+          assetId: v.assetId,
+          from: v.trimStart,
+          to: v.trimStart + c.duration * v.speed,
+          timelineStart: c.start,
+        };
+      }),
+    otherClips: p.clips
+      .filter((c) => c.trackId !== main.id && !c.aiNote)
+      .map((c) => ({
+        type: c.type,
+        start: c.start,
+        duration: c.duration,
+        text: c.type === "text" ? c.text : undefined,
+      })),
+  });
+}
+
+async function pool<T, R>(items: T[], limit: number, fn: (x: T, i: number) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i], i);
+      }
+    }),
+  );
+  return out;
+}
+
+/* ---------------- session memory for follow-up requests ---------------- */
+type Memory = {
+  key: string;
+  brief: CreativeBrief;
+  understanding: VideoUnderstanding | null;
+  preferences?: UserPreferences | null;
+};
+const MEMORY_KEY = "edity:ai-memory";
+let memory: Memory | null = null;
+function loadMemory(): Memory | null {
+  if (memory) return memory;
+  try {
+    memory = JSON.parse(localStorage.getItem(MEMORY_KEY) || "null");
+  } catch {
+    memory = null;
+  }
+  return memory;
+}
+function saveMemory(m: Memory) {
+  memory = m;
+  try {
+    localStorage.setItem(MEMORY_KEY, JSON.stringify(m));
+  } catch {
+    /* quota — keep in memory only */
+  }
+}
+export function resetAIMemory() {
+  memory = null;
+  localStorage.removeItem(MEMORY_KEY);
+}
+
+/* ---------------- main entry ---------------- */
+export async function runAIEdit(
+  prompt: string,
+  opts: {
+    onStep: (s: StepState) => void;
+    signal?: AbortSignal;
+    forceLocal?: boolean;
+    /** interactive LLM2 ↔ LLM_tool Q&A callback (returns user's chosen options) */
+    askUser?: (req: ClarifyRequest) => Promise<ClarifyResponse>;
+    skipClarify?: boolean;
+  },
+): Promise<PipelineResult> {
+  const { onStep, signal } = opts;
+  const step = (id: StepId, status: StepStatus, detail?: string, progress?: StepState["progress"]) =>
+    onStep({ id, label: STEP_LABELS[id], status, detail, progress });
+  const abortCheck = () => {
+    if (signal?.aborted) throw new DOMException("ยกเลิกแล้ว", "AbortError");
+  };
+
+  const project = useEditor.getState().project;
+  const assets = sourceAssets(project);
+  if (assets.length === 0) throw new Error("ยังไม่มีวิดีโอในโปรเจกต์ — อัปโหลดคลิปก่อน แล้วค่อยสั่ง AI นะครับ");
+  const key = assets.map((a) => a.id).join("|");
+  const followUp = loadMemory()?.key === key;
+  (["signals", "refine", "analyze", "clarify", "plan", "review", "apply"] as StepId[]).forEach((id) => step(id, "pending"));
+
+  const status = opts.forceLocal ? { configured: false, models: {} } : await aiStatus();
+  const mode: PipelineResult["mode"] = status.configured ? "gemini" : "local";
+
+  // 0 — deterministic signal pass
+  const warnings: string[] = [];
+  step("signals", "running");
+  const signals: Record<string, AssetSignals | undefined> = {};
+  const audioProblemNames: string[] = [];
+  for (const a of assets) {
+    const sig = (await signalsFor(a)) ?? undefined;
+    signals[a.id] = sig;
+    if (a.hasAudio === false || !sig || sig.audioIssue === "no-audio") {
+      audioProblemNames.push(a.name);
+      warnings.push(
+        `ไฟล์ "${a.name}" ไม่มีเสียงหรือเสียงเงียบสนิท — ระบบข้ามการตัดช่วงเงียบอัตโนมัติ กรุณาตรวจสอบเสียงของไฟล์ต้นฉบับ`,
+      );
+    } else if (sig.audioIssue === "too-quiet") {
+      audioProblemNames.push(a.name);
+      warnings.push(
+        `ไฟล์ "${a.name}" มีเสียงต้นฉบับเบาผิดปกติ (พีค ${sig.peakDb ?? "?"} dBFS) — ระบบข้ามการตัดช่วงเงียบอัตโนมัติเพื่อไม่ให้ตัดพลาด แนะนำให้ตรวจสอบไฟล์ต้นฉบับ`,
+      );
+    }
+  }
+  const silenceCount = Object.values(signals).reduce((s, x) => s + (x?.silences.length ?? 0), 0);
+  step(
+    "signals",
+    "done",
+    audioProblemNames.length
+      ? `เตือน: พบปัญหาเสียงในไฟล์ต้นฉบับ (${audioProblemNames.length} ไฟล์) · ข้ามการตัดเงียบอัตโนมัติ`
+      : `เจอช่วงเงียบ ${silenceCount} ช่วง ใน ${assets.length} ไฟล์`,
+  );
+  abortCheck();
+
+  let brief: CreativeBrief;
+  let understanding: VideoUnderstanding | null = null;
+  let preferences: UserPreferences | null = followUp ? (memory!.preferences ?? null) : null;
+  let script: EditScript;
+  const fallbacks: StepId[] = [];
+  const fallbackReasons: string[] = [];
+  /** Gemini failed for a stage: keep going with the local planner instead of leaving the user with nothing */
+  const degrade = (id: StepId, e: unknown, what: string) => {
+    if ((e as Error).name === "AbortError") throw e;
+    fallbacks.push(id);
+    fallbackReasons.push(`${what}: ${(e as Error).message}`);
+  };
+
+  if (mode === "local") {
+    step("refine", "running");
+    brief = localBrief(prompt);
+    step("refine", "done", `สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio}`);
+    step("analyze", "skipped", "โหมดจำลองไม่ได้ดูภาพ ใช้ช่วงเงียบจากการฟังเสียงแทน");
+    step("clarify", "skipped", "โหมดจำลองข้ามขั้นถามคำถาม");
+    step("plan", "running");
+    script = localPlan(brief, ensureOnMain(project, assets), signals);
+    step("plan", "done", script.summary);
+    step("review", "skipped", "ตรวจด้วยกฎของระบบ (validator)");
+  } else {
+    // 1 — LLM1 refine
+    step("refine", "running");
+    const ctx = {
+      ...projectContext(project, assets),
+      previousBrief: followUp ? memory!.brief : undefined,
+    };
+    try {
+      brief = (await post<{ brief: CreativeBrief }>("/api/ai/refine", { prompt, context: ctx }, signal)).brief;
+      step("refine", "done", `สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio} · ${brief.audience}`);
+    } catch (e) {
+      degrade("refine", e, "AI อ่านคำขอไม่สำเร็จ");
+      brief = followUp ? memory!.brief : localBrief(prompt);
+      brief = { ...brief, refinedPrompt: brief.refinedPrompt.replace("(โหมดจำลอง)", "(ระบบสำรอง)") };
+      step("refine", "done", `ระบบสำรอง · สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio}`);
+    }
+    abortCheck();
+
+    // 1.5 — LLM1.5 analyze in chunks (reuse for follow-ups on the same footage)
+    if (followUp && memory!.understanding) {
+      understanding = memory!.understanding;
+      step("analyze", "done", "ใช้ผลวิเคราะห์เดิม (ฟุตเทจเดิม)");
+    } else {
+      const jobs = assets.flatMap((a) => chunkWindows(a.duration).map((win) => ({ a, win })));
+      let done = 0;
+      step("analyze", "running", `อัปโหลด ${assets.length} ไฟล์ไปให้ Gemini`, {
+        done: 0,
+        total: jobs.length,
+      });
+      const files = new Map<string, GemFile>();
+      try {
+        await Promise.all(assets.map(async (a) => files.set(a.id, await uploadAsset(a, signal))));
+      } catch (e) {
+        degrade("analyze", e, "อัปโหลดคลิปให้ Gemini ไม่สำเร็จ");
+      }
+      abortCheck();
+      if (!fallbacks.includes("analyze")) {
+        step("analyze", "running", `แบ่ง ${jobs.length} ช่วง วิเคราะห์พร้อมกัน`, {
+          done: 0,
+          total: jobs.length,
+        });
+        const results = await pool(jobs, 4, async ({ a, win }) => {
+          const sil = (signals[a.id]?.silences ?? []).filter((s) => s.end > win.start && s.start < win.end);
+          try {
+            const r = await post<{ analysis: ChunkAnalysis }>(
+              "/api/ai/analyze",
+              {
+                file: {
+                  uri: files.get(a.id)!.uri,
+                  mimeType: files.get(a.id)!.mimeType,
+                },
+                assetName: a.name,
+                start: win.start,
+                end: win.end,
+                duration: a.duration,
+                silences: compact(sil),
+                brief,
+                fps: a.duration <= 150 ? 1.5 : 1,
+              },
+              signal,
+            );
+            return { a, win, analysis: r.analysis };
+          } catch (e) {
+            if ((e as Error).name === "AbortError") throw e;
+            warnings.push(`วิเคราะห์ ${a.name} ช่วง ${win.start.toFixed(0)}–${win.end.toFixed(0)}s ไม่สำเร็จ: ${(e as Error).message}`);
+            return { a, win, analysis: null };
+          } finally {
+            step("analyze", "running", `วิเคราะห์แล้ว ${++done}/${jobs.length} ช่วง`, { done, total: jobs.length });
+          }
+        });
+        understanding = assets.map((a): AssetUnderstanding =>
+          mergeChunks(
+            {
+              assetId: a.id,
+              assetName: a.name,
+              duration: a.duration,
+              signalSilences: signals[a.id]?.silences ?? [],
+            },
+            results.filter((r) => r.a.id === a.id).map((r) => ({ win: r.win, analysis: r.analysis })),
+          ),
+        );
+        if (results.every((r) => !r.analysis)) {
+          understanding = null;
+          fallbacks.push("analyze");
+          // per-chunk failures are technical — keep one as the reason instead of listing them all as warnings
+          const chunkErrors = warnings.filter((w) => w.startsWith("วิเคราะห์ "));
+          warnings.splice(0, warnings.length, ...warnings.filter((w) => !w.startsWith("วิเคราะห์ ")));
+          fallbackReasons.push(`วิเคราะห์วิดีโอไม่สำเร็จทุกช่วง (${chunkErrors[0] ?? "ไม่ทราบสาเหตุ"})`);
+        } else {
+          const lines = understanding.reduce((s, u) => s + u.transcript.length, 0);
+          step("analyze", "done", `${jobs.length} ช่วง · ถอดเสียง ${lines} ประโยค · ไฮไลต์ ${understanding.reduce((s, u) => s + u.highlights.length, 0)} จุด`);
+        }
+      }
+      if (fallbacks.includes("analyze")) step("analyze", "skipped", "Gemini ไม่ว่าง — ใช้การฟังเสียง/ช่วงเงียบแทนการดูภาพ");
+    }
+    abortCheck();
+
+    // 1.8 — LLM2 Assess ↔ LLM_tool Interactive Clarification (before final planning)
+    const u = compact(understanding);
+    if (understanding && opts.askUser && !opts.skipClarify && !followUp) {
+      step("clarify", "running", "AI กำลังคิดคำถามสั้นๆ ให้ตรงใจคุณ…");
+      try {
+        const cl = await post<{ assessment: PlannerAssessment; clarify: ClarifyPayload }>(
+          "/api/ai/clarify",
+          { prompt, brief, understanding: u },
+          signal,
+        );
+        abortCheck();
+        if (cl.clarify.questions?.length) {
+          step("clarify", "running", `รอคุณเลือก ${cl.clarify.questions.length} ข้อ (กดเลือกได้เลย ไม่ต้องพิมพ์)`);
+          const ans = await opts.askUser({
+            clarify: cl.clarify,
+            videoSummary: cl.assessment?.videoInsightSummary || understanding.map((x) => x.summary).join(" "),
+          });
+          abortCheck();
+          step("clarify", "running", "กำลังสรุปความต้องการส่งให้ทีมวางแผนตัดต่อ…");
+          try {
+            const syn = await post<{ preferences: UserPreferences }>(
+              "/api/ai/synthesize",
+              {
+                prompt,
+                clarify: cl.clarify,
+                answers: ans.answers,
+                extraNote: ans.extraNote,
+                videoSummary: cl.assessment?.videoInsightSummary,
+              },
+              signal,
+            );
+            preferences = syn.preferences;
+            step("clarify", "done", preferences.summaryForUser);
+          } catch (e) {
+            if ((e as Error).name === "AbortError") throw e;
+            // deterministic fallback if synthesize fails: summarize chosen slider values & option labels directly
+            let sfxPct = brief.audio.sfxDensity === "high" ? 70 : brief.audio.sfxDensity === "low" ? 20 : brief.audio.sfxDensity === "none" ? 0 : 45;
+            const picked = cl.clarify.questions
+              .map((q) => {
+                const raw = ans.answers[q.id];
+                if (q.inputType === "slider" && typeof raw === "number" && q.slider) {
+                  if (q.topic === "sfx") sfxPct = raw;
+                  const zone = q.slider.zones.find((z) => raw >= z.min && raw <= z.max);
+                  return `${q.topic}: ${raw}${q.slider.unit}${zone ? ` (${zone.label})` : ""}`;
+                }
+                const ids = Array.isArray(raw) ? raw : [];
+                const labels = (q.options ?? []).filter((o) => ids.includes(o.id)).map((o) => o.label);
+                return labels.length ? `${q.topic}: ${labels.join(", ")}` : "";
+              })
+              .filter(Boolean);
+            const sfxStyle: UserPreferences["sfxStyle"] =
+              sfxPct <= 0 ? "none" : sfxPct <= 25 ? "subtle-smooth" : sfxPct <= 55 ? "balanced-kol" : sfxPct <= 80 ? "fun-energetic" : "extreme-viral";
+            const textSfxSync: UserPreferences["textSfxSync"] =
+              sfxPct <= 0 ? "none" : sfxPct <= 25 ? "key-headers" : sfxPct <= 60 ? "important-texts" : "almost-all-texts";
+            preferences = {
+              summaryForUser: picked.join(" · ") || "ใช้ค่าแนะนำ",
+              summaryForPlanner: `${picked.join(" | ")}${ans.extraNote ? ` | เพิ่มเติม: ${ans.extraNote}` : ""}`,
+              captionMode: brief.captions.mode,
+              sfxIntensityPct: sfxPct,
+              sfxStyle,
+              textSfxSync,
+              musicMode: brief.audio.music === "none" ? "none" : "subtle-bed",
+              pacingStyle: "tight-kol",
+              keepFunnyMoments: true,
+              directives: picked,
+            };
+            step("clarify", "done", preferences.summaryForUser);
+          }
+        } else {
+          step("clarify", "skipped", "ข้อมูลครบแล้ว เริ่มวางแผนเลย");
+        }
+      } catch (e) {
+        if ((e as Error).name === "AbortError") throw e;
+        step("clarify", "skipped", "ข้ามขั้นถามคำถาม ใช้ค่าแนะนำจาก AI");
+      }
+    } else {
+      step("clarify", "skipped", followUp && preferences ? "ใช้ความต้องการเดิมที่คุณเลือกไว้" : "ใช้ค่าเริ่มต้นจากคำสั่ง");
+    }
+    abortCheck();
+
+    // 2 — LLM2 plan (no understanding → nothing for Gemini to plan from; the local planner uses silences)
+    step("plan", "running");
+    let draft: EditScript | null = null;
+    if (understanding) {
+      try {
+        draft = (
+          await post<{ script: EditScript }>(
+            "/api/ai/plan",
+            {
+              brief,
+              understanding: u,
+              project: projectContext(project, assets),
+              preferences: preferences ?? undefined,
+              request: followUp ? prompt : undefined,
+            },
+            signal,
+          )
+        ).script;
+        step("plan", "done", `${draft.segments?.length ?? 0} ช่วงที่เก็บ · ${draft.ops?.length ?? 0} คำสั่งเครื่องมือ`);
+      } catch (e) {
+        degrade("plan", e, "AI วางแผนไม่สำเร็จ");
+      }
+    }
+    if (!draft) {
+      if (!fallbacks.includes("plan")) fallbacks.push("plan");
+      const lp = localPlan(brief, ensureOnMain(project, assets), signals);
+      // same planner as the no-key mode, but here it is a stand-in for a busy/failed Gemini stage
+      script = { ...lp, summary: lp.summary.replace("(โหมดจำลอง)", "(ระบบสำรอง)"), review: { issues: [], fixes: [], warnings: [] } };
+      step("plan", "done", `ระบบสำรอง · ${script.summary}`);
+    }
+    abortCheck();
+
+    // 3 — LLM3 review (+ one repair round driven by the deterministic validator)
+    step("review", "running");
+    if (draft) {
+      try {
+        script = (await post<{ script: EditScript }>("/api/ai/review", { brief, understanding: u, script: draft, preferences: preferences ?? undefined }, signal)).script;
+      } catch (e) {
+        degrade("review", e, "AI ตรวจงานไม่สำเร็จ");
+        script = draft;
+      }
+    } else script = script!;
+    let v = validateScript(script, ensureOnMain(project, assets));
+    if (v.errors.length && draft && !fallbacks.includes("review")) {
+      step("review", "running", `แก้ ${v.errors.length} จุดที่ระบบรันไม่ได้`);
+      try {
+        const fixed = (await post<{ script: EditScript }>("/api/ai/review", { brief, understanding: u, script: v.script, preferences: preferences ?? undefined, errors: v.errors }, signal)).script;
+        const v2 = validateScript(fixed, ensureOnMain(project, assets));
+        if (v2.script.segments.length) v = v2;
+      } catch (e) {
+        if ((e as Error).name === "AbortError") throw e;
+      }
+    }
+    script = v.script;
+    warnings.push(...(script.review?.warnings ?? []));
+    step(
+      "review",
+      "done",
+      fallbacks.includes("review") || !draft
+        ? "ตรวจด้วยกฎของระบบ (validator)"
+        : `${script.review?.fixes?.length ?? 0} จุดที่แก้ · ${v.errors.length} ข้อผิดพลาดที่ข้ามไป`,
+    );
+  }
+  abortCheck();
+
+  // 4 — validate + compile + commit (one undo step)
+  step("apply", "running");
+  const base = ensureOnMain(useEditor.getState().project, assets);
+  const v = validateScript(script, base);
+  if (!v.script.segments.length) throw new Error("แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้: " + v.errors.join(", "));
+  const out = compileScript(base, v.script, understanding);
+  warnings.push(...v.warnings, ...out.warnings);
+  useEditor.getState().commit(() => out.project, { select: [] });
+  useEditor.getState().setTime(0);
+  step("apply", "done", `${out.stats.originalDuration.toFixed(1)}s → ${out.stats.finalDuration.toFixed(1)}s`);
+
+  // don't cache a degraded run as "the" analysis — the next request should try Gemini again
+  if (!fallbacks.includes("analyze")) saveMemory({ key, brief, understanding, preferences });
+  return {
+    mode,
+    fallbacks,
+    fallbackReasons,
+    prompt,
+    brief,
+    preferences,
+    understanding,
+    script: v.script,
+    stats: out.stats,
+    warnings,
+  };
+}
+
+/* ---------------- chat router: targeted patch vs full re-edit ---------------- */
+export type AIRunResult =
+  | ({ kind: "edit" } & PipelineResult)
+  | {
+      kind: "patch";
+      mode: "gemini";
+      reply: string;
+      applied: number;
+      warnings: string[];
+    };
+
+/**
+ * Entry point for every chat message.
+ *  - no AI edit yet → full pipeline
+ *  - AI edit exists → ask the revise model; it either patches the timeline in place
+ *    (fast, touches only what the user named) or asks for a re-plan (reuses the analysis).
+ */
+export async function runAIRequest(
+  prompt: string,
+  opts: {
+    onStep: (s: StepState) => void;
+    signal?: AbortSignal;
+    selection?: string[];
+    playhead?: number;
+    /** skip the patch router and redo the whole edit (e.g. retry after a Gemini fallback) */
+    full?: boolean;
+    askUser?: (req: ClarifyRequest) => Promise<ClarifyResponse>;
+    skipClarify?: boolean;
+  },
+): Promise<AIRunResult> {
+  const { onStep, signal } = opts;
+  const step = (id: StepId, status: StepStatus, detail?: string) => onStep({ id, label: STEP_LABELS[id], status, detail });
+  const p = useEditor.getState().project;
+  const hasEdit = p.clips.some((c) => c.aiNote);
+  const status = await aiStatus();
+  if (opts.full || !hasEdit || !status.configured) return { kind: "edit", ...(await runAIEdit(prompt, opts)) };
+
+  step("revise", "running");
+  const timeline = timelineContext(p, {
+    selection: opts.selection ?? [],
+    playhead: opts.playhead ?? 0,
+  });
+  const r = await post<{ result: ReviseResult }>("/api/ai/revise", { request: prompt, timeline, brief: loadMemory()?.brief }, signal);
+  if (r.result.action === "replan" || !r.result.patches?.length) {
+    step("revise", "done", r.result.reply || "ต้องวางแผนตัดใหม่ทั้งคลิป");
+    return { kind: "edit", ...(await runAIEdit(prompt, opts)) };
+  }
+  step("revise", "done", `${r.result.patches.length} จุดที่ต้องแก้`);
+  step("apply", "running");
+  const out = applyPatches(useEditor.getState().project, r.result.patches);
+  if (out.applied > 0) useEditor.getState().commit(() => out.project);
+  step("apply", out.applied ? "done" : "error", out.applied ? `แก้แล้ว ${out.applied} ชิ้น` : "ไม่มีอะไรถูกแก้");
+  return {
+    kind: "patch",
+    mode: "gemini",
+    reply: r.result.reply,
+    applied: out.applied,
+    warnings: out.warnings,
+  };
+}

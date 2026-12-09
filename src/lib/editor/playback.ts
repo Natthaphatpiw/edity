@@ -1,0 +1,160 @@
+"use client";
+
+/**
+ * Preview media engine. Pools <video>/<audio> elements per asset, assigns them to
+ * active clips, and pre-seeks the NEXT clip on a spare element so cuts are seamless.
+ * The compositor draws from these elements; export uses decoded frames instead.
+ */
+import type { AudioClip, Clip, Project, VideoClip } from "./types";
+import { clipEnd } from "./types";
+import { sourceTimeAt } from "./ops";
+import type { Drawable } from "./render";
+
+type MediaClip = VideoClip | AudioClip;
+const LOOKAHEAD = 0.8;
+
+export function fadeGain(c: { start: number; duration: number; fadeIn: number; fadeOut: number }, t: number) {
+  const lt = t - c.start;
+  let g = 1;
+  if (c.fadeIn > 0 && lt < c.fadeIn) g *= Math.max(0, lt / c.fadeIn);
+  if (c.fadeOut > 0 && c.duration - lt < c.fadeOut) g *= Math.max(0, (c.duration - lt) / c.fadeOut);
+  return g;
+}
+
+export class PreviewMedia {
+  private pools = new Map<string, HTMLMediaElement[]>();
+  private assigned = new Map<string, HTMLMediaElement>();
+  private images = new Map<string, HTMLImageElement>();
+  onFrameReady: (() => void) | null = null;
+
+  private create(kind: "video" | "audio", url: string): HTMLMediaElement {
+    const el = document.createElement(kind);
+    el.preload = "auto";
+    el.src = url;
+    if (el instanceof HTMLVideoElement) el.playsInline = true;
+    el.addEventListener("seeked", () => this.onFrameReady?.());
+    el.addEventListener("loadeddata", () => this.onFrameReady?.());
+    return el;
+  }
+
+  private take(assetId: string, kind: "video" | "audio", url: string) {
+    const pool = this.pools.get(assetId) ?? [];
+    this.pools.set(assetId, pool);
+    const used = new Set(this.assigned.values());
+    let el = pool.find((e) => !used.has(e));
+    if (!el) {
+      el = this.create(kind, url);
+      pool.push(el);
+    }
+    return el;
+  }
+
+  sync(project: Project, t: number, playing: boolean) {
+    const mutedTracks = new Set(project.tracks.filter((tr) => tr.muted).map((tr) => tr.id));
+    const media = project.clips.filter((c): c is MediaClip => c.type === "video" || c.type === "audio");
+    const active = media.filter((c) => c.start <= t && t < clipEnd(c));
+    const upcoming = playing ? media.filter((c) => c.start > t && c.start - t < LOOKAHEAD) : [];
+    const relevant = new Set([...active, ...upcoming].map((c) => c.id));
+
+    for (const [clipId, el] of this.assigned) {
+      if (!relevant.has(clipId)) {
+        if (!el.paused) el.pause();
+        this.assigned.delete(clipId);
+      }
+    }
+
+    const speechActive = active.some(
+      (c) => c.type === "video" && !c.muted && !mutedTracks.has(c.trackId) && project.assets.find((a) => a.id === c.assetId)?.hasAudio,
+    );
+
+    for (const c of [...active, ...upcoming]) {
+      const asset = project.assets.find((a) => a.id === c.assetId);
+      if (!asset) continue;
+      let el = this.assigned.get(c.id);
+      if (!el) {
+        el = this.take(asset.id, asset.kind === "video" ? "video" : "audio", asset.url);
+        this.assigned.set(c.id, el);
+      }
+      const isActive = c.start <= t && t < clipEnd(c);
+      let st = isActive ? sourceTimeAt(c, t) : c.trimStart;
+      if (c.type === "audio" && c.loop && asset.duration > 0) st = st % asset.duration;
+
+      if (!isActive) {
+        if (!el.paused) el.pause();
+        if (Math.abs(el.currentTime - st) > 0.05 && !el.seeking) el.currentTime = st;
+        el.volume = 0;
+        continue;
+      }
+
+      let gain = c.muted || mutedTracks.has(c.trackId) ? 0 : c.volume * fadeGain(c, t);
+      if (c.type === "audio" && c.duck && speechActive) gain *= 0.35;
+      el.volume = Math.max(0, Math.min(1, gain));
+      el.muted = gain <= 0;
+      if (c.type === "audio" && c.loop) el.loop = true;
+      if (el.playbackRate !== c.speed) el.playbackRate = c.speed;
+
+      if (playing) {
+        if (el.paused) {
+          if (Math.abs(el.currentTime - st) > 0.05) el.currentTime = st;
+          void el.play().catch(() => {});
+        } else if (Math.abs(el.currentTime - st) > 0.3 && !el.seeking) {
+          el.currentTime = st;
+        }
+      } else {
+        if (!el.paused) el.pause();
+        if (Math.abs(el.currentTime - st) > 0.03 && !el.seeking) el.currentTime = st;
+      }
+    }
+  }
+
+  videoFrame(clip: Clip): Drawable | null {
+    const el = this.assigned.get(clip.id);
+    if (el instanceof HTMLVideoElement && el.readyState >= 2 && el.videoWidth > 0) {
+      return { src: el, w: el.videoWidth, h: el.videoHeight };
+    }
+    return null;
+  }
+
+  image(project: Project, assetId: string): Drawable | null {
+    let img = this.images.get(assetId);
+    if (!img) {
+      const a = project.assets.find((x) => x.id === assetId);
+      if (!a) return null;
+      img = new Image();
+      img.onload = () => this.onFrameReady?.();
+      img.src = a.url;
+      this.images.set(assetId, img);
+    }
+    return img.complete && img.naturalWidth ? { src: img, w: img.naturalWidth, h: img.naturalHeight } : null;
+  }
+
+  pauseAll() {
+    for (const pool of this.pools.values()) for (const el of pool) if (!el.paused) el.pause();
+  }
+
+  dispose() {
+    this.pauseAll();
+    for (const pool of this.pools.values())
+      for (const el of pool) {
+        el.removeAttribute("src");
+        el.load();
+      }
+    this.pools.clear();
+    this.assigned.clear();
+  }
+}
+
+/** Short one-shot preview of a library sound (used in the side panel). */
+let previewAudio: HTMLAudioElement | null = null;
+export function previewSound(url: string) {
+  if (previewAudio) {
+    previewAudio.pause();
+    if (previewAudio.src.endsWith(url)) {
+      previewAudio = null;
+      return;
+    }
+  }
+  previewAudio = new Audio(url);
+  previewAudio.volume = 0.8;
+  void previewAudio.play().catch(() => {});
+}

@@ -1,0 +1,538 @@
+"use client";
+
+/**
+ * Dynamic, zero-typing preference controls generated per video:
+ *   - slider : continuous range bar with live threshold explanations & clickable stops
+ *   - choice : single-select card grid
+ *   - toggle : crisp 2-way binary switch
+ *   - multi  : compact multi-select tag chips
+ */
+import { useMemo, useState } from "react";
+import { Check } from "lucide-react";
+import type { ClarifyRequest } from "@/lib/ai/pipeline-client";
+import type { ClarifyAnswers, ClarifyQuestion, ClarifySliderConfig, ClarifySliderZone } from "@/lib/ai/contracts";
+
+interface Props {
+  request: ClarifyRequest;
+  theme: "light" | "dark";
+  onSubmit: (answers: ClarifyAnswers, extraNote?: string) => void;
+  onSkip: () => void;
+}
+
+const EMOJI_RE = /\p{Extended_Pictographic}\uFE0F?/gu;
+function cleanCopy(text?: string) {
+  return (text ?? "").replace(EMOJI_RE, "").replace(/\s{2,}/g, " ").trim();
+}
+
+function initialAnswers(questions: ClarifyQuestion[]): ClarifyAnswers {
+  const out: ClarifyAnswers = {};
+  for (const q of questions) {
+    if (q.inputType === "slider" && q.slider) {
+      out[q.id] = q.slider.defaultValue;
+    } else if (q.inputType === "multi") {
+      out[q.id] = (q.options ?? []).filter((o) => o.recommended).map((o) => o.id);
+    } else {
+      const opts = q.options ?? [];
+      const rec = opts.find((o) => o.recommended) ?? opts[0];
+      out[q.id] = rec ? [rec.id] : [];
+    }
+  }
+  return out;
+}
+
+function activeZoneFor(slider: ClarifySliderConfig, value: number): ClarifySliderZone {
+  const exact = slider.zones.find((z) => value >= z.min && value <= z.max);
+  if (exact) return exact;
+  let best = slider.zones[0];
+  let bestDist = Infinity;
+  for (const z of slider.zones) {
+    const d = Math.min(Math.abs(value - z.min), Math.abs(value - z.max));
+    if (d < bestDist) {
+      bestDist = d;
+      best = z;
+    }
+  }
+  return best;
+}
+
+function zoneAnchor(slider: ClarifySliderConfig, zone: ClarifySliderZone, idx: number): number {
+  if (idx === 0) return slider.min;
+  if (idx === slider.zones.length - 1) return slider.max;
+  if (slider.defaultValue >= zone.min && slider.defaultValue <= zone.max) return slider.defaultValue;
+  const mid = (zone.min + zone.max) / 2;
+  const snapped = Math.round((mid - slider.min) / slider.step) * slider.step + slider.min;
+  return Math.max(zone.min, Math.min(zone.max, snapped));
+}
+
+export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
+  const { clarify, videoSummary } = request;
+  const defaults = useMemo(() => initialAnswers(clarify.questions), [clarify.questions]);
+  const [answers, setAnswers] = useState<ClarifyAnswers>(defaults);
+  const [extraNote, setExtraNote] = useState("");
+  const [showNote, setShowNote] = useState(false);
+
+  const selectSingle = (qId: string, optionId: string) => {
+    setAnswers((cur) => ({ ...cur, [qId]: [optionId] }));
+  };
+
+  const toggleMulti = (qId: string, optionId: string) => {
+    setAnswers((cur) => {
+      const prev = Array.isArray(cur[qId]) ? cur[qId] : [];
+      const exists = prev.includes(optionId);
+      const next = exists ? prev.filter((x) => x !== optionId) : [...prev, optionId];
+      return { ...cur, [qId]: next };
+    });
+  };
+
+  const setSlider = (qId: string, value: number) => {
+    setAnswers((cur) => ({ ...cur, [qId]: value }));
+  };
+
+  const light = theme === "light";
+  const introText = cleanCopy(clarify.intro) || "ปรับแต่งสไตล์ที่ต้องการแล้วกดเริ่มได้เลย";
+  const summaryText = cleanCopy(videoSummary);
+
+  return (
+    <div className={light ? "mx-auto w-full max-w-2xl px-4 py-7 md:py-10" : "space-y-2.5 rounded-2xl border border-ed-line bg-ed-panel-2 p-3 text-[12px]"}>
+      {/* Header */}
+      <div className={light ? "text-left" : "space-y-1"}>
+        <p className={light ? "text-xs font-semibold text-ink-2" : "text-[10px] font-semibold text-ed-accent"}>
+          ปรับแต่งสไตล์ · {clarify.questions.length} ข้อ
+        </p>
+        {light && <h2 className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">เลือกแนวทางที่ต้องการ</h2>}
+        <p className={light ? "mt-1 text-sm text-ink-2" : "text-[12px] leading-snug text-ed-text/90"}>{introText}</p>
+      </div>
+
+      {summaryText && (
+        <p
+          className={
+            light
+              ? "mt-4 rounded-xl border border-line bg-white px-4 py-3 text-left text-xs leading-relaxed text-ink-2"
+              : "rounded-xl bg-black/30 px-2.5 py-2 text-[11px] leading-snug text-ed-muted"
+          }
+        >
+          {summaryText}
+        </p>
+      )}
+
+      {/* Dynamic Question Controls */}
+      <div className={light ? "mt-5 space-y-4" : "space-y-3"}>
+        {clarify.questions.map((q, qi) => (
+          <div
+            key={q.id}
+            className={
+              light
+                ? "rounded-2xl border border-line bg-white p-4 text-left"
+                : "rounded-xl border border-ed-line bg-black/25 p-2.5"
+            }
+          >
+            <div className="flex items-baseline gap-2.5">
+              <span className={light ? "text-xs font-bold tabular-nums text-ink-2" : "text-[10px] font-bold tabular-nums text-ed-muted"}>
+                0{qi + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className={light ? "text-[15px] font-bold text-ink" : "font-semibold leading-snug text-white"}>{cleanCopy(q.question)}</p>
+                  {q.inputType === "multi" && (
+                    <span className={light ? "rounded-md bg-paper px-1.5 py-0.5 text-[10px] font-medium text-ink-2" : "rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-ed-muted"}>
+                      เลือกได้หลายข้อ
+                    </span>
+                  )}
+                </div>
+                {q.hint && <p className={light ? "mt-0.5 text-xs text-ink-2" : "mt-0.5 text-[10px] text-ed-muted"}>{cleanCopy(q.hint)}</p>}
+              </div>
+            </div>
+
+            {q.inputType === "slider" && q.slider ? (
+              <SliderControl
+                slider={q.slider}
+                value={typeof answers[q.id] === "number" ? (answers[q.id] as number) : q.slider.defaultValue}
+                light={light}
+                onChange={(v) => setSlider(q.id, v)}
+              />
+            ) : q.inputType === "toggle" ? (
+              <ToggleControl
+                options={q.options ?? []}
+                selected={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
+                light={light}
+                onSelect={(id) => selectSingle(q.id, id)}
+              />
+            ) : q.inputType === "multi" ? (
+              <MultiControl
+                options={q.options ?? []}
+                selected={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
+                light={light}
+                onToggle={(id) => toggleMulti(q.id, id)}
+              />
+            ) : (
+              <ChoiceControl
+                options={q.options ?? []}
+                selected={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
+                light={light}
+                onSelect={(id) => selectSingle(q.id, id)}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Optional note toggle */}
+      <div className={light ? "mt-4 text-left" : ""}>
+        {!showNote ? (
+          <button
+            type="button"
+            onClick={() => setShowNote(true)}
+            className={light ? "text-xs font-medium text-ink-2 underline-offset-2 hover:text-ink hover:underline" : "text-[11px] text-ed-muted hover:text-white"}
+          >
+            + เพิ่มหมายเหตุเพิ่มเติม (ไม่บังคับ)
+          </button>
+        ) : (
+          <input
+            type="text"
+            value={extraNote}
+            onChange={(e) => setExtraNote(e.target.value)}
+            placeholder="เช่น เน้นคำว่าราคาหลักร้อยให้ชัด หรือไม่ต้องใส่เพลงเลย"
+            className={
+              light
+                ? "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none focus:border-ink"
+                : "w-full rounded-lg border border-ed-line bg-black/30 px-2.5 py-1.5 text-[12px] text-white outline-none focus:border-ed-accent"
+            }
+          />
+        )}
+      </div>
+
+      {/* Actions */}
+      <div className={light ? "mt-6 flex flex-col gap-2 sm:flex-row" : "flex flex-col gap-1.5 pt-1"}>
+        <button
+          type="button"
+          onClick={() => onSubmit(answers, extraNote)}
+          className={
+            light
+              ? "flex flex-1 items-center justify-center rounded-xl bg-ink py-3.5 text-sm font-bold text-white transition hover:bg-black active:scale-[0.99]"
+              : "flex w-full items-center justify-center rounded-xl bg-ed-accent py-2 text-[12px] font-bold text-black transition hover:brightness-110"
+          }
+        >
+          ยืนยันและเริ่มตัดต่อ
+        </button>
+        <button
+          type="button"
+          onClick={onSkip}
+          className={
+            light
+              ? "flex items-center justify-center rounded-xl border border-line bg-white px-5 py-3.5 text-sm font-medium text-ink-2 transition hover:border-ink hover:text-ink"
+              : "flex w-full items-center justify-center rounded-xl border border-ed-line py-1.5 text-[11px] text-ed-muted hover:bg-white/5 hover:text-white"
+          }
+        >
+          ข้าม ใช้ค่าแนะนำ
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- 1. Slider Control (with live threshold description & clickable stops) ---------------- */
+function SliderControl({
+  slider,
+  value,
+  light,
+  onChange,
+}: {
+  slider: ClarifySliderConfig;
+  value: number;
+  light: boolean;
+  onChange: (v: number) => void;
+}) {
+  const zone = activeZoneFor(slider, value);
+  const span = Math.max(1, slider.max - slider.min);
+  const pct = Math.max(0, Math.min(100, ((value - slider.min) / span) * 100));
+
+  return (
+    <div className={light ? "mt-4 space-y-3" : "mt-3 space-y-2.5"}>
+      {/* Current readout + active zone title */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={light ? "text-sm font-bold text-ink" : "text-xs font-semibold text-white"}>{cleanCopy(zone.label)}</span>
+          {zone.recommended && (
+            <span
+              className={
+                light
+                  ? "rounded-md bg-lime/70 px-1.5 py-0.5 text-[10px] font-semibold text-ink"
+                  : "rounded bg-ed-accent/20 px-1.5 py-0.5 text-[9px] font-semibold text-ed-accent"
+              }
+            >
+              แนะนำ
+            </span>
+          )}
+        </div>
+        <span
+          className={
+            light
+              ? "rounded-lg bg-ink px-2.5 py-1 text-sm font-bold tabular-nums text-lime"
+              : "rounded-md bg-ed-accent/20 px-2 py-0.5 text-xs font-bold tabular-nums text-ed-accent"
+          }
+        >
+          {value}
+          {slider.unit}
+        </span>
+      </div>
+
+      {/* Custom track with threshold markers + native accessible range */}
+      <div className="relative flex h-6 items-center">
+        <div className={light ? "relative h-2 w-full rounded-full bg-black/10" : "relative h-1.5 w-full rounded-full bg-white/15"}>
+          <div
+            className={light ? "h-full rounded-full bg-ink transition-[width] duration-75" : "h-full rounded-full bg-ed-accent transition-[width] duration-75"}
+            style={{ width: `${pct}%` }}
+          />
+          {/* Subtle threshold cut ticks along track */}
+          {slider.zones.slice(1).map((z, i) => {
+            const cutPct = Math.max(0, Math.min(100, ((z.min - slider.min) / span) * 100));
+            return (
+              <span
+                key={i}
+                aria-hidden
+                className={light ? "pointer-events-none absolute top-1/2 h-3 w-px -translate-y-1/2 bg-black/25" : "pointer-events-none absolute top-1/2 h-2.5 w-px -translate-y-1/2 bg-white/30"}
+                style={{ left: `${cutPct}%` }}
+              />
+            );
+          })}
+        </div>
+        <input
+          type="range"
+          min={slider.min}
+          max={slider.max}
+          step={slider.step}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          aria-label={cleanCopy(zone.label)}
+          className={
+            light
+              ? "absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-ink [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-ink [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow"
+              : "absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-ed-accent [&::-moz-range-thumb]:bg-ed-panel [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-ed-accent [&::-webkit-slider-thumb]:bg-ed-panel"
+          }
+        />
+      </div>
+
+      {/* Clickable breakpoint stops */}
+      <div className="flex flex-wrap gap-1.5">
+        {slider.zones.map((z, idx) => {
+          const anchor = zoneAnchor(slider, z, idx);
+          const isCurrent = z === zone;
+          return (
+            <button
+              key={`${z.min}-${z.max}`}
+              type="button"
+              onClick={() => onChange(anchor)}
+              className={
+                light
+                  ? `rounded-lg border px-2 py-1 text-[11px] font-medium tabular-nums transition ${
+                      isCurrent ? "border-ink bg-ink text-white" : "border-line bg-paper/60 text-ink-2 hover:border-ink/40 hover:text-ink"
+                    }`
+                  : `rounded-md border px-2 py-0.5 text-[10px] font-medium tabular-nums transition ${
+                      isCurrent ? "border-ed-accent bg-ed-accent/20 text-ed-accent" : "border-ed-line bg-ed-panel text-ed-muted hover:text-white"
+                    }`
+              }
+            >
+              {anchor}
+              {slider.unit} · {cleanCopy(z.label)}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Live threshold explanation box */}
+      <div
+        className={
+          light
+            ? "rounded-xl border border-line bg-paper/70 px-3.5 py-2.5 text-xs leading-relaxed text-ink-2"
+            : "rounded-lg border border-ed-line bg-ed-panel px-2.5 py-2 text-[11px] leading-snug text-ed-text/80"
+        }
+      >
+        <span className={light ? "font-semibold text-ink" : "font-semibold text-white"}>
+          ช่วง {zone.min === zone.max ? `${zone.min}${slider.unit}` : `${zone.min}–${zone.max}${slider.unit}`} ({cleanCopy(zone.label)}):{" "}
+        </span>
+        {cleanCopy(zone.desc)}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- 2. Binary Toggle Switch Control (2-way) ---------------- */
+function ToggleControl({
+  options,
+  selected,
+  light,
+  onSelect,
+}: {
+  options: NonNullable<ClarifyQuestion["options"]>;
+  selected: string[];
+  light: boolean;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className={light ? "mt-3 grid grid-cols-2 gap-2 rounded-xl bg-paper p-1" : "mt-2 grid grid-cols-2 gap-1.5 rounded-lg bg-black/30 p-1"}>
+      {options.map((opt) => {
+        const active = selected.includes(opt.id);
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onSelect(opt.id)}
+            aria-pressed={active}
+            className={
+              light
+                ? `rounded-lg px-3 py-2.5 text-left transition ${
+                    active ? "bg-ink text-white shadow-sm" : "bg-transparent text-ink hover:bg-white/80"
+                  }`
+                : `rounded-md px-2.5 py-2 text-left transition ${
+                    active ? "bg-ed-accent/20 text-white ring-1 ring-ed-accent" : "text-ed-text/80 hover:bg-white/5"
+                  }`
+            }
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={light ? "text-sm font-semibold leading-snug" : "text-[11px] font-semibold leading-snug"}>{cleanCopy(opt.label)}</span>
+              {opt.recommended && (
+                <span
+                  className={
+                    light
+                      ? `rounded px-1.5 py-0.5 text-[10px] font-semibold ${active ? "bg-lime text-ink" : "bg-black/5 text-ink-2"}`
+                      : "rounded bg-ed-accent/20 px-1 py-0.5 text-[9px] font-semibold text-ed-accent"
+                  }
+                >
+                  แนะนำ
+                </span>
+              )}
+            </div>
+            {opt.desc && (
+              <p className={light ? `mt-0.5 text-[11px] leading-snug ${active ? "text-white/75" : "text-ink-2"}` : "mt-0.5 text-[10px] leading-snug text-ed-muted"}>
+                {cleanCopy(opt.desc)}
+              </p>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- 3. Multi-Select Tag Chips ---------------- */
+function MultiControl({
+  options,
+  selected,
+  light,
+  onToggle,
+}: {
+  options: NonNullable<ClarifyQuestion["options"]>;
+  selected: string[];
+  light: boolean;
+  onToggle: (id: string) => void;
+}) {
+  return (
+    <div className={light ? "mt-3 flex flex-wrap gap-2" : "mt-2 flex flex-wrap gap-1.5"}>
+      {options.map((opt) => {
+        const active = selected.includes(opt.id);
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            title={cleanCopy(opt.desc)}
+            onClick={() => onToggle(opt.id)}
+            aria-pressed={active}
+            className={
+              light
+                ? `inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
+                    active ? "border-ink bg-ink text-white" : "border-line bg-paper/60 text-ink hover:border-ink/40 hover:bg-white"
+                  }`
+                : `inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-[11px] font-medium transition ${
+                    active ? "border-ed-accent bg-ed-accent/20 text-white" : "border-ed-line bg-ed-panel text-ed-text/80 hover:border-white/30"
+                  }`
+            }
+          >
+            <span
+              className={
+                light
+                  ? `grid h-4 w-4 shrink-0 place-items-center rounded border ${active ? "border-lime bg-lime text-ink" : "border-ink/25 bg-white"}`
+                  : `grid h-3.5 w-3.5 shrink-0 place-items-center rounded border ${active ? "border-ed-accent bg-ed-accent text-black" : "border-ed-line"}`
+              }
+            >
+              {active && <Check size={10} strokeWidth={3} />}
+            </span>
+            <span>{cleanCopy(opt.label)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- 4. Single-Select Card Grid ---------------- */
+function ChoiceControl({
+  options,
+  selected,
+  light,
+  onSelect,
+}: {
+  options: NonNullable<ClarifyQuestion["options"]>;
+  selected: string[];
+  light: boolean;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className={light ? "mt-3 grid gap-2 sm:grid-cols-2" : "mt-2 space-y-1.5"}>
+      {options.map((opt) => {
+        const active = selected.includes(opt.id);
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onSelect(opt.id)}
+            aria-pressed={active}
+            className={
+              light
+                ? `group relative flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
+                    active ? "border-ink bg-ink text-white" : "border-line bg-paper/50 text-ink hover:border-ink/40 hover:bg-white"
+                  }`
+                : `flex w-full items-start justify-between gap-2.5 rounded-lg border px-2.5 py-2 text-left transition ${
+                    active ? "border-ed-accent bg-ed-accent/15 text-white" : "border-ed-line bg-ed-panel text-ed-text/85 hover:border-white/30"
+                  }`
+            }
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={light ? "text-sm font-semibold leading-snug" : "text-[12px] font-semibold leading-snug"}>{cleanCopy(opt.label)}</span>
+                {opt.recommended && (
+                  <span
+                    className={
+                      light
+                        ? `rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${active ? "bg-lime text-ink" : "bg-black/5 text-ink-2"}`
+                        : "rounded bg-ed-accent/20 px-1.5 py-0.5 text-[9px] font-semibold text-ed-accent"
+                    }
+                  >
+                    แนะนำ
+                  </span>
+                )}
+              </div>
+              {opt.desc && (
+                <p className={light ? `mt-1 text-xs leading-relaxed ${active ? "text-white/75" : "text-ink-2"}` : "mt-0.5 text-[10px] leading-snug text-ed-muted"}>
+                  {cleanCopy(opt.desc)}
+                </p>
+              )}
+            </div>
+            <span
+              className={
+                light
+                  ? `mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
+                      active ? "border-lime bg-lime text-ink" : "border-ink/25 bg-white"
+                    }`
+                  : `mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
+                      active ? "border-ed-accent bg-ed-accent text-black" : "border-ed-line"
+                    }`
+              }
+            >
+              {active && <Check size={10} strokeWidth={3} />}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

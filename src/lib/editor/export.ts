@@ -1,0 +1,276 @@
+"use client";
+
+/**
+ * Client-side export: renders every frame with the same compositor as the preview,
+ * decodes source video frame-accurately with mediabunny, mixes audio in an
+ * OfflineAudioContext and encodes MP4 (H.264/AAC) with WebCodecs. No server ffmpeg.
+ */
+import {
+  ALL_FORMATS,
+  AudioBufferSource,
+  BlobSource,
+  BufferTarget,
+  CanvasSink,
+  CanvasSource,
+  Input,
+  Mp4OutputFormat,
+  Output,
+  QUALITY_HIGH,
+  QUALITY_MEDIUM,
+  WebMOutputFormat,
+  canEncodeAudio,
+  canEncodeVideo,
+  type WrappedCanvas,
+} from "mediabunny";
+import type { AudioClip, Project, VideoClip } from "./types";
+import { clipEnd } from "./types";
+import { projectDuration, sourceTimeAt } from "./ops";
+import { renderFrame, type Drawable } from "./render";
+import { blobForAsset } from "./persist";
+import { decodeAssetAudio } from "./audio-analysis";
+
+export interface ExportSettings {
+  width: number;
+  height: number;
+  fps: number;
+  quality: "medium" | "high";
+}
+
+export interface ExportResult {
+  blob: Blob;
+  mime: string;
+  ext: "mp4" | "webm";
+}
+
+type MediaClip = VideoClip | AudioClip;
+
+async function mixAudio(project: Project, duration: number): Promise<AudioBuffer | null> {
+  const SR = 48000;
+  const mutedTracks = new Set(project.tracks.filter((t) => t.muted).map((t) => t.id));
+  const clips = project.clips.filter(
+    (c): c is MediaClip => (c.type === "video" || c.type === "audio") && !c.muted && !mutedTracks.has(c.trackId) && c.volume > 0,
+  );
+  const withAudio = clips.filter((c) => project.assets.find((a) => a.id === c.assetId)?.hasAudio !== false);
+  if (withAudio.length === 0) return null;
+  const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(duration * SR)), SR);
+
+  // Transparent safety limiter (-1.5 dBFS) prevents digital clipping when layering speech + SFX + music
+  // without altering normal clip volumes (1:1 parity with preview).
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -1.5;
+  limiter.knee.value = 4;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.08;
+  limiter.connect(ctx.destination);
+
+  const decoded = new Map<string, AudioBuffer>();
+  for (const c of withAudio) {
+    if (decoded.has(c.assetId)) continue;
+    const asset = project.assets.find((a) => a.id === c.assetId)!;
+    const buf = await decodeAssetAudio(asset.id, asset.url, SR);
+    if (buf) decoded.set(c.assetId, buf);
+  }
+
+  // merge adjacent speech intervals (gap < 0.45s) so jump cuts don't pump music volume up & down
+  const rawSpeech = clips
+    .filter((c) => c.type === "video" && project.assets.find((a) => a.id === c.assetId)?.hasAudio)
+    .map((c) => [c.start, clipEnd(c)] as [number, number])
+    .sort((a, b) => a[0] - b[0]);
+  const speech: [number, number][] = [];
+  for (const [s, e] of rawSpeech) {
+    const prev = speech[speech.length - 1];
+    if (prev && s - prev[1] < 0.45) prev[1] = Math.max(prev[1], e);
+    else speech.push([s, e]);
+  }
+
+  for (const c of withAudio) {
+    const buf = decoded.get(c.assetId);
+    if (!buf) continue;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = c.speed;
+    const gain = ctx.createGain();
+    const v = Math.min(2, c.volume);
+    const end = clipEnd(c);
+    // 10ms micro-fade on jump-cut video clips eliminates audible clicks/pops at cut boundaries
+    const microFade = c.type === "video" ? Math.min(0.012, c.duration * 0.1) : 0;
+    const fIn = Math.max(c.fadeIn, microFade);
+    const fOut = Math.max(c.fadeOut, microFade);
+    const ducked = c.type === "audio" && c.duck;
+    const isSpoken = (t: number) => ducked && speech.some(([s, e]) => t >= s && t <= e);
+    const levelAt = (t: number) => (isSpoken(t) ? v * 0.32 : v);
+
+    gain.gain.setValueAtTime(fIn > 0 ? 0 : levelAt(c.start), c.start);
+    if (fIn > 0) gain.gain.linearRampToValueAtTime(levelAt(c.start + fIn), c.start + fIn);
+    if (ducked) {
+      const ramp = 0.15;
+      const bodyStart = c.start + fIn;
+      const bodyEnd = Math.max(bodyStart, end - fOut);
+      for (const [s, e] of speech) {
+        if (e <= bodyStart || s >= bodyEnd) continue;
+        const a = Math.max(bodyStart, s);
+        const b = Math.min(bodyEnd, e);
+        if (a > bodyStart + 0.02) {
+          gain.gain.setValueAtTime(v, Math.max(bodyStart, a - ramp));
+          gain.gain.linearRampToValueAtTime(v * 0.32, a);
+        } else {
+          gain.gain.setValueAtTime(v * 0.32, a);
+        }
+        if (b < bodyEnd - 0.02) {
+          gain.gain.setValueAtTime(v * 0.32, b);
+          gain.gain.linearRampToValueAtTime(v, Math.min(bodyEnd, b + ramp));
+        }
+      }
+    }
+    if (fOut > 0 && end - fOut > c.start + fIn) {
+      gain.gain.setValueAtTime(levelAt(end - fOut), end - fOut);
+      gain.gain.linearRampToValueAtTime(0, end);
+    }
+    src.connect(gain).connect(limiter);
+    let offset = c.trimStart;
+    if (c.type === "audio" && c.loop) {
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = buf.duration;
+      offset = offset % buf.duration;
+    }
+    src.start(c.start, offset);
+    src.stop(end);
+  }
+  return ctx.startRendering();
+}
+
+export async function exportProject(
+  project: Project,
+  settings: ExportSettings,
+  fonts: Record<string, string>,
+  onProgress: (p: number, label: string) => void,
+  signal?: AbortSignal,
+): Promise<ExportResult> {
+  const { width: W, height: H, fps } = settings;
+  const duration = projectDuration(project);
+  if (duration <= 0) throw new Error("ไทม์ไลน์ว่าง ยังไม่มีอะไรให้ export");
+  const frames = Math.ceil(duration * fps);
+
+  const useMp4 = await canEncodeVideo("avc", { width: W, height: H });
+  const vCodec = useMp4 ? "avc" : "vp9";
+  const aCodec = useMp4 && (await canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: 48000 })) ? "aac" : "opus";
+
+  const canvas: HTMLCanvasElement | OffscreenCanvas =
+    typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(W, H) : Object.assign(document.createElement("canvas"), { width: W, height: H });
+  const scratch: HTMLCanvasElement | OffscreenCanvas =
+    typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(W, H) : Object.assign(document.createElement("canvas"), { width: W, height: H });
+  const ctx = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+
+  onProgress(0, "กำลังมิกซ์เสียง…");
+  const audio = await mixAudio(project, duration);
+
+  const output = new Output({ format: useMp4 ? new Mp4OutputFormat() : new WebMOutputFormat(), target: new BufferTarget() });
+  const quality = settings.quality === "high" ? QUALITY_HIGH : QUALITY_MEDIUM;
+  const videoSource = new CanvasSource(canvas, { codec: vCodec, bitrate: quality, keyFrameInterval: 2 });
+  output.addVideoTrack(videoSource, { frameRate: fps });
+  let audioSource: AudioBufferSource | null = null;
+  if (audio) {
+    audioSource = new AudioBufferSource({ codec: aCodec, bitrate: quality });
+    output.addAudioTrack(audioSource);
+  }
+  await output.start();
+  if (audioSource && audio) {
+    await audioSource.add(audio);
+    audioSource.close();
+  }
+
+  // --- frame-accurate video decoding ---
+  const sinks = new Map<string, Promise<CanvasSink | null>>();
+  const sinkFor = (assetId: string) => {
+    if (!sinks.has(assetId)) {
+      sinks.set(
+        assetId,
+        (async () => {
+          const asset = project.assets.find((a) => a.id === assetId);
+          if (!asset) return null;
+          const blob = await blobForAsset(asset.id, asset.url);
+          const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+          const track = await input.getPrimaryVideoTrack();
+          if (!track) return null;
+          const dw = track.displayWidth,
+            dh = track.displayHeight;
+          const s = Math.min(1, Math.max(W / dw, H / dh) * 1.25);
+          return new CanvasSink(track, { width: Math.round(dw * s), height: Math.round(dh * s), fit: "fill", poolSize: 3 });
+        })(),
+      );
+    }
+    return sinks.get(assetId)!;
+  };
+
+  const videoClips = project.clips.filter((c): c is VideoClip => c.type === "video");
+  const iters = new Map<string, AsyncGenerator<WrappedCanvas | null, void, unknown>>();
+  const current = new Map<string, Drawable | null>();
+  const images = new Map<string, Drawable>();
+  for (const a of project.assets.filter((x) => x.kind === "image")) {
+    const blob = await blobForAsset(a.id, a.url);
+    const bmp = await createImageBitmap(blob);
+    images.set(a.id, { src: bmp, w: bmp.width, h: bmp.height });
+  }
+
+  const frameTimes = (c: VideoClip) => {
+    const out: number[] = [];
+    const first = Math.ceil(c.start * fps - 1e-6);
+    for (let i = first; i / fps < clipEnd(c) - 1e-6; i++) out.push(Math.max(0, sourceTimeAt(c, i / fps)));
+    return out;
+  };
+
+  try {
+    for (let i = 0; i < frames; i++) {
+      if (signal?.aborted) {
+        await output.cancel();
+        throw new DOMException("ยกเลิกแล้ว", "AbortError");
+      }
+      const t = i / fps;
+      // advance decoders of active clips
+      for (const c of videoClips) {
+        const active = c.start <= t && t < clipEnd(c);
+        if (!active) {
+          const it = iters.get(c.id);
+          if (it && t >= clipEnd(c)) {
+            void it.return(undefined);
+            iters.delete(c.id);
+            current.delete(c.id);
+          }
+          continue;
+        }
+        let it = iters.get(c.id);
+        if (!it) {
+          const sink = await sinkFor(c.assetId);
+          if (!sink) continue;
+          it = sink.canvasesAtTimestamps(frameTimes(c));
+          iters.set(c.id, it);
+        }
+        const r = await it.next();
+        if (!r.done && r.value) current.set(c.id, { src: r.value.canvas as CanvasImageSource, w: r.value.canvas.width, h: r.value.canvas.height });
+      }
+      renderFrame(ctx, project, t, {
+        width: W,
+        height: H,
+        fonts,
+        scratch,
+        sources: {
+          video: (c) => current.get(c.id) ?? null,
+          image: (id) => images.get(id) ?? null,
+        },
+      });
+      await videoSource.add(t, 1 / fps);
+      if (i % 5 === 0) onProgress(i / frames, `กำลังเรนเดอร์ ${i}/${frames} เฟรม`);
+    }
+  } finally {
+    for (const it of iters.values()) void it.return(undefined);
+  }
+  videoSource.close();
+  await output.finalize();
+  onProgress(1, "เสร็จแล้ว");
+  const buffer = output.target.buffer;
+  if (!buffer) throw new Error("export ล้มเหลว");
+  const mime = useMp4 ? "video/mp4" : "video/webm";
+  return { blob: new Blob([buffer], { type: mime }), mime, ext: useMp4 ? "mp4" : "webm" };
+}
