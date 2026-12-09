@@ -53,30 +53,33 @@ const TABS: { id: Tab; label: string; icon: typeof Film }[] = [
   { id: "canvas", label: "ขนาด", icon: Frame },
 ];
 
-export function SidePanel() {
+export function SidePanel({ onOpenAI }: { onOpenAI?: () => void } = {}) {
   const [tab, setTab] = useState<Tab>("media");
   return (
-    <div className="flex h-full min-h-0">
-      <nav className="ed-scroll flex w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-ed-line bg-ed-panel py-2" aria-label="เครื่องมือ">
+    <div className="flex h-full min-h-0 flex-col lg:flex-row">
+      <nav
+        className="ed-scroll flex shrink-0 flex-row items-center gap-1 overflow-x-auto border-b border-ed-line bg-ed-panel px-2 py-1.5 lg:w-16 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-0 lg:py-2"
+        aria-label="เครื่องมือ"
+      >
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
             className={cx(
-              "flex w-14 flex-col items-center gap-1 rounded-lg py-2 text-[10px] transition",
+              "flex shrink-0 flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[10px] transition lg:w-14 lg:gap-1 lg:px-0 lg:py-2",
               tab === t.id ? "bg-white/10 text-ed-accent" : "text-ed-muted hover:bg-white/5 hover:text-ed-text",
             )}
           >
-            <t.icon size={18} />
-            {t.label}
+            <t.icon size={17} className="lg:h-[18px] lg:w-[18px]" />
+            <span className="whitespace-nowrap">{t.label}</span>
           </button>
         ))}
       </nav>
-      <div className="ed-scroll w-72 min-w-0 overflow-y-auto bg-ed-panel">
+      <div className="ed-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-ed-panel lg:w-72 lg:flex-none">
         {tab === "media" && <MediaTab />}
         {tab === "text" && <TextTab />}
-        {tab === "captions" && <CaptionsTab />}
+        {tab === "captions" && <CaptionsTab onOpenAI={onOpenAI} />}
         {tab === "audio" && <LibraryTab items={MUSIC_LIBRARY} title="เพลงประกอบ (ใช้เชิงพาณิชย์ได้)" />}
         {tab === "sfx" && <LibraryTab items={SFX_LIBRARY} title="เสียงเอฟเฟกต์" />}
         {tab === "stickers" && <StickersTab />}
@@ -209,7 +212,7 @@ function MediaTab() {
                 type="button"
                 aria-label={`เพิ่ม ${a.name} ลงไทม์ไลน์`}
                 onClick={() => addAssetToTimeline(a)}
-                className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-ed-accent text-black opacity-0 transition group-hover:opacity-100"
+                className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-ed-accent text-black opacity-100 shadow transition lg:h-6 lg:w-6 lg:opacity-0 lg:group-hover:opacity-100"
               >
                 <Plus size={14} />
               </button>
@@ -267,7 +270,7 @@ function TextTab() {
   );
 }
 
-function CaptionsTab() {
+function CaptionsTab({ onOpenAI }: { onOpenAI?: () => void }) {
   const setRightTab = useEditor((s) => s.setRightTab);
   const captions = useEditor((s) => s.project.clips.filter((c) => c.type === "text" && c.role === "caption").length);
   const applyStyle = (presetId: string) => {
@@ -283,7 +286,7 @@ function CaptionsTab() {
       <div className="space-y-2 px-4">
         <button
           type="button"
-          onClick={() => setRightTab("ai")}
+          onClick={() => (onOpenAI ? onOpenAI() : setRightTab("ai"))}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-ed-accent px-3 py-2.5 text-xs font-semibold text-black"
         >
           <Wand2 size={14} /> ให้ AI ถอดเสียงทำซับ

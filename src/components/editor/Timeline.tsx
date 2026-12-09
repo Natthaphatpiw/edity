@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   AudioLines,
   Copy,
@@ -30,8 +30,9 @@ import { addAssetToTimeline, deleteSelection, duplicateSelection, splitSelection
 import { IconButton, cx, fmtTime } from "./ui";
 import { findLibraryItem } from "@/lib/library/catalog";
 
-const HEADER_W = 132;
-const laneH = (t: Track) => (t.kind === "video" ? 58 : 40);
+const HEADER_DESKTOP = 132;
+const HEADER_COMPACT = 88;
+const laneH = (t: Track) => (t.kind === "video" ? 56 : 40);
 
 const TRACK_ICON: Record<TrackKind, typeof Film> = {
   video: Film,
@@ -91,8 +92,18 @@ export function Timeline() {
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [compactHeader, setCompactHeader] = useState(false);
+  const headerW = compactHeader ? HEADER_COMPACT : HEADER_DESKTOP;
   const duration = projectDuration(project);
   const contentW = Math.max((duration + 10) * pps, 600);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setCompactHeader(el.clientWidth < 640));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const s = useEditor.getState;
 
@@ -148,6 +159,7 @@ export function Timeline() {
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       if (moved) {
         const p = s().project;
         const c = p.clips.find((x) => x.id === clip.id)!;
@@ -167,29 +179,32 @@ export function Timeline() {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   // ---- scrubbing ----
   const scrub = (e: React.PointerEvent) => {
     const el = scrollRef.current!;
     const rect = el.getBoundingClientRect();
-    const toT = (cx: number) => (cx - rect.left + el.scrollLeft - HEADER_W) / s().pxPerSec;
+    const toT = (cx: number) => (cx - rect.left + el.scrollLeft - headerW) / s().pxPerSec;
     s().setPlaying(false);
     s().setTime(toT(e.clientX));
     const onMove = (ev: PointerEvent) => s().setTime(toT(ev.clientX));
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   const onDrop = (e: React.DragEvent, track: Track) => {
     e.preventDefault();
     const el = scrollRef.current!;
     const rect = el.getBoundingClientRect();
-    const t = Math.max(0, (e.clientX - rect.left + el.scrollLeft - HEADER_W) / s().pxPerSec);
+    const t = Math.max(0, (e.clientX - rect.left + el.scrollLeft - headerW) / s().pxPerSec);
     const assetId = e.dataTransfer.getData("application/x-edity-asset");
     const libId = e.dataTransfer.getData("application/x-edity-library");
     if (libId) {
@@ -224,21 +239,21 @@ export function Timeline() {
   const fitZoom = () => {
     const el = scrollRef.current;
     if (!el || duration <= 0) return;
-    s().setPxPerSec((el.clientWidth - HEADER_W - 40) / duration);
+    s().setPxPerSec((el.clientWidth - headerW - 24) / duration);
     el.scrollLeft = 0;
   };
 
   return (
     <div className="flex h-full min-h-0 flex-col border-t border-ed-line bg-ed-panel">
       {/* toolbar */}
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-ed-line px-2">
+      <div className="ed-scroll flex h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-ed-line px-1.5 sm:gap-1 sm:px-2">
         <IconButton label="ย้อนกลับ (Ctrl+Z)" disabled={!canUndo} onClick={() => s().undo()}>
           <Undo2 size={16} />
         </IconButton>
         <IconButton label="ทำซ้ำ (Ctrl+Shift+Z)" disabled={!canRedo} onClick={() => s().redo()}>
           <Redo2 size={16} />
         </IconButton>
-        <div className="mx-1 h-5 w-px bg-ed-line" />
+        <div className="mx-0.5 h-5 w-px shrink-0 bg-ed-line sm:mx-1" />
         <IconButton label="แยกคลิปที่หัวอ่าน (S)" onClick={splitSelectionAtPlayhead}>
           <Scissors size={16} />
         </IconButton>
@@ -248,14 +263,14 @@ export function Timeline() {
         <IconButton label="ทำสำเนา (Ctrl+D)" disabled={selection.length !== 1} onClick={duplicateSelection}>
           <Copy size={16} />
         </IconButton>
-        <div className="mx-1 h-5 w-px bg-ed-line" />
+        <div className="mx-0.5 h-5 w-px shrink-0 bg-ed-line sm:mx-1" />
         <IconButton label="แม่เหล็กจัดตำแหน่ง (snap)" active={snapping} onClick={() => s().setSnapping(!snapping)}>
           <Magnet size={16} />
         </IconButton>
         <span className="ml-2 hidden text-[11px] text-ed-muted lg:inline">
           {project.clips.length} ชิ้น · {fmtTime(duration, true)}
         </span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
           <IconButton label="ซูมออก" onClick={() => s().setPxPerSec(pps / 1.4)}>
             <ZoomOut size={16} />
           </IconButton>
@@ -267,12 +282,12 @@ export function Timeline() {
             step={0.01}
             value={Math.log(pps)}
             onChange={(e) => s().setPxPerSec(Math.exp(parseFloat(e.target.value)))}
-            className="ed-range w-28"
+            className="ed-range hidden w-24 sm:block md:w-28"
           />
           <IconButton label="ซูมเข้า" onClick={() => s().setPxPerSec(pps * 1.4)}>
             <ZoomIn size={16} />
           </IconButton>
-          <button type="button" onClick={fitZoom} className="rounded-md px-2 py-1 text-[11px] text-ed-muted hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={fitZoom} className="whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] text-ed-muted hover:bg-white/10 hover:text-white sm:px-2">
             พอดีจอ
           </button>
         </div>
@@ -280,10 +295,10 @@ export function Timeline() {
 
       {/* tracks */}
       <div ref={scrollRef} className="ed-scroll relative min-h-0 flex-1 overflow-auto">
-        <div style={{ width: contentW + HEADER_W }} className="relative">
+        <div style={{ width: contentW + headerW }} className="relative">
           {/* ruler */}
           <div className="sticky top-0 z-20 flex h-6 bg-ed-panel">
-            <div className="sticky left-0 z-10 shrink-0 border-r border-ed-line bg-ed-panel" style={{ width: HEADER_W }} />
+            <div className="sticky left-0 z-10 shrink-0 border-r border-ed-line bg-ed-panel" style={{ width: headerW }} />
             <Ruler width={contentW} pps={pps} onPointerDown={scrub} />
           </div>
           {project.tracks.map((track) => {
@@ -291,17 +306,17 @@ export function Timeline() {
             return (
               <div key={track.id} className="flex border-b border-ed-line/60" style={{ height: laneH(track) }}>
                 <div
-                  className="sticky left-0 z-10 flex shrink-0 items-center gap-1 border-r border-ed-line bg-ed-panel px-2 text-[11px] text-ed-muted"
-                  style={{ width: HEADER_W }}
+                  className="sticky left-0 z-10 flex shrink-0 items-center gap-1 border-r border-ed-line bg-ed-panel px-1.5 text-[11px] text-ed-muted sm:px-2"
+                  style={{ width: headerW }}
                 >
                   <Icon size={14} className="shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{track.name}</span>
+                  {!compactHeader && <span className="min-w-0 flex-1 truncate">{track.name}</span>}
                   {track.kind !== "text" && track.kind !== "effect" && (
                     <IconButton label={track.muted ? "เปิดเสียงแทร็ก" : "ปิดเสียงแทร็ก"} className="h-6 min-w-6" onClick={() => toggleTrack(track.id, "muted")}>
                       {track.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
                     </IconButton>
                   )}
-                  {track.kind !== "audio" && (
+                  {!compactHeader && track.kind !== "audio" && (
                     <IconButton label={track.hidden ? "แสดงแทร็ก" : "ซ่อนแทร็ก"} className="h-6 min-w-6" onClick={() => toggleTrack(track.id, "hidden")}>
                       {track.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
                     </IconButton>
@@ -344,7 +359,7 @@ export function Timeline() {
               </div>
             );
           })}
-          <Playhead scrollRef={scrollRef} />
+          <Playhead scrollRef={scrollRef} headerW={headerW} />
         </div>
       </div>
     </div>
@@ -356,7 +371,7 @@ function Ruler({ width, pps, onPointerDown }: { width: number; pps: number; onPo
   const ticks = [];
   for (let t = 0; t * pps < width; t += step) ticks.push(t);
   return (
-    <div className="relative cursor-text border-b border-ed-line" style={{ width }} onPointerDown={onPointerDown}>
+    <div className="relative cursor-text touch-none border-b border-ed-line" style={{ width }} onPointerDown={onPointerDown}>
       {ticks.map((t) => (
         <div key={t} className="absolute top-0 h-full border-l border-ed-line/80 pl-1 text-[10px] leading-6 text-ed-muted" style={{ left: t * pps }}>
           {fmtTime(t)}
@@ -366,16 +381,16 @@ function Ruler({ width, pps, onPointerDown }: { width: number; pps: number; onPo
   );
 }
 
-function Playhead({ scrollRef }: { scrollRef: React.RefObject<HTMLDivElement | null> }) {
+function Playhead({ scrollRef, headerW }: { scrollRef: React.RefObject<HTMLDivElement | null>; headerW: number }) {
   const t = useEditor((s) => s.currentTime);
   const pps = useEditor((s) => s.pxPerSec);
   const playing = useEditor((s) => s.playing);
-  const x = HEADER_W + t * pps;
+  const x = headerW + t * pps;
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || !playing) return;
-    if (x > el.scrollLeft + el.clientWidth - 40) el.scrollLeft = x - HEADER_W - 40;
-  }, [x, playing, scrollRef]);
+    if (x > el.scrollLeft + el.clientWidth - 40) el.scrollLeft = x - headerW - 40;
+  }, [x, playing, scrollRef, headerW]);
   return (
     <div className="pointer-events-none absolute bottom-0 top-0 z-30" style={{ left: x }}>
       <div className="absolute -left-[5px] top-0 h-3 w-[11px] rounded-b-sm bg-white" />
@@ -406,7 +421,7 @@ const ClipView = memo(function ClipView({
   return (
     <div
       className={cx(
-        "group absolute inset-y-1 cursor-grab overflow-hidden rounded-md ring-1 active:cursor-grabbing",
+        "group absolute inset-y-1 cursor-grab touch-none overflow-hidden rounded-md ring-1 active:cursor-grabbing",
         clipColor(clip),
         selected && "z-10 ring-2 ring-ed-select",
       )}
@@ -428,13 +443,23 @@ const ClipView = memo(function ClipView({
         <span className="truncate">{clipLabel(clip, project)}</span>
       </div>
       <div
-        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/0 group-hover:bg-white/40"
+        className={cx(
+          "absolute inset-y-0 left-0 flex cursor-ew-resize touch-none items-center justify-center transition",
+          selected ? "w-3 bg-ed-select/80 lg:w-2" : "w-1.5 bg-white/0 group-hover:bg-white/40",
+        )}
         onPointerDown={(e) => onDrag(e, clip, "trim-start")}
-      />
+      >
+        {selected && <span className="h-3.5 w-0.5 rounded-full bg-black/70" />}
+      </div>
       <div
-        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/0 group-hover:bg-white/40"
+        className={cx(
+          "absolute inset-y-0 right-0 flex cursor-ew-resize touch-none items-center justify-center transition",
+          selected ? "w-3 bg-ed-select/80 lg:w-2" : "w-1.5 bg-white/0 group-hover:bg-white/40",
+        )}
         onPointerDown={(e) => onDrag(e, clip, "trim-end")}
-      />
+      >
+        {selected && <span className="h-3.5 w-0.5 rounded-full bg-black/70" />}
+      </div>
     </div>
   );
 });

@@ -39,8 +39,9 @@ export function Preview() {
     const el = wrapRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      const W = el.clientWidth - 24,
-        H = el.clientHeight - 24;
+      const pad = el.clientWidth < 500 ? 12 : 24;
+      const W = Math.max(40, el.clientWidth - pad),
+        H = Math.max(40, el.clientHeight - pad);
       const s = Math.min(W / size.w, H / size.h);
       setBox({ w: Math.max(10, Math.floor(size.w * s)), h: Math.max(10, Math.floor(size.h * s)) });
     });
@@ -223,7 +224,7 @@ export function Preview() {
               >
                 <div
                   data-handle="scale"
-                  className="pointer-events-auto absolute -bottom-2 -right-2 h-4 w-4 cursor-nwse-resize rounded-full border-2 border-ed-select bg-white"
+                  className="pointer-events-auto absolute -bottom-3 -right-3 h-6 w-6 cursor-nwse-resize rounded-full border-2 border-ed-select bg-white shadow lg:-bottom-2 lg:-right-2 lg:h-4 lg:w-4"
                 />
               </div>
             )}
@@ -261,7 +262,7 @@ function PlayerBar({
   const dur = useEditor((s) => projectDuration(s.project));
   const setTime = useEditor((s) => s.setTime);
   return (
-    <div className="flex h-11 shrink-0 items-center justify-center gap-1 border-t border-ed-line px-2 text-xs">
+    <div className="flex h-10 shrink-0 items-center justify-center gap-1 border-t border-ed-line px-2 text-xs lg:h-11">
       <span className="shrink-0 text-right text-[11px] tabular-nums text-ed-text">
         {fmtTime(t, true)} <span className="text-ed-muted">/ {fmtTime(dur, true)}</span>
       </span>

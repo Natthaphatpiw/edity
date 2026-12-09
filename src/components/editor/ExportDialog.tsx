@@ -65,7 +65,7 @@ export function ExportDialog() {
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal aria-label="ส่งออกวิดีโอ">
-      <div className="w-full max-w-md rounded-2xl border border-ed-line bg-ed-panel p-5 text-ed-text shadow-2xl">
+      <div className="ed-scroll max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-ed-line bg-ed-panel p-4 text-ed-text shadow-2xl sm:p-5">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold">ส่งออกวิดีโอ</h2>
           <button type="button" aria-label="ปิด" onClick={close} className="rounded-lg p-1 hover:bg-white/10">
@@ -153,7 +153,7 @@ export function ExportDialog() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
       <span className="w-24 shrink-0 text-xs text-ed-muted">{label}</span>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>

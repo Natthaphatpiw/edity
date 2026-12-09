@@ -105,7 +105,7 @@ export function AIChat() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between border-b border-ed-line px-4 py-2.5">
+      <div className="hidden items-center justify-between border-b border-ed-line px-4 py-2.5 lg:flex">
         <div className="flex items-center gap-2">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-ed-accent/15 text-ed-accent">
             <Sparkles size={15} />

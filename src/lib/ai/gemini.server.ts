@@ -56,7 +56,7 @@ function parseJson<T>(text: string): T {
 }
 
 /** Models tried in order when the stage model is busy (503/429/timeout). Comma-separated in env. */
-const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODEL?.split("#")[0].trim() || "gemini-4-hydrogen,gemini-3.5-flash,gemini-3.5-flash-lite")
+const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODEL?.split("#")[0].trim() || "gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite")
   .split(",")
   .map((m) => m.trim())
   .filter(Boolean);
