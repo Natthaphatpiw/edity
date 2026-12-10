@@ -43,7 +43,7 @@ import { api } from "../api/client";
 import { aiStatus, runAI, type AIStatus } from "../api/ai";
 import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
-import { fulfillImages, loadImageOptions } from "./images";
+import { fulfillImages, loadImageOptions, type ImageOptions } from "./images";
 
 export type StepId = "signals" | "style" | "refine" | "analyze" | "clarify" | "plan" | "review" | "images" | "apply" | "revise" | "render";
 export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
@@ -116,14 +116,25 @@ export interface PipelineResult {
 
 export { aiStatus, type AIStatus };
 
-/** the questions step's illustrations answer, read directly (option ids are looks or "none") */
-function illustrationsFromAnswer(raw: string[] | number | undefined, prev?: IllustrationPrefs): IllustrationPrefs | undefined {
-  const id = Array.isArray(raw) ? raw[0] : undefined;
+/** the questions step's illustration answers, read directly (look ids or "none", then how often) */
+function illustrationsFromAnswer(answers: ClarifyAnswers, prev?: IllustrationPrefs): IllustrationPrefs | undefined {
+  const pick = (k: string) => (Array.isArray(answers[k]) ? (answers[k] as string[])[0] : undefined);
+  const id = pick("q_illustrations");
   if (!id) return prev;
   if (id === "none") return { use: false, look: prev?.look ?? "photo-cutout", frame: "none", density: "few", subjects: [] };
   const look = id as ImageLook;
   const frame: IllustrationPrefs["frame"] = look === "painting" ? "torn" : look === "realistic" ? "polaroid" : "outline";
-  return { use: true, look, frame: prev?.use && prev.frame !== "none" ? prev.frame : frame, density: prev?.density ?? "some", subjects: prev?.subjects ?? [] };
+  const d = pick("q_illustration_density");
+  const density: IllustrationPrefs["density"] = d === "few" || d === "some" || d === "many" ? d : (prev?.density ?? "some");
+  return { use: true, look, frame: prev?.use && prev.frame !== "none" ? prev.frame : frame, density, subjects: prev?.subjects ?? [] };
+}
+
+/** who makes this run's pictures, when the creator picked a source in the questions step */
+function imageOptionsFromAnswer(answers: ClarifyAnswers, base: ImageOptions): ImageOptions {
+  const src = Array.isArray(answers.q_illustration_source) ? answers.q_illustration_source[0] : undefined;
+  if (src === "library") return { ...base, aiImages: false };
+  if (src === "gemini" || src === "openai") return { aiImages: true, provider: src };
+  return base;
 }
 
 /**
@@ -401,7 +412,7 @@ export async function runAIEdit(
   const userPrompt = prompt.trim();
   if (!userPrompt && !opts.reference) throw new Error("พิมพ์บอกสิ่งที่อยากได้ หรือใส่คลิปตัวอย่างก่อน");
   const stepIds: StepId[] = ["signals", ...(opts.reference ? (["style"] as StepId[]) : []), "refine", "analyze", "clarify", "plan", "review", "images", "apply"];
-  const imageOptions = loadImageOptions();
+  let imageOptions = loadImageOptions();
   let imageAssets: MediaAsset[] = [];
   stepIds.forEach((id) => step(id, "pending"));
 
@@ -597,7 +608,7 @@ export async function runAIEdit(
       try {
         const cl = await post<{ assessment: PlannerAssessment; clarify: ClarifyPayload }>(
           "clarify",
-          { prompt: effectivePrompt, brief, understanding: u, styleReference, askIllustrations: !style, aiImages: imageOptions.aiImages },
+          { prompt: effectivePrompt, brief, understanding: u, styleReference, askIllustrations: !style, aiImages: imageOptions.aiImages, imageProvider: imageOptions.provider },
           signal,
         );
         abortCheck();
@@ -608,6 +619,7 @@ export async function runAIEdit(
             videoSummary: cl.assessment?.videoInsightSummary || understanding.map((x) => x.summary).join(" "),
           });
           abortCheck();
+          imageOptions = imageOptionsFromAnswer(ans.answers, imageOptions);
           step("clarify", "running", "กำลังสรุปความต้องการส่งให้ทีมวางแผนตัดต่อ…");
           try {
             const syn = await post<{ preferences: UserPreferences }>(
@@ -621,7 +633,7 @@ export async function runAIEdit(
               },
               signal,
             );
-            preferences = { ...syn.preferences, illustrations: illustrationsFromAnswer(ans.answers.q_illustrations, syn.preferences.illustrations) };
+            preferences = { ...syn.preferences, illustrations: illustrationsFromAnswer(ans.answers, syn.preferences.illustrations) };
             step("clarify", "done", preferences.summaryForUser);
           } catch (e) {
             if ((e as Error).name === "AbortError") throw e;
@@ -655,7 +667,7 @@ export async function runAIEdit(
               pacingStyle: "tight-kol",
               keepFunnyMoments: true,
               directives: picked,
-              illustrations: illustrationsFromAnswer(ans.answers.q_illustrations),
+              illustrations: illustrationsFromAnswer(ans.answers),
             };
             step("clarify", "done", preferences.summaryForUser);
           }

@@ -18,8 +18,8 @@ import {
 } from "@/lib/editor/ops";
 import { importFile, libraryAsset } from "@/lib/editor/media";
 import { analyzeAudio } from "@/lib/editor/audio-analysis";
-import { DEFAULT_TRANSFORM, FILTER_PRESETS, TEXT_PRESETS } from "@/lib/editor/presets";
-import type { EffectKind, MediaAsset, TextClip, TransitionType } from "@/lib/editor/types";
+import { DEFAULT_FILTER, DEFAULT_TRANSFORM, FILTER_PRESETS, MOTION_DEFAULTS, TEXT_PRESETS } from "@/lib/editor/presets";
+import { ASPECT_SIZES, type EffectKind, type ImageClip, type ImageFrame, type MediaAsset, type TextClip, type TransitionType } from "@/lib/editor/types";
 import type { LibraryItem } from "@/lib/library/catalog";
 
 const st = () => useEditor.getState();
@@ -133,6 +133,56 @@ export function addSticker(emoji: string) {
         animationIn: { type: "pop", duration: 0.3 },
       }),
     { select: [id] },
+  );
+}
+
+/** how a picture of each look sits on the clip by default (the inspector can change all of it) */
+const LOOK_PLACEMENT: Record<string, { frame: ImageFrame; float: boolean; width: number }> = {
+  "photo-cutout": { frame: "outline", float: true, width: 0.38 },
+  cartoon: { frame: "outline", float: true, width: 0.36 },
+  "3d": { frame: "none", float: true, width: 0.36 },
+  "flat-icon": { frame: "none", float: true, width: 0.28 },
+  realistic: { frame: "polaroid", float: false, width: 0.46 },
+  painting: { frame: "torn", float: false, width: 0.46 },
+};
+
+/** puts a picture over the clip at the playhead, lower right (clear of a talking face, above the captions), popping in */
+export function addPicture(asset: MediaAsset, look = "photo-cutout") {
+  const s = st();
+  const id = uid("clp");
+  const place = LOOK_PLACEMENT[look] ?? LOOK_PLACEMENT["photo-cutout"];
+  const fr = ASPECT_SIZES[s.project.aspectRatio];
+  const iw = asset.width || 1,
+    ih = asset.height || 1;
+  // a "contain" picture at scale 1 is this wide (share of the frame)
+  const containW = Math.min(fr.w, (fr.h * iw) / ih) / fr.w;
+  const clip: Omit<ImageClip, "trackId"> = {
+    id,
+    type: "image",
+    assetId: asset.id,
+    name: asset.name,
+    start: s.currentTime,
+    duration: 3,
+    transform: { ...DEFAULT_TRANSFORM, x: 0.72, y: 0.56, scale: place.width / Math.max(0.05, containW) },
+    fit: "contain",
+    filter: { ...DEFAULT_FILTER },
+    frame: place.frame,
+    motion: place.float ? { type: "float", ...MOTION_DEFAULTS.float, amount: 0.22 } : undefined,
+    animationIn: { type: "pop", duration: 0.35 },
+    animationOut: { type: "fade", duration: 0.2 },
+  };
+  s.commit((p) => addClip(p.assets.some((a) => a.id === asset.id) ? p : addAsset(p, asset), clip), { select: [id] });
+}
+
+/** swaps the picture inside a placed picture clip, keeping its place, size and motion */
+export function swapPicture(clipId: string, asset: MediaAsset) {
+  const s = st();
+  s.commit(
+    (p) => {
+      const q = p.assets.some((a) => a.id === asset.id) ? p : addAsset(p, asset);
+      return { ...q, clips: q.clips.map((c) => (c.id === clipId && c.type === "image" ? { ...c, assetId: asset.id, name: asset.name } : c)) };
+    },
+    { select: [clipId] },
   );
 }
 

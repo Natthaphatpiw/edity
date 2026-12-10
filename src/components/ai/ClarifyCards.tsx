@@ -6,11 +6,13 @@
  *   - choice : single-select card grid
  *   - toggle : crisp 2-way binary switch
  *   - multi  : compact multi-select tag chips
+ *   - choice with pictures (option.preview / previews): a tile grid, e.g. "which look" with samples
+ * Questions and options may depend on another answer (showWhen); hidden ones are not sent.
  */
 import { useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { Ban, Check } from "lucide-react";
 import type { ClarifyRequest } from "@/lib/ai/pipeline-client";
-import type { ClarifyAnswers, ClarifyQuestion, ClarifySliderConfig, ClarifySliderZone } from "@/lib/ai/contracts";
+import type { ClarifyAnswers, ClarifyCondition, ClarifyOption, ClarifyQuestion, ClarifySliderConfig, ClarifySliderZone } from "@/lib/ai/contracts";
 
 interface Props {
   request: ClarifyRequest;
@@ -38,6 +40,39 @@ function initialAnswers(questions: ClarifyQuestion[]): ClarifyAnswers {
     }
   }
   return out;
+}
+
+const first = (a: ClarifyAnswers[string] | undefined) => (Array.isArray(a) ? a[0] : undefined);
+
+function holds(cond: ClarifyCondition | undefined, ans: ClarifyAnswers) {
+  if (!cond) return true;
+  const v = first(ans[cond.question]);
+  if (cond.in && !(v && cond.in.includes(v))) return false;
+  if (cond.notIn && v && cond.notIn.includes(v)) return false;
+  return true;
+}
+
+const visibleOptions = (q: ClarifyQuestion, ans: ClarifyAnswers) => (q.options ?? []).filter((o) => holds(o.showWhen, ans));
+
+/** keeps every single-choice answer on an option that is still offered (twice: conditions may chain) */
+function normalize(questions: ClarifyQuestion[], ans: ClarifyAnswers): ClarifyAnswers {
+  const out = { ...ans };
+  for (let pass = 0; pass < 2; pass++) {
+    for (const q of questions) {
+      if (q.inputType !== "choice" && q.inputType !== "toggle") continue;
+      const opts = visibleOptions(q, out);
+      const cur = first(out[q.id]);
+      if (cur && opts.some((o) => o.id === cur)) continue;
+      const pick = opts.find((o) => o.recommended) ?? opts.find((o) => o.id !== "none") ?? opts[0];
+      out[q.id] = pick ? [pick.id] : [];
+    }
+  }
+  return out;
+}
+
+function previewOf(q: ClarifyQuestion, o: ClarifyOption, ans: ClarifyAnswers) {
+  const by = q.previewFrom ? first(ans[q.previewFrom]) : undefined;
+  return (by && o.previews?.[by]) || o.preview;
 }
 
 function activeZoneFor(slider: ClarifySliderConfig, value: number): ClarifySliderZone {
@@ -89,6 +124,13 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
   };
 
   const light = theme === "light";
+  const effective = useMemo(() => normalize(clarify.questions, answers), [clarify.questions, answers]);
+  const shown = clarify.questions.filter((q) => holds(q.showWhen, effective));
+  const submit = () => {
+    const out: ClarifyAnswers = {};
+    for (const q of shown) if (effective[q.id] !== undefined) out[q.id] = effective[q.id];
+    onSubmit(out, extraNote);
+  };
   const introText = cleanCopy(clarify.intro) || "ปรับแต่งสไตล์ที่ต้องการแล้วกดเริ่มได้เลย";
   const summaryText = cleanCopy(videoSummary);
 
@@ -97,9 +139,9 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
       {/* Header */}
       <div className={light ? "text-left" : "space-y-1"}>
         {light ? (
-          <h2 className="text-[1.5rem] font-bold leading-snug md:text-[1.8rem]">ขอถามก่อนตัด {clarify.questions.length} ข้อ</h2>
+          <h2 className="text-[1.5rem] font-bold leading-snug md:text-[1.8rem]">ขอถามก่อนตัด {shown.length} ข้อ</h2>
         ) : (
-          <p className="text-[10px] font-semibold text-ed-accent">ปรับแต่งสไตล์ · {clarify.questions.length} ข้อ</p>
+          <p className="text-[10px] font-semibold text-ed-accent">ปรับแต่งสไตล์ · {shown.length} ข้อ</p>
         )}
         <p className={light ? "mt-1 text-sm text-ink-2" : "text-[12px] leading-snug text-ed-text/90"}>{introText}</p>
       </div>
@@ -118,7 +160,7 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
 
       {/* Dynamic Question Controls */}
       <div className={light ? "mt-5 space-y-4" : "space-y-3"}>
-        {clarify.questions.map((q, qi) => (
+        {shown.map((q, qi) => (
           <div
             key={q.id}
             className={
@@ -151,10 +193,18 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
                 light={light}
                 onChange={(v) => setSlider(q.id, v)}
               />
+            ) : (q.inputType === "choice" || !q.inputType) && visibleOptions(q, effective).some((o) => o.preview || o.previews) ? (
+              <TileControl
+                options={visibleOptions(q, effective)}
+                pictureOf={(o) => previewOf(q, o, effective)}
+                selected={Array.isArray(effective[q.id]) ? (effective[q.id] as string[]) : []}
+                light={light}
+                onSelect={(id) => selectSingle(q.id, id)}
+              />
             ) : q.inputType === "toggle" ? (
               <ToggleControl
-                options={q.options ?? []}
-                selected={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
+                options={visibleOptions(q, effective)}
+                selected={Array.isArray(effective[q.id]) ? (effective[q.id] as string[]) : []}
                 light={light}
                 onSelect={(id) => selectSingle(q.id, id)}
               />
@@ -167,8 +217,8 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
               />
             ) : (
               <ChoiceControl
-                options={q.options ?? []}
-                selected={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
+                options={visibleOptions(q, effective)}
+                selected={Array.isArray(effective[q.id]) ? (effective[q.id] as string[]) : []}
                 light={light}
                 onSelect={(id) => selectSingle(q.id, id)}
               />
@@ -206,7 +256,7 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
       <div className={light ? "mt-6 flex flex-col gap-2 sm:flex-row" : "flex flex-col gap-1.5 pt-1"}>
         <button
           type="button"
-          onClick={() => onSubmit(answers, extraNote)}
+          onClick={submit}
           className={
             light
               ? "flex flex-1 items-center justify-center rounded-xl bg-ink py-3.5 text-sm font-bold text-white transition hover:bg-black active:scale-[0.99]"
@@ -458,6 +508,80 @@ function MultiControl({
               {active && <Check size={10} strokeWidth={3} />}
             </span>
             <span>{cleanCopy(opt.label)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- 5. Single-Select Picture Tiles ---------------- */
+function TileControl({
+  options,
+  pictureOf,
+  selected,
+  light,
+  onSelect,
+}: {
+  options: ClarifyOption[];
+  pictureOf: (o: ClarifyOption) => string | undefined;
+  selected: string[];
+  light: boolean;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className={light ? "mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4" : "mt-2 grid grid-cols-3 gap-1.5"} role="radiogroup">
+      {options.map((opt) => {
+        const active = selected.includes(opt.id);
+        const pic = pictureOf(opt);
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onSelect(opt.id)}
+            title={cleanCopy(opt.desc)}
+            className={
+              light
+                ? `group relative flex flex-col overflow-hidden rounded-xl border text-left transition ${
+                    active ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/40"
+                  }`
+                : `relative flex flex-col overflow-hidden rounded-lg border text-left transition ${
+                    active ? "border-ed-accent ring-1 ring-ed-accent" : "border-ed-line hover:border-white/30"
+                  }`
+            }
+          >
+            <span className={`relative grid aspect-square place-items-center ${light ? "bg-[#eef0f2]" : "bg-white/[0.06]"}`}>
+              {pic ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={pic} alt="" loading="lazy" className="h-full w-full object-contain" />
+              ) : (
+                <Ban size={light ? 26 : 20} className={light ? "text-ink-2/50" : "text-ed-muted"} />
+              )}
+              {active && (
+                <span className={`absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full ${light ? "bg-lime text-ink" : "bg-ed-accent text-black"}`}>
+                  <Check size={12} strokeWidth={3} />
+                </span>
+              )}
+              {opt.recommended && (
+                <span
+                  className={
+                    light
+                      ? "absolute left-1.5 top-1.5 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-ink shadow-sm"
+                      : "absolute left-1 top-1 rounded bg-black/60 px-1 py-0.5 text-[9px] font-semibold text-ed-accent"
+                  }
+                >
+                  แนะนำ
+                </span>
+              )}
+            </span>
+            <span className={light ? `px-2.5 py-2 ${active ? "bg-ink text-white" : "bg-white text-ink"}` : "px-1.5 py-1"}>
+              <span className={light ? "block text-[13px] font-semibold leading-snug" : "block text-[11px] font-semibold leading-snug text-white"}>{cleanCopy(opt.label)}</span>
+              {light && opt.desc && (
+                <span className={`mt-0.5 line-clamp-2 block text-[11px] leading-snug ${active ? "text-white/75" : "text-ink-2"}`}>{cleanCopy(opt.desc)}</span>
+              )}
+            </span>
           </button>
         );
       })}

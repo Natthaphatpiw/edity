@@ -76,14 +76,17 @@ export function StyleDesk({
   saved?: SavedStyleChip[];
 }) {
   const [mode, setMode] = useState<DeskMode>(initialMode);
-  const [opts, setOpts] = useState<DeskOptions>(() => (typeof window === "undefined" ? DEFAULT_OPTIONS : { ...DEFAULT_OPTIONS, ...pickImageOptions() }));
+  const [opts, setOpts] = useState<DeskOptions>(DEFAULT_OPTIONS);
   const set = (patch: Partial<DeskOptions>) => setOpts((o) => ({ ...o, ...patch }));
   const [imageReady, setImageReady] = useState<{ gemini: boolean; openai: boolean } | null>(null);
   useEffect(() => {
     let live = true;
     aiStatus()
       .then((s) => live && setImageReady(s.images ? { gemini: s.images.gemini, openai: s.images.openai } : { gemini: s.configured, openai: false }))
-      .catch(() => undefined);
+      .catch(() => undefined)
+      // the saved picture choice lives in this browser only: applied after hydration so the
+      // server's HTML (always the defaults) still matches
+      .finally(() => live && setOpts((o) => ({ ...o, ...pickImageOptions() })));
     return () => {
       live = false;
     };

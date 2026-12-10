@@ -7,6 +7,7 @@ import {
   Clapperboard,
   Film,
   Image as ImageIcon,
+  ImagePlus,
   Music2,
   Palette,
   Play,
@@ -37,11 +38,13 @@ import {
   importFiles,
 } from "./actions";
 import { cx, fmtTime } from "./ui";
+import { AIImageTab } from "./AIImageTab";
 
-type Tab = "media" | "text" | "captions" | "audio" | "sfx" | "stickers" | "effects" | "transitions" | "filters" | "canvas";
+type Tab = "media" | "ai-image" | "text" | "captions" | "audio" | "sfx" | "stickers" | "effects" | "transitions" | "filters" | "canvas";
 
 const TABS: { id: Tab; label: string; icon: typeof Film }[] = [
   { id: "media", label: "สื่อ", icon: Film },
+  { id: "ai-image", label: "ภาพ AI", icon: ImagePlus },
   { id: "text", label: "ข้อความ", icon: Type },
   { id: "captions", label: "ซับ", icon: Captions },
   { id: "audio", label: "เพลง", icon: Music2 },
@@ -78,6 +81,7 @@ export function SidePanel({ onOpenAI }: { onOpenAI?: () => void } = {}) {
       </nav>
       <div className="ed-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-ed-panel lg:w-72 lg:flex-none">
         {tab === "media" && <MediaTab />}
+        {tab === "ai-image" && <AIImageTab />}
         {tab === "text" && <TextTab />}
         {tab === "captions" && <CaptionsTab onOpenAI={onOpenAI} />}
         {tab === "audio" && <LibraryTab items={MUSIC_LIBRARY} title="เพลงประกอบ (ใช้เชิงพาณิชย์ได้)" />}

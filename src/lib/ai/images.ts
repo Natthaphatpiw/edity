@@ -86,14 +86,28 @@ async function prepare(blob: Blob, opts: { cutout: boolean; max: number }): Prom
   return { blob: out, width: w, height: h, thumbnail: t.toDataURL("image/png") };
 }
 
+export type Picture = ImageResponse["image"] & { generated: boolean };
+
+/** one picture from the image tool: drawn by an AI provider, or found in the free libraries */
+export async function requestPicture(o: {
+  source: "library" | ImageProvider;
+  text: string;
+  look: ImageLook;
+  signal?: AbortSignal;
+}): Promise<Picture> {
+  const body =
+    o.source === "library" ? { mode: "search", query: o.text, look: o.look } : { mode: "generate", provider: o.source, prompt: o.text, look: o.look, aspect: "1:1" };
+  const r = await api<ImageResponse>("/v1/ai/image", { body, signal: o.signal });
+  return { ...r.image, generated: o.source !== "library" };
+}
+
 async function fetchPicture(op: PlanOp, o: ImageOptions & { aspect: string; allowGenerate: boolean; signal?: AbortSignal }) {
   const look = (op.imageLook as ImageLook) || "photo-cutout";
   const prompt = op.imagePrompt?.trim();
   const query = op.imageQuery?.trim() || prompt?.split(/[,.]/)[0]?.slice(0, 60);
   if (o.aiImages && o.allowGenerate && prompt) {
     try {
-      const r = await api<ImageResponse>("/v1/ai/image", { body: { mode: "generate", provider: o.provider, prompt, look, aspect: "1:1" }, signal: o.signal });
-      return { ...r.image, generated: true };
+      return await requestPicture({ source: o.provider, text: prompt, look, signal: o.signal });
     } catch (e) {
       if ((e as Error).name === "AbortError") throw e;
       // a missing key, a busy model or a refused prompt: fall back to a free picture
@@ -101,8 +115,30 @@ async function fetchPicture(op: PlanOp, o: ImageOptions & { aspect: string; allo
     }
   }
   if (!query) throw new Error("ไม่มีคำค้นภาพ");
-  const r = await api<ImageResponse>("/v1/ai/image", { body: { mode: "search", query, look }, signal: o.signal });
-  return { ...r.image, generated: false };
+  return requestPicture({ source: "library", text: query, look, signal: o.signal });
+}
+
+/** keeps a picture like an uploaded file (IndexedDB) and makes its image asset */
+export async function pictureAsset(pic: Picture, name: string): Promise<MediaAsset> {
+  const raw = b64ToBlob(pic.data, pic.mimeType);
+  const ready = await prepare(raw, { cutout: !!pic.whiteBackground, max: 1024 });
+  const id = uid("ast");
+  const label = (name || pic.credit.title || "ภาพประกอบ").slice(0, 40);
+  const file = new File([ready.blob], `${label.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "image"}.webp`, { type: "image/webp" });
+  blobCache.set(id, file);
+  void putBlob(id, file);
+  return {
+    id,
+    kind: "image",
+    name: label,
+    url: URL.createObjectURL(file),
+    duration: 0,
+    width: ready.width,
+    height: ready.height,
+    source: "upload",
+    thumbnail: ready.thumbnail,
+    credit: pic.credit,
+  };
 }
 
 export interface ImageStepResult {
@@ -134,25 +170,7 @@ export async function fulfillImages(
     try {
       const pic = await fetchPicture(op, { ...o, allowGenerate });
       if (pic.generated) generated++;
-      const raw = b64ToBlob(pic.data, pic.mimeType);
-      const ready = await prepare(raw, { cutout: !!pic.whiteBackground, max: 1024 });
-      const id = uid("ast");
-      const name = (op.imageQuery || pic.credit.title || "ภาพประกอบ").slice(0, 40);
-      const file = new File([ready.blob], `${name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "image"}.webp`, { type: "image/webp" });
-      blobCache.set(id, file);
-      void putBlob(id, file);
-      const asset: MediaAsset = {
-        id,
-        kind: "image",
-        name,
-        url: URL.createObjectURL(file),
-        duration: 0,
-        width: ready.width,
-        height: ready.height,
-        source: "upload",
-        thumbnail: ready.thumbnail,
-        credit: pic.credit,
-      };
+      const asset = await pictureAsset(pic, op.imageQuery || pic.credit.title);
       assets.push(asset);
       return asset;
     } catch (e) {
@@ -190,6 +208,9 @@ export async function fulfillImages(
   }
   return { ops: out, assets, found: assets.length - generated, generated, failed };
 }
+
+/** pictures from the free libraries need a credit under the post; AI-drawn ones are marked as AI */
+export const needsCredit = (c?: ImageCredit) => !!c && c.source !== "gemini" && c.source !== "openai";
 
 /** the credit line a creator can paste under the post */
 export function creditLine(c: ImageCredit) {
