@@ -399,6 +399,13 @@ Validator เป็นโค้ด deterministic ที่ทำงานสอ�
 - **งบเวลาต่อขั้น** (`budgetMs` ต่ำกว่า `maxDuration` ของ route): refine/revise 105 วิ, analyze/plan/review 270 วิ — แต่ละการเรียกได้ `timeout_ms` เท่าที่เหลือ ไม่มีการค้างนาน 3–4 นาทีอีก
 - **ระดับไคลเอนต์ (`runAIEdit`)**: ขั้นไหนล้มก็ไม่ทิ้งผู้ใช้ — refine ล้ม → `localBrief`, analyze ล้มทุกช่วง/อัปโหลดไม่ได้ → ข้ามการดูภาพ, plan ล้ม → `localPlan` (ตัดตามช่วงเงียบ), review ล้ม → ใช้ร่างจาก LLM2 ผ่าน validator. ผลลัพธ์มี `fallbacks` + `fallbackReasons` และหน้าผลลัพธ์แสดงกล่องแจ้ง “ใช้ระบบสำรองตัดให้ก่อน” พร้อมปุ่ม “ให้ AI ตัดใหม่เต็มรูปแบบ” (ผลแบบสำรองจะไม่ถูกเก็บเป็นความจำการวิเคราะห์)
 
+### 7.12 คิวงาน AI (Upstash Workflow, `src/lib/api/ai.ts`)
+ทุกขั้นเรียกผ่าน `runAI(kind, body)` ที่เดียว (pipeline-client และ TemplateMaker)
+- ถ้า `GET /v1/ai/status` บอก `queue: true` → ส่ง `POST /v1/ai/jobs` ได้เลขงานกลับทันที แล้วถาม `GET /v1/ai/jobs/:id` ทุก 0.8–3 วิจนเสร็จ ระหว่างนั้นไม่มี request ไหนค้างรอ Gemini เพราะ QStash เป็นคนเรียก Gemini และรอคำตอบเอง (`context.call`) ฝั่ง backend ไม่มี function รันอยู่
+- กดยกเลิก → `DELETE /v1/ai/jobs/:id` หยุดงาน ไม่เสียโทเคน Gemini ต่อ
+- คิวปิด, QStash ไม่รับงาน (503) หรือข้อมูลใหญ่เกินคิว (413, เกิน `queueMaxBytes`) → เรียก `POST /v1/ai/<stage>` ตรงแบบเดิม ผลลัพธ์และ error หน้าตาเหมือนกัน ส่วนอื่นของ pipeline ไม่ต้องรู้ว่าวิ่งแบบไหน
+- คลิปเกิน 4 MB: อัปโหลดเข้า Blob ก่อน แล้วส่งงาน `upload` ให้ backend ย้ายจาก Blob เข้า Gemini จากนั้นถาม `/v1/ai/files/:id` จนไฟล์ ACTIVE เหมือนเดิม
+
 ---
 
 ## 8. เครื่องมือทั้งหมด

@@ -38,6 +38,7 @@ import { localBrief, localPlan } from "./local-planner";
 import { applyPatches, timelineContext } from "./revise";
 import { styleToPreferences, type StyleDNA } from "./reference";
 import { api } from "../api/client";
+import { aiStatus, runAI, type AIStatus } from "../api/ai";
 import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
 
@@ -106,21 +107,14 @@ export interface PipelineResult {
   warnings: string[];
 }
 
-export interface AIStatus {
-  configured: boolean;
-  models: Record<string, string>;
-}
+export { aiStatus, type AIStatus };
 
-let statusCache: Promise<AIStatus> | null = null;
-export function aiStatus(refresh = false): Promise<AIStatus> {
-  if (!statusCache || refresh)
-    statusCache = api<AIStatus>("/v1/ai/status").catch(() => ({ configured: false, models: {} }));
-  return statusCache;
-}
-
-/** POST /v1/ai/<stage> on the backend (session token attached, so memory reaches the prompts) */
-function post<T>(stage: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  return api<T>(`/v1/ai/${stage}`, { body, signal });
+/**
+ * One AI stage on the backend: a queued job when the backend has the queue on, else a direct
+ * POST /v1/ai/<stage>. The session token goes along, so the creator's memory reaches the prompts.
+ */
+function post<T>(stage: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  return runAI<T>(stage, body, signal);
 }
 
 /* ---------------- Gemini file cache (files live 48h on Gemini) ---------------- */
@@ -192,7 +186,8 @@ async function uploadBlob(key: string, blob: Blob, name: string, signal?: AbortS
       console.warn("[ai] blob upload failed", e);
       throw new Error("อัปโหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
     }
-    j = await api<Uploaded>("/v1/ai/upload", { body: { blobUrl, name, mimeType }, signal });
+    // the hand-off Blob → Gemini runs as a queued job when the queue is on
+    j = await runAI<Uploaded>("upload", { blobUrl, name, mimeType }, signal);
   } else {
     // small clip, or a backend without Blob (local dev runs on Node, which has no body limit)
     const form = new FormData();

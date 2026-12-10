@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { ArrowRight, Music2, RotateCcw } from "lucide-react";
 import { api } from "@/lib/api/client";
+import { runAI } from "@/lib/api/ai";
 import { useSession } from "@/lib/api/session";
 import type { Template } from "@/lib/api/types";
 import { TEMPLATE_CATEGORIES, type TemplateSpec } from "@/lib/ai/template-spec";
@@ -47,7 +48,7 @@ export function TemplateMaker() {
     setError(null);
     setState("making");
     try {
-      const r = await api<{ spec: TemplateSpec }>("/v1/ai/template", { body: { prompt, aspectRatio: aspect, seconds, base } });
+      const r = await runAI<{ spec: TemplateSpec }>("template", { prompt, aspectRatio: aspect, seconds, base });
       setSpec(r.spec);
       setTitle(r.spec.title);
       setDesc(r.spec.description);
