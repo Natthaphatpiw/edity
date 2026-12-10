@@ -407,6 +407,23 @@ Validator เป็นโค้ด deterministic ที่ทำงานสอ�
 - คิวปิด, QStash ไม่รับงาน (503) หรือข้อมูลใหญ่เกินคิว (413, เกิน `queueMaxBytes`) → เรียก `POST /v1/ai/<stage>` ตรงแบบเดิม ผลลัพธ์และ error หน้าตาเหมือนกัน ส่วนอื่นของ pipeline ไม่ต้องรู้ว่าวิ่งแบบไหน
 - คลิปเกิน 4 MB: อัปโหลดเข้า Blob ก่อน แล้วส่งงาน `upload` ให้ backend ย้ายจาก Blob เข้า Gemini จากนั้นถาม `/v1/ai/files/:id` จนไฟล์ ACTIVE เหมือนเดิม
 
+### 7.13 ภาพประกอบ — image tool (`src/lib/ai/images.ts`, backend `POST /v1/ai/image`)
+LLM วางแผนใส่ภาพประกอบเป็น op `tool: "image"` เหมือนเครื่องมืออื่น (เช่น พูดถึงราสป์เบอร์รี ก็ขึ้นภาพราสป์เบอร์รีข้างข้อความ) ภาพจริงมาจากขั้น "หาภาพประกอบ" หลัง review
+- **ใครตัดสินว่าใส่ภาพไหม**: โหมด "Edity คิดและตัดคลิปให้" ขั้นคำถามจะมีคำถามตายตัว `q_illustrations` เสมอ (ไม่ใส่ / ภาพจริงไดคัท / การ์ตูน / ภาพวาดสีน้ำ / 3D หรือแค่ ไม่ใส่ / ภาพถ่ายจริง / ภาพวาด เมื่อปิด AI วาดภาพ) คำตอบแปลงเป็น `preferences.illustrations` ตรง ๆ ไม่ผ่าน LLM · โหมดคลิปต้นแบบอ่านจาก `StyleDNA.illustrations` (ใช้ไหม แนวภาพ กรอบ ความถี่ ค้างกี่วิ) และคำสั่งที่พิมพ์เพิ่ม
+- **op**: `imageQuery` (คำค้นภาษาอังกฤษ สำหรับคลังภาพฟรี), `imagePrompt` (คำบรรยายให้ AI วาด เฉพาะเมื่อเปิด AI วาดภาพ), `imageSubject`, `imageLook` (photo-cutout, realistic, cartoon, painting, 3d, flat-icon), `frame` (outline, shadow, torn, circle, polaroid), `motion`, `scale` (สัดส่วนความกว้างเฟรม), `position`/`x`/`y`, `animationIn/Out`
+- **ขั้น images (เบราว์เซอร์)**: ทีละ 3 ภาพ สูงสุด 12 ภาพต่อการตัด (AI วาดได้ไม่เกิน 8) คำค้นซ้ำใช้ภาพเดียวกัน · เปิด AI วาดภาพ + มี `imagePrompt` → `{mode:"generate"}` ถ้าวาดไม่ได้ (ไม่มีคีย์ โดนบล็อก โมเดลเต็ม) ตกไปค้นภาพฟรีแทน · ไม่งั้น `{mode:"search"}` · ภาพที่ได้ย่อเหลือ ≤1024px เข้ารหัส WebP เก็บใน IndexedDB เหมือนไฟล์อัปโหลด พร้อม `credit` แล้วใส่ `imageAssetId` ให้ op · ภาพที่หาไม่ได้ข้ามไปพร้อมคำเตือน คลิปยังตัดได้
+- **ค้นภาพฟรี (backend)**: Openverse (CC0, Public Domain, CC BY — ไม่เอา NC/ND/SA) ให้คะแนนตามคำค้นที่ตรงกับชื่อภาพและแท็ก ถ้าไม่ตรงทุกคำ ไป Wikimedia Commons ก่อน · ดาวน์โหลดเฉพาะ https ที่ไม่ใช่ IP/localhost ไม่เกิน 8 MB · หน้า Studio แสดง "ที่มาของภาพประกอบ" พร้อมปุ่มคัดลอกเครดิต และข้อความว่า Openverse ไม่ได้รับรอง Edity (เงื่อนไขการใช้ Openverse)
+- **AI วาดภาพ (backend)**: ค่าเริ่มต้นปิด เปิดได้ที่สวิตช์ "ให้ AI วาดภาพประกอบได้" เลือก Gemini หรือ OpenAI (OpenAI กดไม่ได้ถ้าเซิร์ฟเวอร์ไม่มี `OPENAI_API_KEY`)
+  - Gemini: `gemini-nano-banana-3` (`GEMINI_IMAGE_MODEL`) ขอพื้นหลังโปร่งใสได้ตรง ๆ, สำรองด้วย `gemini-3.1-flash-lite-image` ที่ขอพื้นขาวแล้วเบราว์เซอร์ลบพื้นขาวที่ติดขอบภาพออกเอง · ประมาณ 10 วิ/ภาพ
+  - OpenAI: `gpt-image-2.6-flare` (`OPENAI_IMAGE_MODEL`), `quality` จาก `OPENAI_IMAGE_QUALITY` (low/medium), `background: transparent`, ส่ง `safety_identifier` เป็นแฮชของ user id · ยังไม่ได้ทดสอบจริง (ยังไม่มีคีย์)
+  - ไม่มีโควตาฝั่งเซิร์ฟเวอร์ตอนนี้ ฝั่งเบราว์เซอร์จำกัด 8 ภาพต่อการตัด
+- **ตัวต่อในไทม์ไลน์**: compiler สร้าง `ImageClip` แทร็กซ้อน `fit: contain` กรอบ/การขยับเลือกตาม op → StyleDNA → แนวภาพ แก้ต่อใน Inspector ได้ (หมวด "กรอบภาพ" และ "ขยับค้าง")
+
+### 7.14 ตัวหนังสือที่ขยับ (render + StyleDNA)
+- แอนิเมชันเข้าเพิ่ม: `word-pop` (เด้งทีละคำ), `swing`, `drop`, `blur-in` · การขยับค้างระหว่างอยู่บนจอ (`motion`): float, sway, pulse, wiggle, spin ใช้ได้กับข้อความ สติกเกอร์ และภาพประกอบ
+- สไตล์ข้อความเพิ่ม: `underline` (เส้นใต้บรรทัดสุดท้าย ค่อย ๆ ลากตามตัวหนังสือ), `arc` (ข้อความบรรทัดเดียวโค้งตามวงกลม)
+- ตัวอ่านคลิปต้นแบบ: ดูคลิปถี่ขึ้น (4 เฟรม/วิ ความละเอียดสูง สำหรับคลิป ≤75 วิ) และต้องจดสิ่งที่เห็นก่อน (`observations`: ข้อความอะไร เข้ายังไง ขยับค้างยังไง อยู่ตรงไหน) แล้วสรุปเป็นสไตล์ตามหน้าที่ของข้อความ (`textRoles`: headline, keyword, product-header, caption, badge, price, cta) compiler ใช้ role style นี้เป็นค่าเริ่มต้นเมื่อ op ไม่ได้ระบุเอง ข้อความจึงขยับแบบเดียวกับคลิปต้นแบบแทนที่จะแปะนิ่ง
+
 ---
 
 ## 8. เครื่องมือทั้งหมด
@@ -423,6 +440,7 @@ Validator เป็นโค้ด deterministic ที่ทำงานสอ�
 | **zoom** | `scale` (1.02–2), `focusX`, `focusY` (%) | — | punch-in เน้นคำ โชว์สินค้า |
 | **sticker** | `emoji`, `size`, `x`, `position`, `animationIn` | emoji ใดก็ได้ | ✨ 🔥 👉 🛒 |
 | **effect** | `effect`, `intensity` | flash, shake, zoom-pulse, vignette, blur, black-white, glow | เฉลย มุก ดราม่า |
+| **image** | `imageQuery`, `imagePrompt`, `imageSubject`, `imageLook`, `frame`, `motion`, `scale`, `position` | look: photo-cutout, realistic, cartoon, painting, 3d, flat-icon · frame: outline, shadow, torn, circle, polaroid | ภาพประกอบสิ่งที่พูดถึง (หัวข้อ 7.13) |
 
 ทุก op ต้องมี `tool`, `why`, `timeRef`, `assetId`, `start`, `end` (schema แบบ flat ทำให้ structured output เสถียรกว่า oneOf)
 

@@ -5,7 +5,8 @@ import { Film, LayoutGrid, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { useAIChat } from "@/lib/ai/chat-store";
 import { loadProject, saveProject } from "@/lib/editor/persist";
-import { projectDuration } from "@/lib/editor/ops";
+import { createProject, projectDuration } from "@/lib/editor/ops";
+import { useIntake } from "@/lib/studio/intake";
 import { TopBar } from "./TopBar";
 import { SidePanel } from "./SidePanel";
 import { Preview } from "./Preview";
@@ -13,11 +14,14 @@ import { Timeline } from "./Timeline";
 import { Inspector } from "./Inspector";
 import { AIChat } from "./AIChat";
 import { ExportDialog } from "./ExportDialog";
-import { deleteSelection, duplicateSelection, ensureSignals, splitSelectionAtPlayhead } from "./actions";
+import { deleteSelection, duplicateSelection, ensureSignals, importFiles, splitSelectionAtPlayhead } from "./actions";
 import { ensureVideoFonts } from "./fonts-client";
 import { cx } from "./ui";
 
 type MobileSheet = "none" | "tools" | "ai" | "inspector";
+
+/** the import started by a desk hand-off, while it runs */
+let handOff: Promise<unknown> | null = null;
 
 export function EditorApp() {
   const [ready, setReady] = useState(false);
@@ -36,6 +40,25 @@ export function EditorApp() {
   useEffect(() => {
     let alive = true;
     void ensureVideoFonts();
+    // "ตัดต่อเองใน Editor" from the desk: start a fresh project with the chosen clips
+    const handed = useIntake.getState().pending?.manual ? useIntake.getState().take() : null;
+    if (handed) {
+      useEditor.getState().replaceProject({
+        ...createProject(handed.footage[0]?.name.replace(/\.[^.]+$/, "") || "คลิปใหม่"),
+        aspectRatio: handed.platform === "lemon8" ? "3:4" : "9:16",
+      });
+      const run = importFiles(handed.footage, { addToTimeline: true }).finally(() => {
+        if (handOff === run) handOff = null;
+      });
+      handOff = run;
+    }
+    // (dev mounts twice: the second pass waits for the same import instead of loading the old project)
+    if (handOff) {
+      void handOff.finally(() => alive && setReady(true));
+      return () => {
+        alive = false;
+      };
+    }
     // coming from the quick-create screen: the project is already in memory (keep its undo history)
     const current = useEditor.getState().project;
     if (current.assets.length > 0) {

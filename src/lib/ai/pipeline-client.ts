@@ -19,7 +19,7 @@ import { useEditor, type AssetSignals } from "../editor/store";
 import { analyzeAudio } from "../editor/audio-analysis";
 import { blobForAsset } from "../editor/persist";
 import { mainTrack, projectDuration } from "../editor/ops";
-import type { MediaAsset, Project } from "../editor/types";
+import type { ImageCredit, MediaAsset, Project } from "../editor/types";
 import type {
   AssetUnderstanding,
   ChunkAnalysis,
@@ -27,6 +27,8 @@ import type {
   ClarifyPayload,
   CreativeBrief,
   EditScript,
+  IllustrationPrefs,
+  ImageLook,
   PlannerAssessment,
   ReviseResult,
   UserPreferences,
@@ -41,8 +43,9 @@ import { api } from "../api/client";
 import { aiStatus, runAI, type AIStatus } from "../api/ai";
 import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
+import { fulfillImages, loadImageOptions } from "./images";
 
-export type StepId = "signals" | "style" | "refine" | "analyze" | "clarify" | "plan" | "review" | "apply" | "revise" | "render";
+export type StepId = "signals" | "style" | "refine" | "analyze" | "clarify" | "plan" | "review" | "images" | "apply" | "revise" | "render";
 export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
 export interface StepState {
   id: StepId;
@@ -60,6 +63,7 @@ export const STEP_LABELS: Record<StepId, string> = {
   clarify: "ถามความต้องการเพิ่มเติม",
   plan: "วางแผนการตัดต่อ",
   review: "ตรวจงาน + เช็กคำต้องห้าม",
+  images: "หาภาพประกอบ",
   apply: "ประกอบคลิปลงไทม์ไลน์",
   revise: "อ่านคำขอ หาจุดที่ต้องแก้",
   render: "สร้างไฟล์วิดีโอ",
@@ -73,6 +77,7 @@ export const STEP_TAGS: Partial<Record<StepId, string>> = {
   clarify: "LLM_tool",
   plan: "LLM2",
   review: "LLM3",
+  images: "image tool",
   revise: "AI",
 };
 
@@ -105,9 +110,21 @@ export interface PipelineResult {
   script: EditScript;
   stats: CompileStats;
   warnings: string[];
+  /** where each illustration came from (to credit under the post) */
+  credits: ImageCredit[];
 }
 
 export { aiStatus, type AIStatus };
+
+/** the questions step's illustrations answer, read directly (option ids are looks or "none") */
+function illustrationsFromAnswer(raw: string[] | number | undefined, prev?: IllustrationPrefs): IllustrationPrefs | undefined {
+  const id = Array.isArray(raw) ? raw[0] : undefined;
+  if (!id) return prev;
+  if (id === "none") return { use: false, look: prev?.look ?? "photo-cutout", frame: "none", density: "few", subjects: [] };
+  const look = id as ImageLook;
+  const frame: IllustrationPrefs["frame"] = look === "painting" ? "torn" : look === "realistic" ? "polaroid" : "outline";
+  return { use: true, look, frame: prev?.use && prev.frame !== "none" ? prev.frame : frame, density: prev?.density ?? "some", subjects: prev?.subjects ?? [] };
+}
 
 /**
  * One AI stage on the backend: a queued job when the backend has the queue on, else a direct
@@ -383,7 +400,9 @@ export async function runAIEdit(
   const followUp = loadMemory()?.key === key && !opts.reference;
   const userPrompt = prompt.trim();
   if (!userPrompt && !opts.reference) throw new Error("พิมพ์บอกสิ่งที่อยากได้ หรือใส่คลิปตัวอย่างก่อน");
-  const stepIds: StepId[] = ["signals", ...(opts.reference ? (["style"] as StepId[]) : []), "refine", "analyze", "clarify", "plan", "review", "apply"];
+  const stepIds: StepId[] = ["signals", ...(opts.reference ? (["style"] as StepId[]) : []), "refine", "analyze", "clarify", "plan", "review", "images", "apply"];
+  const imageOptions = loadImageOptions();
+  let imageAssets: MediaAsset[] = [];
   stepIds.forEach((id) => step(id, "pending"));
 
   const status = opts.forceLocal ? { configured: false, models: {} } : await aiStatus();
@@ -578,7 +597,7 @@ export async function runAIEdit(
       try {
         const cl = await post<{ assessment: PlannerAssessment; clarify: ClarifyPayload }>(
           "clarify",
-          { prompt: effectivePrompt, brief, understanding: u, styleReference },
+          { prompt: effectivePrompt, brief, understanding: u, styleReference, askIllustrations: !style, aiImages: imageOptions.aiImages },
           signal,
         );
         abortCheck();
@@ -602,7 +621,7 @@ export async function runAIEdit(
               },
               signal,
             );
-            preferences = syn.preferences;
+            preferences = { ...syn.preferences, illustrations: illustrationsFromAnswer(ans.answers.q_illustrations, syn.preferences.illustrations) };
             step("clarify", "done", preferences.summaryForUser);
           } catch (e) {
             if ((e as Error).name === "AbortError") throw e;
@@ -636,6 +655,7 @@ export async function runAIEdit(
               pacingStyle: "tight-kol",
               keepFunnyMoments: true,
               directives: picked,
+              illustrations: illustrationsFromAnswer(ans.answers.q_illustrations),
             };
             step("clarify", "done", preferences.summaryForUser);
           }
@@ -669,6 +689,7 @@ export async function runAIEdit(
               preferences: preferences ?? undefined,
               request: followUp ? prompt : undefined,
               styleReference,
+              imageOptions,
             },
             signal,
           )
@@ -691,7 +712,7 @@ export async function runAIEdit(
     step("review", "running");
     if (draft) {
       try {
-        script = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: draft, preferences: preferences ?? undefined, styleReference }, signal)).script;
+        script = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: draft, preferences: preferences ?? undefined, styleReference, imageOptions }, signal)).script;
       } catch (e) {
         degrade("review", e, "AI ตรวจงานไม่สำเร็จ");
         script = draft;
@@ -701,7 +722,7 @@ export async function runAIEdit(
     if (v.errors.length && draft && !fallbacks.includes("review")) {
       step("review", "running", `แก้ ${v.errors.length} จุดที่ระบบรันไม่ได้`);
       try {
-        const fixed = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: v.script, preferences: preferences ?? undefined, errors: v.errors, styleReference }, signal)).script;
+        const fixed = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: v.script, preferences: preferences ?? undefined, errors: v.errors, styleReference, imageOptions }, signal)).script;
         const v2 = validateScript(fixed, ensureOnMain(project, assets));
         if (v2.script.segments.length) v = v2;
       } catch (e) {
@@ -720,12 +741,42 @@ export async function runAIEdit(
   }
   abortCheck();
 
+  // 3.5 — the image tool: find or draw every picture the plan asked for
+  const wantsImages = !!(preferences?.illustrations?.use || style?.illustrations?.used);
+  const imageOps = script.ops.filter((o) => o.tool === "image");
+  if (!imageOps.length) step("images", "skipped", wantsImages ? "แผนนี้ไม่มีจุดที่ต้องใช้ภาพ" : "ไม่ได้ใส่ภาพประกอบ");
+  else if (!wantsImages || mode === "local") {
+    script = { ...script, ops: script.ops.filter((o) => o.tool !== "image") };
+    step("images", "skipped", "ไม่ได้ใส่ภาพประกอบ");
+  } else {
+    step("images", "running", imageOptions.aiImages ? "ให้ AI วาดภาพ และหาภาพจากคลังภาพฟรี" : "หาภาพจากคลังภาพที่ใช้ได้ฟรี", { done: 0, total: imageOps.length });
+    const r = await fulfillImages(script.ops, {
+      ...imageOptions,
+      aspect: script.aspectRatio,
+      signal,
+      onProgress: (done, total) => step("images", "running", `ได้ภาพแล้ว ${done}/${total}`, { done, total }),
+    });
+    script = { ...script, ops: r.ops };
+    imageAssets = r.assets;
+    if (r.failed.length) {
+      warnings.push(`หาภาพประกอบไม่ได้ ${r.failed.length} ภาพ ข้ามไปก่อน`);
+      fallbackReasons.push(...r.failed.map((f) => `ภาพประกอบ: ${f}`));
+    }
+    step(
+      "images",
+      r.assets.length ? "done" : "error",
+      r.assets.length ? [r.found ? `${r.found} ภาพจากคลังภาพฟรี` : "", r.generated ? `AI วาด ${r.generated} ภาพ` : ""].filter(Boolean).join(" · ") : "หาภาพไม่ได้ ตัดต่อโดยไม่มีภาพประกอบ",
+    );
+  }
+  abortCheck();
+
   // 4 — validate + compile + commit (one undo step)
   step("apply", "running");
-  const base = ensureOnMain(useEditor.getState().project, assets);
+  const onMain = ensureOnMain(useEditor.getState().project, assets);
+  const base = imageAssets.length ? { ...onMain, assets: [...onMain.assets, ...imageAssets.filter((a) => !onMain.assets.some((x) => x.id === a.id))] } : onMain;
   const v = validateScript(script, base);
   if (!v.script.segments.length) throw new Error("แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้: " + v.errors.join(", "));
-  const out = compileScript(base, v.script, understanding);
+  const out = compileScript(base, v.script, understanding, style);
   warnings.push(...v.warnings, ...out.warnings);
   useEditor.getState().commit(() => out.project, { select: [] });
   useEditor.getState().setTime(0);
@@ -746,6 +797,11 @@ export async function runAIEdit(
     script: v.script,
     stats: out.stats,
     warnings,
+    credits: out.project.clips.flatMap((c) => {
+      if (c.type !== "image") return [];
+      const cr = out.project.assets.find((a) => a.id === c.assetId)?.credit;
+      return cr ? [cr] : [];
+    }).filter((c, i, a) => a.findIndex((x) => x.title === c.title && x.creator === c.creator) === i),
   };
 }
 

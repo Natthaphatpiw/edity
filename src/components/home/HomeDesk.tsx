@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useIntake } from "@/lib/studio/intake";
+import { openEditorWith, useIntake } from "@/lib/studio/intake";
 import { StyleDesk } from "@/components/studio/StyleDesk";
 
 export function HomeDesk() {
@@ -13,6 +13,7 @@ export function HomeDesk() {
         park(i);
         router.push("/studio");
       }}
+      onManual={(i) => openEditorWith(i, router)}
     />
   );
 }

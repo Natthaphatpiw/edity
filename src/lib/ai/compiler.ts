@@ -5,11 +5,12 @@
  * LLMs decide WHAT to do; this code guarantees it is executable and maps source
  * times onto the final timeline.
  */
-import type { EditScript, PlanOp, PlanSegment, TimedText, VideoUnderstanding } from "./contracts";
-import type { AnimationType, AspectRatio, AudioClip, Clip, ClipAnimation, EffectKind, Project, TextClip, TransitionType, VideoClip } from "../editor/types";
+import { IMAGE_FRAMES, LOOP_MOTIONS, type EditScript, type PlanOp, type PlanSegment, type TimedText, type VideoUnderstanding } from "./contracts";
+import type { AnimationType, AspectRatio, AudioClip, Clip, ClipAnimation, EffectKind, ImageFrame, LoopMotion, LoopMotionType, Project, TextClip, TransitionType, VideoClip } from "../editor/types";
 import { ASPECT_SIZES } from "../editor/types";
 import { addAsset, addClip, makeAudioClip, makeVideoClip, mainTrack, pruneTracks, uid } from "../editor/ops";
-import { ANIMATION_LABELS, DEFAULT_FILTER, DEFAULT_TRANSFORM, EFFECT_LABELS, FILTER_PRESETS, TEXT_PRESETS, TRANSITION_LABELS } from "../editor/presets";
+import { ANIMATION_LABELS, DEFAULT_FILTER, DEFAULT_TRANSFORM, EFFECT_LABELS, FILTER_PRESETS, MOTION_DEFAULTS, TEXT_PRESETS, TRANSITION_LABELS } from "../editor/presets";
+import { roleOfPreset, type StyleDNA } from "./reference";
 import { FONT_META } from "../editor/font-meta";
 import { findLibraryItem, resolveSfxId } from "../library/catalog";
 import { libraryAssetFromItem } from "./library-asset";
@@ -17,6 +18,9 @@ import { POSITIONS, SAFE_ZONE } from "./catalog";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+const isMotion = (v: unknown): v is LoopMotionType => typeof v === "string" && (LOOP_MOTIONS as readonly string[]).includes(v) && v !== "none";
+const motionOf = (type: LoopMotionType, amount?: number): LoopMotion => ({ type, ...MOTION_DEFAULTS[type], ...(isNum(amount) ? { amount } : {}) });
 
 export interface ValidationResult {
   script: EditScript;
@@ -68,7 +72,7 @@ export function validateScript(input: EditScript, project: Project): ValidationR
   const ops: PlanOp[] = [];
   (s.ops ?? []).forEach((op, i) => {
     const where = `ops[${i}] (${op.tool})`;
-    if (!["text", "captions", "sfx", "music", "zoom", "sticker", "effect"].includes(op.tool)) {
+    if (!["text", "captions", "sfx", "music", "zoom", "sticker", "effect", "image"].includes(op.tool)) {
       errors.push(`${where}: ไม่รู้จักเครื่องมือ`);
       return;
     }
@@ -114,6 +118,12 @@ export function validateScript(input: EditScript, project: Project): ValidationR
       errors.push(`${where}: ไม่มี emoji`);
       return;
     }
+    if (op.tool === "image" && !op.imageQuery?.trim() && !op.imagePrompt?.trim() && !op.imageAssetId) {
+      errors.push(`${where}: ภาพประกอบต้องมี imageQuery หรือ imagePrompt`);
+      return;
+    }
+    if (op.motion && !(LOOP_MOTIONS as readonly string[]).includes(op.motion)) op.motion = undefined;
+    if (op.frame && !(IMAGE_FRAMES as readonly string[]).includes(op.frame)) op.frame = undefined;
     ops.push(op);
   });
   s.ops = ops;
@@ -229,6 +239,7 @@ export interface CompileStats {
   zooms: number;
   stickers: number;
   effects: number;
+  images?: number;
 }
 
 /** Gently snaps segment edges to nearby signal-detected silence boundaries so speech isn't clipped mid-syllable. */
@@ -263,6 +274,7 @@ export function compileScript(
   base: Project,
   script: EditScript,
   understanding: VideoUnderstanding | null,
+  style?: StyleDNA | null,
 ): { project: Project; stats: CompileStats; warnings: string[] } {
   const warnings: string[] = [];
   let p: Project = { ...base, aspectRatio: script.aspectRatio };
@@ -306,8 +318,9 @@ export function compileScript(
     zooms: 0,
     stickers: 0,
     effects: 0,
+    images: 0,
   };
-  p = applyOps(p, script.ops, { entries, total, mainId: main.id, understanding, defaultAssetId: script.segments[0]?.assetId ?? "" }, stats, warnings);
+  p = applyOps(p, script.ops, { entries, total, mainId: main.id, understanding, defaultAssetId: script.segments[0]?.assetId ?? "", style }, stats, warnings);
   return { project: pruneTracks(p), stats, warnings };
 }
 
@@ -318,6 +331,8 @@ export interface OpContext {
   mainId: string;
   understanding: VideoUnderstanding | null;
   defaultAssetId: string;
+  /** the reference clip's style: fills in what an op leaves open (house style) */
+  style?: StyleDNA | null;
 }
 
 /** Adds tool ops (text/captions/sfx/music/zoom/sticker/effect) to a project whose main track is described by ctx.entries. */
@@ -401,6 +416,8 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
     return { y: wantedY, start, end: clampedEnd };
   };
 
+  const defaultMotion = (presetId: string): LoopMotionType | null =>
+    presetId === "keyword-pop" ? "float" : presetId === "badge-note" ? "sway" : presetId.startsWith("verdict") ? "pulse" : presetId === "cta-basket" ? "pulse" : null;
   const defaultAnimIn = (presetId: string, role: TextClip["role"]): ClipAnimation | undefined => {
     if (presetId === "product-luxury") return { type: "tracking-in", duration: 0.45 };
     if (presetId === "keyword-pop") return { type: "letter-pop", duration: 0.36 };
@@ -409,16 +426,45 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
     return { type: "pop", duration: 0.28 };
   };
 
+  /** how many times each role has been placed (to alternate tilt like the reference) */
+  const roleCount = new Map<string, number>();
   const textClip = (op: PlanOp, text: string, start: number, end: number, defPreset: string, defY: number, highlights?: string[]): Omit<TextClip, "trackId"> => {
     const presetId = op.preset && TEXT_PRESETS[op.preset] ? op.preset : defPreset;
     const preset = TEXT_PRESETS[presetId];
     const style = { ...preset.style };
+    // the reference clip's look for this kind of text, where the plan left it open
+    const roleId = roleOfPreset(presetId);
+    const rs = ctx.style?.textRoles?.find((r) => r.role === roleId);
+    const nth = roleCount.get(roleId) ?? 0;
+    roleCount.set(roleId, nth + 1);
+    if (rs) {
+      if (rs.font in FONT_META) style.font = rs.font;
+      if (isHex(rs.color)) style.color = rs.color;
+      if (isHex(rs.highlightColor)) style.highlightColor = rs.highlightColor;
+      if (isHex(rs.strokeColor)) style.strokeColor = rs.strokeColor;
+      else if (rs.strokeColor === "none") style.strokeWidth = 0;
+      if (rs.background === "none") style.background = null;
+      else if (isHex(rs.background)) style.background = rs.background;
+      style.size = Math.round(style.size * ({ s: 0.8, m: 1, l: 1.2, xl: 1.45 }[rs.size] ?? 1));
+      if (rs.letterSpacing === "wide") style.letterSpacing = Math.max(style.letterSpacing, 8);
+      if (rs.letterSpacing === "tight") style.letterSpacing = Math.min(style.letterSpacing, 0);
+      if (rs.underline) style.underline = true;
+      if (isNum(rs.arc) && Math.abs(rs.arc) >= 3) style.arc = clamp(rs.arc, -120, 120);
+    }
     if (op.font && op.font in FONT_META) style.font = op.font;
     if (isNum(op.size)) style.size = clamp(op.size, 20, 220);
     if (op.color) style.color = op.color;
     if (op.background) style.background = op.background === "none" ? null : op.background;
-    const animInDur = op.animationIn === "tracking-in" ? 0.45 : op.animationIn === "letter-pop" ? 0.38 : presetId === "caption-punchy" ? 0.14 : 0.28;
-    const rot = isNum(op.rotation) ? clamp(op.rotation, -25, 25) : 0;
+    if (typeof op.underline === "boolean") style.underline = op.underline;
+    if (isNum(op.arc)) style.arc = Math.abs(op.arc) >= 3 ? clamp(op.arc, -120, 120) : undefined;
+    const animIn = op.animationIn ?? (rs && rs.animationIn !== "none" && ANIMATION_LABELS[rs.animationIn] ? rs.animationIn : undefined);
+    const animOut = op.animationOut ?? (rs && rs.animationOut !== "none" && ANIMATION_LABELS[rs.animationOut] ? rs.animationOut : undefined);
+    const animInDur =
+      animIn === "tracking-in" ? 0.45 : animIn === "letter-pop" || animIn === "word-pop" ? 0.38 : animIn === "typewriter" ? clamp(text.length * 0.045, 0.35, 1.1) : animIn === "swing" || animIn === "drop" ? 0.6 : presetId === "caption-punchy" ? 0.14 : 0.28;
+    const refTilt = rs && rs.rotation ? clamp(Math.abs(rs.rotation), 0, 20) * (rs.rotationVaries && nth % 2 ? -1 : 1) : 0;
+    const rot = isNum(op.rotation) ? clamp(op.rotation, -25, 25) : refTilt;
+    // never dead still: kinetic words breathe a little unless the reference shows them still
+    const motionType = isMotion(op.motion) ? op.motion : rs ? (isMotion(rs.motion) ? rs.motion : null) : defaultMotion(presetId);
     return {
       id: uid("clp"),
       type: "text",
@@ -430,8 +476,9 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
       style,
       highlights,
       transform: { ...DEFAULT_TRANSFORM, x: placeX(op), y: placeY(op, defY), rotation: rot },
-      animationIn: op.animationIn ? { type: op.animationIn as AnimationType, duration: animInDur } : defaultAnimIn(presetId, preset.role),
-      animationOut: op.animationOut ? { type: op.animationOut as AnimationType, duration: 0.2 } : preset.role === "caption" ? undefined : { type: "fade", duration: 0.16 },
+      animationIn: animIn ? { type: animIn as AnimationType, duration: animInDur } : defaultAnimIn(presetId, preset.role),
+      animationOut: animOut ? { type: animOut as AnimationType, duration: 0.2 } : preset.role === "caption" ? undefined : { type: "fade", duration: 0.16 },
+      motion: motionType ? motionOf(motionType, presetId === "keyword-pop" && !isMotion(op.motion) ? 0.22 : undefined) : undefined,
       aiNote: op.why || "ข้อความจาก AI",
     };
   };
@@ -581,9 +628,57 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
           size: isNum(op.size) ? clamp(op.size, 60, 400) : 170,
           transform: { ...DEFAULT_TRANSFORM, x: isNum(op.x) ? clamp(op.x / 100, 0.06, 0.86) : 0.76, y: placeY(op, POSITIONS.upper), rotation: isNum(op.rotation) ? clamp(op.rotation, -25, 25) : 0 },
           animationIn: { type: (op.animationIn as AnimationType) ?? "pop", duration: 0.3 },
+          motion: motionOf(isMotion(op.motion) ? op.motion : "wiggle", isMotion(op.motion) ? undefined : 0.25),
           aiNote: op.why || "สติกเกอร์จาก AI",
         });
         stats.stickers++;
+        break;
+      }
+      case "image": {
+        const asset = op.imageAssetId ? p.assets.find((a) => a.id === op.imageAssetId) : undefined;
+        if (!asset) break; // the picture could not be found or made (the image step already warned)
+        const r = primary(op);
+        if (!r) break;
+        const il = ctx.style?.illustrations;
+        const start = r.start;
+        const hold = clamp(r.end - r.start, 0.8, 8);
+        const end = Math.min(total, start + Math.max(hold, il?.holdSeconds && il.holdSeconds > 0.5 ? Math.min(il.holdSeconds, 6) : 0));
+        if (end - start < 0.3) break;
+        // op.scale = share of the frame width the picture takes (default about a third)
+        const want = isNum(op.scale) && op.scale > 0.05 ? clamp(op.scale > 1.5 ? op.scale / 100 : op.scale, 0.12, 0.9) : 0.34;
+        const fr = ASPECT_SIZES[p.aspectRatio];
+        const iw = asset.width || 1000,
+          ih = asset.height || 1000;
+        const containW = Math.min(fr.w, (fr.h * iw) / ih) / fr.w;
+        const wanted: ImageFrame = op.frame && op.frame !== "none" ? (op.frame as ImageFrame) : il?.used ? il.frame : op.imageLook === "photo-cutout" ? "outline" : "shadow";
+        // library photos are full rectangles, not cut-outs: without a frame they look pasted on
+        const libraryPhoto = asset.credit?.source === "openverse" || asset.credit?.source === "wikimedia";
+        const frame: ImageFrame = libraryPhoto && wanted === "none" ? "outline" : wanted;
+        const animIn = op.animationIn ?? (il?.used && ANIMATION_LABELS[il.animationIn] && il.animationIn !== "none" ? il.animationIn : "pop");
+        const motion = isMotion(op.motion) ? op.motion : il?.used ? (isMotion(il.motion) ? il.motion : null) : "float";
+        p = addClip(p, {
+          id: uid("clp"),
+          type: "image",
+          assetId: asset.id,
+          name: asset.name,
+          start,
+          duration: end - start,
+          transform: {
+            ...DEFAULT_TRANSFORM,
+            x: isNum(op.x) ? clamp(op.x / 100, 0.12, 0.88) : placeX(op),
+            y: placeY(op, POSITIONS.upper),
+            scale: want / Math.max(0.05, containW),
+            rotation: isNum(op.rotation) ? clamp(op.rotation, -20, 20) : 0,
+          },
+          fit: "contain",
+          filter: { ...DEFAULT_FILTER },
+          frame,
+          motion: motion ? motionOf(motion, 0.22) : undefined,
+          animationIn: { type: animIn as AnimationType, duration: animIn === "swing" || animIn === "drop" ? 0.6 : 0.35 },
+          animationOut: { type: (op.animationOut as AnimationType) ?? "fade", duration: 0.2 },
+          aiNote: op.why || "ภาพประกอบจาก AI",
+        });
+        stats.images = (stats.images ?? 0) + 1;
         break;
       }
       case "effect": {

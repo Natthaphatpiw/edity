@@ -18,7 +18,9 @@ import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { styleHighlights, type StyleDNA } from "@/lib/ai/reference";
 import { loadMemory, rememberStyle, useSession } from "@/lib/api/session";
 import type { StyleProfile } from "@/lib/api/types";
-import { useIntake, type DeskMode, type Intake } from "@/lib/studio/intake";
+import { openEditorWith, useIntake, type Intake } from "@/lib/studio/intake";
+import { creditLine, saveImageOptions } from "@/lib/ai/images";
+import type { ImageCredit } from "@/lib/editor/types";
 import { cn } from "@/lib/util/format";
 import { ClarifyCards } from "@/components/ai/ClarifyCards";
 import { Note } from "@/components/ui/Note";
@@ -29,33 +31,21 @@ import { DemoSignIn } from "@/components/shell/DemoSignIn";
 import { StyleDesk } from "./StyleDesk";
 
 type Phase = "compose" | "working" | "rendering" | "done" | "revising" | "error";
-type Platform = "tiktok" | "lemon8";
-
-const VIBES: { id: StylePreset | null; label: string }[] = [
-  { id: null, label: "ให้ Edity เลือก" },
-  { id: "kol-review", label: "ป้ายยา KOL" },
-  { id: "tiktok-shop", label: "ขายของ TikTok Shop" },
-  { id: "beauty-glam", label: "บิวตี้หรู" },
-  { id: "teen-fast", label: "วัยรุ่นเร็ว" },
-  { id: "honest-review", label: "รีวิวจริงใจ" },
-  { id: "lemon8-minimal", label: "Lemon8 มินิมอล" },
-];
-const LENGTHS = [
-  { v: 0, label: "ตามเนื้อหา" },
-  { v: 15, label: "15 วิ" },
-  { v: 30, label: "30 วิ" },
-  { v: 60, label: "60 วิ" },
-];
+const VIBE_NAMES: Partial<Record<StylePreset, string>> = {
+  "kol-review": "ป้ายยา KOL ไวรัล",
+  "beauty-glam": "บิวตี้ / น้ำหอมหรู",
+  "teen-fast": "วัยรุ่นเร็วปัง",
+  "tiktok-shop": "ขายของ TikTok Shop",
+  "honest-review": "รีวิวจริงใจ",
+  "lemon8-minimal": "Lemon8 มินิมอล",
+};
 const FIXES = ["ซับใหญ่ขึ้นอีกนิด", "เฮดไลน์เล็กลง ขยับมาตรงกลาง", "เพลงเบาลงหน่อย", "ขอสั้นลงเหลือ 30 วิ"];
-const WEIGHTS: Partial<Record<StepId, number>> = { signals: 5, style: 18, refine: 8, analyze: 34, clarify: 10, plan: 14, review: 12, apply: 4, revise: 60 };
+const WEIGHTS: Partial<Record<StepId, number>> = { signals: 5, style: 18, refine: 8, analyze: 34, clarify: 10, plan: 14, review: 12, images: 8, apply: 4, revise: 60 };
 
 export function Studio() {
   const router = useRouter();
   const user = useSession((s) => s.user);
   const [savedRaw, setSaved] = useState<StyleProfile[]>([]);
-  const [platform, setPlatform] = useState<Platform>("tiktok");
-  const [length, setLength] = useState(0);
-  const [vibe, setVibe] = useState<StylePreset | null>(null);
 
   const [phase, setPhase] = useState<Phase>("compose");
   const [intake, setIntake] = useState<Intake | null>(null);
@@ -94,7 +84,8 @@ export function Studio() {
   // files handed over from the home desk
   useEffect(() => {
     const i = useIntake.getState().take();
-    if (i) void start(i);
+    if (i?.manual) router.replace("/editor");
+    else if (i) void start(i);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -112,11 +103,12 @@ export function Studio() {
 
   useEffect(() => () => void (refUrl && URL.revokeObjectURL(refUrl)), [refUrl]);
 
-  const briefPrompt = (text: string) => {
-    const lines = [text];
-    lines.push(platform === "lemon8" ? "แพลตฟอร์ม: Lemon8 (อัตราส่วน 3:4)" : "แพลตฟอร์ม: TikTok / Reels (อัตราส่วน 9:16)");
-    if (vibe) lines.push(`สไตล์ที่เลือก: ${vibe} — ${STYLE_PRESETS[vibe]}`);
-    if (length) lines.push(`ความยาวเป้าหมาย: ประมาณ ${length} วินาที`);
+  /** what the AI reads: the note plus the options picked on the desk */
+  const briefPrompt = (text: string, i: Intake | null = intake) => {
+    const lines = [text || "ตัดต่อคลิปนี้ให้พร้อมโพสต์"];
+    lines.push(i?.platform === "lemon8" ? "แพลตฟอร์ม: Lemon8 (อัตราส่วน 3:4)" : "แพลตฟอร์ม: TikTok / Reels (อัตราส่วน 9:16)");
+    if (i?.vibe) lines.push(`สไตล์ที่เลือก: ${i.vibe} — ${STYLE_PRESETS[i.vibe]}`);
+    if (i?.length) lines.push(`ความยาวเป้าหมาย: ประมาณ ${i.length} วินาที`);
     return lines.join("\n");
   };
 
@@ -168,8 +160,9 @@ export function Studio() {
       ed.setPlaying(false);
       ed.replaceProject({
         ...createProject(i.footage[0].name.replace(/\.[^.]+$/, "") || "คลิปใหม่"),
-        aspectRatio: platform === "lemon8" ? "3:4" : "9:16",
+        aspectRatio: i.platform === "lemon8" ? "3:4" : "9:16",
       });
+      saveImageOptions({ aiImages: i.aiImages, provider: i.imageProvider });
       resetAIMemory();
       clearChat();
       const { importFiles } = await import("@/components/editor/actions");
@@ -181,9 +174,10 @@ export function Studio() {
         if (savedStyle) reference = { kind: "saved", dna: savedStyle.dna, name: savedStyle.name };
         else if (i.reference) reference = { kind: "file", file: i.reference, duration: await probeDuration(i.reference) };
       }
-      const display = i.brief || (reference ? "ตัดตามสไตล์คลิปตัวอย่างของฉัน" : "ตัดต่อคลิปนี้ให้พร้อมโพสต์");
-      // reference with no brief: no questions, straight to editing in that style
-      const prompt = reference ? (i.brief ? briefPrompt(i.brief) : "") : briefPrompt(i.brief);
+      const vibeLabel = i.vibe ? VIBE_NAMES[i.vibe] : "";
+      const display = i.brief || (reference ? "ตัดตามคลิปต้นแบบของฉัน" : vibeLabel ? `ตัดแนว${vibeLabel}` : "ตัดต่อคลิปนี้ให้พร้อมโพสต์");
+      // reference with no brief: no questions, straight to editing in that style (length still counts)
+      const prompt = reference ? (i.brief ? briefPrompt(i.brief, i) : i.length ? `ความยาวเป้าหมาย: ประมาณ ${i.length} วินาที` : "") : briefPrompt(i.brief, i);
       const res = await sendToAI(display, { prompt, reference, onStyle: setStyle });
       if (!res) {
         setPhase("compose");
@@ -251,15 +245,15 @@ export function Studio() {
     return (
       <div className="mx-auto max-w-[1240px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
         <h1 className="text-[1.9rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.4rem]">ตัดคลิปใหม่</h1>
-        <p className="mt-2 max-w-[60ch] text-ink-2">
-          ส่งคลิปที่คุณเคยตัดให้ Edity ดูเป็นตัวอย่าง หรือพิมพ์บอกเองก็ได้ ผลลัพธ์เปิดแก้ต่อใน Editor ได้ทุกชิ้น
+        <p className="mt-2 max-w-[62ch] text-ink-2">
+          ส่งคลิปต้นแบบให้ Edity ตัดตาม หรือให้ Edity คิดแนวและตัดให้เอง ผลลัพธ์เปิดแก้ต่อใน Editor ได้ทุกชิ้น อยากตัดเองก็เปิด Editor ได้เลย
         </p>
         <div className="mt-7">
           <StyleDesk
             compact
             onSubmit={(i) => void start(i)}
+            onManual={(i) => openEditorWith(i, router)}
             saved={saved.map((x) => ({ id: x.id, name: x.name, notes: styleHighlights(x.dna) }))}
-            extra={(mode) => <Options mode={mode} platform={platform} setPlatform={setPlatform} length={length} setLength={setLength} vibe={vibe} setVibe={setVibe} />}
           />
         </div>
         {!user && (
@@ -318,7 +312,7 @@ export function Studio() {
           <div className="mt-7 grid grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-[minmax(140px,190px)_minmax(200px,240px)_minmax(140px,190px)_minmax(0,1fr)] md:gap-x-7">
             {/* reference (or the brief) */}
             {usingReference ? (
-              <Phone label={<span className="text-[13px] font-semibold">{intake?.savedStyleId ? "สไตล์ที่บันทึกไว้" : "คลิปที่คุณเคยตัด"}</span>}>
+              <Phone label={<span className="text-[13px] font-semibold">{intake?.savedStyleId ? "สไตล์ที่บันทึกไว้" : "คลิปต้นแบบ"}</span>}>
                 {refUrl ? (
                   <video src={refUrl} muted loop autoPlay playsInline className="h-full w-full object-cover" />
                 ) : (
@@ -367,7 +361,7 @@ export function Studio() {
             </div>
 
             {/* footage being cut */}
-            <Phone ratio={aspect === "3:4" ? "3/4" : "9/16"} label={<span className="text-[13px] font-semibold">ฟุตเทจใหม่</span>}>
+            <Phone ratio={aspect === "3:4" ? "3/4" : "9/16"} label={<span className="text-[13px] font-semibold">คลิปที่ต้องการตัดต่อ</span>}>
               {thumb ? <div className="h-full w-full bg-cover bg-center opacity-90" style={{ backgroundImage: `url(${thumb})` }} /> : <div className="h-full w-full bg-n-800" />}
               <span aria-hidden className="read-sweep pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-sky/35 to-transparent" />
             </Phone>
@@ -458,6 +452,8 @@ export function Studio() {
           </ul>
         )}
 
+        {result?.kind === "edit" && result.credits.length > 0 && <Credits credits={result.credits} />}
+
         {style && <RememberStyle dna={style} sourceName={intake?.reference?.name ?? "คลิปตัวอย่าง"} alreadySaved={!!intake?.savedStyleId} />}
 
         <form
@@ -503,68 +499,6 @@ export function Studio() {
   );
 }
 
-function Options({
-  mode,
-  platform,
-  setPlatform,
-  length,
-  setLength,
-  vibe,
-  setVibe,
-}: {
-  mode: DeskMode;
-  platform: Platform;
-  setPlatform: (p: Platform) => void;
-  length: number;
-  setLength: (n: number) => void;
-  vibe: StylePreset | null;
-  setVibe: (v: StylePreset | null) => void;
-}) {
-  return (
-    <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-2 pt-5">
-      <Segmented label="ลงที่" value={platform} onChange={setPlatform} options={[{ v: "tiktok", label: "TikTok / Reels" }, { v: "lemon8", label: "Lemon8" }]} />
-      {mode === "brief" && <Segmented label="ความยาว" value={length} onChange={setLength} options={LENGTHS.map((l) => ({ v: l.v, label: l.label }))} />}
-      {mode === "brief" && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[13px] text-ink-2">แนว</span>
-          {VIBES.map((v) => (
-            <button
-              key={v.label}
-              type="button"
-              aria-pressed={vibe === v.id}
-              onClick={() => setVibe(v.id)}
-              className={cn("rounded-full border px-3 py-1 text-[13px] transition-colors", vibe === v.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:text-ink")}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Segmented<T extends string | number>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { v: T; label: string }[] }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-[13px] text-ink-2">{label}</span>
-      <div className="flex rounded-full border border-line bg-white p-0.5" role="radiogroup" aria-label={label}>
-        {options.map((o) => (
-          <button
-            key={String(o.v)}
-            type="button"
-            role="radio"
-            aria-checked={value === o.v}
-            onClick={() => onChange(o.v)}
-            className={cn("rounded-full px-3 py-1 text-[13px] transition-colors", value === o.v ? "bg-n-100 font-semibold text-ink" : "text-ink-2 hover:text-ink")}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function StepRow({ s }: { s: StepState }) {
   const kind = s.status === "done" ? "tick" : s.status === "running" ? "now" : s.status === "error" || s.status === "skipped" ? "strike" : "wait";
@@ -584,6 +518,51 @@ function StepRow({ s }: { s: StepState }) {
   );
 }
 
+/** where the illustrations came from: free pictures need their credit under the post */
+function Credits({ credits }: { credits: ImageCredit[] }) {
+  const [copied, setCopied] = useState(false);
+  const free = credits.filter((c) => c.source === "openverse" || c.source === "wikimedia");
+  const text = credits.map(creditLine).join("\n");
+  return (
+    <details className="mt-5 rounded-[14px] border border-line px-4 py-3 text-[14px]">
+      <summary className="cursor-pointer font-semibold">
+        ที่มาของภาพประกอบ {credits.length} ภาพ
+        {free.length > 0 && <span className="font-normal text-ink-2"> · ภาพจากคลังฟรีต้องใส่เครดิตใต้โพสต์</span>}
+      </summary>
+      <ul className="mt-2 space-y-1.5 text-[13px] text-ink-2">
+        {credits.map((c, i) => (
+          <li key={i}>
+            {c.pageUrl ? (
+              <a href={c.pageUrl} target="_blank" rel="noreferrer" className="hover:text-ink hover:underline">
+                {creditLine(c)}
+              </a>
+            ) : (
+              creditLine(c)
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button
+          size="sm"
+          variant="line"
+          onClick={() => {
+            void navigator.clipboard?.writeText(text).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1600);
+            });
+          }}
+        >
+          {copied ? "คัดลอกแล้ว" : "คัดลอกเครดิต"}
+        </Button>
+        {credits.some((c) => c.source === "openverse") && (
+          <span className="text-[12px] text-muted">ค้นภาพผ่าน Openverse ซึ่งไม่ได้รับรองหรือเกี่ยวข้องกับ Edity</span>
+        )}
+      </div>
+    </details>
+  );
+}
+
 function Facts({ r }: { r: Extract<AIRunResult, { kind: "edit" }> }) {
   const cut = r.stats.originalDuration - r.stats.finalDuration;
   const facts = [
@@ -595,6 +574,7 @@ function Facts({ r }: { r: Extract<AIRunResult, { kind: "edit" }> }) {
     r.stats.sfx > 0 && `เสียงเอฟเฟกต์ ${r.stats.sfx}`,
     r.stats.zooms > 0 && `ซูมเน้น ${r.stats.zooms}`,
     r.stats.stickers + r.stats.effects > 0 && `สติกเกอร์/เอฟเฟกต์ ${r.stats.stickers + r.stats.effects}`,
+    (r.stats.images ?? 0) > 0 && `ภาพประกอบ ${r.stats.images}`,
   ].filter(Boolean) as string[];
   return (
     <ul className="mt-4 grid max-w-[560px] grid-cols-2 gap-x-4 gap-y-1.5 text-[14px]">

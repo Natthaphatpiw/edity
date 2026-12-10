@@ -30,11 +30,11 @@ export default function Home() {
       <section className="mx-auto max-w-[1240px] px-4 pb-16 pt-7 sm:px-6 md:pt-10">
         <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
           <h1 className="text-[2.05rem] font-bold leading-[1.24] tracking-[-0.015em] sm:text-[2.6rem] lg:text-[3.1rem]">
-            <span className="inline-block">ส่งคลิปที่เคยตัดมา 1&nbsp;คลิป</span>{" "}
-            <span className="inline-block">คลิปใหม่ Edity ตัดให้แบบเดียวกัน</span>
+            <span className="inline-block">ส่งคลิปตัวอย่างมาให้ Edity</span>{" "}
+            <span className="inline-block">ตัดคลิปให้แบบเดียวกัน</span>
           </h1>
           <p className="max-w-[54ch] pb-1.5 text-[16px] leading-relaxed text-ink-2 lg:text-[17px]">
-            Edity ดูว่าคุณวางซับตรงไหน ใช้ฟอนต์อะไร ตัดเร็วแค่ไหน แล้วตัดฟุตเทจใหม่ตามนั้น ได้คลิปที่เปิดแก้ต่อได้ทุกชิ้น
+            Edity จะดูว่าคุณต้องการสไตล์แบบไหน แล้วตัดฟุตเทจใหม่ตามนั้น ได้คลิปที่เปิดแก้ต่อได้ทุกชิ้น
           </p>
         </div>
         <div className="mt-7">

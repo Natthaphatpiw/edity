@@ -149,7 +149,7 @@ function MemorySection() {
             <h3 className="text-[15px] font-semibold">สไตล์จากคลิปตัวอย่าง</h3>
             {mem.styles.length === 0 ? (
               <p className="mt-3 rounded-[14px] border border-dashed border-line px-4 py-5 text-[14px] text-ink-2">
-                ยังไม่มีสไตล์ที่บันทึกไว้ ส่งคลิปที่คุณเคยตัดใน{" "}
+                ยังไม่มีสไตล์ที่บันทึกไว้ ส่งคลิปต้นแบบใน{" "}
                 <Link href="/studio" className="font-medium text-sky-deep hover:underline">
                   ตัดคลิปด้วย AI
                 </Link>{" "}

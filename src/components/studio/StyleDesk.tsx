@@ -1,13 +1,17 @@
 "use client";
 
 /**
- * The desk: reference clip → what Edity reads from it (notes) → new footage → result.
+ * The desk: reference clip → what Edity reads from it (notes) → the clip to edit → result.
+ * Or, in "Edity คิดและตัดคลิปให้" mode: a note (typed or picked) + look chips → the clip → result.
  * Used as the home page's working action and as the studio's compose step.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Film, Plus, Upload, X } from "lucide-react";
+import { ArrowRight, Check, Film, PencilLine, Plus, Upload, X } from "lucide-react";
 import { cn } from "@/lib/util/format";
-import { isVideo, type DeskMode, type Intake } from "@/lib/studio/intake";
+import { DEFAULT_OPTIONS, isVideo, type DeskMode, type DeskOptions, type Intake, type Platform } from "@/lib/studio/intake";
+import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
+import { aiStatus } from "@/lib/api/ai";
+import { loadImageOptions } from "@/lib/ai/images";
 import { Note, type NoteTone } from "@/components/ui/Note";
 import { Phone } from "@/components/ui/Phone";
 import { SampleTag } from "@/components/ui/Marks";
@@ -21,7 +25,32 @@ const SAMPLE_TRAITS: { text: string; tone: NoteTone; tilt: number; region?: { to
   { text: "ตัดเงียบทิ้งหมด ช็อตละราว 2 วิ", tone: "sky", tilt: 1.8 },
 ];
 
-const WILL_READ = ["เฮดไลน์และซับวางตรงไหน", "ฟอนต์ สี กรอบตัวหนังสือ", "จังหวะตัด ช็อตยาวแค่ไหน", "เพลง เสียงป๊อป ซูมกระแทก"];
+const WILL_READ = ["เฮดไลน์และซับวางตรงไหน", "ฟอนต์ สี และตัวหนังสือขยับยังไง", "จังหวะตัด ช็อตยาวแค่ไหน", "ภาพประกอบ เพลง เสียงป๊อป"];
+
+/** tap one instead of typing */
+const EXAMPLES = [
+  "ตัดรีวิวน้ำหอมให้วัยรุ่น เน้นว่ากลิ่นติดทน ขึ้นโน้ตกลิ่นทีละตัว",
+  "ทำคลิปขายของ ใส่ราคา 290 บาท ปิดท้ายชวนกดตะกร้า",
+  "ตัดเอ่อ อ่า กับช่วงเงียบออก ใส่ซับให้อ่านง่าย",
+  "รีวิวลิปหลายสี ขึ้นชื่อสีทุกครั้งที่เปลี่ยน ใส่เสียงป๊อปสนุก ๆ",
+];
+
+const VIBES: { id: StylePreset | null; label: string }[] = [
+  { id: null, label: "ให้ Edity เลือกเอง" },
+  { id: "kol-review", label: "ป้ายยา KOL ไวรัล" },
+  { id: "beauty-glam", label: "บิวตี้ / น้ำหอมหรู" },
+  { id: "teen-fast", label: "วัยรุ่นเร็วปัง" },
+  { id: "tiktok-shop", label: "ขายของ TikTok Shop" },
+  { id: "honest-review", label: "รีวิวจริงใจ" },
+  { id: "lemon8-minimal", label: "Lemon8 มินิมอล" },
+];
+
+const LENGTHS = [
+  { v: 0, label: "อัตโนมัติ" },
+  { v: 15, label: "15 วิ" },
+  { v: 30, label: "30 วิ" },
+  { v: 60, label: "60 วิ" },
+];
 
 export interface SavedStyleChip {
   id: string;
@@ -31,48 +60,64 @@ export interface SavedStyleChip {
 
 export function StyleDesk({
   onSubmit,
+  onManual,
   initialMode = "reference",
   submitting,
-  extra,
   compact,
   saved = [],
 }: {
   onSubmit: (i: Intake) => void;
+  /** "edit it myself": open the editor (with the chosen clips, if any) */
+  onManual?: (i: Intake) => void;
   initialMode?: DeskMode;
   submitting?: boolean;
-  /** studio adds platform / length controls here */
-  extra?: (mode: DeskMode) => ReactNode;
   compact?: boolean;
   /** styles the signed-in user saved before */
   saved?: SavedStyleChip[];
 }) {
   const [mode, setMode] = useState<DeskMode>(initialMode);
+  const [opts, setOpts] = useState<DeskOptions>(() => (typeof window === "undefined" ? DEFAULT_OPTIONS : { ...DEFAULT_OPTIONS, ...pickImageOptions() }));
+  const set = (patch: Partial<DeskOptions>) => setOpts((o) => ({ ...o, ...patch }));
+  const [imageReady, setImageReady] = useState<{ gemini: boolean; openai: boolean } | null>(null);
+  useEffect(() => {
+    let live = true;
+    aiStatus()
+      .then((s) => live && setImageReady(s.images ? { gemini: s.images.gemini, openai: s.images.openai } : { gemini: s.configured, openai: false }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   const [savedId, setSavedId] = useState<string | null>(null);
   const savedStyle = saved.find((x) => x.id === savedId) ?? null;
   const [reference, setReference] = useState<File | null>(null);
   const [footage, setFootage] = useState<File[]>([]);
   const [brief, setBrief] = useState("");
   const [hover, setHover] = useState<number | null>(null);
-  const [nudge, setNudge] = useState<"reference" | "footage" | "brief" | null>(null);
+  const [nudge, setNudge] = useState<"reference" | "footage" | null>(null);
   const refUrl = useObjectUrl(reference);
   const footUrl = useObjectUrl(footage[0] ?? null);
   const refInput = useRef<HTMLInputElement>(null);
   const footInput = useRef<HTMLInputElement>(null);
   const briefId = useId();
+  const briefRef = useRef<HTMLTextAreaElement>(null);
 
+  const intake = (): Intake => ({
+    ...opts,
+    // OpenAI only when this server has a key for it
+    imageProvider: opts.imageProvider === "openai" && imageReady && !imageReady.openai ? "gemini" : opts.imageProvider,
+    mode,
+    reference: mode === "reference" && !savedStyle ? reference : null,
+    savedStyleId: mode === "reference" ? (savedStyle?.id ?? null) : null,
+    footage,
+    brief: brief.trim(),
+  });
   const submit = () => {
     if (mode === "reference" && !reference && !savedStyle) return flag("reference");
     if (!footage.length) return flag("footage");
-    if (mode === "brief" && !brief.trim()) return flag("brief");
-    onSubmit({
-      mode,
-      reference: mode === "reference" && !savedStyle ? reference : null,
-      savedStyleId: mode === "reference" ? (savedStyle?.id ?? null) : null,
-      footage,
-      brief: brief.trim(),
-    });
+    onSubmit(intake());
   };
-  const flag = (what: "reference" | "footage" | "brief") => {
+  const flag = (what: "reference" | "footage") => {
     setNudge(what);
     if (what === "reference") refInput.current?.click();
     if (what === "footage") footInput.current?.click();
@@ -110,8 +155,8 @@ export function StyleDesk({
       <div role="tablist" aria-label="วิธีบอก Edity" className="inline-flex rounded-full border border-line bg-white p-1">
         {(
           [
-            ["reference", "ตัดตามคลิปที่เคยตัด"],
-            ["brief", "พิมพ์บอกเอง"],
+            ["reference", "ตัดตามคลิปต้นแบบ"],
+            ["brief", "Edity คิดและตัดคลิปให้"],
           ] as const
         ).map(([m, label]) => (
           <button
@@ -129,6 +174,22 @@ export function StyleDesk({
           </button>
         ))}
       </div>
+
+      <Steps
+        items={
+          mode === "reference"
+            ? [
+                { label: "ใส่คลิปต้นแบบ", done: !!reference || !!savedStyle },
+                { label: "ใส่คลิปที่ต้องการตัดต่อ", done: footage.length > 0 },
+                { label: "กดตัด", done: false },
+              ]
+            : [
+                { label: "บอกหรือกดเลือกแนวคลิป", done: !!brief.trim() || opts.vibe !== null },
+                { label: "ใส่คลิปที่ต้องการตัดต่อ", done: footage.length > 0 },
+                { label: "กดให้ Edity ตัด", done: false },
+              ]
+        }
+      />
 
       {mode === "reference" && saved.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
@@ -165,12 +226,13 @@ export function StyleDesk({
             <DropPhone
               label={
                 <span className="flex items-center gap-1.5">
-                  <b className="font-semibold text-ink">คลิปที่คุณเคยตัด</b>
+                  <b className="font-semibold text-ink">คลิปต้นแบบ</b>
                   {showingSample && <SampleTag />}
                 </span>
               }
-              hint="คลิปที่ชอบที่สุด 1 คลิป"
-              empty={!reference}
+              hint="คลิปตัวอย่างที่อยากให้ทำตาม"
+              empty={!reference && !savedStyle}
+              next={!reference && !savedStyle}
               nudge={nudge === "reference"}
               onPick={() => refInput.current?.click()}
               onDropFiles={(fs) => {
@@ -178,7 +240,7 @@ export function StyleDesk({
                 if (f) setReference(f);
               }}
               onClear={savedStyle ? () => setSavedId(null) : reference ? () => setReference(null) : undefined}
-              cta="ใช้คลิปของฉัน"
+              cta="แตะเพื่อใส่คลิปต้นแบบ"
             >
               {savedStyle ? (
                 <div className="flex h-full flex-col justify-end bg-ink p-4 text-white">
@@ -251,18 +313,58 @@ export function StyleDesk({
         ) : (
           <div className="col-span-2 md:col-span-1">
             <label htmlFor={briefId} className="mb-3 block text-[13px] font-medium text-ink-2">
-              บอก Edity ว่าอยากได้คลิปแบบไหน
+              บอก Edity ว่าอยากได้คลิปแบบไหน <span className="font-normal text-muted">(ไม่พิมพ์ก็ได้ กดเลือกด้านล่าง)</span>
             </label>
-            <Note tone="lime" tilt={-0.6} className={cn("!p-0", nudge === "brief" && "outline-2 outline-bad outline-offset-2")}>
+            <Note tone="lime" tilt={-0.6} className="!p-0">
               <textarea
+                ref={briefRef}
                 id={briefId}
                 value={brief}
                 onChange={(e) => setBrief(e.target.value)}
-                rows={7}
+                rows={5}
                 placeholder={"เช่น ตัดรีวิวน้ำหอมให้วัยรุ่น เน้นว่ากลิ่นติดทน\nใส่ราคา 290 บาท ปิดท้ายชวนกดตะกร้า"}
-                className="block w-full resize-none bg-transparent px-4 pb-4 pt-5 font-hand text-[17px] leading-relaxed text-note-ink outline-none placeholder:text-note-ink/45"
+                className="block w-full resize-none bg-transparent px-4 pb-3 pt-5 font-hand text-[17px] leading-relaxed text-note-ink outline-none placeholder:text-note-ink/55"
               />
             </Note>
+            <p className="mt-4 text-[12px] font-medium text-ink-2">ตัวอย่างที่กดใช้ได้เลย</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {EXAMPLES.map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  onClick={() => {
+                    setBrief(ex);
+                    briefRef.current?.focus();
+                  }}
+                  aria-pressed={brief === ex}
+                  className={cn(
+                    "rounded-[10px] border px-2.5 py-1.5 text-left text-[13px] leading-snug transition-colors",
+                    brief === ex ? "border-lime-deep bg-lime-tint text-ink" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink",
+                  )}
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+            <p className="mt-4 text-[12px] font-medium text-ink-2">แนวคลิป</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="แนวคลิป">
+              {VIBES.map((v) => (
+                <button
+                  key={v.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={opts.vibe === v.id}
+                  title={v.id ? STYLE_PRESETS[v.id] : "Edity เลือกแนวจากคำสั่งและเนื้อหาคลิป"}
+                  onClick={() => set(v.id === "lemon8-minimal" ? { vibe: v.id, platform: "lemon8" } : { vibe: v.id })}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-[13px] font-medium transition-colors",
+                    opts.vibe === v.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-n-400",
+                  )}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -270,13 +372,14 @@ export function StyleDesk({
         <DropPhone
           label={
             <span className="flex items-center gap-1.5">
-              <b className="font-semibold text-ink">ฟุตเทจใหม่ที่จะตัด</b>
+              <b className="font-semibold text-ink">คลิปที่ต้องการตัดต่อ</b>
               {showingSample && !footage.length && <SampleTag />}
             </span>
           }
-          cta={showingSample ? "ใช้ฟุตเทจของฉัน" : undefined}
+          cta={showingSample ? "แตะเพื่อใส่คลิปของคุณ" : undefined}
           hint={footage.length > 1 ? `${footage.length} คลิป เรียงตามลำดับ` : "คลิปเดียวหรือหลายคลิปก็ได้"}
           empty={!footage.length}
+          next={!footage.length && (mode === "brief" || !!reference || !!savedStyle)}
           nudge={nudge === "footage"}
           onPick={() => footInput.current?.click()}
           onDropFiles={(fs) => setFootage((cur) => [...cur, ...fs.filter(isVideo)].slice(0, 6))}
@@ -291,12 +394,11 @@ export function StyleDesk({
           ) : (
             <div className="grid h-full place-items-center bg-n-50 text-center">
               <span className="flex flex-col items-center gap-2 px-4 text-[13px] text-ink-2">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-object ring-1 ring-line">
-                  <Upload size={18} />
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-ink text-white shadow-object">
+                  <Upload size={19} />
                 </span>
-                แตะเพื่อเลือก
-                <br />
-                หรือลากไฟล์มาวาง
+                <b className="font-semibold text-ink">แตะเพื่อใส่คลิป</b>
+                หรือลากไฟล์มาวางตรงนี้
               </span>
             </div>
           )}
@@ -350,8 +452,23 @@ export function StyleDesk({
         </div>
       </div>
 
+      {/* ---------------- options ---------------- */}
+      <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-2 pt-5">
+        <Segmented<Platform>
+          label="ลงที่"
+          value={opts.platform}
+          onChange={(platform) => set({ platform })}
+          options={[
+            { v: "tiktok", label: "TikTok / Reels" },
+            { v: "lemon8", label: "Lemon8" },
+          ]}
+        />
+        <Segmented<number> label="ความยาว" value={opts.length} onChange={(length) => set({ length })} options={LENGTHS} />
+        <ImageSwitch opts={opts} set={set} ready={imageReady} />
+      </div>
+
       {/* ---------------- brief + go ---------------- */}
-      <div className={cn("mt-7 flex flex-col gap-3 sm:flex-row sm:items-center", compact ? "" : "max-w-[860px]")}>
+      <div className={cn("mt-6 flex flex-col gap-3 sm:flex-row sm:items-center", compact ? "" : "max-w-[920px]")}>
         {mode === "reference" && (
           <input
             value={brief}
@@ -361,32 +478,146 @@ export function StyleDesk({
             }}
             aria-label="อยากบอกอะไรเพิ่ม"
             placeholder="บอกเพิ่มได้ เช่น ขอสั้นลงเหลือ 30 วิ"
-            className="h-12 min-w-0 flex-1 rounded-full border border-line bg-white px-5 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-sky-deep"
+            className="h-12 w-full min-w-0 shrink-0 rounded-full sm:w-auto sm:flex-1 sm:shrink border border-line bg-white px-5 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-sky-deep"
           />
         )}
         <Button size="lg" onClick={submit} disabled={submitting} className="h-12 shrink-0">
-          {mode === "reference" ? "ตัดตามสไตล์นี้" : "ให้ Edity ตัด"}
+          {mode === "reference" ? "ตัดตามคลิปต้นแบบ" : "ให้ Edity ตัดให้"}
           <ArrowRight size={18} />
         </Button>
+        {onManual && (
+          <Button size="lg" variant="line" onClick={() => onManual(intake())} className="h-12 shrink-0" title="เปิด Editor แล้วตัดต่อด้วยตัวเอง">
+            <PencilLine size={17} />
+            ตัดต่อเองใน Editor
+          </Button>
+        )}
       </div>
       {nudge && (
         <p role="status" className="mt-2 text-sm text-bad">
-          {nudge === "reference" ? "เลือกคลิปที่คุณเคยตัดก่อน 1 คลิป" : nudge === "footage" ? "เลือกฟุตเทจใหม่ที่จะให้ตัดก่อน" : "พิมพ์บอกสั้น ๆ ว่าอยากได้แบบไหน"}
+          {nudge === "reference" ? "ใส่คลิปต้นแบบก่อน 1 คลิป แตะที่จอแรกได้เลย" : "ใส่คลิปที่ต้องการตัดต่อก่อน แตะที่จอได้เลย"}
         </p>
       )}
       {brief.trim() && mode === "reference" && (
         <p className="mt-2 text-[13px] text-ink-2">มีคำสั่งเพิ่ม Edity จะถามกลับ 2–3 ข้อก่อนตัด เพื่อให้ตรงกับที่คุณต้องการ</p>
       )}
-      {extra?.(mode)}
+      {mode === "brief" && <p className="mt-2 text-[13px] text-ink-2">ก่อนตัด Edity จะถามสั้น ๆ 3–4 ข้อ เช่น อยากได้ซับแบบไหน ใส่ภาพประกอบไหม กดเลือกได้เลยไม่ต้องพิมพ์</p>}
     </div>
   );
 }
+
+/** the three things to do, ticking off as they happen */
+function Steps({ items }: { items: { label: string; done: boolean }[] }) {
+  const current = items.findIndex((x) => !x.done);
+  return (
+    <ol className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px]" aria-label="ขั้นตอน">
+      {items.map((x, i) => (
+        <li key={x.label} className="flex items-center gap-2">
+          <span
+            className={cn(
+              "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums transition-colors",
+              x.done ? "bg-lime text-lime-ink" : i === current ? "bg-ink text-white" : "bg-n-100 text-ink-2",
+            )}
+          >
+            {x.done ? <Check size={13} strokeWidth={3} /> : i + 1}
+          </span>
+          <span className={cn(i === current ? "font-semibold text-ink" : "text-ink-2")}>{x.label}</span>
+          {i < items.length - 1 && <span aria-hidden className="mx-1 h-px w-5 bg-n-300" />}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Segmented<T extends string | number>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: { v: T; label: string; disabled?: boolean; title?: string }[];
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-[13px] text-ink-2">{label}</span>
+      <div className="flex rounded-full border border-line bg-white p-0.5" role="radiogroup" aria-label={label}>
+        {options.map((o) => (
+          <button
+            key={String(o.v)}
+            type="button"
+            role="radio"
+            aria-checked={value === o.v}
+            disabled={o.disabled}
+            title={o.title}
+            onClick={() => onChange(o.v)}
+            className={cn(
+              "rounded-full px-3 py-1 text-[13px] transition-colors disabled:cursor-not-allowed disabled:text-n-400",
+              value === o.v ? "bg-n-100 font-semibold text-ink" : "text-ink-2 hover:text-ink",
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** AI-drawn pictures: off by default (each picture costs); free pictures are always allowed */
+function ImageSwitch({ opts, set, ready }: { opts: DeskOptions; set: (p: Partial<DeskOptions>) => void; ready: { gemini: boolean; openai: boolean } | null }) {
+  const id = useId();
+  const none = ready !== null && !ready.gemini && !ready.openai;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      <label htmlFor={id} className="flex cursor-pointer items-center gap-2.5 text-[13px]">
+        <span className="relative inline-flex">
+          <input
+            id={id}
+            type="checkbox"
+            role="switch"
+            checked={opts.aiImages}
+            disabled={none}
+            onChange={(e) => set({ aiImages: e.target.checked, imageProvider: opts.imageProvider === "openai" && ready && !ready.openai ? "gemini" : opts.imageProvider })}
+            className="peer sr-only"
+          />
+          <span className="h-6 w-10 rounded-full bg-n-300 transition-colors peer-checked:bg-sky-deep peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky-deep peer-disabled:opacity-40" />
+          <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-object transition-transform peer-checked:translate-x-4" />
+        </span>
+        <span className="font-medium text-ink">ให้ AI วาดภาพประกอบได้</span>
+      </label>
+      {opts.aiImages && (
+        <Segmented<"gemini" | "openai">
+          label="ใช้"
+          value={opts.imageProvider}
+          onChange={(imageProvider) => set({ imageProvider })}
+          options={[
+            { v: "gemini", label: "Gemini", disabled: ready !== null && !ready.gemini, title: "Google Gemini" },
+            { v: "openai", label: "OpenAI", disabled: ready !== null && !ready.openai, title: ready?.openai ? "OpenAI GPT Image" : "ยังไม่ได้ตั้งค่า OpenAI บนเซิร์ฟเวอร์" },
+          ]}
+        />
+      )}
+      <span className="basis-full text-[12px] leading-snug text-muted">
+        {opts.aiImages
+          ? `ภาพที่ AI วาดใช้โควตา AI เพิ่มทุกภาพ${ready && !ready.openai ? " · OpenAI ยังไม่ได้ตั้งค่าบนเซิร์ฟเวอร์" : ""}`
+          : "ปิดไว้ ถ้าคลิปต้องมีภาพประกอบ Edity จะหาจากคลังภาพที่ใช้ได้ฟรีแทน"}
+      </span>
+    </div>
+  );
+}
+
+const pickImageOptions = () => {
+  const o = loadImageOptions();
+  return { aiImages: o.aiImages, imageProvider: o.provider };
+};
 
 function DropPhone({
   children,
   label,
   hint,
   empty,
+  next,
   nudge,
   onPick,
   onDropFiles,
@@ -399,6 +630,8 @@ function DropPhone({
   label: ReactNode;
   hint: string;
   empty: boolean;
+  /** this is the next thing to tap: a soft ring breathes around it */
+  next?: boolean;
   nudge?: boolean;
   onPick: () => void;
   onDropFiles: (files: File[]) => void;
@@ -426,7 +659,7 @@ function DropPhone({
           onDropFiles(Array.from(e.dataTransfer.files));
         }}
       >
-        <Phone>
+        <Phone className={cn("rounded-[18px]", next && "attn")}>
           {children}
           <button
             type="button"
@@ -440,7 +673,8 @@ function DropPhone({
               </span>
             )}
             {empty && cta && (
-              <span className="rounded-full bg-white px-3.5 py-1.5 text-[13px] font-semibold text-ink shadow-object ring-1 ring-line transition-transform group-hover:-translate-y-0.5">
+              <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3 py-2 text-[12px] font-semibold text-white shadow-object transition-transform group-hover:-translate-y-0.5 sm:px-3.5 sm:text-[13px]">
+                <Upload size={14} className="hidden shrink-0 sm:block" />
                 {cta}
               </span>
             )}

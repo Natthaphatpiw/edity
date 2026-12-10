@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { PencilLine } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 import { AccountButton } from "./AccountButton";
 import { BottomNav, BottomNavStatic, NavLinks, NavLinksStatic } from "./NavLinks";
@@ -14,6 +15,13 @@ export function SiteHeader() {
             <NavLinks />
           </Suspense>
           <div className="ml-auto flex items-center gap-2">
+            <Link
+              href="/editor"
+              className="hidden items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:border-n-400 md:inline-flex"
+            >
+              <PencilLine size={15} />
+              ตัดต่อเอง
+            </Link>
             <Link href="/jobs/new" className="hidden rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:text-ink lg:inline">
               ลงประกาศหาครีเอเตอร์
             </Link>

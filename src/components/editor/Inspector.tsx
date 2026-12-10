@@ -2,8 +2,8 @@
 
 import { MousePointerClick, Sparkles } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
-import type { AnimationType, Clip, ClipAnimation, EffectKind, FilterSettings, TextStyle, Transform, TransitionType } from "@/lib/editor/types";
-import { ANIMATION_LABELS, EFFECT_LABELS, FILTER_PRESETS, TEXT_PRESETS, TRANSITION_LABELS } from "@/lib/editor/presets";
+import type { AnimationType, Clip, ClipAnimation, EffectKind, FilterSettings, ImageFrame, LoopMotion, LoopMotionType, TextStyle, Transform, TransitionType } from "@/lib/editor/types";
+import { ANIMATION_LABELS, EFFECT_LABELS, FILTER_PRESETS, FRAME_LABELS, MOTION_DEFAULTS, MOTION_LABELS, TEXT_PRESETS, TRANSITION_LABELS } from "@/lib/editor/presets";
 import { VIDEO_FONTS } from "@/app/fonts";
 import { setSpeed, updateClip } from "@/lib/editor/ops";
 import { ColorField, NumberField, Row, Section, Select, Slider, Toggle } from "./ui";
@@ -175,6 +175,21 @@ function ClipInspector({ clip }: { clip: Clip }) {
         <Section title="แอนิเมชัน">
           <AnimRow label="เข้า" value={clip.animationIn} onChange={(a) => patch({ animationIn: a } as Partial<Clip>)} />
           <AnimRow label="ออก" value={clip.animationOut} onChange={(a) => patch({ animationOut: a } as Partial<Clip>)} />
+          {(clip.type === "text" || clip.type === "sticker" || (clip.type === "image" && clip.trackId !== "main")) && (
+            <MotionRow value={clip.motion} onChange={(m) => patch({ motion: m } as Partial<Clip>)} />
+          )}
+        </Section>
+      )}
+
+      {clip.type === "image" && clip.trackId !== "main" && (
+        <Section title="กรอบภาพ">
+          <Row label="แบบ">
+            <Select
+              value={clip.frame ?? "none"}
+              options={Object.entries(FRAME_LABELS).map(([value, label]) => ({ value: value as ImageFrame, label }))}
+              onChange={(v) => patch({ frame: v === "none" ? undefined : v } as Partial<Clip>)}
+            />
+          </Row>
         </Section>
       )}
 
@@ -193,6 +208,26 @@ function ClipInspector({ clip }: { clip: Clip }) {
         </Section>
       )}
     </div>
+  );
+}
+
+/** keeps moving while on screen (float, sway, pulse…) */
+function MotionRow({ value, onChange }: { value?: LoopMotion; onChange: (m?: LoopMotion) => void }) {
+  return (
+    <>
+      <Row label="ขยับค้าง">
+        <Select
+          value={value?.type ?? "none"}
+          options={Object.entries(MOTION_LABELS).map(([v, label]) => ({ value: v as LoopMotionType, label }))}
+          onChange={(v) => onChange(v === "none" ? undefined : { type: v, ...MOTION_DEFAULTS[v as Exclude<LoopMotionType, "none">] })}
+        />
+      </Row>
+      {value && (
+        <Row label="แรง">
+          <Slider value={value.amount} min={0.05} max={1} onChange={(v) => onChange({ ...value, amount: v })} format={(v) => `${Math.round(v * 100)}%`} />
+        </Row>
+      )}
+    </>
   );
 }
 
@@ -317,6 +352,12 @@ function TextSection({ clip, patch }: { clip: Extract<Clip, { type: "text" }>; p
         </Row>
         <Row label="สีเน้น">
           <ColorField value={st.highlightColor} onChange={(v) => setStyle({ highlightColor: v })} />
+        </Row>
+        <Row label="ขีดเส้นใต้">
+          <Toggle label="ขีดเส้นใต้บรรทัดสุดท้าย" checked={!!st.underline} onChange={(v) => setStyle({ underline: v || undefined })} />
+        </Row>
+        <Row label="โค้ง">
+          <Slider value={st.arc ?? 0} min={-60} max={60} step={1} onChange={(v) => setStyle({ arc: Math.abs(v) < 3 ? undefined : v })} format={(v) => (Math.abs(v) < 3 ? "ตรง" : `${Math.round(v)}°`)} />
         </Row>
       </Section>
       <Section title="ขอบ พื้นหลัง เงา">

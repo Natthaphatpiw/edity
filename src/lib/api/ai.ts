@@ -20,6 +20,8 @@ export interface AIStatus {
   queue?: boolean;
   /** bigger requests run directly */
   queueMaxBytes?: number;
+  /** the image tool: free search always; AI pictures per provider that has a key */
+  images?: { search: boolean; gemini: boolean; openai: boolean };
 }
 
 let statusCache: Promise<AIStatus> | null = null;

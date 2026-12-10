@@ -8,6 +8,7 @@ import type {
   EffectClip,
   FilterSettings,
   ImageClip,
+  LoopMotion,
   Project,
   StickerClip,
   TextClip,
@@ -62,8 +63,21 @@ const easeOutBack = (p: number) => {
   return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
 };
 
+const easeOutBounce = (p: number) => {
+  const n1 = 7.5625,
+    d1 = 2.75;
+  if (p < 1 / d1) return n1 * p * p;
+  if (p < 2 / d1) return n1 * (p -= 1.5 / d1) * p + 0.75;
+  if (p < 2.5 / d1) return n1 * (p -= 2.25 / d1) * p + 0.9375;
+  return n1 * (p -= 2.625 / d1) * p + 0.984375;
+};
+
 interface AnimState {
   alpha: number;
+  /** extra rotation in degrees (swing-in, sway, wiggle, spin) */
+  rot: number;
+  /** word-pop progress 0..1 (< 1 while animating in) */
+  wordPop: number;
   dx: number;
   dy: number;
   scale: number;
@@ -77,7 +91,7 @@ interface AnimState {
 }
 
 function baseAnim(): AnimState {
-  return { alpha: 1, dx: 0, dy: 0, scale: 1, reveal: 1, letterPop: 1, extraTracking: 0, wipe: 1, blur: 0, flash: 0, dark: 0 };
+  return { alpha: 1, rot: 0, wordPop: 1, dx: 0, dy: 0, scale: 1, reveal: 1, letterPop: 1, extraTracking: 0, wipe: 1, blur: 0, flash: 0, dark: 0 };
 }
 
 function applyAnim(s: AnimState, a: ClipAnimation | undefined, p: number, W: number, H: number, dir: "in" | "out") {
@@ -140,11 +154,67 @@ function applyAnim(s: AnimState, a: ClipAnimation | undefined, p: number, W: num
     case "wipe":
       s.wipe = e;
       break;
+    case "word-pop":
+      if (dir === "in") s.wordPop = cp;
+      else s.alpha *= e;
+      break;
+    case "swing":
+      if (dir === "in") {
+        // a hanging sign settling: big tilt that rings down
+        s.rot += -22 * Math.cos(cp * Math.PI * 2.6) * Math.pow(1 - cp, 1.6);
+        s.scale *= 0.86 + 0.14 * e;
+        s.alpha *= Math.min(1, cp * 4);
+      } else {
+        s.rot += 14 * (1 - e);
+        s.alpha *= e;
+      }
+      break;
+    case "drop":
+      if (dir === "in") {
+        s.dy -= (1 - easeOutBounce(cp)) * 0.16 * H;
+        s.alpha *= Math.min(1, cp * 5);
+      } else {
+        s.dy += (1 - e) * 0.08 * H;
+        s.alpha *= e;
+      }
+      break;
+    case "blur-in":
+      s.blur += (1 - e) * 22;
+      s.alpha *= Math.min(1, e * 1.4);
+      if (dir === "in") s.scale *= 1.08 - 0.08 * e;
+      break;
+  }
+}
+
+/** continuous movement while the clip is on screen (starts from rest at the clip start) */
+function applyMotion(s: AnimState, m: LoopMotion | undefined, lt: number, W: number, H: number) {
+  if (!m || m.type === "none" || m.amount <= 0) return;
+  const a = Math.min(1, m.amount);
+  const ph = 2 * Math.PI * Math.max(0.02, m.speed) * Math.max(0, lt);
+  // ease the movement in over the first 0.4 s so it never jumps
+  const ramp = Math.min(1, lt / 0.4);
+  switch (m.type) {
+    case "float":
+      s.dy += Math.sin(ph) * a * 0.014 * H * ramp;
+      break;
+    case "sway":
+      s.rot += Math.sin(ph) * a * 9 * ramp;
+      break;
+    case "pulse":
+      s.scale *= 1 + a * 0.07 * (0.5 - 0.5 * Math.cos(ph)) * ramp;
+      break;
+    case "wiggle":
+      s.rot += Math.sin(ph) * a * 6 * ramp;
+      s.dx += Math.sin(ph * 1.37 + 1) * a * 0.005 * W * ramp;
+      break;
+    case "spin":
+      s.rot += (360 * Math.max(0.02, m.speed) * Math.max(0, lt) * Math.max(0.3, a)) % 360;
+      break;
   }
 }
 
 function clipAnimState(
-  c: { start: number; duration: number; animationIn?: ClipAnimation; animationOut?: ClipAnimation },
+  c: { start: number; duration: number; animationIn?: ClipAnimation; animationOut?: ClipAnimation; motion?: LoopMotion },
   t: number,
   W: number,
   H: number,
@@ -153,6 +223,7 @@ function clipAnimState(
   const lt = t - c.start;
   if (c.animationIn && c.animationIn.duration > 0) applyAnim(s, c.animationIn, lt / c.animationIn.duration, W, H, "in");
   if (c.animationOut && c.animationOut.duration > 0) applyAnim(s, c.animationOut, (c.duration - lt) / c.animationOut.duration, W, H, "out");
+  applyMotion(s, c.motion, lt, W, H);
   return s;
 }
 
@@ -283,19 +354,26 @@ function drawMedia(
   const cx = tr.x * W + anim.dx;
   const cy = tr.y * H + anim.dy;
   ctx.translate(cx, cy);
-  ctx.rotate((tr.rotation * Math.PI) / 180);
+  ctx.rotate(((tr.rotation + anim.rot) * Math.PI) / 180);
   const sc = tr.scale * anim.scale;
   ctx.scale(sc, sc);
   ctx.globalAlpha = clamp01(tr.opacity * anim.alpha);
   if (anim.wipe < 1) {
     ctx.beginPath();
-    ctx.rect(-w / 2, -h / 2, w * anim.wipe, h);
+    const fp = c.type === "image" && c.frame && c.frame !== "none" ? Math.min(w, h) * 0.12 : 0;
+    ctx.rect(-w / 2 - fp, -h / 2 - fp, (w + fp * 2) * anim.wipe, h + fp * 4);
     ctx.clip();
   }
-  ctx.filter = filterString(c.filter, anim.blur, k);
-  ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
-  ctx.filter = "none";
-  drawTone(ctx, c.filter, -w / 2, -h / 2, w, h);
+  const frame = c.type === "image" && !isMain ? (c.frame ?? "none") : "none";
+  if (frame === "none") {
+    ctx.filter = filterString(c.filter, anim.blur, k);
+    ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
+    ctx.filter = "none";
+    drawTone(ctx, c.filter, -w / 2, -h / 2, w, h);
+  } else {
+    // frame thickness stays the same on screen whatever the picture's scale
+    drawFramed(ctx, d, w, h, frame, k / Math.max(0.05, tr.scale), c.id, filterString(c.filter, anim.blur, k));
+  }
   ctx.restore();
 
   if (anim.flash > 0) {
@@ -313,6 +391,163 @@ function drawMedia(
     ctx.restore();
   }
   layout?.push({ clipId: c.id, cx, cy, w: Math.min(w * sc, W * 4), h: Math.min(h * sc, H * 4), rotation: tr.rotation });
+}
+
+/* ------------------------------ framed pictures ------------------------------ */
+
+type Canvasish = HTMLCanvasElement | OffscreenCanvas;
+function makeCanvas(w: number, h: number): Canvasish {
+  const cw = Math.max(1, Math.ceil(w)),
+    ch = Math.max(1, Math.ceil(h));
+  if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(cw, ch);
+  const c = document.createElement("canvas");
+  c.width = cw;
+  c.height = ch;
+  return c;
+}
+
+/** die-cut sticker: the picture with a white border that follows its outline (cached per picture + size) */
+const cutCache = new Map<string, { canvas: Canvasish; pad: number }>();
+const srcIds = new WeakMap<object, number>();
+let nextSrcId = 1;
+function srcKey(src: CanvasImageSource) {
+  const o = src as unknown as object;
+  let id = srcIds.get(o);
+  if (!id) {
+    id = nextSrcId++;
+    srcIds.set(o, id);
+  }
+  return id;
+}
+function dieCut(d: Drawable, w: number, h: number, border: number) {
+  const key = `${srcKey(d.src)}:${Math.round(w)}x${Math.round(h)}:${Math.round(border)}`;
+  const hit = cutCache.get(key);
+  if (hit) return hit;
+  const pad = Math.ceil(border + 2);
+  const cv = makeCanvas(w + pad * 2, h + pad * 2);
+  const g = cv.getContext("2d") as Ctx;
+  const steps = 24;
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    g.drawImage(d.src, pad + Math.cos(a) * border, pad + Math.sin(a) * border, w, h);
+  }
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, cv.width, cv.height);
+  g.globalCompositeOperation = "source-over";
+  g.drawImage(d.src, pad, pad, w, h);
+  const out = { canvas: cv, pad };
+  cutCache.set(key, out);
+  if (cutCache.size > 40) cutCache.delete(cutCache.keys().next().value as string);
+  return out;
+}
+
+/** deterministic 0..1 noise from a string seed */
+function seeded(seed: string) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return (n: number) => {
+    const x = Math.sin((h % 9973) * 0.137 + n * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+}
+
+/** a rectangle whose edges look hand-torn */
+function tornPath(ctx: Ctx, x: number, y: number, w: number, h: number, amp: number, seed: string) {
+  const rnd = seeded(seed);
+  const step = Math.max(6, amp * 1.6);
+  ctx.beginPath();
+  let n = 0;
+  const jag = () => (rnd(n++) - 0.5) * 2 * amp;
+  ctx.moveTo(x + jag(), y + jag());
+  for (let px = x; px <= x + w; px += step) ctx.lineTo(px, y + jag());
+  for (let py = y; py <= y + h; py += step) ctx.lineTo(x + w + jag(), py);
+  for (let px = x + w; px >= x; px -= step) ctx.lineTo(px, y + h + jag());
+  for (let py = y + h; py >= y; py -= step) ctx.lineTo(x + jag(), py);
+  ctx.closePath();
+}
+
+function softShadow(ctx: Ctx, u: number) {
+  ctx.shadowColor = "rgba(0,0,0,0.32)";
+  ctx.shadowBlur = 22 * u;
+  ctx.shadowOffsetY = 9 * u;
+}
+
+/** draws a picture overlay centred on the origin, in its frame. u = 1 px at 1080 in local units */
+function drawFramed(ctx: Ctx, d: Drawable, w: number, h: number, frame: string, u: number, seed: string, filter: string) {
+  const m = Math.min(w, h);
+  switch (frame) {
+    case "outline": {
+      const cut = dieCut(d, w, h, Math.max(3, 9 * u));
+      ctx.save();
+      ctx.filter = filter;
+      softShadow(ctx, u);
+      ctx.drawImage(cut.canvas as CanvasImageSource, -w / 2 - cut.pad, -h / 2 - cut.pad);
+      ctx.restore();
+      return;
+    }
+    case "shadow": {
+      ctx.save();
+      ctx.filter = filter;
+      softShadow(ctx, u);
+      ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
+      ctx.restore();
+      return;
+    }
+    case "polaroid": {
+      const p = m * 0.06;
+      ctx.save();
+      softShadow(ctx, u);
+      ctx.fillStyle = "#fbfbf8";
+      ctx.fillRect(-w / 2 - p, -h / 2 - p, w + p * 2, h + p * 4.2);
+      ctx.restore();
+      ctx.save();
+      ctx.filter = filter;
+      ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
+      ctx.restore();
+      return;
+    }
+    case "circle": {
+      const r = m / 2;
+      ctx.save();
+      softShadow(ctx, u);
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(0, 0, r + Math.max(3, 8 * u), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.filter = filter;
+      // cover the circle
+      const s = (r * 2) / m;
+      ctx.drawImage(d.src, (-w * s) / 2, (-h * s) / 2, w * s, h * s);
+      ctx.restore();
+      return;
+    }
+    case "torn": {
+      const p = m * 0.05;
+      const amp = Math.max(2, m * 0.012);
+      ctx.save();
+      softShadow(ctx, u);
+      ctx.fillStyle = "#f7f4ee";
+      tornPath(ctx, -w / 2 - p, -h / 2 - p, w + p * 2, h + p * 2, amp, seed);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      tornPath(ctx, -w / 2, -h / 2, w, h, amp * 0.7, seed + "i");
+      ctx.clip();
+      ctx.filter = filter;
+      ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
+      ctx.restore();
+      return;
+    }
+  }
+  ctx.filter = filter;
+  ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
+  ctx.filter = "none";
 }
 
 /* ------------------------------ text ------------------------------ */
@@ -412,21 +647,29 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
   const blockW = Math.max(1, ...lines.map((l) => l.w));
   const blockH = lines.reduce((s, l) => s + l.lh, 0);
   const pad = st.background ? st.backgroundPadding * k : 0;
+  // a curve only reads on a single short line
+  const arcDeg = lines.length === 1 && st.arc && Math.abs(st.arc) >= 3 ? Math.max(-300, Math.min(300, st.arc)) : 0;
 
   const cx = c.transform.x * W + anim.dx;
   const cy = c.transform.y * H + anim.dy;
   const sc = c.transform.scale * anim.scale;
   ctx.translate(cx, cy);
-  ctx.rotate((c.transform.rotation * Math.PI) / 180);
+  ctx.rotate(((c.transform.rotation + anim.rot) * Math.PI) / 180);
   ctx.scale(sc, sc);
   ctx.globalAlpha = clamp01(c.transform.opacity * anim.alpha);
+  if (anim.blur > 0.3) ctx.filter = `blur(${(anim.blur * k).toFixed(1)}px)`;
   if (anim.wipe < 1) {
     ctx.beginPath();
     ctx.rect(-blockW / 2 - pad, -blockH / 2 - pad, (blockW + pad * 2) * anim.wipe, blockH + pad * 2);
     ctx.clip();
   }
 
+  // per-unit pop: letters (letter-pop) or words (word-pop)
+  const unitMode: "letter" | "word" | null = anim.letterPop < 1 ? "letter" : anim.wordPop < 1 ? "word" : null;
+  const unitPop = unitMode === "letter" ? anim.letterPop : anim.wordPop;
+  const unitsOf = (txt: string) => (unitMode === "word" ? words(txt) : graphemes(txt));
   const allGraphemes = lines.reduce((s, l) => s + graphemes(l.text).length, 0);
+  const allUnits = unitMode ? lines.reduce((s, l) => s + unitsOf(l.text).length, 0) : 0;
   // typewriter: how many graphemes are visible
   let budget = Infinity;
   if (anim.reveal < 1) budget = Math.floor(allGraphemes * anim.reveal);
@@ -455,9 +698,17 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
     ctx.fillText(txt, x, y);
     ctx.shadowColor = "transparent";
   };
+  /** spring scale + fade for unit i of n at progress p */
+  const unitState = (i: number, n: number, p: number) => {
+    const stagger = unitMode === "word" ? 0.55 : 0.62;
+    const span = 1 - stagger;
+    const startP = n > 1 ? (i / (n - 1)) * stagger : 0;
+    const lp = clamp01((p - startP) / Math.max(0.08, span));
+    return { lp, scale: Math.max(0.05, 0.25 + 0.75 * easeOutBack(lp)), alpha: Math.min(1, lp * 2.6) };
+  };
 
   let yCursor = -blockH / 2;
-  let globalG = 0;
+  let globalU = 0;
   for (const line of lines) {
     setLineFont(line.paraIdx);
     const lineScale = line.paraIdx === 0 ? 1 : subScale;
@@ -465,7 +716,7 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
     const y = yCursor + line.lh / 2;
     yCursor += line.lh;
     let x0 = st.align === "left" ? -blockW / 2 : st.align === "right" ? blockW / 2 - lw : -lw / 2;
-    if (st.background && line.text.trim()) {
+    if (st.background && line.text.trim() && !arcDeg) {
       ctx.save();
       ctx.shadowColor = "transparent";
       ctx.fillStyle = st.background;
@@ -485,27 +736,50 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
       runs = clipped;
     }
     ctx.textAlign = "left";
-    if (anim.letterPop < 1 && allGraphemes > 0) {
-      // per-grapheme spring pop (CapCut/TikTok signature, safe for Thai tone marks)
-      const totalG = Math.max(1, allGraphemes);
-      const stagger = 0.62;
-      const span = 1 - stagger;
+    if (arcDeg) {
+      // text on an arc: each grapheme placed on a circle whose chord is the line width
+      const sign = arcDeg > 0 ? 1 : -1;
+      const theta = (Math.abs(arcDeg) * Math.PI) / 180;
+      const R = lw / theta;
+      const sag = R * (1 - Math.cos(theta / 2));
+      let d = 0;
+      const n = Math.max(1, graphemes(line.text).length);
+      let gi = 0;
       for (const r of runs) {
         for (const ch of graphemes(r.text)) {
           const cw = ctx.measureText(ch).width;
-          const startP = totalG > 1 ? (globalG / (totalG - 1)) * stagger : 0;
-          const lp = clamp01((anim.letterPop - startP) / Math.max(0.08, span));
-          globalG++;
-          if (lp > 0.01) {
-            const gScale = Math.max(0.05, 0.25 + 0.75 * easeOutBack(lp));
+          const phi = (d + cw / 2 - lw / 2) / R;
+          const st1 = unitMode ? unitState(gi, n, unitPop) : null;
+          gi++;
+          d += cw;
+          if (st1 && st1.lp <= 0.01) continue;
+          ctx.save();
+          ctx.translate(R * Math.sin(phi), y + sign * (R * (1 - Math.cos(phi)) - sag / 2));
+          ctx.rotate(sign * phi);
+          if (st1) {
+            ctx.globalAlpha *= st1.alpha;
+            ctx.scale(st1.scale, st1.scale);
+          }
+          drawStyledGlyph(ch, -cw / 2, 0, r.hl, lineScale);
+          ctx.restore();
+        }
+      }
+    } else if (unitMode && allUnits > 0) {
+      // per-letter / per-word spring pop (CapCut/TikTok signature, safe for Thai tone marks)
+      for (const r of runs) {
+        for (const u of unitsOf(r.text)) {
+          const uw = ctx.measureText(u).width;
+          const us = unitState(globalU, allUnits, unitPop);
+          globalU++;
+          if (us.lp > 0.01) {
             ctx.save();
-            ctx.globalAlpha *= Math.min(1, lp * 2.6);
-            ctx.translate(x0 + cw / 2, y);
-            ctx.scale(gScale, gScale);
-            drawStyledGlyph(ch, -cw / 2, 0, r.hl, lineScale);
+            ctx.globalAlpha *= us.alpha;
+            ctx.translate(x0 + uw / 2, y);
+            ctx.scale(us.scale, us.scale);
+            drawStyledGlyph(u, -uw / 2, 0, r.hl, lineScale);
             ctx.restore();
           }
-          x0 += cw;
+          x0 += uw;
         }
       }
     } else {
@@ -516,8 +790,30 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
       }
     }
   }
+
+  // underline under the last line; it draws itself in as the text arrives
+  if (st.underline && !arcDeg && lines.length) {
+    const last = lines[lines.length - 1];
+    const grow = Math.min(anim.reveal, unitMode ? clamp01(unitPop * 1.15) : 1);
+    if (grow > 0.02) {
+      const lx = st.align === "left" ? -blockW / 2 : st.align === "right" ? blockW / 2 - last.w : -last.w / 2;
+      const ly = blockH / 2 - last.lh * 0.5 + last.size * 0.62;
+      const thick = Math.max(1.5 * k, last.size * 0.05);
+      ctx.save();
+      ctx.shadowColor = "transparent";
+      ctx.fillStyle = st.color;
+      if (st.strokeWidth > 0 && !st.background) {
+        ctx.strokeStyle = st.strokeColor;
+        ctx.lineWidth = st.strokeWidth * k;
+        ctx.strokeRect(lx, ly, last.w * grow, thick);
+      }
+      ctx.fillRect(lx, ly, last.w * grow, thick);
+      ctx.restore();
+    }
+  }
   ctx.restore();
-  layout?.push({ clipId: c.id, cx, cy, w: (blockW + pad * 2) * sc, h: (blockH + pad) * sc, rotation: c.transform.rotation });
+  const arcH = arcDeg ? (blockW / ((Math.abs(arcDeg) * Math.PI) / 180)) * (1 - Math.cos((Math.abs(arcDeg) * Math.PI) / 360)) : 0;
+  layout?.push({ clipId: c.id, cx, cy, w: (blockW + pad * 2) * sc, h: (blockH + pad + arcH) * sc, rotation: c.transform.rotation });
 }
 
 function drawSticker(ctx: Ctx, c: StickerClip, t: number, W: number, H: number, layout?: LayoutBox[]) {
@@ -529,9 +825,10 @@ function drawSticker(ctx: Ctx, c: StickerClip, t: number, W: number, H: number, 
   const sc = c.transform.scale * anim.scale;
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate((c.transform.rotation * Math.PI) / 180);
+  ctx.rotate(((c.transform.rotation + anim.rot) * Math.PI) / 180);
   ctx.scale(sc, sc);
   ctx.globalAlpha = clamp01(c.transform.opacity * anim.alpha);
+  if (anim.blur > 0.3) ctx.filter = `blur(${(anim.blur * k).toFixed(1)}px)`;
   ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

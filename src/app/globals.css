@@ -304,6 +304,22 @@ input[type="range"] {
   animation-delay: var(--d, 0ms);
 }
 
+/* "start here": a soft ring that breathes around the next thing to tap */
+@keyframes attn {
+  0% {
+    box-shadow: 0 0 0 0 rgb(46 182 255 / 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 14px rgb(46 182 255 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(46 182 255 / 0);
+  }
+}
+.attn {
+  animation: attn 2.2s var(--ease-out-expo) infinite;
+}
+
 /* kept for older components */
 .scan {
   animation: read-sweep 1.8s ease-in-out infinite;
@@ -316,7 +332,8 @@ input[type="range"] {
   .note-stick,
   .rise,
   .read-sweep,
-  .scan {
+  .scan,
+  .attn {
     animation: none !important;
   }
 }

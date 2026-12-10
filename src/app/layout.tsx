@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: { default: `${BRAND.name} · ตัดคลิปแบบที่คุณตัด จ้างครีเอเตอร์ เทมเพลตพร้อมใช้`, template: `%s · ${BRAND.short}` },
   description:
-    "ส่งคลิปที่เคยตัดมาหนึ่งคลิป Edity ตัดคลิปใหม่ให้ในสไตล์เดียวกัน มีเทมเพลตพร้อมใช้ สร้างเทมเพลตขายได้ และจ้างครีเอเตอร์ผ่าน Safe Pay",
+    "ส่งคลิปตัวอย่างมาให้ Edity ตัดคลิปให้แบบเดียวกัน มีเทมเพลตพร้อมใช้ สร้างเทมเพลตขายได้ และจ้างครีเอเตอร์ผ่าน Safe Pay",
   icons: { icon: "/brand/favicon.svg" },
   openGraph: { images: ["/brand/og-edity-v2.jpg"] },
 };

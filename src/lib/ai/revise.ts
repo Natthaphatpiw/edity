@@ -4,10 +4,10 @@
  *   applyPatches()     – deterministic, validated application of the LLM's patches (one undo step)
  */
 import { PATCH_FIELDS, type PatchField, type RevisePatch, type ReviseTargetRole } from "./contracts";
-import type { AnimationType, Clip, EffectKind, Project, TextClip, VideoClip } from "../editor/types";
+import type { AnimationType, Clip, EffectKind, ImageFrame, LoopMotionType, Project, TextClip, VideoClip } from "../editor/types";
 import { ASPECT_SIZES } from "../editor/types";
 import { clipsOnTrack, compactMain, mainTrack, projectDuration, pruneTracks, removeClips, splitAt } from "../editor/ops";
-import { ANIMATION_LABELS, DEFAULT_FILTER, EFFECT_LABELS, FILTER_PRESETS, TEXT_PRESETS } from "../editor/presets";
+import { ANIMATION_LABELS, DEFAULT_FILTER, EFFECT_LABELS, FILTER_PRESETS, FRAME_LABELS, MOTION_DEFAULTS, MOTION_LABELS, TEXT_PRESETS } from "../editor/presets";
 import { FONT_META } from "../editor/font-meta";
 import { applyOps, entriesFromMain, validateScript, type CompileStats } from "./compiler";
 import { compact } from "./merge";
@@ -41,11 +41,14 @@ export function timelineContext(p: Project, opts: { selection: string[]; playhea
             y: pct(c.transform.y),
             scale: c.transform.scale !== 1 ? c.transform.scale : undefined,
             animationIn: c.animationIn?.type,
+            motion: c.motion && c.motion.type !== "none" ? c.motion.type : undefined,
+            underline: c.style.underline || undefined,
+            arc: c.style.arc || undefined,
           };
         case "video":
           return { ...base, source: assetName(c.assetId), from: c.trimStart, to: c.trimStart + c.duration * c.speed, speed: c.speed, volume: c.volume, filter: c.filter.preset, zooms: c.zoom?.length ? c.zoom.length / 4 : undefined, transition: c.transition?.type };
         case "image":
-          return { ...base, source: assetName(c.assetId), x: pct(c.transform.x), y: pct(c.transform.y), scale: c.transform.scale };
+          return { ...base, source: assetName(c.assetId), x: pct(c.transform.x), y: pct(c.transform.y), scale: c.transform.scale, frame: c.frame, motion: c.motion?.type };
         case "audio":
           return { ...base, sound: assetName(c.assetId), role: c.role, volume: c.volume, muted: c.muted || undefined, loop: c.loop || undefined };
         case "sticker":
@@ -127,7 +130,7 @@ export interface PatchOutcome {
   warnings: string[];
 }
 
-const NUM_FIELDS = new Set<string>(["start", "end", "x", "y", "scale", "rotation", "opacity", "size", "sizeMul", "weight", "strokeWidth", "volume", "volumeMul", "speed", "intensity"]);
+const NUM_FIELDS = new Set<string>(["start", "end", "x", "y", "scale", "rotation", "opacity", "size", "sizeMul", "weight", "strokeWidth", "volume", "volumeMul", "speed", "intensity", "arc"]);
 
 function parseValue(field: string, raw: unknown): unknown {
   if (typeof raw !== "string") return raw;
@@ -137,6 +140,7 @@ function parseValue(field: string, raw: unknown): unknown {
     return m ? Number(m[0]) : undefined;
   }
   if (field === "muted") return /^(true|1|yes|on|ปิด)/i.test(v);
+  if (field === "underline") return /^(true|1|yes|on|ใส่|มี)/i.test(v);
   if (field === "highlights") return v ? v.split(/[|,]/).map((x) => x.trim()).filter(Boolean) : [];
   return v;
 }
@@ -270,6 +274,10 @@ function updateOne(c: Clip, patch: RevisePatch, isMain: boolean): Clip {
   if (animatable && patch.animationOut) {
     n = { ...n, animationOut: patch.animationOut === "none" ? undefined : ANIMATION_LABELS[patch.animationOut] ? { type: patch.animationOut as AnimationType, duration: 0.25 } : (n as TextClip).animationOut } as Clip;
   }
+  if ((n.type === "text" || n.type === "sticker" || n.type === "image") && patch.motion && MOTION_LABELS[patch.motion]) {
+    n = { ...n, motion: patch.motion === "none" ? undefined : { type: patch.motion as LoopMotionType, ...MOTION_DEFAULTS[patch.motion] } } as Clip;
+  }
+  if (n.type === "image" && patch.frame && FRAME_LABELS[patch.frame]) n = { ...n, frame: patch.frame as ImageFrame };
   switch (n.type) {
     case "text": {
       let style = { ...n.style };
@@ -283,6 +291,8 @@ function updateOne(c: Clip, patch: RevisePatch, isMain: boolean): Clip {
       if (patch.strokeColor) style.strokeColor = patch.strokeColor;
       if (isNum(patch.strokeWidth)) style.strokeWidth = clamp(patch.strokeWidth, 0, 24);
       if (patch.highlightColor) style.highlightColor = patch.highlightColor;
+      if (typeof patch.underline === "boolean") style.underline = patch.underline;
+      if (isNum(patch.arc)) style.arc = clamp(patch.arc, -300, 300);
       n = { ...n, style, text: patch.text?.trim() ? patch.text : n.text, highlights: patch.highlights ?? n.highlights };
       if (patch.text?.trim()) n.name = patch.text.slice(0, 24);
       break;
