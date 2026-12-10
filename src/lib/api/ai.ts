@@ -6,8 +6,9 @@
  * - queue on (GET /v1/ai/status → `queue: true`): POST /v1/ai/jobs answers at once with a job
  *   id and Upstash runs the stage; this polls GET /v1/ai/jobs/:id until it is done. No request
  *   stays open while Gemini works, so nothing hits the server's time limit.
- * - queue off, the job too big for the queue, or the queue refusing it: the stage runs as one
- *   direct request, exactly as before.
+ * - queue off, the job too big for the queue, the queue refusing it, or QStash never picking the
+ *   job up (e.g. a wrong signing key on the server): the stage runs as one direct request,
+ *   exactly as before.
  * Callers get the same result (or a thrown ApiError) either way.
  */
 import { api, ApiError, quietly } from "./client";
@@ -40,6 +41,14 @@ function wait(ms: number, signal?: AbortSignal) {
 
 /** a queued job longer than this is treated as lost (the slowest stages take a few minutes) */
 const JOB_LIMIT_MS = 20 * 60_000;
+/** QStash starts a job within seconds; one still waiting after this was never delivered */
+const PICKUP_MS = 45_000;
+/** after a job was never picked up, skip the queue for a while instead of waiting again each stage */
+const QUEUE_PAUSE_MS = 5 * 60_000;
+let queuePausedUntil = 0;
+
+/** QStash never started the job: run the stage directly instead */
+class NotPickedUp extends Error {}
 
 async function untilDone<T>(id: string, signal?: AbortSignal): Promise<T> {
   const started = Date.now();
@@ -60,6 +69,10 @@ async function untilDone<T>(id: string, signal?: AbortSignal): Promise<T> {
       }
       if (job.status === "done") return job.result as T;
       if (job.status === "failed") throw new ApiError(job.errorStatus ?? 502, job.error || "งาน AI ไม่สำเร็จ ลองใหม่อีกครั้ง");
+      if (job.status === "queued" && Date.now() - started > PICKUP_MS) {
+        quietly(api(`/v1/ai/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }));
+        throw new NotPickedUp();
+      }
       if (Date.now() - started > JOB_LIMIT_MS) throw new ApiError(504, "งาน AI ใช้เวลานานผิดปกติ ลองใหม่อีกครั้ง");
     }
   } catch (e) {
@@ -75,7 +88,7 @@ async function untilDone<T>(id: string, signal?: AbortSignal): Promise<T> {
  */
 export async function runAI<T>(kind: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   const status = await aiStatus();
-  if (status.queue && new Blob([JSON.stringify(body)]).size < (status.queueMaxBytes ?? 600_000) - 1024) {
+  if (status.queue && Date.now() > queuePausedUntil && new Blob([JSON.stringify(body)]).size < (status.queueMaxBytes ?? 600_000) - 1024) {
     let id: string | null = null;
     try {
       id = (await api<{ id: string }>("/v1/ai/jobs", { body: { kind, body }, signal })).id;
@@ -84,7 +97,15 @@ export async function runAI<T>(kind: string, body: Record<string, unknown>, sign
       if (!(e instanceof ApiError && (e.status === 503 || e.status === 413))) throw e;
       if (e.status === 503) statusCache = null;
     }
-    if (id) return untilDone<T>(id, signal);
+    if (id) {
+      try {
+        return await untilDone<T>(id, signal);
+      } catch (e) {
+        if (!(e instanceof NotPickedUp)) throw e;
+        console.warn("[ai] the queue did not start the job; running directly");
+        queuePausedUntil = Date.now() + QUEUE_PAUSE_MS;
+      }
+    }
   }
   return api<T>(`/v1/ai/${kind}`, { body, signal });
 }
