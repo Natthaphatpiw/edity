@@ -1,0 +1,165 @@
+/*
+ * Sign-in and account screens (Better Auth UI, a shadcn registry: src/components/auth and
+ * src/components/shadcn). This file maps shadcn's token names onto Edity's palette, so those
+ * components draw with the same ink, lines and sky as the rest of the app.
+ *
+ * Not mapped on purpose: `muted` and `card`. Edity already has both (`text-muted` is a gray for
+ * text, `bg-card` is white), so the copied components use `bg-n-100` / `bg-n-50` where shadcn
+ * would say `bg-muted`.
+ */
+@import "tw-animate-css";
+
+/* the app is light only: `dark:` classes in the copied components must not follow the OS setting */
+@custom-variant dark (&:is(.dark *));
+
+/* state variants the components use (from shadcn/tailwind.css) */
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+:root {
+  --radius: 0.75rem;
+  --background: var(--desk);
+  --foreground: var(--ink);
+  --popover: var(--n-0);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: #ffffff;
+  --secondary: var(--n-100);
+  --secondary-foreground: var(--ink);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--n-100);
+  --accent-foreground: var(--ink);
+  --destructive: var(--bad);
+  --border: var(--line);
+  --input: var(--n-300);
+  --ring: var(--sky-deep);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --animate-caret-blink: caret-blink 1.2s ease-out infinite;
+  @keyframes caret-blink {
+    0%,
+    70%,
+    100% {
+      opacity: 1;
+    }
+    20%,
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  /* shadcn components say `border` and expect the line colour; everything they render carries data-slot */
+  :where([data-slot], [data-slot] *) {
+    border-color: var(--line);
+  }
+  [data-slot="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/*
+ * Focus. The app's ring (ink outline, lime halo) comes from :focus-visible in globals.css.
+ * Two controls are a frame around a borderless input, so the ring belongs on the frame:
+ */
+[data-slot="input-group-control"]:focus-visible,
+input[data-slot="input-otp"]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+[data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--lime);
+}
+
+/* toasts */
+.cn-toast {
+  font-family: var(--font-sans);
+  box-shadow: var(--sh-lift) !important;
+}

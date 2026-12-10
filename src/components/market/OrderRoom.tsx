@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Paperclip, Send, Star } from "lucide-react";
-import { api } from "@/lib/api/client";
+import { api, signInHref } from "@/lib/api/client";
 import { blobFileName, isStoredFile, uploadToBlob, type UploadStatus } from "@/lib/api/blob-upload";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
@@ -32,7 +32,7 @@ export function OrderRoom() {
       <div className="mx-auto max-w-[640px] px-4 py-14 sm:px-6">
         <h1 className="text-[1.8rem] font-bold">ออเดอร์</h1>
         <p className="mt-2 text-ink-2">เข้าสู่ระบบด้วยบัญชีที่เกี่ยวข้องกับออเดอร์นี้</p>
-        <ButtonLink href={`/login?next=/orders/${id}`} className="mt-6">
+        <ButtonLink href={signInHref(`/orders/${id}`)} className="mt-6">
           เข้าสู่ระบบ
         </ButtonLink>
       </div>

@@ -5,6 +5,9 @@
  * shared by the quick-create screen and the editor's chat panel.
  */
 import { create } from "zustand";
+import { api, getToken, newRunId, setRun } from "../api/client";
+import { useSession } from "../api/session";
+import type { CreditSummary } from "../api/types";
 import { useEditor } from "../editor/store";
 import type { ClarifyAnswers } from "./contracts";
 import { runAIRequest, type AIRunResult, type ClarifyRequest, type ClarifyResponse, type StepState, type StyleReference } from "./pipeline-client";
@@ -12,7 +15,16 @@ import type { StyleDNA } from "./reference";
 
 export type ChatMsg =
   | { id: number; role: "user"; text: string; context?: string }
-  | { id: number; role: "assistant"; steps: StepState[]; result?: AIRunResult; error?: string; done: boolean };
+  | {
+      id: number;
+      role: "assistant";
+      steps: StepState[];
+      result?: AIRunResult;
+      error?: string;
+      done: boolean;
+      /** what this request used, once it has ended (`free`: a trial account, nothing was taken) */
+      credits?: { spent: number; left: number; free: boolean };
+    };
 
 interface ChatState {
   msgs: ChatMsg[];
@@ -103,6 +115,9 @@ export async function sendToAI(
   const patch = (fn: (m: Extract<ChatMsg, { role: "assistant" }>) => Partial<Extract<ChatMsg, { role: "assistant" }>>) =>
     useAIChat.setState((s) => ({ msgs: s.msgs.map((m) => (m.id === aid && m.role === "assistant" ? { ...m, ...fn(m) } : m)) }));
   abort = new AbortController();
+  // every AI call of this request carries the same id, so it is one line in the credit history
+  const runId = newRunId();
+  setRun(runId);
   const ed = useEditor.getState();
   const askUser = (req: ClarifyRequest) =>
     new Promise<ClarifyResponse>((resolve, reject) => {
@@ -145,6 +160,16 @@ export async function sendToAI(
     abort = null;
     clarifyResolver = null;
     clarifyRejecter = null;
+    setRun(null);
     useAIChat.setState({ busy: false, pendingClarify: null });
+    // what it cost and what is left, shown under the answer and in the header
+    if (getToken())
+      void api<CreditSummary>(`/v1/credits?run=${runId}`).then(
+        (c) => {
+          if (c.runSpent) patch(() => ({ credits: { spent: c.runSpent ?? 0, left: c.credits, free: c.free } }));
+          useSession.setState((st) => (st.user ? { user: { ...st.user, credits: c.credits, status: c.status } } : {}));
+        },
+        () => undefined,
+      );
   }
 }

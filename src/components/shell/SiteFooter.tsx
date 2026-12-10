@@ -22,7 +22,8 @@ const COLS = [
   {
     title: "บัญชี",
     links: [
-      ["/account", "สิ่งที่ AI จำเกี่ยวกับคุณ"],
+      ["/account#credits", "เครดิตของฉัน"],
+      ["/account#memory", "สิ่งที่ AI จำเกี่ยวกับคุณ"],
       ["/account#orders", "ออเดอร์ของฉัน"],
       ["/editor", "เปิด Editor"],
     ],
@@ -37,7 +38,7 @@ export function SiteFooter() {
           <Logo />
           <p className="mt-3 text-sm text-ink-2">Create more. Edit less.</p>
           <p className="mt-6 max-w-xs text-[13px] leading-relaxed text-muted">
-            เวอร์ชันทดลอง: เข้าสู่ระบบแบบเดโม การชำระเงินเป็นการจำลอง และโปรไฟล์ครีเอเตอร์ที่ติดป้าย “ตัวอย่าง” เป็นข้อมูลสาธิต
+            เวอร์ชันทดลอง: การชำระเงินค่าเทมเพลตและค่าจ้างเป็นการจำลอง และโปรไฟล์ครีเอเตอร์ที่ติดป้าย “ตัวอย่าง” เป็นข้อมูลสาธิต
           </p>
         </div>
         {COLS.map((c) => (

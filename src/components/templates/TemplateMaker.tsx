@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { ArrowRight, Music2, RotateCcw } from "lucide-react";
-import { api } from "@/lib/api/client";
+import { api, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
 import { runAI } from "@/lib/api/ai";
 import { useSession } from "@/lib/api/session";
 import type { Template } from "@/lib/api/types";
@@ -36,6 +36,10 @@ export function TemplateMaker() {
   const [tweak, setTweak] = useState("");
   const [state, setState] = useState<"idle" | "making" | "opening" | "publishing">("idle");
   const [error, setError] = useState<string | null>(null);
+  /** the AI needs an account: the error gets a link to sign in and come back here */
+  const [signIn, setSignIn] = useState(false);
+  const [noCredits, setNoCredits] = useState(false);
+  const here = usePathname();
   const [price, setPrice] = useState("0");
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
@@ -46,6 +50,8 @@ export function TemplateMaker() {
     const prompt = base ? tweak.trim() : idea.trim();
     if (!prompt) return setError(base ? "พิมพ์ว่าอยากปรับตรงไหน" : "พิมพ์ไอเดียเทมเพลตก่อน");
     setError(null);
+    setSignIn(false);
+    setNoCredits(false);
     setState("making");
     try {
       const r = await runAI<{ spec: TemplateSpec }>("template", { prompt, aspectRatio: aspect, seconds, base });
@@ -55,6 +61,8 @@ export function TemplateMaker() {
       setTweak("");
     } catch (e) {
       setError((e as Error).message);
+      setSignIn(needsSignIn(e));
+      setNoCredits(outOfCredits(e));
     } finally {
       setState("idle");
     }
@@ -138,6 +146,22 @@ export function TemplateMaker() {
           {error && (
             <p role="alert" className="mt-3 text-[14px] text-bad">
               {error}
+              {signIn && (
+                <>
+                  {" "}
+                  <Link href={signInHref(here)} className="font-semibold text-ink underline underline-offset-4">
+                    เข้าสู่ระบบ
+                  </Link>
+                </>
+              )}
+              {noCredits && (
+                <>
+                  {" "}
+                  <Link href="/account#credits" className="font-semibold text-ink underline underline-offset-4">
+                    ดูเครดิต
+                  </Link>
+                </>
+              )}
             </p>
           )}
         </div>
@@ -254,7 +278,7 @@ export function TemplateMaker() {
                     </Button>
                   </>
                 ) : (
-                  <Link href="/login?next=/templates/new" className="inline-flex h-11 items-center rounded-full px-4 text-[15px] font-medium text-sky-deep hover:underline">
+                  <Link href={signInHref("/templates/new")} className="inline-flex h-11 items-center rounded-full px-4 text-[15px] font-medium text-sky-deep hover:underline">
                     เข้าสู่ระบบเพื่อเผยแพร่หรือขาย
                   </Link>
                 )}

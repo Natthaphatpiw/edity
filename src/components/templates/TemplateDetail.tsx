@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, Music2, Upload } from "lucide-react";
-import { api, ApiError } from "@/lib/api/client";
+import { api, ApiError, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { Template } from "@/lib/api/types";
@@ -139,7 +139,7 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
             />
             {locked ? (
               !user ? (
-                <Link href={`/login?next=/templates/${t.id}`} className="mt-4 inline-flex h-11 items-center rounded-full bg-ink px-5 font-semibold text-white">
+                <Link href={signInHref(`/templates/${t.id}`)} className="mt-4 inline-flex h-11 items-center rounded-full bg-ink px-5 font-semibold text-white">
                   เข้าสู่ระบบเพื่อซื้อ
                 </Link>
               ) : confirmBuy ? (

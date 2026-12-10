@@ -1,0 +1,60 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
+import { useSession } from "@/lib/api/session";
+import { authClient } from "@/lib/auth-client";
+
+/**
+ * Keeps the app's session store in step with Better Auth: signing in or out anywhere (this tab,
+ * another tab, the sign-in pages) reaches every component that reads `useSession`.
+ * Mounted once in the root layout; renders nothing.
+ */
+export function SessionBridge() {
+  const { data, isPending, error } = authClient.useSession();
+  const token = data?.session?.token ?? null;
+
+  useEffect(() => {
+    if (isPending) return;
+    const s = useSession.getState();
+    // the session could not be read (offline, or sign-in not set up): fall back to the stored token
+    if (error && !token) void s.hydrate();
+    else void s.adopt(token);
+  }, [token, isPending, error]);
+
+  // name, email or picture changed in the account settings: read the account again
+  const stamp = data?.user ? `${data.user.name}|${data.user.email}|${data.user.image ?? ""}|${data.user.emailVerified}` : null;
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!stamp) return;
+    if (seen.current && seen.current !== stamp) void useSession.getState().hydrate();
+    seen.current = stamp;
+  }, [stamp]);
+
+  return <WelcomeCredits />;
+}
+
+/** said once, right after a new account got its free credits */
+function WelcomeCredits() {
+  const n = useSession((s) => s.welcomeCredits);
+  const dismiss = useSession((s) => s.dismissWelcome);
+  useEffect(() => {
+    if (!n) return;
+    const t = setTimeout(dismiss, 12_000);
+    return () => clearTimeout(t);
+  }, [n, dismiss]);
+  if (!n) return null;
+  return (
+    <div
+      role="status"
+      className="rise fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-[420px] items-start gap-3 rounded-[16px] bg-ink px-4 py-3.5 text-white shadow-[0_12px_32px_-12px_rgb(22_25_29/0.55)] md:bottom-6"
+    >
+      <p className="min-w-0 flex-1 text-[14px] leading-relaxed">
+        <span className="font-semibold text-lime">ได้รับ {n} เครดิตฟรีแล้ว</span> ใช้ให้ AI ตัดคลิป วางเทมเพลต หรือทำรูปประกอบได้เลย
+      </p>
+      <button type="button" onClick={dismiss} aria-label="ปิด" className="-mr-1 grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
+        <X size={16} />
+      </button>
+    </div>
+  );
+}

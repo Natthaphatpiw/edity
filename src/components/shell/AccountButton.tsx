@@ -1,12 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { signInHref } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
+import { cn } from "@/lib/util/format";
 import { buttonClass } from "@/components/ui/Button";
 
-export function Initial({ name, size = 32 }: { name: string; size?: number }) {
+export function Initial({ name, size = 32, image }: { name: string; size?: number; image?: string | null }) {
   const ch = Array.from(name.trim())[0] ?? "?";
+  // the picture that came with a Google sign-in
+  if (image && /^https:\/\//.test(image))
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a small remote profile picture; the image optimizer would need every provider's host allowed
+      <img src={image} alt="" referrerPolicy="no-referrer" width={size} height={size} className="shrink-0 rounded-full object-cover ring-1 ring-line" style={{ width: size, height: size }} />
+    );
   return (
     <span
       aria-hidden
@@ -19,24 +27,45 @@ export function Initial({ name, size = 32 }: { name: string; size?: number }) {
 }
 
 export function AccountButton() {
+  // SessionBridge (root layout) fills the store; until it has, a placeholder holds the space
   const ready = useSession((s) => s.ready);
   const user = useSession((s) => s.user);
-  const hydrate = useSession((s) => s.hydrate);
-  useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+  const router = useRouter();
 
   if (!ready) return <span className="h-9 w-24 rounded-full bg-n-100" aria-hidden />;
   if (!user)
     return (
-      <Link href="/login" className={buttonClass("ink", "sm")}>
+      <Link
+        href="/auth/sign-in"
+        // come back to this page afterwards (read on click: the path is not known while prerendering)
+        onClick={(e) => {
+          const here = window.location.pathname + window.location.search;
+          if (here === "/" || here.startsWith("/auth")) return;
+          e.preventDefault();
+          router.push(signInHref(here));
+        }}
+        className={buttonClass("ink", "sm")}
+      >
         เข้าสู่ระบบ
       </Link>
     );
+  const out = user.status === "standard" && user.credits <= 0;
   return (
-    <Link href="/account" className="flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-medium hover:bg-n-100">
-      <Initial name={user.name} />
-      <span className="hidden max-w-[9rem] truncate lg:inline">{user.name}</span>
-    </Link>
+    <div className="flex items-center gap-1">
+      <Link
+        href="/account#credits"
+        title={user.status === "trial" ? "บัญชีทดลองใช้: ใช้ AI ได้โดยไม่หักเครดิต" : "เครดิตสำหรับงานที่ให้ AI ทำ"}
+        className={cn(
+          "tnum inline-flex h-8 items-center rounded-full px-3 text-[13px] font-semibold",
+          out ? "bg-bad-tint text-bad hover:bg-bad-tint/70" : "bg-lime-tint text-lime-ink hover:bg-lime/50",
+        )}
+      >
+        {user.status === "trial" ? "ทดลองใช้ฟรี" : user.status === "suspended" ? "พักการใช้ AI" : `${user.credits.toLocaleString("th-TH")} เครดิต`}
+      </Link>
+      <Link href="/account" aria-label={`บัญชีของ ${user.name}`} className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1 text-sm font-medium hover:bg-n-100 lg:pr-3">
+        <Initial name={user.name} image={user.image} />
+        <span className="hidden max-w-[9rem] truncate lg:inline">{user.name}</span>
+      </Link>
+    </div>
   );
 }

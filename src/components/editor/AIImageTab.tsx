@@ -17,6 +17,9 @@ import { LIBRARY_LOOKS, LOOK_NAMES, lookSample, type ImageLook, type ImageSource
 import { creditLine, needsCredit, pictureAsset, requestPicture } from "@/lib/ai/images";
 import type { MediaAsset } from "@/lib/editor/types";
 import { addPicture, swapPicture } from "./actions";
+import { CreditsNotice, SignInNotice } from "./SignInNotice";
+import { useSession, useSignedIn } from "@/lib/api/session";
+import { needsSignIn } from "@/lib/api/client";
 import { cx, fmtTime } from "./ui";
 
 const ALL_LOOKS: ImageLook[] = ["photo-cutout", "cartoon", "3d", "flat-icon", "realistic", "painting"];
@@ -61,6 +64,7 @@ export function AIImageTab() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  const signedIn = useSignedIn();
 
   // remembered choice: the source picked last time here, if the server can still draw with it
   useEffect(() => {
@@ -144,8 +148,11 @@ export function AIImageTab() {
       const asset = await pictureAsset({ ...pic, credit: { ...pic.credit, look: activeLook } }, prompt);
       if (swap && picked) swapPicture(picked.clip.id, asset);
       else addPicture(asset, activeLook);
+      // an AI picture took credits: show the new balance in the header
+      void useSession.getState().refreshCredits();
     } catch (e) {
-      if ((e as Error).name !== "AbortError") setError((e as Error).message || "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง");
+      // signed out: the notice above the button says what to do
+      if ((e as Error).name !== "AbortError" && !needsSignIn(e)) setError((e as Error).message || "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง");
     } finally {
       if (abort.current === ctl) abort.current = null;
       setBusy(null);
@@ -273,7 +280,9 @@ export function AIImageTab() {
         </fieldset>
 
         <div className="space-y-1.5">
-          {busy ? (
+          {!signedIn ? (
+            <SignInNotice what="การทำภาพประกอบ" />
+          ) : busy ? (
             <div className="flex items-center gap-2 rounded-lg bg-ed-panel-2 px-3 py-2.5 text-[12px]">
               <Loader2 size={15} className="animate-spin text-ed-accent" />
               <span className="flex-1">
@@ -310,6 +319,7 @@ export function AIImageTab() {
             </>
           )}
           {error && <p className="text-[11px] leading-relaxed text-rose-300">{error}</p>}
+          {signedIn && isAI && <CreditsNotice />}
         </div>
       </div>
 

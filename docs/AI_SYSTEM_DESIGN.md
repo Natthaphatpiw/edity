@@ -397,7 +397,7 @@ Validator เป็นโค้ด deterministic ที่ทำงานสอ�
 - SDK ตั้งค่าเริ่มต้นให้ retry 4 ครั้งตาม `retry-after` ทำให้รอ ~33 วิต่อครั้งก่อนจะรู้ว่าไม่ว่าง → ตั้ง `maxRetries: 0` เพราะ 503 ตอบกลับใน <1 วิ แล้วให้ `runJson` จัดการเอง
 - **สายโมเดลสำรอง:** โมเดลของขั้น → `GEMINI_FALLBACK_MODEL` (ค่าเริ่มต้น `gemini-4-hydrogen,gemini-3.5-flash,gemini-3.5-flash-lite`) รุ่นที่ 503/429/timeout จะถูกพัก 3 นาที (ขั้นถัดไปไม่ต้องรอรุ่นนั้นอีก) ถ้าไม่ว่างทั้งสาย รอ 2.5 วิแล้วลองอีกรอบ
 - **งบเวลาต่อขั้น** (`budgetMs` ต่ำกว่า `maxDuration` ของ route): refine/revise 105 วิ, analyze/plan/review 270 วิ — แต่ละการเรียกได้ `timeout_ms` เท่าที่เหลือ ไม่มีการค้างนาน 3–4 นาทีอีก
-- **ระดับไคลเอนต์ (`runAIEdit`)**: ขั้นไหนล้มก็ไม่ทิ้งผู้ใช้ — refine ล้ม → `localBrief`, analyze ล้มทุกช่วง/อัปโหลดไม่ได้ → ข้ามการดูภาพ, plan ล้ม → `localPlan` (ตัดตามช่วงเงียบ), review ล้ม → ใช้ร่างจาก LLM2 ผ่าน validator. ผลลัพธ์มี `fallbacks` + `fallbackReasons` และหน้าผลลัพธ์แสดงกล่องแจ้ง “ใช้ระบบสำรองตัดให้ก่อน” พร้อมปุ่ม “ให้ AI ตัดใหม่เต็มรูปแบบ” (ผลแบบสำรองจะไม่ถูกเก็บเป็นความจำการวิเคราะห์)
+- **ระดับไคลเอนต์ (`runAIEdit`)**: ขั้นไหนล้มก็ไม่ทิ้งผู้ใช้ — refine ล้ม → `localBrief`, analyze ล้มทุกช่วง/อัปโหลดไม่ได้ → ข้ามการดูภาพ, plan ล้ม → `localPlan` (ตัดตามช่วงเงียบ), review ล้ม → ใช้ร่างจาก LLM2 ผ่าน validator. ผลลัพธ์มี `fallbacks` + `fallbackReasons` และหน้าผลลัพธ์แสดงกล่องแจ้ง “ใช้ระบบสำรองตัดให้ก่อน” พร้อมปุ่ม “ให้ AI ตัดใหม่เต็มรูปแบบ” (ผลแบบสำรองจะไม่ถูกเก็บเป็นความจำการวิเคราะห์). ข้อยกเว้นคือ error ที่ระบบสำรองช่วยไม่ได้ (`stopsRun`): กดยกเลิก, ยังไม่เข้าสู่ระบบ/เซสชันหมด (401 `code: "signin"`) และใช้ครบโควตาวันนี้ (429 `code: "quota"`) ทั้งสามหยุดงานทันทีและบอกเหตุผลจริง แทนที่จะส่งคลิปแบบสำรองที่ด้อยกว่า
 
 ### 7.12 คิวงาน AI (Upstash Workflow, `src/lib/api/ai.ts`)
 ทุกขั้นเรียกผ่าน `runAI(kind, body)` ที่เดียว (pipeline-client และ TemplateMaker)
@@ -437,6 +437,26 @@ LLM วางแผนใส่ภาพประกอบเป็น op `tool:
 - แอนิเมชันเข้าเพิ่ม: `word-pop` (เด้งทีละคำ), `swing`, `drop`, `blur-in` · การขยับค้างระหว่างอยู่บนจอ (`motion`): float, sway, pulse, wiggle, spin ใช้ได้กับข้อความ สติกเกอร์ และภาพประกอบ
 - สไตล์ข้อความเพิ่ม: `underline` (เส้นใต้บรรทัดสุดท้าย ค่อย ๆ ลากตามตัวหนังสือ), `arc` (ข้อความบรรทัดเดียวโค้งตามวงกลม)
 - ตัวอ่านคลิปต้นแบบ: ดูคลิปถี่ขึ้น (4 เฟรม/วิ ความละเอียดสูง สำหรับคลิป ≤75 วิ) และต้องจดสิ่งที่เห็นก่อน (`observations`: ข้อความอะไร เข้ายังไง ขยับค้างยังไง อยู่ตรงไหน) แล้วสรุปเป็นสไตล์ตามหน้าที่ของข้อความ (`textRoles`: headline, keyword, product-header, caption, badge, price, cta) compiler ใช้ role style นี้เป็นค่าเริ่มต้นเมื่อ op ไม่ได้ระบุเอง ข้อความจึงขยับแบบเดียวกับคลิปต้นแบบแทนที่จะแปะนิ่ง
+
+### 7.15 บัญชีผู้ใช้ (Better Auth) + เครดิต
+
+**เข้าสู่ระบบ** ใช้ Better Auth รันในเว็บนี้เอง (`src/lib/auth.ts`, route `/api/auth/*`) เก็บข้อมูลใน Postgres ตัวเดียวกับ backend: อีเมล + รหัสผ่าน, รหัส 6 หลักทางอีเมล (Resend) สำหรับเข้าสู่ระบบ/ยืนยันอีเมล/ตั้งรหัสผ่านใหม่/เปลี่ยนอีเมล และ Google หน้าจอมาจาก Better Auth UI (shadcn registry) ที่คัดลอกมาไว้ใน `src/components/auth` + `src/components/shadcn` แล้วปรับให้เข้าธีม ข้อความภาษาไทยอยู่ที่ `src/lib/auth/thai.ts` และ error จากเซิร์ฟเวอร์แปลเป็นไทยตาม `code` ที่ `src/lib/auth-errors.ts`
+
+- หน้า: `/auth/sign-in`, `/auth/sign-up`, `/auth/email-otp`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email` ฯลฯ (ไฟล์ละหน้า เพื่อให้ prerender ได้และมี title ของตัวเอง) และ `/account/settings/account`, `/account/settings/security` `?redirectTo=/path` พากลับหน้าเดิมหลังเข้าสู่ระบบ (`signInHref()` ใน `src/lib/api/client.ts`); `/login` เดิม redirect มาที่ `/auth/sign-in`
+- `SessionBridge` (root layout) ฟัง session ของ Better Auth แล้วส่ง `session.token` ให้ `useSession.adopt()`; token นี้คือสิ่งที่ backend รับเป็น `Authorization: Bearer …` (backend เช็กกับตาราง `auth_sessions` ทุก request) ส่วน `user` ใน store คือมุมมองของ backend: role, โปรไฟล์ครีเอเตอร์, `status`, `credits`
+- ทุก route ใต้ `/v1/ai` (ยกเว้น `GET /status`) และ `POST /v1/uploads` ต้องมี token ไม่งั้นได้ 401 `code: "signin"` ส่วนเทมเพลต, Editor, ตลาดจ้างงาน ใช้ได้โดยไม่ต้องมีบัญชี
+
+**เครดิต** แทนโควตารายวันเดิม (รายละเอียดและเหตุผลด้านราคาอยู่ที่ `edity_backend/docs/CREDITS.md`): backend คิดจาก token ที่ใช้จริงของแต่ละงาน × ราคาโมเดล × `CREDITS_PER_USD` แล้วหักจาก `users.credits` หลังงานสำเร็จเท่านั้น บัญชีใหม่ได้เครดิตฟรีครั้งเดียวเมื่อยืนยันอีเมลแล้ว `users.status`: `standard` (หักเครดิต), `trial` (ใช้ฟรี ไม่หัก), `suspended` (ใช้ AI ไม่ได้)
+
+ฝั่งเว็บ:
+- `ApiError.code`: `needsSignIn(e)` (401), `outOfCredits(e)` (402 `credits`), `aiBlocked(e)` (403 `suspended`); pipeline หยุดทั้งงานเมื่อเจอสามกรณีนี้แทนที่จะ fallback ไปตัดแบบ local
+- `sendToAI` (`chat-store.ts`) ตั้ง run id หนึ่งค่าต่อหนึ่งคำสั่ง (`setRun`) ทุก call ใต้ `/v1/ai/` ส่ง header `X-Edity-Run` ทำให้ประวัติเครดิตรวมเป็นบรรทัดเดียว จบงานแล้วอ่าน `/v1/credits?run=` มาแสดง “ใช้ไป X เครดิต เหลือ Y” ใต้คำตอบ
+- ก่อนเริ่มงาน: StyleDesk บอก “ใช้ราว N เครดิตต่อคลิป คุณมี M” จาก `credits.typical` ใน `/v1/ai/status`; header แสดงยอดเครดิต (หรือ “ทดลองใช้ฟรี”)
+- Studio: ยังไม่เข้าสู่ระบบ → ขั้น “เข้าสู่ระบบก่อนให้ Edity ตัดคลิป” ไฟล์ที่เลือกไว้ถูกเก็บในหน่วยความจำ (`useIntake.park`) และใน IndexedDB (`src/lib/studio/park.ts`, เผื่อเข้าด้วย Google ซึ่งโหลดหน้าใหม่) แล้วเริ่มตัดต่อเองเมื่อกลับมา; เครดิตหมด/บัญชีถูกพัก → ขั้น “เครดิตหมดแล้ว” พร้อมทางไป Editor
+- Editor: แท็บ “ผู้ช่วย AI” และ “ภาพ AI” แสดง `SignInNotice` เมื่อยังไม่เข้าสู่ระบบ และ `CreditsNotice` เมื่อเครดิตหมด; โปรเจกต์บันทึกในเครื่องอยู่แล้ว
+- หน้าบัญชี: ส่วน “เครดิต” (ยอดคงเหลือ, ราคาโดยประมาณของงานแต่ละแบบ, ประวัติการใช้) และปุ่ม “ตั้งค่าบัญชี”
+
+ยังไม่ได้ทำ: หน้าเติมเครดิต/ชำระเงิน (ตอนนี้เติมด้วย `select public.grant_credits(...)` ใน Supabase), อัปโหลดรูปโปรไฟล์, เข้าสู่ระบบด้วยเบอร์โทร
 
 ---
 

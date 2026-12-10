@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Search } from "lucide-react";
-import { api } from "@/lib/api/client";
+import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { JobPost, MarketCategory, Order, Paged, Platform, Proposal } from "@/lib/api/types";
@@ -254,7 +254,7 @@ export function JobDetail() {
               ) : !user ? (
                 <>
                   <p className="font-semibold">สนใจงานนี้?</p>
-                  <ButtonLink href={`/login?next=/jobs/${j.id}`} className="mt-3 w-full">
+                  <ButtonLink href={signInHref(`/jobs/${j.id}`)} className="mt-3 w-full">
                     เข้าสู่ระบบเพื่อยื่นข้อเสนอ
                   </ButtonLink>
                 </>
@@ -362,7 +362,7 @@ export function JobNew() {
       <div className="mx-auto max-w-[640px] px-4 py-14 sm:px-6">
         <h1 className="text-[1.9rem] font-bold">ลงประกาศหาครีเอเตอร์</h1>
         <p className="mt-2 text-ink-2">เข้าสู่ระบบก่อน แล้วกลับมาลงประกาศได้เลย</p>
-        <ButtonLink href="/login?next=/jobs/new" className="mt-6">
+        <ButtonLink href={signInHref("/jobs/new")} className="mt-6">
           เข้าสู่ระบบ
         </ButtonLink>
       </div>

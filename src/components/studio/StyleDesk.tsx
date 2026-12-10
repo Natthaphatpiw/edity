@@ -11,6 +11,7 @@ import { cn } from "@/lib/util/format";
 import { DEFAULT_OPTIONS, isVideo, type DeskMode, type DeskOptions, type Intake, type Platform } from "@/lib/studio/intake";
 import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { aiStatus } from "@/lib/api/ai";
+import { useSession } from "@/lib/api/session";
 import { loadImageOptions } from "@/lib/ai/images";
 import { Note, type NoteTone } from "@/components/ui/Note";
 import { Phone } from "@/components/ui/Phone";
@@ -76,13 +77,21 @@ export function StyleDesk({
   saved?: SavedStyleChip[];
 }) {
   const [mode, setMode] = useState<DeskMode>(initialMode);
+  // known only after the stored token was checked: no hint flashes for signed-in creators
+  const signedOut = useSession((s) => s.ready && !s.user);
+  const account = useSession((s) => s.user);
+  const [cost, setCost] = useState<{ bonus: number; clip: number; reference: number } | null>(null);
   const [opts, setOpts] = useState<DeskOptions>(DEFAULT_OPTIONS);
   const set = (patch: Partial<DeskOptions>) => setOpts((o) => ({ ...o, ...patch }));
   const [imageReady, setImageReady] = useState<{ gemini: boolean; openai: boolean } | null>(null);
   useEffect(() => {
     let live = true;
     aiStatus()
-      .then((s) => live && setImageReady(s.images ? { gemini: s.images.gemini, openai: s.images.openai } : { gemini: s.configured, openai: false }))
+      .then((s) => {
+        if (!live) return;
+        setImageReady(s.images ? { gemini: s.images.gemini, openai: s.images.openai } : { gemini: s.configured, openai: false });
+        if (s.credits) setCost({ bonus: s.credits.signupBonus, clip: s.credits.typical.clip, reference: s.credits.typical.clipWithReference });
+      })
       .catch(() => undefined)
       // the saved picture choice lives in this browser only: applied after hydration so the
       // server's HTML (always the defaults) still matches
@@ -504,6 +513,15 @@ export function StyleDesk({
         <p className="mt-2 text-[13px] text-ink-2">มีคำสั่งเพิ่ม Edity จะถามกลับ 2–3 ข้อก่อนตัด เพื่อให้ตรงกับที่คุณต้องการ</p>
       )}
       {mode === "brief" && <p className="mt-2 text-[13px] text-ink-2">ก่อนตัด Edity จะถามสั้น ๆ 3–4 ข้อ เช่น อยากได้ซับแบบไหน ใส่ภาพประกอบไหม กดเลือกได้เลยไม่ต้องพิมพ์</p>}
+      {signedOut ? (
+        <p className="mt-2 text-[13px] text-ink-2">ให้ AI ตัดต้องเข้าสู่ระบบก่อน{cost ? ` สมัครใหม่ได้ ${cost.bonus} เครดิตฟรี` : ""} กดตัดได้เลย คลิปที่เลือกไว้จะยังอยู่</p>
+      ) : account?.status === "trial" ? (
+        <p className="mt-2 text-[13px] text-ink-2">บัญชีทดลองใช้: ให้ AI ตัดได้โดยไม่หักเครดิต</p>
+      ) : account && cost ? (
+        <p className="mt-2 text-[13px] text-ink-2">
+          ใช้ราว {mode === "reference" ? cost.reference : cost.clip} เครดิตต่อคลิป คุณมี {account.credits.toLocaleString("th-TH")} เครดิต ขั้นตอนที่ไม่สำเร็จไม่คิดเครดิต
+        </p>
+      ) : null}
     </div>
   );
 }

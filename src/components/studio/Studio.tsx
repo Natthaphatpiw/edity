@@ -16,7 +16,10 @@ import { clearChat, sendToAI, skipClarifyWithDefaults, stopAI, submitClarify, us
 import { resetAIMemory, type AIRunResult, type StepId, type StepState, type StyleReference } from "@/lib/ai/pipeline-client";
 import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { styleHighlights, type StyleDNA } from "@/lib/ai/reference";
-import { loadMemory, rememberStyle, useSession } from "@/lib/api/session";
+import { ensureSignedIn, loadMemory, rememberStyle, useSession } from "@/lib/api/session";
+import { aiBlocked, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
+import { clearParked, saveParked, takeParked } from "@/lib/studio/park";
+import { aiStatus } from "@/lib/api/ai";
 import type { StyleProfile } from "@/lib/api/types";
 import { openEditorWith, useIntake, type Intake } from "@/lib/studio/intake";
 import { creditLine, saveImageOptions } from "@/lib/ai/images";
@@ -26,11 +29,10 @@ import { ClarifyCards } from "@/components/ai/ClarifyCards";
 import { Note } from "@/components/ui/Note";
 import { Phone } from "@/components/ui/Phone";
 import { Mark } from "@/components/ui/Marks";
-import { Button, buttonClass } from "@/components/ui/Button";
-import { DemoSignIn } from "@/components/shell/DemoSignIn";
+import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
 import { StyleDesk } from "./StyleDesk";
 
-type Phase = "compose" | "working" | "rendering" | "done" | "revising" | "error";
+type Phase = "compose" | "signin" | "credits" | "working" | "rendering" | "done" | "revising" | "error";
 const VIBE_NAMES: Partial<Record<StylePreset, string>> = {
   "kol-review": "ป้ายยา KOL ไวรัล",
   "beauty-glam": "บิวตี้ / น้ำหอมหรู",
@@ -60,6 +62,31 @@ export function Studio() {
   const [startedAt, setStartedAt] = useState(0);
   const [now, setNow] = useState(0);
   const renderAbort = useRef<AbortController | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [hint, setHint] = useState<{ bonus: number; clip: number } | null>(null);
+  const bonus = hint?.bonus ?? null;
+  const typical = hint?.clip ?? null;
+  useEffect(() => {
+    let live = true;
+    aiStatus()
+      .then((st) => live && st.credits && setHint({ bonus: st.credits.signupBonus, clip: st.credits.typical.clip }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  /** keeps the chosen clips (in memory, and on disk for a Google sign-in that reloads the site), then goes to sign in */
+  const goSignIn = async () => {
+    if (intake && !video) {
+      setLeaving(true);
+      useIntake.getState().park(intake);
+      await saveParked(intake);
+    }
+    router.push(signInHref("/studio"));
+    // if they come back without signing in, the button works again
+    setTimeout(() => setLeaving(false), 1500);
+  };
 
   const msgs = useAIChat((s) => s.msgs);
   const pendingClarify = useAIChat((s) => s.pendingClarify);
@@ -81,11 +108,15 @@ export function Studio() {
     };
   }, [user]);
 
-  // files handed over from the home desk
+  // files handed over from the home desk, or kept while the creator went to sign in
   useEffect(() => {
     const i = useIntake.getState().take();
     if (i?.manual) router.replace("/editor");
-    else if (i) void start(i);
+    else if (i) {
+      // the copy on disk was only for a sign-in that reloads the site
+      clearParked();
+      void start(i);
+    } else void takeParked().then((p) => p && start(p));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -137,12 +168,45 @@ export function Studio() {
       setPhase(video ? "done" : "compose");
       return;
     }
+    // signed out, or the session ended (the client already forgot the token): ask to sign in,
+    // then carry on with the same files
+    if (needsSignIn(e)) {
+      setPhase("signin");
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    // out of credits (or the account is paused): its own screen, with what still works
+    if (outOfCredits(e) || aiBlocked(e)) {
+      setError(err.message);
+      setPhase("credits");
+      window.scrollTo({ top: 0 });
+      return;
+    }
     setError(err?.message || String(e));
     setPhase("error");
   };
 
+  /** one cut at a time: a second call while one is starting or running is dropped */
+  const starting = useRef(false);
   async function start(i: Intake) {
+    if (starting.current) return;
+    starting.current = true;
+    try {
+      await begin(i);
+    } finally {
+      starting.current = false;
+    }
+  }
+
+  async function begin(i: Intake) {
     setIntake(i);
+    setLeaving(false);
+    // the AI needs an account: ask before the slow part, the chosen files stay in this page
+    if ((await aiStatus()).configured && !(await ensureSignedIn())) {
+      setPhase("signin");
+      window.scrollTo({ top: 0 });
+      return;
+    }
     setError(null);
     setResult(null);
     setLastReply(null);
@@ -258,12 +322,62 @@ export function Studio() {
         </div>
         {!user && (
           <p className="mt-8 max-w-[62ch] border-t border-line-2 pt-5 text-[14px] text-ink-2">
-            <Link href="/login?next=/studio" className="font-medium text-sky-deep hover:underline">
+            <Link href={signInHref("/studio")} className="font-medium text-sky-deep hover:underline">
               เข้าสู่ระบบ
             </Link>{" "}
             แล้ว Edity จะจำสไตล์จากคลิปตัวอย่างและสิ่งที่คุณขอแก้ไว้ ครั้งหน้าไม่ต้องส่งคลิปตัวอย่างซ้ำ
           </p>
         )}
+      </div>
+    );
+
+  /* ---------------- sign in first ---------------- */
+  if (phase === "signin")
+    return (
+      <div className="mx-auto max-w-[520px] px-4 py-16">
+        <h1 className="text-[1.6rem] font-bold leading-snug">เข้าสู่ระบบก่อนให้ Edity ตัดคลิป</h1>
+        <p className="mt-2 max-w-[48ch] text-ink-2">
+          งานที่ AI ทำใช้เครดิตของบัญชี{bonus ? ` สมัครใหม่ได้ ${bonus} เครดิตฟรี` : " สมัครใหม่ได้เครดิตฟรี"}
+          {intake?.footage.length ? ` คลิปที่เลือกไว้ ${intake.footage.length} ไฟล์ยังอยู่ครบ เข้าสู่ระบบแล้วเริ่มตัดต่อทันที` : ""}
+        </p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <Button onClick={() => void goSignIn()} disabled={leaving}>
+            {leaving ? "กำลังเก็บคลิปไว้ให้…" : "เข้าสู่ระบบหรือสมัครฟรี"}
+          </Button>
+          {intake && !video && (
+            <Button variant="line" onClick={() => openEditorWith(intake, router)}>
+              ตัดต่อเองใน Editor
+            </Button>
+          )}
+        </div>
+        <p className="mt-4 max-w-[48ch] text-[14px] text-ink-2">ตัดต่อเองและใช้เทมเพลตได้โดยไม่ต้องมีบัญชี</p>
+        <button type="button" onClick={() => (video ? setPhase("done") : reset())} className="mt-6 text-sm text-ink-2 underline-offset-4 hover:underline">
+          {video ? "กลับไปที่คลิป" : "กลับไปเลือกไฟล์"}
+        </button>
+      </div>
+    );
+
+  /* ---------------- out of credits ---------------- */
+  if (phase === "credits")
+    return (
+      <div className="mx-auto max-w-[520px] px-4 py-16">
+        <h1 className="text-[1.6rem] font-bold leading-snug">{user?.status === "suspended" ? "บัญชีนี้ถูกพักการใช้ AI" : "เครดิตหมดแล้ว"}</h1>
+        <p className="mt-2 max-w-[48ch] text-ink-2">
+          {user?.status === "suspended"
+            ? "ติดต่อทีม Edity เพื่อเปิดใช้อีกครั้ง ระหว่างนี้ตัดต่อเองและใช้เทมเพลตได้ตามปกติ"
+            : `ให้ AI ตัดคลิปหนึ่งคลิปใช้ราว ${typical ?? 35} เครดิต เติมเครดิตแล้วกลับมาตัดต่อได้เลย ขั้นตอนที่ยังไม่ได้ทำไม่ถูกคิดเครดิต`}
+        </p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <ButtonLink href="/account#credits">ดูเครดิตและวิธีเติม</ButtonLink>
+          {intake && !video && (
+            <Button variant="line" onClick={() => openEditorWith(intake, router)}>
+              ตัดต่อเองใน Editor
+            </Button>
+          )}
+        </div>
+        <button type="button" onClick={() => (video ? setPhase("done") : reset())} className="mt-6 text-sm text-ink-2 underline-offset-4 hover:underline">
+          {video ? "กลับไปที่คลิป" : "กลับไปเลือกไฟล์"}
+        </button>
       </div>
     );
 
@@ -631,10 +745,12 @@ function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourc
             {state === "failed" && <p className="w-full text-sm text-bad">บันทึกไม่สำเร็จ ลองอีกครั้ง</p>}
           </div>
         ) : (
-          <div className="max-w-[560px] rounded-[16px] border border-line bg-white p-5">
-            <p className="mb-4 text-[15px] font-medium">เข้าสู่ระบบ แล้ว Edity จะจำสไตล์นี้ไว้ ครั้งหน้าไม่ต้องส่งคลิปตัวอย่างซ้ำ</p>
-            <DemoSignIn compact submitLabel="เข้าสู่ระบบและจำสไตล์นี้" onDone={() => void save()} />
-          </div>
+          <p className="max-w-[56ch] text-[15px]">
+            <a href={signInHref("/account")} target="_blank" rel="noreferrer" className="font-semibold text-sky-deep underline-offset-4 hover:underline">
+              เข้าสู่ระบบในแท็บใหม่
+            </a>{" "}
+            แล้วกลับมาที่หน้านี้ จะกดให้ Edity จำสไตล์นี้ไว้ได้ ครั้งหน้าไม่ต้องส่งคลิปตัวอย่างซ้ำ
+          </p>
         )}
       </div>
     </section>

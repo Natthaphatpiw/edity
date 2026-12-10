@@ -22,6 +22,8 @@ export interface AIStatus {
   queueMaxBytes?: number;
   /** the image tool: free search always; AI pictures per provider that has a key */
   images?: { search: boolean; gemini: boolean; openai: boolean };
+  /** free credits for a new account, and what typical work costs (for "about N credits" hints) */
+  credits?: { signupBonus: number; typical: { clip: number; clipWithReference: number; revise: number; image: number; template: number } };
 }
 
 let statusCache: Promise<AIStatus> | null = null;

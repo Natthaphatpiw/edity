@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { BadgeCheck, Clock, RotateCcw, Star } from "lucide-react";
-import { api } from "@/lib/api/client";
+import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type {
@@ -328,7 +328,7 @@ function View({ d }: { d: Data }) {
                     </Button>
                   ) : (
                     <Link
-                      href={`/login?next=/hire/services/${s.id}`}
+                      href={signInHref(`/hire/services/${s.id}`)}
                       className="mt-4 flex h-13 w-full items-center justify-center rounded-full bg-ink font-semibold text-white"
                     >
                       เข้าสู่ระบบเพื่อจ้าง

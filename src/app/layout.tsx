@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { itim, plexThai } from "./fonts";
 import { BRAND } from "@/lib/brand";
+import { SessionBridge } from "@/components/shell/SessionBridge";
 
 export const metadata: Metadata = {
   // absolute base for og:image; set NEXT_PUBLIC_SITE_URL to the deployed origin
@@ -20,7 +21,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="th" className={`${plexThai.variable} ${itim.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <SessionBridge />
+      </body>
     </html>
   );
 }

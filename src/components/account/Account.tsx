@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
-import { api } from "@/lib/api/client";
+import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { CreatorMemory, CreatorProfile, MarketCategory, MemoryEventKind, Order, Platform, Role, StyleProfile, Template, User } from "@/lib/api/types";
@@ -16,10 +16,11 @@ import { Mark } from "@/components/ui/Marks";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { TemplateTile } from "@/components/templates/TemplateTile";
 import { Initial } from "@/components/shell/AccountButton";
-import { DemoSignIn } from "@/components/shell/DemoSignIn";
+import { CreditsSection } from "./Credits";
 import { ListSkeleton } from "@/components/home/Sections";
 
 const SECTIONS = [
+  ["credits", "เครดิต"],
   ["memory", "สิ่งที่ AI จำ"],
   ["templates", "เทมเพลต"],
   ["orders", "ออเดอร์"],
@@ -37,9 +38,12 @@ export function Account() {
     return (
       <div className="mx-auto max-w-[640px] px-4 py-14 sm:px-6">
         <h1 className="text-[1.9rem] font-bold leading-tight">บัญชีของฉัน</h1>
-        <p className="mt-2 text-ink-2">เข้าสู่ระบบก่อน แล้วจะเห็นสิ่งที่ Edity จำเกี่ยวกับคุณ เทมเพลต และออเดอร์ทั้งหมด</p>
-        <div className="mt-8">
-          <DemoSignIn />
+        <p className="mt-2 max-w-[52ch] text-ink-2">เข้าสู่ระบบก่อน แล้วจะเห็นเครดิต สิ่งที่ Edity จำเกี่ยวกับคุณ เทมเพลต และออเดอร์ทั้งหมด</p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <ButtonLink href={signInHref("/account")}>เข้าสู่ระบบ</ButtonLink>
+          <ButtonLink href="/auth/sign-up?redirectTo=%2Faccount" variant="line">
+            สมัครสมาชิกฟรี
+          </ButtonLink>
         </div>
       </div>
     );
@@ -47,16 +51,22 @@ export function Account() {
   return (
     <div className="mx-auto max-w-[1100px] px-4 pb-10 pt-10 sm:px-6">
       <header className="flex flex-wrap items-center gap-4">
-        <Initial name={user.name} size={56} />
+        <Initial name={user.name} size={56} image={user.image} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[1.8rem] font-bold leading-tight">{user.name}</h1>
-          <p className="text-[14px] text-ink-2">
-            {user.role === "creator" ? "ครีเอเตอร์" : "แบรนด์ / ร้านค้า"} · {user.email} · บัญชีเดโม
+          <p className="break-words text-[14px] text-ink-2">
+            {user.role === "creator" ? "ครีเอเตอร์" : "แบรนด์ / ร้านค้า"} · {user.email}
+            {user.status === "trial" && " · ทดลองใช้ฟรี"}
           </p>
         </div>
-        <Button variant="line" size="sm" onClick={() => void signOut()}>
-          ออกจากระบบ
-        </Button>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <ButtonLink href="/account/settings/account" variant="line" size="sm">
+            ตั้งค่าบัญชี
+          </ButtonLink>
+          <Button variant="quiet" size="sm" onClick={() => void signOut()}>
+            ออกจากระบบ
+          </Button>
+        </div>
       </header>
 
       <nav aria-label="ส่วนของหน้าบัญชี" className="sticky top-16 z-10 -mx-4 mt-8 flex gap-1 overflow-x-auto border-b border-line bg-white/95 px-4 backdrop-blur sm:mx-0 sm:px-0">
@@ -67,7 +77,10 @@ export function Account() {
         ))}
       </nav>
 
-      <MemorySection />
+      <CreditsSection user={user} />
+      <div className="mt-14 border-t border-line-2">
+        <MemorySection />
+      </div>
       <TemplatesSection />
       <OrdersSection userId={user.id} />
       <ProfileSection user={user} creator={creator} />

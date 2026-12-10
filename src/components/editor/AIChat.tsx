@@ -9,6 +9,8 @@ import { ClarifyCards } from "@/components/ai/ClarifyCards";
 import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import type { Clip } from "@/lib/editor/types";
 import { cx } from "./ui";
+import { CreditsNotice, SignInNotice } from "./SignInNotice";
+import { useSignedIn } from "@/lib/api/session";
 
 const FIRST_PROMPTS = [
   "ตัดต่อคลิปรีวิวน้ำหอมอันนี้ให้ดูน่าสนใจหน่อย สำหรับกลุ่มวัยรุ่นที่ชอบน้ำหอม",
@@ -85,6 +87,7 @@ export function AIChat() {
   const selection = useEditor((s) => s.selection);
   const clips = useEditor((s) => s.project.clips);
   const selected = selection.length === 1 ? clips.find((c) => c.id === selection[0]) : undefined;
+  const signedIn = useSignedIn();
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
@@ -189,6 +192,7 @@ export function AIChat() {
             </button>
           </div>
         )}
+        {!signedIn ? <SignInNotice what="ผู้ช่วย AI" /> : <CreditsNotice />}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -322,6 +326,13 @@ function AssistantMessage({ m }: { m: Extract<ChatMsg, { role: "assistant" }> })
           </div>
           <p className="text-[11px] text-ed-muted">แก้ต่อได้ทุกชิ้นบนไทม์ไลน์ หรือพิมพ์สั่งแก้ตรงนี้ได้เลย เช่น “ซับใหญ่ขึ้น” “ขอสั้นลงเหลือ 30 วิ”</p>
         </div>
+      )}
+      {m.done && m.credits && (
+        <p className="mt-2.5 border-t border-ed-line pt-2 text-[11px] tabular-nums text-ed-muted">
+          {m.credits.free
+            ? `บัญชีทดลองใช้: ไม่หักเครดิต (ปกติราว ${m.credits.spent})`
+            : `ใช้ไป ${m.credits.spent} เครดิต เหลือ ${m.credits.left.toLocaleString("th-TH")}`}
+        </p>
       )}
     </div>
   );

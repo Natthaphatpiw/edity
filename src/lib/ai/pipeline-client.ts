@@ -39,7 +39,7 @@ import { compileScript, validateScript, type CompileStats } from "./compiler";
 import { localBrief, localPlan } from "./local-planner";
 import { applyPatches, timelineContext } from "./revise";
 import { styleToPreferences, type StyleDNA } from "./reference";
-import { api } from "../api/client";
+import { ApiError, aiBlocked, api, getToken, needsSignIn, outOfCredits } from "../api/client";
 import { aiStatus, runAI, type AIStatus } from "../api/ai";
 import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
@@ -115,6 +115,13 @@ export interface PipelineResult {
 }
 
 export { aiStatus, type AIStatus };
+
+/**
+ * Errors that end the whole run instead of falling back to the local planner: cancelled,
+ * signed out (the AI needs an account), out of credits, or the account is paused. A fallback cut would hide
+ * the real reason behind a worse clip.
+ */
+const stopsRun = (e: unknown) => (e as Error).name === "AbortError" || needsSignIn(e) || outOfCredits(e) || aiBlocked(e);
 
 /** the questions step's illustration answers, read directly (look ids or "none", then how often) */
 function illustrationsFromAnswer(answers: ClarifyAnswers, prev?: IllustrationPrefs): IllustrationPrefs | undefined {
@@ -212,6 +219,9 @@ async function uploadBlob(key: string, blob: Blob, name: string, signal?: AbortS
     } catch (e) {
       if (signal?.aborted) throw aborted();
       console.warn("[ai] blob upload failed", e);
+      // the Blob SDK hides the server's status; a session that ended is the one cause the
+      // creator can fix, so ask (api() forgets a rejected token)
+      if (await api("/v1/auth/me").then(() => false, needsSignIn)) throw new ApiError(401, "เข้าสู่ระบบอีกครั้งก่อนให้ Edity ตัดคลิป", "signin");
       throw new Error("อัปโหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
     }
     // the hand-off Blob → Gemini runs as a queued job when the queue is on
@@ -418,6 +428,8 @@ export async function runAIEdit(
 
   const status = opts.forceLocal ? { configured: false, models: {} } : await aiStatus();
   const mode: PipelineResult["mode"] = status.configured ? "gemini" : "local";
+  // checked before the slow steps (listening, uploading) so a signed-out creator isn't kept waiting
+  if (mode === "gemini" && !getToken()) throw new ApiError(401, "เข้าสู่ระบบก่อนให้ Edity ตัดคลิป", "signin");
 
   // 0 — deterministic signal pass
   const warnings: string[] = [];
@@ -465,7 +477,7 @@ export async function runAIEdit(
         opts.onStyle?.(style);
         step("style", "done", style.summary);
       } catch (e) {
-        if ((e as Error).name === "AbortError") throw e;
+        if (stopsRun(e)) throw e;
         step("style", "error", "อ่านสไตล์ไม่สำเร็จ ตัดตามคำสั่งแทน");
         warnings.push(`อ่านสไตล์จากคลิปตัวอย่างไม่สำเร็จ: ${(e as Error).message}`);
       }
@@ -485,7 +497,7 @@ export async function runAIEdit(
   const fallbackReasons: string[] = [];
   /** Gemini failed for a stage: keep going with the local planner instead of leaving the user with nothing */
   const degrade = (id: StepId, e: unknown, what: string) => {
-    if ((e as Error).name === "AbortError") throw e;
+    if (stopsRun(e)) throw e;
     fallbacks.push(id);
     fallbackReasons.push(`${what}: ${(e as Error).message}`);
   };
@@ -563,7 +575,7 @@ export async function runAIEdit(
             );
             return { a, win, analysis: r.analysis };
           } catch (e) {
-            if ((e as Error).name === "AbortError") throw e;
+            if (stopsRun(e)) throw e;
             warnings.push(`วิเคราะห์ ${a.name} ช่วง ${win.start.toFixed(0)}–${win.end.toFixed(0)}s ไม่สำเร็จ: ${(e as Error).message}`);
             return { a, win, analysis: null };
           } finally {
@@ -636,7 +648,7 @@ export async function runAIEdit(
             preferences = { ...syn.preferences, illustrations: illustrationsFromAnswer(ans.answers, syn.preferences.illustrations) };
             step("clarify", "done", preferences.summaryForUser);
           } catch (e) {
-            if ((e as Error).name === "AbortError") throw e;
+            if (stopsRun(e)) throw e;
             // deterministic fallback if synthesize fails: summarize chosen slider values & option labels directly
             let sfxPct = brief.audio.sfxDensity === "high" ? 70 : brief.audio.sfxDensity === "low" ? 20 : brief.audio.sfxDensity === "none" ? 0 : 45;
             const picked = cl.clarify.questions
@@ -676,7 +688,7 @@ export async function runAIEdit(
           step("clarify", "skipped", style ? "ข้อมูลครบแล้ว ใช้สไตล์จากคลิปตัวอย่าง" : "ข้อมูลครบแล้ว เริ่มวางแผนเลย");
         }
       } catch (e) {
-        if ((e as Error).name === "AbortError") throw e;
+        if (stopsRun(e)) throw e;
         if (style) preferences = styleToPreferences(style, userPrompt);
         step("clarify", "skipped", style ? "ใช้สไตล์จากคลิปตัวอย่าง" : "ข้ามขั้นถามคำถาม ใช้ค่าแนะนำจาก AI");
       }
@@ -738,7 +750,7 @@ export async function runAIEdit(
         const v2 = validateScript(fixed, ensureOnMain(project, assets));
         if (v2.script.segments.length) v = v2;
       } catch (e) {
-        if ((e as Error).name === "AbortError") throw e;
+        if (stopsRun(e)) throw e;
       }
     }
     script = v.script;
