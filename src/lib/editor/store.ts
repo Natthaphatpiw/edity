@@ -48,6 +48,8 @@ interface EditorState {
   shortcutsOpen: boolean;
   /** the crop controls of the selected picture are open */
   cropOpen: boolean;
+  /** id of the clip whose green-screen colour is being picked from the picture (the next click on the preview sets it) */
+  pickColor: string | null;
   /** one short line of feedback under the timeline tools (what just happened, or why nothing did) */
   notice: { text: string; at: number } | null;
   signals: Record<string, AssetSignals | "pending">;
@@ -94,6 +96,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   clipboard: [],
   shortcutsOpen: false,
   cropOpen: false,
+  pickColor: null,
   notice: null,
   signals: {},
   exportOpen: false,

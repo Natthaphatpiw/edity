@@ -6,7 +6,7 @@
 import type { AudioClip, Clip, ImageClip, Marker, MediaAsset, Project, Track, TrackKind, VideoClip } from "./types";
 import { clipEnd } from "./types";
 import { DEFAULT_FILTER, DEFAULT_TRANSFORM } from "./presets";
-import { scaleKeys, shiftKeys } from "./keyframes";
+import { scaleKeys, shiftKeys, transformAt } from "./keyframes";
 
 export const uid = (p = "id") => `${p}_${crypto.randomUUID().slice(0, 8)}`;
 const EPS = 1e-4;
@@ -358,9 +358,12 @@ export function insertFreeze(p: Project, clipId: string, t: number, still: Media
     name: still.name,
     start: at,
     duration,
-    transform: { ...c.transform },
+    // where the picture is at that moment, when its position or size moves
+    transform: { ...transformAt(c, at - c.start) },
     fit: c.fit,
     filter: { ...c.filter },
+    ...(c.chroma ? { chroma: { ...c.chroma } } : {}),
+    ...(c.mask ? { mask: { ...c.mask } } : {}),
     ...(c.flipH ? { flipH: true } : {}),
     ...(c.flipV ? { flipV: true } : {}),
     ...(c.crop ? { crop: { ...c.crop } } : {}),

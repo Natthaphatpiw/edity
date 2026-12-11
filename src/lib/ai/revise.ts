@@ -4,7 +4,8 @@
  *   applyPatches()     – deterministic, validated application of the LLM's patches (one undo step)
  */
 import { PATCH_FIELDS, type PatchField, type RevisePatch, type ReviseTargetRole } from "./contracts";
-import type { AnimationType, Clip, EffectKind, ImageFrame, LoopMotionType, Project, TextClip, VideoClip } from "../editor/types";
+import type { AnimationType, Clip, EffectKind, ImageFrame, KeyProp, LoopMotionType, Project, TextClip, VideoClip } from "../editor/types";
+import { scaleKeys } from "../editor/keyframes";
 import { ASPECT_SIZES } from "../editor/types";
 import { clipsOnTrack, compactMain, mainTrack, projectDuration, pruneTracks, removeClips, splitAt } from "../editor/ops";
 import { ANIMATION_LABELS, DEFAULT_FILTER, EFFECT_LABELS, FILTER_PRESETS, FRAME_LABELS, MOTION_DEFAULTS, MOTION_LABELS, TEXT_PRESETS } from "../editor/presets";
@@ -250,6 +251,14 @@ export function applyPatches(base: Project, patches: RevisePatch[]): PatchOutcom
   return { project: pruneTracks(p), applied, warnings };
 }
 
+/** a value the AI sets becomes one fixed value: its keyframes would otherwise hide the change */
+function dropKeys<T extends Clip>(c: T, props: KeyProp[]): T {
+  if (!c.keys || !props.some((k) => c.keys?.[k])) return c;
+  const keys = { ...c.keys };
+  for (const k of props) delete keys[k];
+  return { ...c, keys: Object.keys(keys).length ? keys : undefined };
+}
+
 function updateOne(c: Clip, patch: RevisePatch, isMain: boolean): Clip {
   let n: Clip = { ...c };
   // timing (main-track clips are positioned by the magnet, so only overlays move freely)
@@ -265,7 +274,7 @@ function updateOne(c: Clip, patch: RevisePatch, isMain: boolean): Clip {
     if (isNum(patch.scale)) t.scale = clamp(patch.scale, 0.1, 6);
     if (isNum(patch.rotation)) t.rotation = patch.rotation;
     if (isNum(patch.opacity)) t.opacity = clamp(patch.opacity, 0, 1);
-    n = { ...n, transform: t } as Clip;
+    n = dropKeys({ ...n, transform: t } as Clip, (["x", "y", "scale", "rotation", "opacity"] as const).filter((k) => isNum(patch[k])));
   }
   const animatable = n.type === "text" || n.type === "sticker" || n.type === "video" || n.type === "image";
   if (animatable && patch.animationIn) {
@@ -308,12 +317,20 @@ function updateOne(c: Clip, patch: RevisePatch, isMain: boolean): Clip {
       break;
     case "audio":
     case "video": {
-      if (isNum(patch.volume)) n = { ...n, volume: clamp(patch.volume, 0, 1.5) };
-      if (isNum(patch.volumeMul)) n = { ...n, volume: clamp(n.volume * patch.volumeMul, 0, 1.5) };
+      if (isNum(patch.volume)) n = dropKeys({ ...n, volume: clamp(patch.volume, 0, 1.5) }, ["volume"]);
+      if (isNum(patch.volumeMul)) {
+        const mul = patch.volumeMul;
+        n = { ...n, volume: clamp(n.volume * mul, 0, 1.5) };
+        // "louder" or "softer" keeps the rise and fall the keys draw
+        if (n.keys?.volume) n = { ...n, keys: { ...n.keys, volume: n.keys.volume.map((k) => ({ ...k, v: clamp(k.v * mul, 0, 1.5) })) } };
+      }
       if (typeof patch.muted === "boolean") n = { ...n, muted: patch.muted };
       if (isNum(patch.speed)) {
         const sp = clamp(patch.speed, 0.25, 4);
-        n = { ...n, duration: (n.duration * n.speed) / sp, speed: sp };
+        // keys stay on the same moments of the footage, as when the speed is changed by hand
+        const f = n.speed / sp;
+        n = { ...n, duration: (n.duration * n.speed) / sp, speed: sp, keys: scaleKeys(n.keys, f) };
+        if (n.type === "video" && n.zoom?.length) n = { ...n, zoom: n.zoom.map((k) => ({ ...k, t: k.t * f })) };
       }
       break;
     }

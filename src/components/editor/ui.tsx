@@ -96,7 +96,7 @@ export function Slider({
     <>
       <input
         type="range"
-        className="ed-range h-6 min-w-0 flex-1 cursor-pointer"
+        className="ed-range h-10 min-w-0 flex-1 cursor-pointer lg:h-6"
         min={min}
         max={max}
         step={step}

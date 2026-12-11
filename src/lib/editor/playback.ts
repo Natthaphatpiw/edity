@@ -10,6 +10,7 @@ import { clipEnd } from "./types";
 import { sourceTimeAt } from "./ops";
 import type { Drawable } from "./render";
 import { volumeAt } from "./keyframes";
+import { blobForAsset } from "./persist";
 
 type MediaClip = VideoClip | AudioClip;
 const LOOKAHEAD = 0.8;
@@ -26,6 +27,8 @@ export class PreviewMedia {
   private pools = new Map<string, HTMLMediaElement[]>();
   private assigned = new Map<string, HTMLMediaElement>();
   private images = new Map<string, HTMLImageElement>();
+  /** pictures from another site, re-read as bitmaps the per-pixel stage is allowed to use */
+  private bitmaps = new Map<string, ImageBitmap | "pending" | "refused">();
   onFrameReady: (() => void) | null = null;
 
   private create(kind: "video" | "audio", url: string): HTMLMediaElement {
@@ -128,6 +131,19 @@ export class PreviewMedia {
       img.src = a.url;
       this.images.set(assetId, img);
     }
+    const bmp = this.bitmaps.get(assetId);
+    if (bmp && typeof bmp !== "string") return { src: bmp, w: bmp.width, h: bmp.height };
+    if (!bmp && /^https?:/i.test(img.src) && new URL(img.src).origin !== location.origin) {
+      // WebGL refuses a picture loaded from another site without permission; the same fetch the exporter does gets one it may read
+      this.bitmaps.set(assetId, "pending");
+      void blobForAsset(assetId, img.src)
+        .then((b) => createImageBitmap(b))
+        .then((b) => {
+          this.bitmaps.set(assetId, b);
+          this.onFrameReady?.();
+        })
+        .catch(() => this.bitmaps.set(assetId, "refused"));
+    }
     return img.complete && img.naturalWidth ? { src: img, w: img.naturalWidth, h: img.naturalHeight } : null;
   }
 
@@ -144,6 +160,8 @@ export class PreviewMedia {
       }
     this.pools.clear();
     this.assigned.clear();
+    for (const b of this.bitmaps.values()) if (typeof b !== "string") b.close();
+    this.bitmaps.clear();
   }
 }
 

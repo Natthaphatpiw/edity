@@ -130,11 +130,15 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Looping motion on video and pictures | แอนิเมชัน | added now |
 | Zoom keyframes: add at the playhead, edit time, zoom and focus point, delete | แอนิเมชัน (before, zoom keys could only be made by the AI and deleted) | added now |
 | Hue, green-magenta tint, lifted blacks (fade) | ปรับสี | added now |
-| Keyframes for position, rotation and opacity | | not yet: only zoom has keyframes; a general keyframe track needs a new model and timeline lane |
+| Keyframes for position, size, rotation and opacity: a diamond beside each slider adds or removes a key at the playhead, arrows jump to the previous or next key, four easings, "ล้างคีย์" clears them; once a value has keys, moving its slider or dragging the picture writes a key at the playhead | พื้นฐาน, and diamonds on the clip in the timeline (drag to retime, click to jump there, ← → nudge one frame, Delete removes) | added now |
 | Cross-dissolve where both clips are visible | | not yet: clips on the main track never overlap, so a transition only brings the incoming clip in; a true dissolve needs spare frames from the outgoing clip and a second decoder during export |
-| Highlights, shadows, sharpen, grain, curves, HSL, LUT files | | not yet: the renderer uses canvas filters, which only offer brightness, contrast, saturation, hue and blur; the rest need a per-pixel (WebGL) stage in both preview and export |
-| Masks with feathering | | not yet: needs a mask model and handles on the picture |
-| Green screen (chroma key) | | not yet: keying is per-pixel work, same missing stage as above |
+| Highlights, shadows, sharpen, film grain | ปรับสี | added now (per-pixel stage, below) |
+| Tone curve with draggable points (click to add, arrows to move, Delete to remove) and four ready shapes | ปรับสี | added now (per-pixel stage) |
+| Shift hue, saturation and lightness of one colour family (red, yellow, green, cyan, blue, magenta) | ปรับสี | added now (per-pixel stage) |
+| Green screen: pick the colour from the picture, range, edge softness, spill removal | ปรับสี | added now (per-pixel stage) |
+| Rectangle and ellipse masks with feather and invert, moved and sized by handles on the picture | ปรับสี, handles on the preview | added now (per-pixel stage) |
+| LUT files | | not yet: needs a file format reader and a 3D texture; left out of this pass |
+| A rotate handle on the picture, keyframes for colour, mask, crop or zoom focus | | not yet: only position, size, rotation, opacity and volume take keyframes |
 | Background removal, auto cut-out | | not yet: needs a segmentation model on every frame, in preview and export alike; a browser cannot hold 30 frames a second with one |
 | Stabilise | | not yet: needs motion analysis of the whole clip and a warp of every frame; no browser API does it |
 | Auto reframe, object tracking | | not yet: needs a tracking model |
@@ -152,7 +156,8 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Speed curves (ramps) | | not yet: a clip has one constant speed; a ramp needs variable time mapping for picture and sound |
 | Voice changer and voice effects | | not yet: needs pitch and formant processing; none in the mixer |
 | Noise reduction, voice enhance, loudness normalise | | not yet: needs a denoising model; Web Audio has none |
-| Volume keyframes inside a clip | | not yet: same missing keyframe model as the picture |
+| Volume keyframes inside a clip | เสียง (same diamond and key controls as the picture); exported as a gain curve | added now |
+| Volume above 100% heard in the preview | | not yet: the preview plays through the media element, whose volume stops at 100%; the export does go up to 150% |
 
 ## Inspector: text
 
@@ -199,13 +204,39 @@ The list lives in `src/components/editor/shortcuts.ts`; the handler and the shee
 
 Split (Ctrl/Cmd+B), delete left (Q), delete right (W), pointer (A) and blade (B) follow the keys the cheat sheets below give for CapCut on desktop. S for split is kept from the earlier Edity editor.
 
+## Keyframes
+
+`src/lib/editor/keyframes.ts` holds one interpolation (`valueAt`, `transformAt`, `volumeAt`) that the preview, the exporter's picture and the exporter's sound all use. Key times are seconds from the start of the clip.
+
+- A value with keys ignores the clip's own field for that value. Removing its last key keeps the value it had as the clip's field.
+- Split and trim keep every key, including those now outside the clip, so the motion of what is left does not change. The inspector says how many keys sit in the cut-off part.
+- A speed change moves keys with the footage (and zoom keys too).
+- A drag on a keyed value writes one key at the moment the drag started; playback stops when a keyed value is grabbed.
+- The AI's edits: a value it sets becomes one fixed value (its keys go), "louder/softer" scales the volume keys, a speed change moves the keys.
+- Freeze frame takes the picture's position and size at that moment.
+- Timeline diamonds are the whole height of the clip: 40px wide on phones (the overlay lane is 32px tall, so that is the height limit), 18px with a mouse. A held arrow key is one undo step.
+
+## Per-pixel stage
+
+`src/lib/editor/stage.ts` runs one WebGL pass (WebGL2, or WebGL1 when that is all there is; the shader is GLSL ES 1.00 so it runs on both) on a clip's picture before the 2D canvas places it. It is called from `drawMedia` in `render.ts`, so the preview and the exporter share it.
+
+- Only a clip that uses a stage-only setting (highlights, shadows, sharpen, grain, a curve, a colour-family shift, green screen or a mask) goes through it; every other clip is drawn exactly as before. A staged clip gets its brightness, contrast, saturation, hue, warmth, tint, fade and vignette in the shader with the same maths as the canvas path (measured: under one level of difference on average, the rest at the picture's edges).
+- Order in the shader: sharpen, green screen, the plain colour settings, highlights and shadows, colour families, curve, fade, vignette, grain, mask.
+- No WebGL, or a lost context: the clip is drawn the plain way, the inspector hides the stage controls and says why in one line, and the editor still plays and exports. An export stops with a Thai message if the context is lost half way. `localStorage["edity:stage"] = "off"` turns the stage off for support.
+- Pictures from another site are re-read as a picture the browser lets WebGL use (the same fetch the exporter does); if that is refused, that clip falls back to the plain path.
+- Framed pictures never took warmth, tint, fade or vignette, and still do not.
+
+Measured on this Mac (Apple silicon, Chrome), a 2160×3840 clip on the main track and a picture on top, both with stage settings, exported at 1080×1920, 30 fps, 240 frames: 1.9 to 2.2 s with the stage, 1.2 s with it switched off, so the stage adds about 3 to 4 ms a frame. Preview playback held 60 frames a second either way. The exported 720p and 1080p files matched the preview within about 1.2 levels on average at 1.5, 4.0 and 6.5 s.
+
 ## Data model additions
 
 All optional, so saved projects, the AI compiler and templates load unchanged:
 
 - `VideoClip`, `ImageClip`: `flipH`, `flipV`, `crop` (share of each side cut away), `blend`.
 - `VideoClip`: `motion` (looping motion; text, stickers and pictures already had it).
-- `FilterSettings`: `hue`, `tint`, `fade`.
+- `FilterSettings`: `hue`, `tint`, `fade`; `highlights`, `shadows`, `sharpen`, `grain`, `curve`, `hsl` (stage).
+- Every clip: `keys` (keyframes per value).
+- `VideoClip`, `ImageClip`: `chroma` (green screen), `mask`.
 - `Project`: `markers`.
 
 ## Sources for the shortcut conventions

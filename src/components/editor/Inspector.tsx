@@ -40,6 +40,8 @@ import { Chip, ColorField, IconButton, NumberField, Row, Section, Select, Slider
 import { SlotFiller } from "./SlotFiller";
 import { KeyedSlider, editClip, nowIn } from "./KeyframeControls";
 import { clearKeys, propAt, writeValues } from "@/lib/editor/keyframes";
+import { needsStage } from "@/lib/editor/stage";
+import { ColorFamilies, GreenScreen, LightDetailRows, MaskSection, SharpGrainRows, StageMissing, ToneCurve, useStageSupport } from "./StageControls";
 
 const animOptions = Object.entries(ANIMATION_LABELS).map(([value, label]) => ({ value: value as AnimationType, label }));
 
@@ -489,9 +491,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
           </>
         )}
 
-        {tab === "adjust" && media && (
-          <FilterSection filter={media.filter} onChange={(f, live) => (live ? livePatch : patch)({ filter: f } as Partial<Clip>)} g={g} />
-        )}
+        {tab === "adjust" && media && <AdjustTab clip={media} patch={patch} livePatch={livePatch} g={g} />}
       </div>
     </div>
   );
@@ -660,7 +660,28 @@ function AnimRow({ label, value, onChange }: { label: string; value?: ClipAnimat
   );
 }
 
-function FilterSection({ filter, onChange, g }: { filter: FilterSettings; onChange: (f: FilterSettings, live?: boolean) => void; g: Gesture }) {
+/** colour tab: the plain settings, then the per-pixel tools when this browser can draw them */
+function AdjustTab({ clip, patch, livePatch, g }: { clip: VideoClip | ImageClip; patch: (p: Partial<Clip>) => void; livePatch: (p: Partial<Clip>) => void; g: Gesture }) {
+  const stage = useStageSupport();
+  const onFilter = (f: FilterSettings, live?: boolean) => (live ? livePatch : patch)({ filter: f } as Partial<Clip>);
+  return (
+    <>
+      <FilterSection filter={clip.filter} onChange={onFilter} g={g} stage={stage} />
+      {stage ? (
+        <>
+          <ToneCurve filter={clip.filter} onChange={onFilter} g={g} />
+          <ColorFamilies filter={clip.filter} onChange={onFilter} g={g} />
+          <GreenScreen clip={clip} patch={patch} livePatch={livePatch} g={g} />
+          <MaskSection clip={clip} patch={patch} livePatch={livePatch} g={g} />
+        </>
+      ) : (
+        <StageMissing inUse={needsStage(clip)} />
+      )}
+    </>
+  );
+}
+
+function FilterSection({ filter, onChange, g, stage }: { filter: FilterSettings; onChange: (f: FilterSettings, live?: boolean) => void; g: Gesture; stage: boolean }) {
   const set = (p: Partial<FilterSettings>) => onChange({ ...filter, ...p, preset: "custom" }, true);
   const changed = JSON.stringify({ ...DEFAULT_FILTER, ...filter, preset: "none" }) !== JSON.stringify({ ...DEFAULT_FILTER, preset: "none" });
   const pct = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v * 100)}`;
@@ -691,7 +712,8 @@ function FilterSection({ filter, onChange, g }: { filter: FilterSettings; onChan
         <Row label="คอนทราสต์">
           <Slider value={filter.contrast} min={0.5} max={1.6} {...g} onChange={(v) => set({ contrast: v })} format={(v) => pct(v - 1)} />
         </Row>
-        <Row label="ยกส่วนมืด">
+        {stage && <LightDetailRows filter={filter} set={set} g={g} />}
+        <Row label="ซีดจาง">
           <Slider value={filter.fade ?? 0} min={0} max={1} {...g} onChange={(v) => set({ fade: v < 0.01 ? undefined : v })} format={(v) => `${Math.round(v * 100)}`} />
         </Row>
         <Row label="ขอบมืด">
@@ -712,7 +734,8 @@ function FilterSection({ filter, onChange, g }: { filter: FilterSettings; onChan
           <Slider value={filter.hue ?? 0} min={-180} max={180} step={1} {...g} onChange={(v) => set({ hue: Math.abs(v) < 1 ? undefined : v })} format={(v) => `${Math.round(v)}°`} />
         </Row>
       </Section>
-      <Section title="ความคม">
+      <Section title="ความคมและเนื้อภาพ">
+        {stage && <SharpGrainRows filter={filter} set={set} g={g} />}
         <Row label="เบลอ">
           <Slider value={filter.blur} min={0} max={20} step={0.5} {...g} onChange={(v) => set({ blur: v })} format={(v) => v.toFixed(1)} />
         </Row>

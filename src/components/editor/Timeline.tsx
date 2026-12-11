@@ -660,7 +660,8 @@ const ClipView = memo(function ClipView({
   const dark = clip.type === "video" || clip.type === "image";
   const handle = (edge: "left" | "right") =>
     cx(
-      "absolute inset-y-0 flex touch-none items-center justify-center transition-colors",
+      // above the keyframe strips, so a key near the edge never takes the trim away
+      "absolute inset-y-0 z-[2] flex touch-none items-center justify-center transition-colors",
       edge === "left" ? "left-0" : "right-0",
       blade || locked ? "pointer-events-none" : "cursor-ew-resize",
       selected ? "w-3 bg-ed-select lg:w-2" : cx("w-1.5", !blade && !locked && (dark ? "group-hover:bg-white/50" : "group-hover:bg-n-900/20")),
@@ -741,12 +742,24 @@ function KeyDiamond({ clip, t, x, locked, dark, name }: { clip: Clip; t: number;
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
   };
+  // a held arrow key is one move (one undo step), like one drag
+  const nudging = useRef(false);
+  const endNudge = () => {
+    if (!nudging.current) return;
+    nudging.current = false;
+    st().endGesture();
+  };
   const onKeyDown = (e: React.KeyboardEvent) => {
     const frame = 1 / (st().project.fps || 30);
     if (e.key === "Enter" || e.key === " ") jump();
     else if (locked) return;
-    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") st().commit(edit((c) => ({ ...c, keys: moveKeysAt(c.keys, t, t + (e.key === "ArrowLeft" ? -frame : frame), c.duration) })));
-    else if (e.key === "Delete" || e.key === "Backspace") st().commit(edit((c) => removeKeysAt(c, t)));
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (!nudging.current) {
+        nudging.current = true;
+        st().beginGesture();
+      }
+      st().live(edit((c) => ({ ...c, keys: moveKeysAt(c.keys, t, t + (e.key === "ArrowLeft" ? -frame : frame), c.duration) })));
+    } else if (e.key === "Delete" || e.key === "Backspace") st().commit(edit((c) => removeKeysAt(c, t)));
     else return;
     // handled here: the editor's own shortcuts for these keys (step a frame, delete the clip) stay out of it
     e.preventDefault();
@@ -759,13 +772,14 @@ function KeyDiamond({ clip, t, x, locked, dark, name }: { clip: Clip; t: number;
       title={locked ? "คีย์เฟรม (แทร็กล็อกอยู่)" : "คีย์เฟรม: ลากเพื่อย้าย คลิกเพื่อไปที่จุดนี้"}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
-      className={cx(
-        "absolute bottom-1 z-[1] h-2.5 w-2.5 -translate-x-1/2 rotate-45 touch-none rounded-[2px] ring-1 before:absolute before:-inset-2.5 before:content-['']",
-        dark ? "bg-white ring-n-900/70" : "bg-ed-text ring-white",
-        locked ? "cursor-not-allowed" : "cursor-ew-resize",
-      )}
+      onKeyUp={(e) => (e.key === "ArrowLeft" || e.key === "ArrowRight") && endNudge()}
+      onBlur={endNudge}
+      // the whole height of the clip is the target: 40px wide on phones, a narrow strip with a mouse
+      className={cx("absolute inset-y-0 z-[1] w-10 -translate-x-1/2 touch-none lg:w-[18px]", locked ? "cursor-not-allowed" : "cursor-ew-resize")}
       style={{ left: x }}
-    />
+    >
+      <span aria-hidden className={cx("absolute bottom-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 rounded-[2px] ring-1", dark ? "bg-white ring-n-900/70" : "bg-ed-text ring-white")} />
+    </button>
   );
 }
 

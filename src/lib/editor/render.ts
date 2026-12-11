@@ -20,6 +20,7 @@ import type {
 import { clipEnd } from "./types";
 import { sourceTimeAt } from "./ops";
 import { transformAt } from "./keyframes";
+import { needsStage, runStage, type StageResult } from "./stage";
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -402,10 +403,30 @@ function drawMedia(
   const tr: Transform = transformAt(c, t - c.start);
   const frame = c.type === "image" && !isMain ? (c.frame ?? "none") : "none";
   // framed pictures get crop and mirror baked into the picture; plain ones are cropped and mirrored as they are drawn
-  const d = frame === "none" ? src : baked(src, c.crop, !!c.flipH, !!c.flipV);
-  const box = frame === "none" ? cropBox(d, c.crop) : { sx: 0, sy: 0, sw: d.w, sh: d.h };
+  let d = frame === "none" ? src : baked(src, c.crop, !!c.flipH, !!c.flipV);
+  let box = frame === "none" ? cropBox(d, c.crop) : { sx: 0, sy: 0, sw: d.w, sh: d.h };
   const { w, h } = fitRect(box.sw, box.sh, W, H, c.fit);
   const z = zoomAt(c.zoom, t - c.start);
+
+  // Per-pixel work (curve, colour families, green screen, mask…) happens first, on the cropped picture.
+  // Its result is then drawn like any other picture, with the colour settings already inside it.
+  let filter: FilterSettings | undefined = c.filter;
+  if (needsStage(c)) {
+    const onScreen = w * tr.scale * anim.scale * (z?.scale ?? 1);
+    const outW = Math.max(16, Math.min(box.sw, onScreen));
+    // framed pictures have never taken warmth, tint, fade or vignette; the stage keeps it that way
+    const graded = frame === "none" || !c.filter ? c.filter : { ...c.filter, temperature: 0, tint: 0, fade: 0, vignette: 0 };
+    const job = { filter: graded, chroma: c.chroma, mask: c.mask, time: t };
+    const staged =
+      frame === "none"
+        ? runStage(d.src, d.w, d.h, box, outW, (outW * box.sh) / box.sw, job)
+        : stagedCopy(c.id, d, box, outW, (outW * box.sh) / box.sw, job);
+    if (staged) {
+      d = { src: staged.canvas as CanvasImageSource, w: staged.w, h: staged.h };
+      box = { sx: 0, sy: 0, sw: staged.w, sh: staged.h };
+      filter = { preset: "none", brightness: 1, contrast: 1, saturation: 1, temperature: 0, vignette: 0, blur: c.filter?.blur ?? 0 };
+    }
+  }
 
   // blurred background fill for letterboxed main footage
   if (isMain && c.fit === "contain" && project.background === "blur") {
@@ -419,7 +440,7 @@ function drawMedia(
   const blend = c.blend && c.blend !== "normal" ? c.blend : null;
   const alpha = clamp01(tr.opacity * anim.alpha);
   // colour overlays are drawn over the clip's rectangle, so a blended clip is finished on its own layer first
-  const layer = blend && hasTone(c.filter) ? layerFor(W, H) : null;
+  const layer = blend && hasTone(filter) ? layerFor(W, H) : null;
   const g = layer ? layer.g : ctx;
 
   g.save();
@@ -443,7 +464,7 @@ function drawMedia(
     g.clip();
   }
   if (frame === "none") {
-    g.filter = filterString(c.filter, anim.blur, k);
+    g.filter = filterString(filter, anim.blur, k);
     if (c.flipH || c.flipV) {
       g.save();
       g.scale(c.flipH ? -1 : 1, c.flipV ? -1 : 1);
@@ -451,10 +472,10 @@ function drawMedia(
       g.restore();
     } else g.drawImage(d.src, box.sx, box.sy, box.sw, box.sh, -w / 2, -h / 2, w, h);
     g.filter = "none";
-    drawTone(g, c.filter, -w / 2, -h / 2, w, h);
+    drawTone(g, filter, -w / 2, -h / 2, w, h);
   } else {
     // frame thickness stays the same on screen whatever the picture's scale
-    drawFramed(g, d, w, h, frame, k / Math.max(0.05, tr.scale), c.id, filterString(c.filter, anim.blur, k));
+    drawFramed(g, d, w, h, frame, k / Math.max(0.05, tr.scale), c.id, filterString(filter, anim.blur, k));
   }
   g.restore();
 
@@ -481,6 +502,33 @@ function drawMedia(
     ctx.restore();
   }
   layout?.push({ clipId: c.id, cx, cy, w: Math.min(w * sc, W * 4), h: Math.min(h * sc, H * 4), rotation: tr.rotation });
+}
+
+/**
+ * Framed pictures are cached by the canvas they are cut from, so a staged one gets a canvas of its own,
+ * remade only when the picture, its size or its settings change (or the grain moves on).
+ */
+const stagedCopies = new Map<string, { key: string; out: StageResult }>();
+function stagedCopy(
+  id: string,
+  d: Drawable,
+  box: { sx: number; sy: number; sw: number; sh: number },
+  outW: number,
+  outH: number,
+  job: Parameters<typeof runStage>[6],
+): StageResult | null {
+  const key = JSON.stringify([srcKey(d.src), Math.round(outW), Math.round(outH), job.filter, job.chroma, job.mask, job.filter?.grain ? Math.floor(job.time * 24) : 0]);
+  const hit = stagedCopies.get(id);
+  if (hit && hit.key === key) return hit.out;
+  const staged = runStage(d.src, d.w, d.h, box, outW, outH, job);
+  if (!staged) return null;
+  const cv = makeCanvas(staged.w, staged.h);
+  (cv.getContext("2d") as Ctx).drawImage(staged.canvas as CanvasImageSource, 0, 0, staged.w, staged.h, 0, 0, staged.w, staged.h);
+  const out: StageResult = { canvas: cv, w: staged.w, h: staged.h };
+  stagedCopies.delete(id);
+  stagedCopies.set(id, { key, out });
+  if (stagedCopies.size > 12) stagedCopies.delete(stagedCopies.keys().next().value as string);
+  return out;
 }
 
 /* ------------------------------ framed pictures ------------------------------ */

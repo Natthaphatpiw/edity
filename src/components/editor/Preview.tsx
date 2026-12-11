@@ -3,15 +3,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Maximize, Minimize, Pause, Play, ShieldCheck, StepBack, StepForward } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
-import { ASPECT_SIZES, type Clip, type Transform } from "@/lib/editor/types";
+import { ASPECT_SIZES, type Clip, type ClipMask, type Transform } from "@/lib/editor/types";
 import { projectDuration } from "@/lib/editor/ops";
 import { renderFrame, type LayoutBox } from "@/lib/editor/render";
 import { PreviewMedia } from "@/lib/editor/playback";
-import { clipTime, transformAt, writeValues } from "@/lib/editor/keyframes";
+import { clipTime, hasKeys, transformAt, writeValues } from "@/lib/editor/keyframes";
 import { FONT_FAMILIES, ensureVideoFonts } from "./fonts-client";
 import { AspectSelect } from "./TopBar";
 import { editorApi, stepFrames, togglePlay } from "./actions";
-import { IconButton, fmtTime } from "./ui";
+import { IconButton, cx, fmtTime } from "./ui";
 
 const subscribeFullscreen = (cb: () => void) => {
   document.addEventListener("fullscreenchange", cb);
@@ -19,8 +19,11 @@ const subscribeFullscreen = (cb: () => void) => {
 };
 
 type Drag =
-  | { mode: "move"; id: string; px: number; py: number; start: Transform }
-  | { mode: "scale"; id: string; cx: number; cy: number; d0: number; start: Transform };
+  | { mode: "move"; id: string; px: number; py: number; start: Transform; lt: number }
+  | { mode: "scale"; id: string; cx: number; cy: number; d0: number; start: Transform; lt: number }
+  | ({ mode: "mask-move" } & MaskDrag)
+  | ({ mode: "mask-size" } & MaskDrag);
+type MaskDrag = { id: string; px: number; py: number; start: ClipMask; box: LayoutBox; flipH: boolean; flipV: boolean };
 
 function hasTransform(c: Clip): c is Clip & { transform: Transform } {
   return "transform" in c;
@@ -40,6 +43,25 @@ export function Preview() {
 
   const aspect = useEditor((s) => s.project.aspectRatio);
   const playing = useEditor((s) => s.playing);
+  const picking = useEditor((s) => !!s.pickColor);
+  // the mask of the selected picture can be moved on the picture while its colour tools are open
+  const maskClip = useEditor((s) => {
+    if (s.inspectorTab !== "adjust" || s.selection.length !== 1) return null;
+    const c = s.project.clips.find((x) => x.id === s.selection[0]);
+    return c && (c.type === "video" || c.type === "image") && c.mask ? c : null;
+  });
+
+  // Esc leaves colour picking
+  useEffect(() => {
+    if (!picking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      useEditor.setState({ pickColor: null });
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [picking]);
   const size = ASPECT_SIZES[aspect];
 
   // full screen shows the player alone (the transport stays, so playback is still in reach)
@@ -159,13 +181,59 @@ export function Preview() {
     return null;
   };
 
+  /** green screen: reads the colour under the click from the picture as it is without the key */
+  const pickAt = (x: number, y: number) => {
+    const st = useEditor.getState();
+    const id = st.pickColor;
+    const c = canvasRef.current!;
+    const engine = engineRef.current;
+    useEditor.setState({ pickColor: null });
+    if (!id || !engine) return;
+    const cv = document.createElement("canvas");
+    cv.width = c.width;
+    cv.height = c.height;
+    const g = cv.getContext("2d", { willReadFrequently: true })!;
+    // a spot that is already see-through still has to give its own colour, so the key is left out of this one frame
+    const project = { ...st.project, clips: st.project.clips.map((cl) => (cl.id === id ? ({ ...cl, chroma: undefined } as Clip) : cl)) };
+    renderFrame(g, project, Math.min(st.currentTime, Math.max(0, projectDuration(project) - 1e-3)), {
+      width: c.width,
+      height: c.height,
+      fonts: FONT_FAMILIES,
+      sources: { video: (cl) => engine.videoFrame(cl), image: (aid) => engine.image(project, aid) },
+    });
+    try {
+      const px = g.getImageData(Math.max(0, Math.min(c.width - 3, Math.round(x) - 1)), Math.max(0, Math.min(c.height - 3, Math.round(y) - 1)), 3, 3).data;
+      const sum = [0, 0, 0];
+      for (let i = 0; i < px.length; i += 4) for (let j = 0; j < 3; j++) sum[j] += px[i + j];
+      const color = `#${sum.map((v) => Math.round(v / (px.length / 4)).toString(16).padStart(2, "0")).join("")}`;
+      st.commit((p) => ({
+        ...p,
+        clips: p.clips.map((cl) =>
+          cl.id === id && (cl.type === "video" || cl.type === "image") ? { ...cl, chroma: { tolerance: 0.35, softness: 0.2, spill: 0.5, ...cl.chroma, color } } : cl,
+        ),
+      }));
+      st.say(`ลบสี ${color} แล้ว ถ้ายังเหลือขอบให้เพิ่ม "ช่วงสีที่ลบ"`);
+    } catch {
+      // a picture from another site that does not allow reading
+      st.say("อ่านสีจากภาพนี้ไม่ได้ ให้เลือกสีจากช่องสีแทน");
+    }
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     const rect = canvasRef.current!.getBoundingClientRect();
     const k = scale();
     const x = (e.clientX - rect.left) * k,
       y = (e.clientY - rect.top) * k;
     const st = useEditor.getState();
-    const isHandle = (e.target as HTMLElement).dataset.handle === "scale";
+    if (st.pickColor) return pickAt(x, y);
+    const grabbed = (e.target as HTMLElement).dataset.handle;
+    if ((grabbed === "mask-move" || grabbed === "mask-size") && selBox && maskClip?.mask) {
+      st.beginGesture();
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      dragRef.current = { mode: grabbed, id: maskClip.id, px: x, py: y, start: { ...maskClip.mask }, box: selBox, flipH: !!maskClip.flipH, flipV: !!maskClip.flipV };
+      return;
+    }
+    const isHandle = grabbed === "scale";
     const b = isHandle && selBox ? selBox : hit(x, y);
     if (!b) {
       st.select([]);
@@ -178,11 +246,14 @@ export function Preview() {
     if (!st.selection.includes(clip.id)) st.select([clip.id]);
     st.beginGesture();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    // a keyed value is set at one moment: the video stops there, or every frame of the drag would get a key
+    if (st.playing && (["x", "y", "scale"] as const).some((k) => hasKeys(clip, k))) st.setPlaying(false);
     // start from what is on screen now: with keyframes that is the value under the playhead
-    const start = { ...transformAt(clip, clipTime(clip, st.currentTime)) };
+    const lt = clipTime(clip, useEditor.getState().currentTime);
+    const start = { ...transformAt(clip, lt) };
     dragRef.current = isHandle
-      ? { mode: "scale", id: clip.id, cx: b.cx, cy: b.cy, d0: Math.hypot(x - b.cx, y - b.cy) || 1, start }
-      : { mode: "move", id: clip.id, px: x, py: y, start };
+      ? { mode: "scale", id: clip.id, cx: b.cx, cy: b.cy, d0: Math.hypot(x - b.cx, y - b.cy) || 1, start, lt }
+      : { mode: "move", id: clip.id, px: x, py: y, start, lt };
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -193,22 +264,45 @@ export function Preview() {
     const k = scale();
     const x = (e.clientX - rect.left) * k,
       y = (e.clientY - rect.top) * k;
-    const now = useEditor.getState().currentTime;
+    if (d.mode === "mask-move" || d.mode === "mask-size") {
+      // into the picture's own axes (it may be turned), then into shares of the picture
+      const r = (-d.box.rotation * Math.PI) / 180;
+      const local = (px: number, py: number) => {
+        const dx = px - d.box.cx,
+          dy = py - d.box.cy;
+        return [dx * Math.cos(r) - dy * Math.sin(r), dx * Math.sin(r) + dy * Math.cos(r)];
+      };
+      const [lx, ly] = local(x, y);
+      const [sx, sy] = local(d.px, d.py);
+      const fx = d.flipH ? -1 : 1,
+        fy = d.flipV ? -1 : 1;
+      const share = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+      let mask: ClipMask;
+      if (d.mode === "mask-move") mask = { ...d.start, x: share(d.start.x + (fx * (lx - sx)) / d.box.w, 0, 1), y: share(d.start.y + (fy * (ly - sy)) / d.box.h, 0, 1) };
+      else {
+        const mcx = (d.start.x - 0.5) * d.box.w * fx,
+          mcy = (d.start.y - 0.5) * d.box.h * fy;
+        mask = { ...d.start, w: share((2 * Math.abs(lx - mcx)) / d.box.w, 0.02, 1.5), h: share((2 * Math.abs(ly - mcy)) / d.box.h, 0.02, 1.5) };
+      }
+      useEditor.getState().live((p) => ({ ...p, clips: p.clips.map((cl) => (cl.id === d.id ? ({ ...cl, mask } as Clip) : cl)) }));
+      return;
+    }
+    const m = d; // the move or scale drag, as narrowed above
     useEditor.getState().live((p) => ({
       ...p,
       clips: p.clips.map((cl) => {
-        if (cl.id !== d.id || !hasTransform(cl)) return cl;
+        if (cl.id !== m.id || !hasTransform(cl)) return cl;
         // a keyframed value gets a key at the playhead; the rest change the clip itself
-        const lt = clipTime(cl, now);
-        if (d.mode === "move") {
-          let nx = d.start.x + (x - d.px) / c.width;
-          let ny = d.start.y + (y - d.py) / c.height;
+        const lt = m.lt;
+        if (m.mode === "move") {
+          let nx = m.start.x + (x - m.px) / c.width;
+          let ny = m.start.y + (y - m.py) / c.height;
           // snap to centre lines
           if (Math.abs(nx - 0.5) < 0.012) nx = 0.5;
           if (Math.abs(ny - 0.5) < 0.012) ny = 0.5;
           return writeValues(cl, lt, { x: nx, y: ny });
         }
-        const s = Math.max(0.1, Math.min(6, d.start.scale * (Math.hypot(x - d.cx, y - d.cy) / d.d0)));
+        const s = Math.max(0.1, Math.min(6, m.start.scale * (Math.hypot(x - m.cx, y - m.cy) / m.d0)));
         return writeValues(cl, lt, { scale: s });
       }),
     }));
@@ -229,7 +323,7 @@ export function Preview() {
         <div className="relative" style={{ width: box.w, height: box.h }}>
           <canvas ref={canvasRef} className="block h-full w-full rounded-md bg-black shadow-object ring-1 ring-n-900/10" />
           <div
-            className="absolute inset-0 cursor-default touch-none"
+            className={cx("absolute inset-0 touch-none", picking ? "cursor-crosshair" : "cursor-default")}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -246,11 +340,31 @@ export function Preview() {
                   transform: `rotate(${selBox.rotation}deg)`,
                 }}
               >
+                {maskClip?.mask && maskClip.id === selBox.clipId && !picking && (
+                  <div
+                    data-handle="mask-move"
+                    className={cx("pointer-events-auto absolute cursor-move border-2 border-dashed border-white outline outline-1 outline-n-900/60", maskClip.mask.shape === "ellipse" && "rounded-[50%]")}
+                    style={{
+                      left: `${((maskClip.flipH ? 1 - maskClip.mask.x : maskClip.mask.x) - maskClip.mask.w / 2) * 100}%`,
+                      top: `${((maskClip.flipV ? 1 - maskClip.mask.y : maskClip.mask.y) - maskClip.mask.h / 2) * 100}%`,
+                      width: `${maskClip.mask.w * 100}%`,
+                      height: `${maskClip.mask.h * 100}%`,
+                    }}
+                  >
+                    <div
+                      data-handle="mask-size"
+                      className="absolute -bottom-3 -right-3 h-6 w-6 cursor-nwse-resize rounded-full border-2 border-n-900 bg-white shadow before:absolute before:-inset-2 before:content-[''] lg:-bottom-2 lg:-right-2 lg:h-4 lg:w-4"
+                    />
+                  </div>
+                )}
                 <div
                   data-handle="scale"
                   className="pointer-events-auto absolute -bottom-3 -right-3 h-6 w-6 cursor-nwse-resize rounded-full border-2 border-sky bg-white shadow lg:-bottom-2 lg:-right-2 lg:h-4 lg:w-4"
                 />
               </div>
+            )}
+            {picking && (
+              <p className="pointer-events-none absolute inset-x-0 top-2 mx-auto w-fit rounded-full bg-ed-text px-3 py-1 text-xs text-white shadow">คลิกบนภาพตรงสีที่จะลบ (Esc เพื่อยกเลิก)</p>
             )}
             {showSafe && (
               <div className="pointer-events-none absolute inset-0">

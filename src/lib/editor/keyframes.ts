@@ -4,8 +4,8 @@
  */
 import type { Clip, ClipKeys, KeyEase, KeyProp, PropKey, Transform } from "./types";
 
-/** two keys closer than this are the same key (a little under one frame at 30 fps) */
-export const KEY_EPS = 0.02;
+/** two keys closer than this are the same key (a quarter of a frame at 60 fps, so keys on neighbouring frames stay apart) */
+export const KEY_EPS = 0.004;
 
 export const TRANSFORM_PROPS = ["x", "y", "scale", "rotation", "opacity"] as const;
 export type TransformProp = (typeof TRANSFORM_PROPS)[number];

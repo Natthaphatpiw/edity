@@ -29,6 +29,7 @@ import { renderFrame, type Drawable } from "./render";
 import { blobForAsset } from "./persist";
 import { decodeAssetAudio } from "./audio-analysis";
 import { volumeAt } from "./keyframes";
+import { needsStage, stageSupported } from "./stage";
 
 export interface ExportSettings {
   width: number;
@@ -233,6 +234,8 @@ export async function exportProject(
   };
 
   try {
+    // a clip drawn by the graphics card must not lose its look half way through the file
+    const staged = project.clips.some((c) => (c.type === "video" || c.type === "image") && needsStage(c)) && stageSupported();
     for (let i = 0; i < frames; i++) {
       if (signal?.aborted) {
         await output.cancel();
@@ -271,6 +274,7 @@ export async function exportProject(
           image: (id) => images.get(id) ?? null,
         },
       });
+      if (staged && !stageSupported()) throw new Error("การ์ดจอหยุดทำงานระหว่างส่งออก บางเฟรมจะไม่มีเส้นโค้งสี กรีนสกรีน หรือมาสก์ ลองส่งออกอีกครั้ง");
       await videoSource.add(t, 1 / fps);
       if (i % 5 === 0) onProgress(i / frames, `กำลังเรนเดอร์ ${i}/${frames} เฟรม`);
     }

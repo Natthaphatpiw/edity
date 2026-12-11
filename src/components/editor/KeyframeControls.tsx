@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { ChevronLeft, ChevronRight, Diamond } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import type { Clip, KeyEase, KeyProp } from "@/lib/editor/types";
@@ -119,6 +120,8 @@ export function KeyedSlider({
 }) {
   const lt = useClipTime(clip, [prop]);
   const value = (propAt(clip, prop, lt) ?? 0) * scale;
+  // the moment a drag writes to: fixed when it starts, so a drag never leaves a trail of keys
+  const held = useRef<number | null>(null);
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-1">
@@ -129,9 +132,17 @@ export function KeyedSlider({
               min={min}
               max={max}
               step={step}
-              onStart={() => st().beginGesture()}
-              onEnd={() => st().endGesture()}
-              onChange={(v) => editClip(clip.id, (c) => writeValues(c, nowIn(c), { [prop]: v / scale }), true)}
+              onStart={() => {
+                const s = st();
+                if (s.playing && hasKeys(clip, prop)) s.setPlaying(false);
+                held.current = nowIn(clip);
+                s.beginGesture();
+              }}
+              onEnd={() => {
+                held.current = null;
+                st().endGesture();
+              }}
+              onChange={(v) => editClip(clip.id, (c) => writeValues(c, held.current ?? nowIn(c), { [prop]: v / scale }), true)}
               format={format}
             />
           </Row>
