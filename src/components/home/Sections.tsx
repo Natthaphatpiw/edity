@@ -14,12 +14,12 @@ import { SampleTag } from "@/components/ui/Marks";
 /** shown when the API can't be reached, so the page never renders empty */
 const FALLBACK_TEMPLATES: Template[] = (
   [
-    ["perfume-notes", "น้ำหอม 3 โน้ต", "perfume", 6, 13.4],
-    ["perfume-moments", "กลิ่นนี้ใช้ตอนไหน", "perfume", 5, 11.6],
-    ["skincare-routine", "รูทีนเช้า 4 ขั้น", "skincare", 6, 13.2],
-    ["skincare-7days", "บันทึกใช้จริง 7 วัน", "skincare", 6, 15],
-    ["lip-swatch", "สวอชลิป 3 เฉด", "beauty", 6, 13],
-    ["makeup-5min", "แต่งหน้า 5 นาที", "beauty", 6, 12.6],
+    ["capcut", "ซับคำใหญ่ เน้นคำเหลือง", "review", 5, 14.5],
+    ["full", "ป้ายยาครบสูตร", "review", 6, 14.4],
+    ["tutor", "สอนทีละขั้น", "tutorial", 5, 14],
+    ["punch", "กระแทกทุกคำเด็ด", "review", 6, 10.6],
+    ["meme", "มีม POV", "meme", 4, 8.6],
+    ["podcast", "พอดแคสต์ตัดแน่น", "tutorial", 5, 17.6],
   ] as const
 ).map(([id, title, category, slotCount, duration]) => ({
   id: `tpl_${id}`,
@@ -42,8 +42,9 @@ const FALLBACK_TEMPLATES: Template[] = (
   createdAt: "",
 }));
 
+/** the templates people use most, each shown with real footage */
 export function TemplatesRack() {
-  const { data } = useApi<Paged<Template>>("/v1/templates?sort=recommended");
+  const { data } = useApi<Paged<Template>>("/v1/templates?sort=popular");
   const items = (data?.items.length ? data.items : FALLBACK_TEMPLATES).slice(0, 6);
   return (
     <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
