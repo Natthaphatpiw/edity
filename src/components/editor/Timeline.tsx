@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   AudioLines,
   Captions,
@@ -130,6 +130,14 @@ function CutSideIcon({ side, size = 16 }: { side: "left" | "right"; size?: numbe
   );
 }
 
+/** from 1024px the editor is laid out for a pointer; below it every target is finger-sized */
+const DESKTOP = "(min-width: 1024px)";
+const subscribeDesktop = (cb: () => void) => {
+  const m = window.matchMedia(DESKTOP);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+
 interface Menu {
   x: number;
   y: number;
@@ -151,6 +159,7 @@ export function Timeline() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bladeRef = useRef<HTMLDivElement>(null);
   const [compactHeader, setCompactHeader] = useState(false);
+  const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP).matches, () => true);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [freezing, setFreezing] = useState(false);
   const headerW = compactHeader ? HEADER_COMPACT : HEADER_DESKTOP;
@@ -560,6 +569,7 @@ export function Timeline() {
                         signals={"assetId" in c ? signals[c.assetId] : undefined}
                         onDrag={startDrag}
                         onMenu={openMenu}
+                        desktop={desktop}
                       />
                     ))}
                   {track.kind === "video" && project.clips.every((c) => c.trackId !== track.id) && (
@@ -640,6 +650,7 @@ const ClipView = memo(function ClipView({
   signals,
   onDrag,
   onMenu,
+  desktop,
 }: {
   clip: Clip;
   project: Project;
@@ -650,6 +661,7 @@ const ClipView = memo(function ClipView({
   signals: AssetSignals | "pending" | undefined;
   onDrag: (e: React.PointerEvent, c: Clip, mode: "move" | "trim-start" | "trim-end") => void;
   onMenu: (e: React.MouseEvent, c: Clip) => void;
+  desktop: boolean;
 }) {
   const left = clip.start * pps;
   const width = Math.max(4, clip.duration * pps);
@@ -660,56 +672,104 @@ const ClipView = memo(function ClipView({
   const dark = clip.type === "video" || clip.type === "image";
   const handle = (edge: "left" | "right") =>
     cx(
-      // above the keyframe strips, so a key near the edge never takes the trim away
-      "absolute inset-y-0 z-[2] flex touch-none items-center justify-center transition-colors",
+      "absolute inset-y-0 flex touch-none items-center justify-center transition-colors",
       edge === "left" ? "left-0" : "right-0",
       blade || locked ? "pointer-events-none" : "cursor-ew-resize",
       selected ? "w-3 bg-ed-select lg:w-2" : cx("w-1.5", !blade && !locked && (dark ? "group-hover:bg-white/50" : "group-hover:bg-n-900/20")),
     );
   return (
-    <div
-      className={cx(
-        "group absolute inset-y-1 touch-none overflow-hidden rounded-md ring-1",
-        look.box,
-        blade ? "cursor-crosshair" : locked ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing",
-        locked && "opacity-60",
-        selected && "z-10 ring-2 ring-ed-select",
-      )}
-      style={{ left, width }}
-      onPointerDown={(e) => onDrag(e, clip, "move")}
-      onContextMenu={(e) => onMenu(e, clip)}
-      title={clip.aiNote ? `AI: ${clip.aiNote}` : undefined}
-    >
-      {thumb && <div className="absolute inset-0 opacity-80" style={{ backgroundImage: `url(${thumb})`, backgroundSize: "auto 100%", backgroundRepeat: "repeat-x" }} />}
-      {signals && signals !== "pending" && (clip.type === "video" || clip.type === "audio") && (
-        <Waveform signals={signals} from={clip.trimStart} len={clip.duration * clip.speed} width={width} className={look.wave} />
-      )}
-      <div className={cx("relative m-0.5 inline-flex max-w-[calc(100%-4px)] items-center gap-1 rounded px-1 py-px text-[11px] font-medium leading-4", look.label)}>
-        <Icon size={11} className="shrink-0" aria-hidden />
-        {clip.aiNote && <Sparkles size={10} className={cx("shrink-0", dark ? "text-sky" : "text-sky-deep")} aria-label="AI ใส่ให้" />}
-        <span className="truncate">{clipLabel(clip, project)}</span>
+    <>
+      <div
+        className={cx(
+          "group absolute inset-y-1 touch-none overflow-hidden rounded-md ring-1",
+          look.box,
+          blade ? "cursor-crosshair" : locked ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing",
+          locked && "opacity-60",
+          selected && "z-10 ring-2 ring-ed-select",
+        )}
+        style={{ left, width }}
+        onPointerDown={(e) => onDrag(e, clip, "move")}
+        onContextMenu={(e) => onMenu(e, clip)}
+        title={clip.aiNote ? `AI: ${clip.aiNote}` : undefined}
+      >
+        {thumb && <div className="absolute inset-0 opacity-80" style={{ backgroundImage: `url(${thumb})`, backgroundSize: "auto 100%", backgroundRepeat: "repeat-x" }} />}
+        {signals && signals !== "pending" && (clip.type === "video" || clip.type === "audio") && (
+          <Waveform signals={signals} from={clip.trimStart} len={clip.duration * clip.speed} width={width} className={look.wave} />
+        )}
+        <div className={cx("relative m-0.5 inline-flex max-w-[calc(100%-4px)] items-center gap-1 rounded px-1 py-px text-[11px] font-medium leading-4", look.label)}>
+          <Icon size={11} className="shrink-0" aria-hidden />
+          {clip.aiNote && <Sparkles size={10} className={cx("shrink-0", dark ? "text-sky" : "text-sky-deep")} aria-label="AI ใส่ให้" />}
+          <span className="truncate">{clipLabel(clip, project)}</span>
+        </div>
+        <div className={handle("left")} onPointerDown={(e) => onDrag(e, clip, "trim-start")}>
+          {selected && <span className="h-3.5 w-0.5 rounded-full bg-white" />}
+        </div>
+        <div className={handle("right")} onPointerDown={(e) => onDrag(e, clip, "trim-end")}>
+          {selected && <span className="h-3.5 w-0.5 rounded-full bg-white" />}
+        </div>
       </div>
-      <div className={handle("left")} onPointerDown={(e) => onDrag(e, clip, "trim-start")}>
-        {selected && <span className="h-3.5 w-0.5 rounded-full bg-white" />}
-      </div>
-      <div className={handle("right")} onPointerDown={(e) => onDrag(e, clip, "trim-end")}>
-        {selected && <span className="h-3.5 w-0.5 rounded-full bg-white" />}
-      </div>
+      {/* the diamonds sit in the lane beside the clip, not inside it, so their touch area is not cut to the clip's height */}
       {!blade &&
         keyTimes(clip).map((t, i) => (
           // index keys keep the same button (and its focus) while a key is nudged along the clip
-          <KeyDiamond key={i} clip={clip} t={t} x={width > 40 ? Math.max(10, Math.min(width - 10, t * pps)) : t * pps} locked={locked} dark={dark} name={clipLabel(clip, project)} />
+          <KeyDiamond
+            key={i}
+            clip={clip}
+            t={t}
+            left={left}
+            width={width}
+            x={width > 40 ? Math.max(10, Math.min(width - 10, t * pps)) : t * pps}
+            locked={locked}
+            selected={selected}
+            desktop={desktop}
+            dark={dark}
+            name={clipLabel(clip, project)}
+          />
         ))}
-    </div>
+    </>
   );
 });
 
 /**
  * One keyframe time on a clip. Drag it along the clip to retime every value keyed there; a click
  * (or Enter) puts the playhead on it; the arrow keys nudge it by a frame and Delete removes it.
+ *
+ * From 1024px every clip's diamonds can be grabbed. Below that a diamond is a 40px target, so only
+ * the selected clip's diamonds take touches (the others are marks, and a tap selects the clip).
  */
-function KeyDiamond({ clip, t, x, locked, dark, name }: { clip: Clip; t: number; x: number; locked: boolean; dark: boolean; name: string }) {
+function KeyDiamond({
+  clip,
+  t,
+  left,
+  width,
+  x,
+  locked,
+  selected,
+  desktop,
+  dark,
+  name,
+}: {
+  clip: Clip;
+  t: number;
+  /** the clip's left edge and width in the lane, px */
+  left: number;
+  width: number;
+  /** where the diamond is drawn, px from the clip's left edge */
+  x: number;
+  locked: boolean;
+  selected: boolean;
+  desktop: boolean;
+  dark: boolean;
+  name: string;
+}) {
   const st = useEditor.getState;
+  /** a held arrow key is one gesture (one undo step), measured from where the key was when it was pressed */
+  const nudge = useRef<{ base: Project; from: number; frames: number } | null>(null);
+  const endNudge = () => {
+    if (!nudge.current) return;
+    nudge.current = null;
+    st().endGesture();
+  };
   const edit = (fn: (c: Clip) => Clip) => (p: Project) => ({ ...p, clips: p.clips.map((c) => (c.id === clip.id ? fn(c) : c)) });
   const jump = () => {
     if (!st().selection.includes(clip.id)) st().select([clip.id]);
@@ -742,29 +802,30 @@ function KeyDiamond({ clip, t, x, locked, dark, name }: { clip: Clip; t: number;
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
   };
-  // a held arrow key is one move (one undo step), like one drag
-  const nudging = useRef(false);
-  const endNudge = () => {
-    if (!nudging.current) return;
-    nudging.current = false;
-    st().endGesture();
-  };
   const onKeyDown = (e: React.KeyboardEvent) => {
     const frame = 1 / (st().project.fps || 30);
     if (e.key === "Enter" || e.key === " ") jump();
     else if (locked) return;
     else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      if (!nudging.current) {
-        nudging.current = true;
+      if (!nudge.current) {
         st().beginGesture();
+        nudge.current = { base: st().project, from: t, frames: 0 };
       }
-      st().live(edit((c) => ({ ...c, keys: moveKeysAt(c.keys, t, t + (e.key === "ArrowLeft" ? -frame : frame), c.duration) })));
+      const n = nudge.current;
+      n.frames += e.key === "ArrowLeft" ? -1 : 1;
+      // always from the project as it was at the first press, so passing over another key does not swallow it
+      useEditor.setState({ project: edit((c) => ({ ...c, keys: moveKeysAt(c.keys, n.from, n.from + n.frames * frame, c.duration) }))(n.base) });
     } else if (e.key === "Delete" || e.key === "Backspace") st().commit(edit((c) => removeKeysAt(c, t)));
     else return;
     // handled here: the editor's own shortcuts for these keys (step a frame, delete the clip) stay out of it
     e.preventDefault();
     e.stopPropagation();
   };
+  // the touch area: 24px wide from 1024px, 40px square below; it stays clear of the trim handles when the clip is wide enough
+  const hit = desktop ? 24 : 40;
+  const handle = desktop ? 8 : selected ? 12 : 6;
+  const mark = left + x;
+  const centre = width >= hit + handle * 2 ? Math.max(left + handle + hit / 2, Math.min(left + width - handle - hit / 2, mark)) : mark;
   return (
     <button
       type="button"
@@ -774,11 +835,21 @@ function KeyDiamond({ clip, t, x, locked, dark, name }: { clip: Clip; t: number;
       onKeyDown={onKeyDown}
       onKeyUp={(e) => (e.key === "ArrowLeft" || e.key === "ArrowRight") && endNudge()}
       onBlur={endNudge}
-      // the whole height of the clip is the target: 40px wide on phones, a narrow strip with a mouse
-      className={cx("absolute inset-y-0 z-[1] w-10 -translate-x-1/2 touch-none lg:w-[18px]", locked ? "cursor-not-allowed" : "cursor-ew-resize")}
-      style={{ left: x }}
+      className={cx(
+        "group/key absolute bottom-0 z-20 h-8 touch-none max-lg:h-10",
+        !desktop && !selected && "pointer-events-none",
+        locked ? "cursor-not-allowed" : "cursor-ew-resize",
+      )}
+      style={{ left: centre - hit / 2, width: hit }}
     >
-      <span aria-hidden className={cx("absolute bottom-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 rounded-[2px] ring-1", dark ? "bg-white ring-n-900/70" : "bg-ed-text ring-white")} />
+      <span
+        aria-hidden
+        className={cx(
+          "absolute bottom-2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 rounded-[2px] ring-1 transition-transform group-hover/key:scale-125",
+          dark ? "bg-white ring-n-900/70" : "bg-ed-text ring-white",
+        )}
+        style={{ left: mark - (centre - hit / 2) }}
+      />
     </button>
   );
 }

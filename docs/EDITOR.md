@@ -214,7 +214,8 @@ Split (Ctrl/Cmd+B), delete left (Q), delete right (W), pointer (A) and blade (B)
 - A drag on a keyed value writes one key at the moment the drag started; playback stops when a keyed value is grabbed.
 - The AI's edits: a value it sets becomes one fixed value (its keys go), "louder/softer" scales the volume keys, a speed change moves the keys.
 - Freeze frame takes the picture's position and size at that moment.
-- Timeline diamonds are the whole height of the clip: 40px wide on phones (the overlay lane is 32px tall, so that is the height limit), 18px with a mouse. A held arrow key is one undo step.
+- Timeline diamonds sit in the lane beside the clip, so the clip's 32px height does not cut them: a 40px square on phones, a 24px strip with a mouse, kept clear of the trim handles. Below 1024px only the selected clip's diamonds take a touch, so a tap anywhere else on a clip still selects and drags it. A held arrow key is one undo step and moves the same key all the way, so passing another key does not remove it.
+- The inspector reads the exact playhead time when playback is stopped. A key between two frames (left by a pause or a dragged diamond) shows as set there, and the arrows step past it.
 
 ## Per-pixel stage
 

@@ -22,11 +22,17 @@ export const nowIn = (clip: Clip) => clipTime(clip, st().currentTime);
 
 /**
  * The playhead's place inside the clip, for showing values. A clip without keyframes never
- * re-renders with the playhead; one with keyframes follows it thirty times a second.
+ * re-renders with the playhead; one with keyframes follows it thirty times a second while it
+ * plays, and reads the exact time when it stops: keys sit anywhere (a pause, a dragged diamond),
+ * and one between two frames must still show as set, and the arrows must step past it.
  */
 export function useClipTime(clip: Clip, props: readonly KeyProp[]) {
   const live = props.some((p) => hasKeys(clip, p));
-  return useEditor((s) => (live ? Math.round(clipTime(clip, s.currentTime) * 30) / 30 : 0));
+  return useEditor((s) => {
+    if (!live) return 0;
+    const lt = clipTime(clip, s.currentTime);
+    return s.playing ? Math.round(lt * 30) / 30 : lt;
+  });
 }
 
 /** applies an edit to one clip: `live` during a drag (one undo step for the whole drag), a step of its own otherwise */
