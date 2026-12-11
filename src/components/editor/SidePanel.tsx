@@ -224,7 +224,11 @@ function MediaTab() {
             <div
               key={a.id}
               draggable
-              onDragStart={(e) => e.dataTransfer.setData("application/x-edity-asset", a.id)}
+              onDragStart={(e) => {
+                e.dataTransfer.setData("application/x-edity-asset", a.id);
+                // the timeline can read only the types while dragging; this one opens its "new row" strip
+                if (a.kind !== "audio") e.dataTransfer.setData("application/x-edity-visual", "1");
+              }}
               className="group relative cursor-grab overflow-hidden rounded-lg bg-ed-panel-2 ring-1 ring-ed-line"
             >
               <div className="relative grid aspect-square place-items-center overflow-hidden bg-n-100">

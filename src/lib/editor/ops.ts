@@ -52,11 +52,15 @@ export function trackKindFor(clip: Pick<Clip, "type">): TrackKind {
   }
 }
 
+const TRACK_NAMES: Record<TrackKind, string> = { video: "วิดีโอ", overlay: "ซ้อนภาพ", text: "ข้อความ", audio: "เสียง", effect: "เอฟเฟกต์" };
+
 function insertTrack(p: Project, kind: TrackKind, name?: string): { project: Project; track: Track } {
+  const same = p.tracks.filter((t) => t.kind === kind).length;
   const track: Track = {
     id: uid("trk"),
     kind,
-    name: name ?? { video: "วิดีโอ", overlay: "ซ้อนภาพ", text: "ข้อความ", audio: "เสียง", effect: "เอฟเฟกต์" }[kind],
+    // the second overlay row reads "ซ้อนภาพ 2", so rows of one kind can be told apart
+    name: name ?? (same ? `${TRACK_NAMES[kind]} ${same + 1}` : TRACK_NAMES[kind]),
     muted: false,
     hidden: false,
     locked: false,
@@ -74,6 +78,24 @@ function insertTrack(p: Project, kind: TrackKind, name?: string): { project: Pro
   }
   tracks.splice(idx, 0, track);
   return { project: { ...p, tracks }, track };
+}
+
+/** Adds an empty track (a row, or layer) of this kind in its usual place; overlays go just above the main video. */
+export function addTrack(p: Project, kind: Exclude<TrackKind, "video">) {
+  return insertTrack(p, kind);
+}
+
+/** Removes a track that holds no clips. The main video track always stays. */
+export function removeTrack(p: Project, trackId: string): Project {
+  const t = p.tracks.find((x) => x.id === trackId);
+  if (!t || t.kind === "video" || p.clips.some((c) => c.trackId === trackId)) return p;
+  return { ...p, tracks: p.tracks.filter((x) => x.id !== trackId) };
+}
+
+/** True when some clip on the main video track covers time t, so a picture dropped there sits over footage. */
+export function mainCoversTime(p: Project, t: number) {
+  const main = mainTrack(p);
+  return p.clips.some((c) => c.trackId === main.id && c.start <= t + EPS && clipEnd(c) > t + EPS);
 }
 
 export function isFree(p: Project, trackId: string, start: number, end: number, ignoreId?: string) {

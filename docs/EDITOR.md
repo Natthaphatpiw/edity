@@ -88,6 +88,10 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Snapping to clip edges and the playhead | toolbar right, N | had |
 | Zoom slider, zoom in and out | toolbar right, Ctrl/Cmd + and - | had |
 | Lock, hide, mute per track | lane headers | had |
+| Drop a picture on the main clip while it plays: it goes on a row (layer) above the clip, framed at 60%, instead of after the clip; past the clip's end it still joins the main row | timeline, or the + on a picture in คลังสื่อ (uses the playhead) | added now |
+| "New row" strip above the main clip while a picture or video is dragged; dropping there always makes a fresh overlay row | timeline | added now |
+| Add a row by hand (overlay, text, sound, effect) | "เพิ่มแถว" above the lane headers, or right-click empty timeline | added now |
+| Delete an empty row | bin icon in the header of an empty row | added now |
 | Film strip on video clips, waveform on sound | timeline | had |
 | Main track closes gaps by itself | always on before; now a switch | had |
 | Pointer tool and blade tool | toolbar, A and B | added now |

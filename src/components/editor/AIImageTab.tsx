@@ -368,7 +368,10 @@ function MadeTile({ asset }: { asset: MediaAsset }) {
       type="button"
       onClick={() => addPicture(asset, asset.credit?.look)}
       draggable
-      onDragStart={(e) => e.dataTransfer.setData("application/x-edity-asset", asset.id)}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("application/x-edity-asset", asset.id);
+        e.dataTransfer.setData("application/x-edity-visual", "1");
+      }}
       title={asset.credit?.query || asset.name}
       className="group relative overflow-hidden rounded-lg border border-ed-line bg-ed-panel-2 transition hover:border-n-400"
     >
