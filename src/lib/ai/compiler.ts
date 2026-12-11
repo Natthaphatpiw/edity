@@ -5,8 +5,9 @@
  * LLMs decide WHAT to do; this code guarantees it is executable and maps source
  * times onto the final timeline.
  */
-import { IMAGE_FRAMES, LOOP_MOTIONS, type EditScript, type PlanOp, type PlanSegment, type TimedText, type VideoUnderstanding } from "./contracts";
-import type { AnimationType, AspectRatio, AudioClip, Clip, ClipAnimation, EffectKind, ImageFrame, LoopMotion, LoopMotionType, Project, TextClip, TransitionType, VideoClip } from "../editor/types";
+import { IMAGE_FRAMES, LOOP_MOTIONS, type EditScript, type PictureLayout, type PlanOp, type PlanSegment, type TimedText, type VideoUnderstanding } from "./contracts";
+import { FACE_BOX, LAYOUT_RULES, boxOf, layoutFor, placeCard, placePicture, secondsFor, shapeFor, type Busy, type Placement } from "./picture-layout";
+import type { AnimationType, AspectRatio, AudioClip, Clip, ClipAnimation, EffectKind, ImageFrame, LoopMotion, LoopMotionType, MediaAsset, Project, TextClip, TransitionType, VideoClip } from "../editor/types";
 import { ASPECT_SIZES } from "../editor/types";
 import { addAsset, addClip, makeAudioClip, makeVideoClip, mainTrack, pruneTracks, uid } from "../editor/ops";
 import { ANIMATION_LABELS, DEFAULT_FILTER, DEFAULT_TRANSFORM, EFFECT_LABELS, FILTER_PRESETS, MOTION_DEFAULTS, TEXT_PRESETS, TRANSITION_LABELS } from "../editor/presets";
@@ -18,7 +19,16 @@ import { POSITIONS, SAFE_ZONE } from "./catalog";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+/**
+ * A colour the renderer can draw, or undefined (the preset keeps its own then). Saved plans show
+ * why: one review answer returned every colour of a plan as "FFFFFF", which a canvas ignores.
+ */
+const colourOf = (v: unknown): string | undefined => {
+  if (typeof v !== "string") return undefined;
+  const s = v.trim();
+  if (/^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) return s.startsWith("#") ? s : `#${s}`;
+  return /^rgba?\(\s*[\d.]+%?(\s*,\s*[\d.]+%?){2,3}\s*\)$/i.test(s) ? s : undefined;
+};
 const isMotion = (v: unknown): v is LoopMotionType => typeof v === "string" && (LOOP_MOTIONS as readonly string[]).includes(v) && v !== "none";
 const motionOf = (type: LoopMotionType, amount?: number): LoopMotion => ({ type, ...MOTION_DEFAULTS[type], ...(isNum(amount) ? { amount } : {}) });
 
@@ -103,6 +113,12 @@ export function validateScript(input: EditScript, project: Project): ValidationR
       errors.push(`${where}: ไม่มีข้อความ`);
       return;
     }
+    if (op.tool === "text" || op.tool === "captions") {
+      // a line break the model typed out as the two characters \n (seen in a saved plan) is a line break
+      if (typeof op.text === "string") op.text = op.text.replace(/\\n/g, "\n").replace(/\r/g, "");
+      if (op.color !== undefined) op.color = colourOf(op.color);
+      if (op.background !== undefined && op.background !== "none") op.background = colourOf(op.background);
+    }
     if ((op.tool === "text" || op.tool === "captions") && op.preset && !TEXT_PRESETS[op.preset]) {
       warnings.push(`${where}: ไม่รู้จักพรีเซ็ต "${op.preset}" ใช้ค่าเริ่มต้นแทน`);
       op.preset = undefined;
@@ -117,6 +133,16 @@ export function validateScript(input: EditScript, project: Project): ValidationR
     if (op.tool === "sticker" && !op.emoji) {
       errors.push(`${where}: ไม่มี emoji`);
       return;
+    }
+    if (op.tool === "image" && op.pictureId) {
+      // one of the user's own pictures: it is in the project already, nothing to find or draw
+      const own = project.assets.find((a) => a.id === op.pictureId && a.kind === "image");
+      if (!own) {
+        warnings.push(`${where}: ไม่มีรูป "${op.pictureId}" ในรูปที่ผู้ใช้ให้มา ข้ามไป`);
+        return;
+      }
+      op.imageAssetId = own.id;
+      op.layout = layoutFor(op.layout, own.picture);
     }
     if (op.tool === "image" && !op.imageQuery?.trim() && !op.imagePrompt?.trim() && !op.imageAssetId) {
       errors.push(`${where}: ภาพประกอบต้องมี imageQuery หรือ imagePrompt`);
@@ -240,6 +266,8 @@ export interface CompileStats {
   stickers: number;
   effects: number;
   images?: number;
+  /** how many of those are the user's own pictures */
+  ownPictures?: number;
 }
 
 /** Gently snaps segment edges to nearby signal-detected silence boundaries so speech isn't clipped mid-syllable. */
@@ -439,12 +467,14 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
     roleCount.set(roleId, nth + 1);
     if (rs) {
       if (rs.font in FONT_META) style.font = rs.font;
-      if (isHex(rs.color)) style.color = rs.color;
-      if (isHex(rs.highlightColor)) style.highlightColor = rs.highlightColor;
-      if (isHex(rs.strokeColor)) style.strokeColor = rs.strokeColor;
+      // styles saved before the reader's colours were cleaned up may still say "ffffff"
+      const [rc, rh, rk, rb] = [colourOf(rs.color), colourOf(rs.highlightColor), colourOf(rs.strokeColor), colourOf(rs.background)];
+      if (rc) style.color = rc;
+      if (rh) style.highlightColor = rh;
+      if (rk) style.strokeColor = rk;
       else if (rs.strokeColor === "none") style.strokeWidth = 0;
       if (rs.background === "none") style.background = null;
-      else if (isHex(rs.background)) style.background = rs.background;
+      else if (rb) style.background = rb;
       style.size = Math.round(style.size * ({ s: 0.8, m: 1, l: 1.2, xl: 1.45 }[rs.size] ?? 1));
       if (rs.letterSpacing === "wide") style.letterSpacing = Math.max(style.letterSpacing, 8);
       if (rs.letterSpacing === "tight") style.letterSpacing = Math.min(style.letterSpacing, 0);
@@ -457,7 +487,11 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
     if (op.background) style.background = op.background === "none" ? null : op.background;
     if (typeof op.underline === "boolean") style.underline = op.underline;
     if (isNum(op.arc)) style.arc = Math.abs(op.arc) >= 3 ? clamp(op.arc, -120, 120) : undefined;
-    const animIn = op.animationIn ?? (rs && rs.animationIn !== "none" && ANIMATION_LABELS[rs.animationIn] ? rs.animationIn : undefined);
+    // "none" is what the style reader answers when it could not see the entrance (measured: it says
+    // so for most animated text), and the planner copies it. Treat it as "not chosen", so the text
+    // gets the reference's entrance for that role, or the preset's own, and never just appears.
+    const opIn = op.animationIn && op.animationIn !== "none" ? op.animationIn : undefined;
+    const animIn = opIn ?? (rs && rs.animationIn !== "none" && ANIMATION_LABELS[rs.animationIn] ? rs.animationIn : undefined);
     const animOut = op.animationOut ?? (rs && rs.animationOut !== "none" && ANIMATION_LABELS[rs.animationOut] ? rs.animationOut : undefined);
     const animInDur =
       animIn === "tracking-in" ? 0.45 : animIn === "letter-pop" || animIn === "word-pop" ? 0.38 : animIn === "typewriter" ? clamp(text.length * 0.045, 0.35, 1.1) : animIn === "swing" || animIn === "drop" ? 0.6 : presetId === "caption-punchy" ? 0.14 : 0.28;
@@ -486,7 +520,43 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
   const placedSfxTimes: number[] = [];
   const BRIDGE_SFX = new Set(["whoosh-snap", "swoosh-fast", "swoosh-smooth", "zoom-whoosh"]);
 
+  /* ---- the user's own pictures: when each one is on screen (where comes later, once text and captions are placed) ---- */
+  const captionSpans: { start: number; end: number; y: number }[] = [];
+  const ownAsset = (op: PlanOp) => (op.tool === "image" && op.pictureId ? p.assets.find((a) => a.id === (op.imageAssetId ?? op.pictureId) && a.kind === "image") : undefined);
+  type Own = { op: PlanOp; asset: MediaAsset; layout: PictureLayout; start: number; end: number };
+  const own: Own[] = [];
+  const seenPictures = new Set<string>();
   for (const op of ops) {
+    const asset = ownAsset(op);
+    if (!asset || seenPictures.has(asset.id)) continue;
+    seenPictures.add(asset.id);
+    const layout = layoutFor(op.layout, asset.picture);
+    const rule = LAYOUT_RULES[layout];
+    // a moment that was cut away snaps to the nearest kept one; with nothing left of that file, the picture closes the clip
+    const r = primary(op) ?? { start: Math.max(0, total - rule.seconds - 0.4), end: Math.max(0, total - 0.4) };
+    const seconds = Math.min(total, secondsFor(layout, r.end - r.start, asset.picture));
+    const start = clamp(r.start, 0, Math.max(0, total - seconds));
+    own.push({ op, asset, layout, start, end: Math.min(total, start + seconds) });
+  }
+  own.sort((a, b) => a.start - b.start);
+  // two of the user's pictures are never on screen together: end the earlier one sooner, or start the later one after it
+  const GAP = 0.15;
+  for (let i = 1; i < own.length; i++) {
+    const prev = own[i - 1],
+      cur = own[i];
+    if (cur.start >= prev.end + GAP) continue;
+    if (cur.start - GAP - prev.start >= LAYOUT_RULES[prev.layout].minSeconds) prev.end = cur.start - GAP;
+    else if (total - (prev.end + GAP) >= LAYOUT_RULES[cur.layout].minSeconds) {
+      const len = cur.end - cur.start;
+      cur.start = prev.end + GAP;
+      cur.end = Math.min(total, cur.start + len);
+    } else if (cur.layout === "full") cur.layout = "pip"; // the clip is too short for both in turn: they share the time, in separate spots
+  }
+  const ownSpans = own.map((o) => ({ start: o.start, end: o.end }));
+
+  // captions after the other on-screen text (they step out of its way), pictures last (they are placed around both)
+  const ordered = [...ops.filter((o) => o.tool !== "image" && o.tool !== "captions"), ...ops.filter((o) => o.tool === "captions"), ...ops.filter((o) => o.tool === "image" && !ownAsset(o))];
+  for (const op of ordered) {
     switch (op.tool) {
       case "text": {
         const r = primary(op);
@@ -538,12 +608,15 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
           const end = next ? Math.min(caps[i].end, next.start) : caps[i].end;
           if (end - caps[i].start < 0.12) continue;
           const hl = (op.highlights ?? []).filter((h) => h && caps[i].text.includes(h));
-          // Nudge caption slightly up if burned-in bottom text occupies this moment
-          const hitsBottomBurnIn = placed.some((b) => b.fixed && b.region === "bottom" && overlapsTime(caps[i].start, end, b.start, b.end));
-          const capY = hitsBottomBurnIn ? 0.62 : 0.72;
-          const clip = textClip({ ...op, why: "" }, caps[i].text, caps[i].start, end, "caption-punchy", capY, hl);
+          // Nudge the caption up when text occupies its band at this moment: burned-in bottom text, or a
+          // planned text (a "tap the basket" button at the bottom is the usual one)
+          const taken = (y: number) => placed.some((b) => overlapsTime(caps[i].start, end, b.start, b.end) && (b.fixed ? b.region === "bottom" && y > 0.66 : Math.abs(b.y - y) < 0.105));
+          const clip = textClip({ ...op, why: "" }, caps[i].text, caps[i].start, end, "caption-punchy", 0.72, hl);
+          const baseY = clip.transform.y;
+          clip.transform.y = [baseY, baseY - 0.1, baseY - 0.14, baseY - 0.2].find((y) => y >= 0.5 && !taken(y)) ?? Math.min(baseY, 0.62);
           clip.aiNote = op.why || "ซับจากเสียงพูด";
           p = addClip(p, clip);
+          captionSpans.push({ start: caps[i].start, end, y: clip.transform.y });
           stats.captions++;
         }
         break;
@@ -639,6 +712,11 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
         if (!asset) break; // the picture could not be found or made (the image step already warned)
         const r = primary(op);
         if (!r) break;
+        // the user's own pictures win the moment over found or drawn ones
+        if (ownSpans.some((o) => overlapsTime(r.start, Math.max(r.end, r.start + 0.8), o.start, o.end))) {
+          warnings.push("ข้ามภาพประกอบที่ขึ้นพร้อมกับรูปของคุณ 1 ภาพ");
+          break;
+        }
         const il = ctx.style?.illustrations;
         const start = r.start;
         const hold = clamp(r.end - r.start, 0.8, 8);
@@ -696,6 +774,95 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
         stats.effects++;
         break;
       }
+    }
+  }
+
+  /* ---- the user's own pictures: where each one sits ---- */
+  if (own.length) {
+    const fr = ASPECT_SIZES[p.aspectRatio];
+    const fa = fr.w / fr.h;
+    const sourceAt = (t: number) => {
+      const e = entries.find((x) => t >= x.tlStart - 1e-6 && t < x.tlStart + (x.to - x.from) / x.speed);
+      return e ? { assetId: e.assetId, time: e.from + (t - e.tlStart) * e.speed } : null;
+    };
+    /** where the speaker's face is while a picture is up (from the scene notes of the video understanding) */
+    const faces = (start: number, end: number): Busy[] => {
+      const regions = new Set<"top" | "middle" | "bottom">();
+      for (const t of [start + 0.05, (start + end) / 2, end - 0.05]) {
+        const at = sourceAt(t);
+        const scene = at ? understanding?.find((u) => u.assetId === at.assetId)?.scenes?.find((sc) => at.time >= sc.start && at.time < sc.end) : undefined;
+        if (scene && scene.faceRegion !== "none" && FACE_BOX[scene.faceRegion]) regions.add(scene.faceRegion);
+      }
+      return [...regions].map((r) => ({ ...FACE_BOX[r], start, end, what: "face" as const }));
+    };
+    const MARKS = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g; // Thai marks sit above or below a letter and take no width
+    const texts: Busy[] = placed.map((b) => {
+      const clip = b.clipId ? p.clips.find((c): c is TextClip => c.id === b.clipId && c.type === "text") : undefined;
+      if (!clip) return { x0: 0.04, x1: 0.96, y0: b.y - 0.08, y1: b.y + 0.08, start: b.start, end: b.end, what: "text" as const };
+      const lines = clip.text.split("\n");
+      const pad = clip.style.background ? clip.style.backgroundPadding * 2 : 0;
+      const w = Math.min(clip.style.maxWidth, (Math.max(...lines.map((l) => l.replace(MARKS, "").length)) * clip.style.size * 0.56 + pad) / 1080) + 0.02;
+      const h = ((lines.length * clip.style.size * clip.style.lineHeight + pad) / 1080) * fa + 0.02;
+      return { x0: b.x - w / 2, x1: b.x + w / 2, y0: b.y - h / 2, y1: b.y + h / 2, start: b.start, end: b.end, what: "text" as const };
+    });
+    const captions: Busy[] = captionSpans.map((c) => ({ x0: 0.07, x1: 0.93, y0: c.y - 0.065, y1: c.y + 0.065, start: c.start, end: c.end, what: "captions" as const }));
+    const pictures: Busy[] = [];
+
+    for (const [i, o] of own.entries()) {
+      const { op, asset, layout } = o;
+      if (o.end - o.start < 0.3) continue;
+      const info = asset.picture;
+      const shape = shapeFor(layout, asset.width || 1000, asset.height || 1000, fa, info);
+      const wantY = op.position === "custom" && isNum(op.y) ? clamp(op.y / 100, 0.1, 0.8) : op.position && op.position !== "custom" ? POSITIONS[op.position] : undefined;
+      const spot: Placement =
+        layout === "full"
+          ? shape.cover
+            ? { x: 0.5, y: 0.5, width: 1, height: 1, clear: true, side: "centre" }
+            : placeCard(shape.aspect, fa, Math.min(0.86, ...captions.filter((c) => overlapsTime(o.start, o.end, c.start, c.end)).map((c) => c.y0 - 0.01)))
+          : placePicture({
+              layout,
+              aspect: shape.aspect,
+              frameAspect: fa,
+              start: o.start,
+              end: o.end,
+              busy: [...faces(o.start, o.end), ...captions, ...texts, ...pictures],
+              nth: i,
+              wantX: op.position === "custom" && isNum(op.x) ? clamp(op.x / 100, 0.1, 0.9) : undefined,
+              wantY,
+              wantWidth: isNum(op.scale) && op.scale > 0.05 ? (op.scale > 1.5 ? op.scale / 100 : op.scale) : undefined,
+            });
+      pictures.push({ ...boxOf(spot), start: o.start, end: o.end, what: "picture" });
+      // scale 1 = the picture fitted inside the frame
+      const fitted = Math.min(1, shape.aspect / fa);
+      const framed: ImageFrame = shape.cover ? "none" : op.frame && op.frame !== "none" ? (op.frame as ImageFrame) : layout === "side" || layout === "sticker" ? "outline" : "shadow";
+      const asked = op.animationIn && op.animationIn !== "none" && ANIMATION_LABELS[op.animationIn] ? op.animationIn : undefined;
+      const animIn = asked ?? (layout === "full" ? "fade" : layout === "side" ? (spot.side === "left" ? "slide-right" : "slide-left") : "pop");
+      const tilt = layout === "side" ? 3 : layout === "sticker" ? 6 : 0;
+      p = addClip(p, {
+        id: uid("clp"),
+        type: "image",
+        assetId: asset.id,
+        name: asset.name,
+        start: o.start,
+        duration: o.end - o.start,
+        transform: {
+          ...DEFAULT_TRANSFORM,
+          x: spot.x,
+          y: spot.y,
+          scale: shape.cover ? 1 : spot.width / Math.max(0.05, fitted),
+          rotation: isNum(op.rotation) ? clamp(op.rotation, -15, 15) : i % 2 ? -tilt : tilt,
+        },
+        fit: shape.cover ? "cover" : "contain",
+        filter: { ...DEFAULT_FILTER },
+        frame: framed,
+        crop: shape.crop,
+        motion: isMotion(op.motion) ? motionOf(op.motion, 0.22) : layout === "sticker" ? motionOf("float", 0.2) : undefined,
+        animationIn: { type: animIn as AnimationType, duration: animIn === "fade" ? 0.22 : animIn === "swing" || animIn === "drop" ? 0.6 : 0.32 },
+        animationOut: { type: (op.animationOut && ANIMATION_LABELS[op.animationOut] ? op.animationOut : "fade") as AnimationType, duration: 0.2 },
+        aiNote: op.why || "รูปของคุณ",
+      });
+      stats.images = (stats.images ?? 0) + 1;
+      stats.ownPictures = (stats.ownPictures ?? 0) + 1;
     }
   }
   return p;

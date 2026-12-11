@@ -11,6 +11,7 @@ const WHAT: Record<string, string> = {
   revise: "ขอแก้คลิป",
   image: "รูปประกอบ",
   style: "อ่านสไตล์จากคลิปตัวอย่าง",
+  match: "ให้ AI หาครีเอเตอร์",
   grant: "ได้รับเครดิต",
   other: "งาน AI",
 };

@@ -79,9 +79,14 @@ export function HireBrowse() {
             เลือกแพ็กเกจที่ราคาชัด เงินพักไว้ที่ Safe Pay จนคุณอนุมัติงานและเห็นโพสต์จริง
           </p>
         </div>
-        <ButtonLink href="/jobs/new" variant="line">
-          ลงประกาศให้ครีเอเตอร์มายื่นข้อเสนอ
-        </ButtonLink>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink href="/employer/find" variant="line">
+            ให้ AI ช่วยหาคนที่เหมาะ
+          </ButtonLink>
+          <ButtonLink href="/employer/jobs/new" variant="quiet">
+            ลงประกาศงาน
+          </ButtonLink>
+        </div>
       </div>
 
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[230px_minmax(0,1fr)]">
@@ -153,12 +158,12 @@ export function HireBrowse() {
                 options={BUDGET.map(([v, l]) => [String(v), l])}
               />
             </Filter>
-            <label className="flex items-center gap-2 text-[14px]">
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[14px]">
               <input
                 type="checkbox"
                 checked={verified}
                 onChange={(e) => setVerified(e.target.checked)}
-                className="accent-[var(--ink)]"
+                className="h-[18px] w-[18px] shrink-0 accent-[var(--ink)]"
               />
               ยืนยันตัวตนแล้วเท่านั้น
             </label>
@@ -201,7 +206,7 @@ export function HireBrowse() {
               <p className="mt-1 text-ink-2">
                 ลองลดตัวกรอง หรือลงประกาศให้ครีเอเตอร์มายื่นข้อเสนอเอง
               </p>
-              <ButtonLink href="/jobs/new" className="mt-5">
+              <ButtonLink href="/employer/jobs/new" className="mt-5">
                 ลงประกาศงาน
               </ButtonLink>
             </div>
@@ -235,7 +240,7 @@ function SafePayNote({ className }: { className?: string }) {
       <p className="font-semibold text-ink">Safe Pay</p>
       <ul className="mt-2 space-y-1.5">
         {[
-          `ผู้ว่าจ้างจ่ายราคาแพ็กเกจ + ค่าบริการ ${FEES.buyerPct}%`,
+          `นายจ้างจ่ายราคาแพ็กเกจ + ค่าบริการ ${FEES.buyerPct}%`,
           "เงินพักไว้กับ Edity ระหว่างทำงาน",
           `ไม่ตอบร่างภายใน ${FEES.autoApproveHours} ชม. ระบบอนุมัติให้`,
           `ครีเอเตอร์ได้เงินหลังโพสต์จริง หักค่าบริการ ${FEES.creatorPct}%`,
@@ -272,7 +277,10 @@ export function Select({
   onChange,
   options,
   small,
+  label,
 }: {
+  /** the field's name for screen readers, where no visible label wraps the select */
+  label?: string;
   value: string;
   onChange: (v: string) => void;
   options: (readonly [string, string])[];
@@ -281,11 +289,12 @@ export function Select({
   return (
     <select
       value={value}
+      aria-label={label}
       onChange={(e) => onChange(e.target.value)}
       className={cn(
         "appearance-none rounded-[12px] border border-line bg-white bg-[length:14px] bg-[right_12px_center] bg-no-repeat pr-9 text-ink outline-none focus:border-sky-deep",
         small
-          ? "h-9 w-auto pl-3 text-[14px]"
+          ? "h-10 w-auto pl-3 text-[14px] sm:h-9"
           : "h-11 w-full pl-3.5 text-[15px]",
       )}
       style={{

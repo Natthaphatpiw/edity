@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Pencil, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, Pencil, Trash2, X } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
-import type { CreatorMemory, CreatorProfile, MarketCategory, MemoryEventKind, Order, Platform, Role, StyleProfile, Template, User } from "@/lib/api/types";
-import { MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
+import type { CreatorMemory, CreatorProfile, MemoryEventKind, Order, StyleProfile, Template, User } from "@/lib/api/types";
 import { styleHighlights } from "@/lib/ai/reference";
 import { CAPTION_MODE, MUSIC_MODE, ORDER_STATUS, PACING } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
@@ -18,6 +17,8 @@ import { TemplateTile } from "@/components/templates/TemplateTile";
 import { Initial } from "@/components/shell/AccountButton";
 import { CreditsSection } from "./Credits";
 import { ListSkeleton } from "@/components/home/Sections";
+import { Switch } from "@/components/workspace/form";
+import { useWaiting } from "@/lib/site/waiting";
 
 const SECTIONS = [
   ["credits", "เครดิต"],
@@ -55,7 +56,7 @@ export function Account() {
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[1.8rem] font-bold leading-tight">{user.name}</h1>
           <p className="break-words text-[14px] text-ink-2">
-            {user.role === "creator" ? "ครีเอเตอร์" : "แบรนด์ / ร้านค้า"} · {user.email}
+            {user.role === "creator" ? "ครีเอเตอร์" : "นายจ้าง"} · {user.email}
             {user.status === "trial" && " · ทดลองใช้ฟรี"}
           </p>
         </div>
@@ -68,6 +69,8 @@ export function Account() {
           </Button>
         </div>
       </header>
+
+      <WaitingRow />
 
       <nav aria-label="ส่วนของหน้าบัญชี" className="sticky top-16 z-10 -mx-4 mt-8 flex gap-1 overflow-x-auto border-b border-line bg-white/95 px-4 backdrop-blur sm:mx-0 sm:px-0">
         {SECTIONS.map(([id, label]) => (
@@ -88,6 +91,40 @@ export function Account() {
   );
 }
 
+/* ---------------- what waits for this person on each side ---------------- */
+function WaitingRow() {
+  const hub = useWaiting("hub");
+  const employer = useWaiting("employer");
+  if (hub <= 0 && employer <= 0) return null;
+  const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-[14.5px] font-medium transition-colors hover:border-n-400";
+  return (
+    <ul aria-label="งานที่รอคุณ" className="mt-6 flex flex-wrap gap-2">
+      {hub > 0 && (
+        <li>
+          <Link href="/hub" className={pill}>
+            <Mark kind="now" className="h-4 w-4" />
+            <span>
+              Creator Hub มี <span className="tnum">{hub}</span> ออเดอร์รอคุณทำต่อ
+            </span>
+            <ArrowRight size={15} className="text-ink-2" />
+          </Link>
+        </li>
+      )}
+      {employer > 0 && (
+        <li>
+          <Link href="/employer" className={pill}>
+            <Mark kind="now" className="h-4 w-4" />
+            <span>
+              ฝั่งนายจ้างมี <span className="tnum">{employer}</span> เรื่องรอคุณตอบ
+            </span>
+            <ArrowRight size={15} className="text-ink-2" />
+          </Link>
+        </li>
+      )}
+    </ul>
+  );
+}
+
 /* ---------------- AI memory ---------------- */
 const EVENT_LABEL: Record<MemoryEventKind, string> = { clarify: "ตอบคำถาม", revise: "ขอแก้", style: "บันทึกสไตล์", template: "เทมเพลต" };
 
@@ -99,6 +136,20 @@ function top(rec: Record<string, number>, labels: Record<string, string>) {
 function MemorySection() {
   const { data: mem, setData, loading, error } = useApi<CreatorMemory>("/v1/me/memory");
   const [confirmForget, setConfirmForget] = useState(false);
+  const [switching, setSwitching] = useState(false);
+
+  const setEnabled = async (enabled: boolean) => {
+    if (!mem) return;
+    setSwitching(true);
+    setData({ ...mem, enabled });
+    try {
+      setData(await api<CreatorMemory>("/v1/me/memory/enabled", { method: "PUT", body: { enabled } }));
+    } catch {
+      setData(mem);
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   const patchStyle = async (id: string, body: { name?: string; isDefault?: boolean }) => {
     const m = await api<CreatorMemory>(`/v1/me/memory/styles/${id}`, { method: "PATCH", body });
@@ -127,7 +178,7 @@ function MemorySection() {
           <h2 id="memory-h" className="text-[1.5rem] font-bold leading-tight">
             สิ่งที่ AI จำเกี่ยวกับคุณ
           </h2>
-          <p className="mt-1 max-w-[62ch] text-ink-2">Edity อ่านโน้ตเหล่านี้ก่อนตัดทุกครั้ง แก้หรือลบข้อไหนก็ได้ ข้อที่คุณพิมพ์บอกใน “กฎของฉัน” สำคัญที่สุด</p>
+          <p className="mt-1 max-w-[62ch] text-ink-2">แก้หรือลบข้อไหนก็ได้ ข้อที่คุณพิมพ์บอกใน “กฎของฉัน” สำคัญที่สุด จะปิดความจำไว้ชั่วคราวโดยไม่ลบก็ได้</p>
         </div>
         {mem && (mem.styles.length > 0 || mem.notes.length > 0 || mem.habits.edits > 0) && (
           <div className="flex items-center gap-2">
@@ -157,7 +208,21 @@ function MemorySection() {
       ) : error ? (
         <p className="mt-6 text-bad">{error}</p>
       ) : mem ? (
-        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <>
+        <div className="mt-6 max-w-[62ch] rounded-[14px] border border-line px-4 py-3.5">
+          <Switch
+            checked={mem.enabled}
+            disabled={switching}
+            onChange={(v) => void setEnabled(v)}
+            label="ให้ AI ใช้ความจำตอนตัดคลิป"
+            sub={
+              mem.enabled
+                ? "เปิดอยู่ Edity อ่านโน้ตด้านล่างก่อนตัด และจดสิ่งที่คุณแก้ไว้ใช้ครั้งหน้า"
+                : "ปิดอยู่ Edity จะตัดเหมือนเพิ่งรู้จักคุณ ไม่อ่านและไม่จดอะไรเพิ่ม เหมาะกับตอนอยากลองแนวใหม่ ข้อมูลด้านล่างยังอยู่ เปิดกลับมาใช้ต่อได้"
+            }
+          />
+        </div>
+        <div className={cn("mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]", !mem.enabled && "opacity-60")}>
           <div>
             <h3 className="text-[15px] font-semibold">สไตล์จากคลิปตัวอย่าง</h3>
             {mem.styles.length === 0 ? (
@@ -211,6 +276,7 @@ function MemorySection() {
             )}
           </div>
         </div>
+        </>
       ) : null}
     </section>
   );
@@ -428,113 +494,67 @@ function OrdersSection({ userId }: { userId: string }) {
 function ProfileSection({ user, creator }: { user: User; creator: CreatorProfile | null }) {
   const setProfile = useSession((s) => s.setProfile);
   const [name, setName] = useState(user.name);
-  const [role, setRole] = useState<Role>(user.role);
-  const [bio, setBio] = useState(creator?.bio ?? "");
-  const [city, setCity] = useState(creator?.city ?? "");
-  const [cats, setCats] = useState<MarketCategory[]>(creator?.categories ?? []);
-  const [followers, setFollowers] = useState<Partial<Record<Platform, string>>>(
-    Object.fromEntries((creator?.platforms ?? []).map((p) => [p.platform, String(p.followers)])),
-  );
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setState("saving");
     try {
-      const platforms = (Object.entries(followers) as [Platform, string][])
-        .map(([platform, v]) => ({ platform, followers: Math.max(0, Number(v.replace(/[^\d]/g, "")) || 0), avgViews: 0 }))
-        .filter((p) => p.followers > 0);
-      const res = await api<{ user: User; creator?: CreatorProfile }>("/v1/auth/me", {
-        method: "PATCH",
-        body: { name: name.trim() || user.name, role, ...(role === "creator" ? { creator: { bio, city, categories: cats, platforms } } : {}) },
-      });
-      setProfile(res.user, res.creator ?? null);
+      const res = await api<{ user: User; creator?: CreatorProfile }>("/v1/auth/me", { method: "PATCH", body: { name: name.trim() || user.name } });
+      setProfile(res.user, res.creator ?? creator);
       setState("saved");
     } catch {
       setState("error");
     }
   };
 
+  const published = creator?.status === "published";
   return (
     <section id="profile" className="mt-14 scroll-mt-32 border-t border-line-2 pt-10" aria-labelledby="profile-h">
       <h2 id="profile-h" className="text-[1.5rem] font-bold leading-tight">
         โปรไฟล์
       </h2>
-      <form onSubmit={save} className="mt-6 grid max-w-[720px] gap-5">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={save} className="mt-6 flex max-w-[560px] flex-wrap items-end gap-3">
+        <div className="min-w-[220px] flex-1">
           <Field label="ชื่อที่แสดง">
-            <input value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
-          </Field>
-          <Field label="ใช้ Edity ในฐานะ">
-            <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={inputCls}>
-              <option value="creator">ครีเอเตอร์</option>
-              <option value="brand">แบรนด์ / ร้านค้า</option>
-            </select>
+            <input value={name} onChange={(e) => { setName(e.target.value); setState("idle"); }} maxLength={60} className={inputCls} />
           </Field>
         </div>
-        {role === "creator" && (
-          <>
-            <Field label="แนะนำตัวสั้น ๆ (แบรนด์เห็นในหน้าโปรไฟล์)">
-              <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3} className={cn(inputCls, "h-auto py-2.5")} placeholder="เช่น รีวิวสกินแคร์ผิวแพ้ง่าย ถ่ายในห้องแสงธรรมชาติ" />
-            </Field>
-            <Field label="จังหวัด">
-              <input value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} placeholder="กรุงเทพฯ" />
-            </Field>
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">หมวดที่รับงาน</legend>
-              <div className="flex flex-wrap gap-1.5">
-                {(Object.keys(MARKET_CATEGORIES) as MarketCategory[]).map((c) => {
-                  const on = cats.includes(c);
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setCats(on ? cats.filter((x) => x !== c) : [...cats, c])}
-                      className={cn("rounded-full border px-3 py-1 text-[13px]", on ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:text-ink")}
-                    >
-                      {MARKET_CATEGORIES[c]}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">ผู้ติดตามในแต่ละช่อง</legend>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {(["tiktok", "instagram", "youtube", "facebook", "lemon8", "shopee"] as Platform[]).map((p) => (
-                  <label key={p} className="text-[13px] text-ink-2">
-                    {PLATFORMS[p]}
-                    <input
-                      inputMode="numeric"
-                      value={followers[p] ?? ""}
-                      onChange={(e) => setFollowers({ ...followers, [p]: e.target.value })}
-                      placeholder="0"
-                      className={cn(inputCls, "tnum mt-1")}
-                    />
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          </>
+        <Button type="submit" variant="line" disabled={state === "saving" || name.trim() === user.name}>
+          {state === "saving" ? "กำลังบันทึก…" : "บันทึกชื่อ"}
+        </Button>
+        {state === "saved" && (
+          <span className="flex items-center gap-1.5 pb-2.5 text-[14px] text-ink-2">
+            <Mark kind="tick" className="h-4 w-4 text-good" /> บันทึกแล้ว
+          </span>
         )}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={state === "saving"}>
-            {state === "saving" ? "กำลังบันทึก…" : "บันทึกโปรไฟล์"}
-          </Button>
-          {state === "saved" && (
-            <span className="flex items-center gap-1.5 text-[14px] text-ink-2">
-              <Mark kind="tick" className="h-4 w-4 text-good" /> บันทึกแล้ว
-            </span>
-          )}
-          {state === "error" && <span className="text-[14px] text-bad">บันทึกไม่สำเร็จ</span>}
-          {creator && (
-            <Link href={`/hire/creators/${creator.id}`} className="text-[14px] font-medium text-sky-deep hover:underline">
-              ดูโปรไฟล์ที่แบรนด์เห็น
-            </Link>
-          )}
-        </div>
+        {state === "error" && <span className="pb-2.5 text-[14px] text-bad">บันทึกไม่สำเร็จ ลองอีกครั้ง</span>}
       </form>
+
+      <dl className="mt-8 max-w-[720px] divide-y divide-line-2 border-y border-line-2 text-[15px]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5">
+          <dt className="w-44 font-medium">โปรไฟล์ครีเอเตอร์</dt>
+          <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
+            <span className="flex items-center gap-1.5">
+              <Mark kind={published ? "tick" : "wait"} className={cn("h-4 w-4", published ? "text-good" : "text-n-500")} />
+              {published ? "นายจ้างค้นเจอได้" : creator ? "ฉบับร่าง ยังไม่มีใครเห็น" : "ยังไม่ได้ลงทะเบียน"}
+            </span>
+            <Link href="/hub/profile" className="ml-auto inline-flex min-h-10 items-center font-medium text-sky-deep hover:underline">
+              {published ? "แก้ไขใน Creator Hub" : "ไปที่ Creator Hub"}
+            </Link>
+          </dd>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5">
+          <dt className="w-44 font-medium">ข้อมูลนายจ้าง</dt>
+          <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
+            <span>ชื่อร้านหรือแบรนด์ที่ครีเอเตอร์เห็นในประกาศงาน</span>
+            <Link href="/employer/profile" className="ml-auto inline-flex min-h-10 items-center font-medium text-sky-deep hover:underline">
+              จัดการในหน้าสำหรับนายจ้าง
+            </Link>
+          </dd>
+        </div>
+      </dl>
+      <p className="mt-3 max-w-[60ch] text-[13.5px] text-ink-2">บัญชีเดียวเป็นได้ทั้งครีเอเตอร์และนายจ้าง ไม่ต้องเลือกอย่างใดอย่างหนึ่ง</p>
     </section>
   );
 }

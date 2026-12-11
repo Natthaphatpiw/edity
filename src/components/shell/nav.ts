@@ -1,10 +1,15 @@
-import { Clapperboard, LayoutTemplate, Megaphone, UsersRound, type LucideIcon } from "lucide-react";
+import { Clapperboard, LayoutTemplate, Megaphone, NotebookTabs, UsersRound, type LucideIcon } from "lucide-react";
 
-export const NAV: { href: string; label: string; short: string; icon: LucideIcon }[] = [
+/**
+ * `apart` marks a link that leaves the site for a workspace with its own shell (Creator Hub):
+ * the header draws a hairline before it, so it reads as a place to go rather than one more page.
+ */
+export const NAV: { href: string; label: string; short: string; icon: LucideIcon; apart?: boolean }[] = [
   { href: "/studio", label: "ตัดคลิปด้วย AI", short: "ตัดคลิป", icon: Clapperboard },
   { href: "/templates", label: "เทมเพลต", short: "เทมเพลต", icon: LayoutTemplate },
   { href: "/hire", label: "จ้างครีเอเตอร์", short: "จ้าง", icon: UsersRound },
   { href: "/jobs", label: "งานจากแบรนด์", short: "งาน", icon: Megaphone },
+  { href: "/hub", label: "Creator Hub", short: "Hub", icon: NotebookTabs, apart: true },
 ];
 
 export const isActive = (path: string, href: string) => path === href || path.startsWith(`${href}/`);

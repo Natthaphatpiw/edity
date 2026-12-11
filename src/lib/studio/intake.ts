@@ -29,6 +29,8 @@ export interface Intake extends DeskOptions {
   /** a style the signed-in user saved earlier, used instead of a reference file */
   savedStyleId?: string | null;
   footage: File[];
+  /** the user's own pictures for Edity to place in the clip (optional, costs extra credits to read) */
+  pictures?: File[];
   brief: string;
   /** "edit it myself": open the footage in the editor instead of the AI studio */
   manual?: boolean;
@@ -56,4 +58,46 @@ export function openEditorWith(i: Intake, router: { push: (href: string) => void
   router.push("/editor");
 }
 
+export const isPicture = (f: File) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
+
+/* ---------------- the user's own pictures, for Edity to place ---------------- */
+
+/** what the composer takes: the formats every browser can open and the picture reader accepts */
+export const PICTURE_ACCEPT = "image/jpeg,image/png,image/webp";
+export const isPlaceablePicture = (f: File) => /^image\/(jpeg|png|webp)$/.test(f.type) || (!f.type && /\.(jpe?g|png|webp)$/i.test(f.name));
+/** long side a picture is scaled down to in the browser, before anything is uploaded */
+export const PICTURE_SIDE = 1600;
+
+const handed = new WeakSet<Blob>();
+/**
+ * Marks pictures as given to Edity to place in this clip. Only these are read by the picture
+ * reader (which costs credits); a picture dropped into the editor on its own never is.
+ */
+export const handOver = (files: File[]) => files.forEach((f) => handed.add(f));
+export const handedOver = (b: Blob | null | undefined) => !!b && handed.has(b);
+
+/**
+ * Scales a picture down to PICTURE_SIDE on its long side. A picture that is already small
+ * enough is returned as it is. Throws when the browser cannot open the file.
+ */
+export async function shrinkPicture(file: File): Promise<File> {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error(`เปิดรูป ${file.name} ไม่ได้ ลองใช้ไฟล์ JPG, PNG หรือ WebP`);
+  const long = Math.max(bmp.width, bmp.height);
+  if (long <= PICTURE_SIDE && file.size <= 3_000_000) {
+    bmp.close();
+    return file;
+  }
+  const k = Math.min(1, PICTURE_SIDE / long);
+  const cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.round(bmp.width * k));
+  cv.height = Math.max(1, Math.round(bmp.height * k));
+  cv.getContext("2d")?.drawImage(bmp, 0, 0, cv.width, cv.height);
+  bmp.close();
+  // WebP keeps a cut-out's transparency; a browser that cannot write WebP answers with PNG, which keeps it too
+  const blob = await new Promise<Blob | null>((done) => cv.toBlob(done, "image/webp", 0.9));
+  if (!blob) return file;
+  const ext = blob.type === "image/webp" ? "webp" : blob.type === "image/jpeg" ? "jpg" : "png";
+  return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.${ext}`, { type: blob.type, lastModified: file.lastModified });
+}
 export const isVideo = (f: File) => f.type.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(f.name);

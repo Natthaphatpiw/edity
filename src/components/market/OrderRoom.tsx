@@ -59,8 +59,8 @@ function Room({ d, onChange }: { d: RoomData; onChange: (d: RoomData) => void })
 
   return (
     <div className="mx-auto max-w-[1160px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
-      <nav aria-label="ตำแหน่ง" className="text-[13px] text-muted">
-        <Link href="/account#orders" className="hover:text-ink hover:underline">
+      <nav aria-label="ตำแหน่ง" className="text-[13px] text-ink-2">
+        <Link href="/account#orders" className="inline-flex min-h-11 items-center hover:text-ink hover:underline md:min-h-8">
           ออเดอร์ของฉัน
         </Link>{" "}
         / {o.id.slice(-6).toUpperCase()}
@@ -69,7 +69,7 @@ function Room({ d, onChange }: { d: RoomData; onChange: (d: RoomData) => void })
         <div className="min-w-0">
           <h1 className="text-[1.6rem] font-bold leading-snug md:text-[2rem]">{o.title}</h1>
           <p className="mt-1 text-[14px] text-ink-2">
-            {o.packageName} · {isBuyer ? <>ครีเอเตอร์ {d.creator ? <Link className="font-medium text-ink hover:underline" href={`/hire/creators/${d.creator.id}`}>{o.creatorName}</Link> : o.creatorName}</> : `ผู้ว่าจ้าง ${o.buyerName}`} · สร้าง {thDate(o.createdAt)}
+            {o.packageName} · {isBuyer ? <>ครีเอเตอร์ {d.creator ? <Link className="font-medium text-ink hover:underline" href={`/hire/creators/${d.creator.id}`}>{o.creatorName}</Link> : o.creatorName}</> : `นายจ้าง ${o.buyerName}`} · สร้าง {thDate(o.createdAt)}
           </p>
         </div>
         <p className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[14px] font-medium">
@@ -254,6 +254,7 @@ function AttachFile({ orderId, onUploaded }: { orderId: string; onUploaded: (url
         accept="video/*,image/*"
         className="sr-only"
         tabIndex={-1}
+        aria-hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
@@ -275,7 +276,7 @@ function AttachFile({ orderId, onUploaded }: { orderId: string; onUploaded: (url
   );
 }
 
-const byLabel = (b: OrderParty) => (b === "buyer" ? "ผู้ว่าจ้าง" : b === "creator" ? "ครีเอเตอร์" : "ระบบ");
+const byLabel = (b: OrderParty) => (b === "buyer" ? "นายจ้าง" : b === "creator" ? "ครีเอเตอร์" : "ระบบ");
 
 function NextStep({ d, isBuyer, canCreator, now, onChange }: { d: RoomData; isBuyer: boolean; canCreator: boolean; now: number; onChange: (d: RoomData) => void }) {
   const o = d.order;
@@ -318,24 +319,24 @@ function NextStep({ d, isBuyer, canCreator, now, onChange }: { d: RoomData; isBu
           </div>
         </>
       ) : (
-        <p className="text-[15px]">รอผู้ว่าจ้างชำระเงินเข้า Safe Pay</p>
+        <p className="text-[15px]">รอนายจ้างชำระเงินเข้า Safe Pay</p>
       );
       break;
     case "in_progress":
     case "revision_requested":
       body = canCreator ? (
         <>
-          <p className="text-[15px]">{o.status === "revision_requested" ? `ผู้ว่าจ้างขอแก้: “${o.events.at(-1)?.note ?? ""}”` : "ถ่ายและตัดเสร็จแล้ว แนบลิงก์ร่างให้ผู้ว่าจ้างตรวจก่อนลงจริง"}</p>
+          <p className="text-[15px]">{o.status === "revision_requested" ? `นายจ้างขอแก้: “${o.events.at(-1)?.note ?? ""}”` : "ถ่ายและตัดเสร็จแล้ว แนบลิงก์ร่างให้นายจ้างตรวจก่อนลงจริง"}</p>
           <div className="mt-4 grid gap-2">
-            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="ลิงก์ร่างคลิป เช่น Google Drive หรือ TikTok แบบส่วนตัว" className={inputCls} inputMode="url" />
+            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="ลิงก์ร่างคลิป เช่น Google Drive หรือ TikTok แบบส่วนตัว" aria-label="ลิงก์ร่างคลิป" className={inputCls} inputMode="url" />
             <AttachFile orderId={o.id} onUploaded={setLink} />
-            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ข้อความถึงผู้ว่าจ้าง (ไม่ใส่ก็ได้)" className={inputCls} />
+            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ข้อความถึงนายจ้าง (ไม่ใส่ก็ได้)" aria-label="ข้อความถึงนายจ้าง" className={inputCls} />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Button onClick={() => void act("submit_draft")} disabled={!!busy || !link.trim()}>
               {ACTION_LABEL.submit_draft}
             </Button>
-            <Link href="/studio" className="text-[14px] font-medium text-sky-deep hover:underline">
+            <Link href="/studio" className="inline-flex min-h-11 items-center text-[14px] font-medium text-sky-deep hover:underline">
               ตัดคลิปนี้ด้วย Edity
             </Link>
           </div>
@@ -356,7 +357,7 @@ function NextStep({ d, isBuyer, canCreator, now, onChange }: { d: RoomData; isBu
           <div className="mt-5 border-t border-line-2 pt-4">
             <label className="text-[14px] font-medium">
               ขอแก้ (เหลือ {o.revisionsAllowed - o.revisionsUsed} ครั้ง)
-              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="บอกจุดที่อยากให้แก้" className={cn(inputCls, "mt-1.5")} />
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="บอกจุดที่อยากให้แก้" aria-label="จุดที่อยากให้แก้" className={cn(inputCls, "mt-1.5")} />
             </label>
             <Button variant="line" size="sm" className="mt-2" onClick={() => void act("request_revision")} disabled={!!busy || note.trim().length < 5 || o.revisionsUsed >= o.revisionsAllowed}>
               {ACTION_LABEL.request_revision}
@@ -364,14 +365,14 @@ function NextStep({ d, isBuyer, canCreator, now, onChange }: { d: RoomData; isBu
           </div>
         </>
       ) : (
-        <p className="text-[15px]">ส่งร่างแล้ว รอผู้ว่าจ้างตรวจ {auto && <span className="text-ink-2">· ระบบอนุมัติให้อัตโนมัติ{auto.replace("อีก", "ใน")}</span>}</p>
+        <p className="text-[15px]">ส่งร่างแล้ว รอนายจ้างตรวจ {auto && <span className="text-ink-2">· ระบบอนุมัติให้อัตโนมัติ{auto.replace("อีก", "ใน")}</span>}</p>
       );
       break;
     case "draft_approved":
       body = canCreator ? (
         <>
           <p className="text-[15px]">ร่างผ่านแล้ว ลงโพสต์จริงแล้วแนบลิงก์โพสต์</p>
-          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="ลิงก์โพสต์จริง" className={cn(inputCls, "mt-4")} inputMode="url" />
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="ลิงก์โพสต์จริง" aria-label="ลิงก์โพสต์จริง" className={cn(inputCls, "mt-4")} inputMode="url" />
           <Button className="mt-3" onClick={() => void act("submit_post")} disabled={!!busy || !link.trim()}>
             {ACTION_LABEL.submit_post}
           </Button>
@@ -391,7 +392,7 @@ function NextStep({ d, isBuyer, canCreator, now, onChange }: { d: RoomData; isBu
           </Button>
         </>
       ) : (
-        <p className="text-[15px]">ลงโพสต์แล้ว รอผู้ว่าจ้างยืนยัน แล้ว Safe Pay ปล่อยเงิน</p>
+        <p className="text-[15px]">ลงโพสต์แล้ว รอนายจ้างยืนยัน แล้ว Safe Pay ปล่อยเงิน</p>
       );
       break;
     case "completed":
@@ -423,7 +424,7 @@ function NextStep({ d, isBuyer, canCreator, now, onChange }: { d: RoomData; isBu
         <div className="mt-5 border-t border-ink/10 pt-3">
           {disputing ? (
             <div className="grid gap-2">
-              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="อธิบายปัญหา อย่างน้อย 10 ตัวอักษร" className={inputCls} />
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="อธิบายปัญหา อย่างน้อย 10 ตัวอักษร" aria-label="ปัญหาที่เจอ" className={inputCls} />
               <div className="flex gap-2">
                 <Button variant="danger" size="sm" onClick={() => void act("dispute")} disabled={!!busy || note.trim().length < 10}>
                   แจ้งปัญหาให้ทีม Edity
@@ -434,7 +435,7 @@ function NextStep({ d, isBuyer, canCreator, now, onChange }: { d: RoomData; isBu
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setDisputing(true)} className="text-[13px] text-ink-2 underline-offset-2 hover:text-ink hover:underline">
+            <button type="button" onClick={() => setDisputing(true)} className="inline-flex min-h-11 items-center text-[13px] text-ink-2 underline-offset-2 hover:text-ink hover:underline">
               มีปัญหากับออเดอร์นี้
             </button>
           )}
@@ -469,7 +470,7 @@ function ReviewForm({ order, onDone }: { order: Order; onDone: (d: RoomData) => 
             <span>{LABEL[k]}</span>
             <span className="flex" role="radiogroup" aria-label={LABEL[k]}>
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={scores[k] === n} aria-label={`${n} ดาว`} onClick={() => setScores({ ...scores, [k]: n })} className="p-0.5">
+                <button key={n} type="button" role="radio" aria-checked={scores[k] === n} aria-label={`${n} ดาว`} onClick={() => setScores({ ...scores, [k]: n })} className="grid h-8 w-8 place-items-center">
                   <Star size={18} className={n <= scores[k] ? "fill-star text-star" : "text-n-300"} />
                 </button>
               ))}
@@ -477,7 +478,7 @@ function ReviewForm({ order, onDone }: { order: Order; onDone: (d: RoomData) => 
           </div>
         ))}
       </div>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="เล่าสั้น ๆ ว่าทำงานด้วยแล้วเป็นยังไง" className="mt-3 w-full resize-none rounded-[12px] border border-line bg-white px-3.5 py-2.5 text-[15px] outline-none placeholder:text-muted focus:border-sky-deep" />
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="เล่าสั้น ๆ ว่าทำงานด้วยแล้วเป็นยังไง" aria-label="รีวิวของคุณ" className="mt-3 w-full resize-none rounded-[12px] border border-line bg-white px-3.5 py-2.5 text-[15px] outline-none placeholder:text-muted focus:border-sky-deep" />
       {err && <p className="mt-2 text-[14px] text-bad">{err}</p>}
       <Button className="mt-3" onClick={() => void submit()} disabled={busy || text.trim().length < 5}>
         ส่งรีวิว
@@ -542,8 +543,8 @@ function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; o
         </form>
       </div>
       {d.actingAsDemoCreator && canCreator && (
-        <label className="mt-2 flex items-center gap-2 text-[13px] text-ink-2">
-          <input type="checkbox" checked={asCreator} onChange={(e) => setAsCreator(e.target.checked)} className="accent-[var(--ink)]" />
+        <label className="mt-1 flex min-h-10 cursor-pointer items-center gap-2.5 text-[13px] text-ink-2">
+          <input type="checkbox" checked={asCreator} onChange={(e) => setAsCreator(e.target.checked)} className="h-[18px] w-[18px] shrink-0 accent-[var(--ink)]" />
           ตอบในนามครีเอเตอร์ตัวอย่าง
         </label>
       )}

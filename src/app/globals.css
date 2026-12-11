@@ -58,15 +58,15 @@
   --sh-note: 0 1px 0 rgb(22 25 29 / 0.05), 0 7px 14px -9px rgb(22 25 29 / 0.38);
   --sh-lift: 0 2px 3px rgb(22 25 29 / 0.08), 0 22px 40px -18px rgb(22 25 29 / 0.38);
 
-  /* editor (dark workspace for judging footage) */
-  --ed-bg: #0e1114;
-  --ed-panel: #161a1f;
-  --ed-panel-2: #1d2228;
-  --ed-line: #2a3038;
-  --ed-text: #e9eef2;
-  --ed-muted: #8c97a3;
-  --ed-accent: #c2ec4b;
-  --ed-select: #2eb6ff;
+  /* editor (bright workspace: white panels on a desk-shade ground; sky marks what is selected or switched on) */
+  --ed-bg: var(--n-100);
+  --ed-panel: #ffffff;
+  --ed-panel-2: var(--n-50);
+  --ed-line: var(--n-200);
+  --ed-text: var(--n-900);
+  --ed-muted: var(--n-600);
+  --ed-accent: var(--sky-deep);
+  --ed-select: var(--sky-deep);
 
   /* legacy names still used by editor and clarify components */
   --paper: var(--n-50);
@@ -168,15 +168,17 @@ textarea {
   outline-offset: 2px;
   box-shadow: 0 0 0 5px var(--lime);
 }
+/* the -style longhand only: the `text-wrap` shorthand also resets the wrap mode, which undoes
+   `white-space: nowrap` and with it every `truncate` on these elements */
 h1,
 h2,
 h3 {
-  text-wrap: balance;
+  text-wrap-style: balance;
 }
 p,
 li,
 dd {
-  text-wrap: pretty;
+  text-wrap-style: pretty;
 }
 a {
   text-underline-offset: 0.22em;
@@ -207,10 +209,10 @@ a {
 
 /* editor scrollbars */
 .ed-scroll {
-  scrollbar-color: #39414a transparent;
+  scrollbar-color: var(--n-300) transparent;
 }
 .ed-scroll::-webkit-scrollbar-thumb {
-  background: #39414a;
+  background: var(--n-300);
   border: 2px solid transparent;
   background-clip: content-box;
 }

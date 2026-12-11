@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Download, LoaderCircle, PencilLine, RotateCcw, Send, TriangleAlert } from "lucide-react";
+import { Download, PencilLine, RotateCcw, Send, TriangleAlert } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { createProject } from "@/lib/editor/ops";
 import { ASPECT_SIZES } from "@/lib/editor/types";
@@ -17,7 +17,8 @@ import { resetAIMemory, type AIRunResult, type StepId, type StepState, type Styl
 import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { styleHighlights, type StyleDNA } from "@/lib/ai/reference";
 import { ensureSignedIn, loadMemory, rememberStyle, useSession } from "@/lib/api/session";
-import { aiBlocked, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
+import { aiBlocked, api, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
+import { Switch } from "@/components/workspace/form";
 import { clearParked, saveParked, takeParked } from "@/lib/studio/park";
 import { aiStatus } from "@/lib/api/ai";
 import type { StyleProfile } from "@/lib/api/types";
@@ -27,9 +28,10 @@ import type { ImageCredit } from "@/lib/editor/types";
 import { cn } from "@/lib/util/format";
 import { ClarifyCards } from "@/components/ai/ClarifyCards";
 import { Note } from "@/components/ui/Note";
-import { Phone } from "@/components/ui/Phone";
 import { Mark } from "@/components/ui/Marks";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
+import { Mascot } from "@/components/mascot/Mascot";
+import { WaitBar, WaitingStory, WaitingTips, useEasedProgress } from "@/components/mascot/Waiting";
 import { StyleDesk } from "./StyleDesk";
 
 type Phase = "compose" | "signin" | "credits" | "working" | "rendering" | "done" | "revising" | "error";
@@ -92,8 +94,13 @@ export function Studio() {
   const pendingClarify = useAIChat((s) => s.pendingClarify);
   const lastAssistant = [...msgs].reverse().find((m) => m.role === "assistant");
   const steps: StepState[] = lastAssistant && lastAssistant.role === "assistant" ? lastAssistant.steps : [];
-  const thumb = useEditor((s) => s.project.assets.find((a) => a.kind === "video")?.thumbnail);
-  const saved = user ? savedRaw : [];
+  // null until the account's memory has loaded; false = the creator paused it, so this cut starts from a blank slate
+  const [memOn, setMemOn] = useState<boolean | null>(null);
+  const saved = user && memOn !== false ? savedRaw : [];
+  const switchMemory = (on: boolean) => {
+    setMemOn(on);
+    api("/v1/me/memory/enabled", { method: "PUT", body: { enabled: on } }).catch(() => setMemOn(!on));
+  };
   const aspect = useEditor((s) => s.project.aspectRatio);
 
   // styles the signed-in user saved before
@@ -101,7 +108,11 @@ export function Studio() {
     if (!user) return;
     let live = true;
     loadMemory()
-      .then((m) => live && setSaved(m.styles))
+      .then((m) => {
+        if (!live) return;
+        setSaved(m.styles);
+        setMemOn(m.enabled);
+      })
       .catch(() => undefined);
     return () => {
       live = false;
@@ -232,6 +243,8 @@ export function Studio() {
       const { importFiles } = await import("@/components/editor/actions");
       const errs = await importFiles(i.footage, { addToTimeline: true });
       if (!useEditor.getState().project.assets.some((a) => a.kind === "video")) throw new Error(errs[0] ?? "อ่านไฟล์วิดีโอไม่ได้");
+      // the user's own pictures go into the media bin only; the plan decides where each one appears
+      if (i.pictures?.length) await importFiles(i.pictures, { addToTimeline: false });
 
       let reference: StyleReference | undefined;
       if (i.mode === "reference") {
@@ -303,6 +316,15 @@ export function Studio() {
     }, 0) / weightTotal;
   const overall = phase === "rendering" ? 0.85 + 0.15 * render.p : phase === "done" ? 1 : 0.85 * aiProgress;
   const elapsed = Math.max(0, Math.round((now - startedAt) / 1000));
+  // what the reader sees: eased, always inching forward, short of 100% until the video exists.
+  // It holds still while a question is waiting for an answer.
+  const shownProgress = useEasedProgress(overall, (phase === "working" || phase === "rendering" || phase === "revising") && !pendingClarify, startedAt);
+  // the questions can run long; once they are answered, bring the reader back up to the story and the bar
+  const wasAsked = useRef(false);
+  useEffect(() => {
+    if (wasAsked.current && !pendingClarify && !video) window.scrollTo({ top: 0 });
+    wasAsked.current = !!pendingClarify;
+  }, [pendingClarify, video]);
 
   /* ---------------- compose ---------------- */
   if (phase === "compose")
@@ -320,6 +342,27 @@ export function Studio() {
             saved={saved.map((x) => ({ id: x.id, name: x.name, notes: styleHighlights(x.dna) }))}
           />
         </div>
+        {user && memOn !== null && (
+          <div className="mt-8 max-w-[62ch] border-t border-line-2 pt-5">
+            <Switch
+              checked={memOn}
+              onChange={switchMemory}
+              label="ใช้ความจำของฉันกับคลิปนี้"
+              sub={
+                memOn ? (
+                  <>
+                    Edity ตัดตามสไตล์และกฎที่จำไว้ แล้วจดสิ่งที่คุณขอแก้ไว้ใช้ครั้งหน้า{" "}
+                    <Link href="/account#memory" className="font-medium text-sky-deep hover:underline">
+                      ดูสิ่งที่จำไว้
+                    </Link>
+                  </>
+                ) : (
+                  "ปิดอยู่ Edity จะตัดเหมือนเพิ่งรู้จักคุณ ไม่อ่านและไม่จดอะไรเพิ่ม ของเดิมที่จำไว้ยังอยู่ เปิดกลับมาใช้ได้ทุกเมื่อ"
+                )
+              }
+            />
+          </div>
+        )}
         {!user && (
           <p className="mt-8 max-w-[62ch] border-t border-line-2 pt-5 text-[14px] text-ink-2">
             <Link href={signInHref("/studio")} className="font-medium text-sky-deep hover:underline">
@@ -402,18 +445,17 @@ export function Studio() {
       </div>
     );
 
-  const usingReference = intake?.mode === "reference";
-  const notes = style ? styleHighlights(style) : [];
-
   /* ---------------- working / rendering (before the first video) ---------------- */
+  // a black box on purpose: one heading, a story to watch, one bar. What the work consists of is not shown.
   if (!video)
     return (
-      <div className="mx-auto max-w-[1240px] px-4 pb-10 pt-8 sm:px-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="text-[1.7rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.1rem]">
-            {phase === "rendering" ? "เกือบเสร็จแล้ว กำลังสร้างไฟล์วิดีโอ" : pendingClarify ? "ขอถามก่อนตัด" : usingReference ? "Edity กำลังดูคลิปของคุณ" : "Edity กำลังตัดคลิป"}
-          </h1>
-          <button type="button" onClick={cancel} className="rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-n-100 hover:text-ink">
+      <div className={cn("mx-auto px-4 pb-8 pt-6 sm:px-6 md:pt-10", pendingClarify ? "max-w-[1240px]" : "max-w-[720px]")}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[1.5rem] font-bold leading-tight tracking-[-0.01em] md:text-[2rem]">{pendingClarify ? "ขอถามก่อนตัด" : "Edity กำลังตัดคลิปให้คุณ"}</h1>
+            {!pendingClarify && <p className="mt-1.5 text-[14px] text-ink-2">ใช้เวลาราว 1–3 นาที เปิดหน้านี้ค้างไว้ก่อนนะ</p>}
+          </div>
+          <button type="button" onClick={cancel} className="min-h-10 shrink-0 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-n-100 hover:text-ink">
             ยกเลิก
           </button>
         </div>
@@ -423,83 +465,11 @@ export function Studio() {
             <ClarifyCards request={pendingClarify} theme="light" onSubmit={submitClarify} onSkip={skipClarifyWithDefaults} />
           </div>
         ) : (
-          <div className="mt-7 grid grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-[minmax(140px,190px)_minmax(200px,240px)_minmax(140px,190px)_minmax(0,1fr)] md:gap-x-7">
-            {/* reference (or the brief) */}
-            {usingReference ? (
-              <Phone label={<span className="text-[13px] font-semibold">{intake?.savedStyleId ? "สไตล์ที่บันทึกไว้" : "คลิปต้นแบบ"}</span>}>
-                {refUrl ? (
-                  <video src={refUrl} muted loop autoPlay playsInline className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full flex-col justify-end bg-ink p-4 text-white">
-                    <span className="text-lg font-semibold leading-snug">{saved.find((x) => x.id === intake?.savedStyleId)?.name ?? "สไตล์ของฉัน"}</span>
-                  </div>
-                )}
-              </Phone>
-            ) : (
-              <div>
-                <p className="mb-3 text-[13px] font-semibold">สิ่งที่คุณบอก</p>
-                <Note tone="lime" tilt={-1} className="font-hand text-[17px] text-note-ink">
-                  {intake?.brief}
-                </Note>
-              </div>
-            )}
-
-            {/* traits */}
-            <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">
-              <p className="mb-3 text-[13px] font-medium text-ink-2">{usingReference ? (notes.length ? "Edity อ่านได้ว่า" : "กำลังอ่านสไตล์") : "สิ่งที่ Edity จะทำ"}</p>
-              <ul className="flex gap-3 overflow-x-auto pb-2 pt-3 md:flex-col md:gap-4 md:overflow-visible">
-                {usingReference && notes.length
-                  ? notes.map((t, i) => (
-                      <Note
-                        as="li"
-                        key={t}
-                        tone={i % 3 === 1 ? "lime" : i % 3 === 2 ? "white" : "sky"}
-                        tilt={[-1.4, 1.2, -0.7, 1.6, -1][i % 5]}
-                        stick
-                        delay={i * 140}
-                        className="w-[170px] shrink-0 md:w-auto"
-                        style={{ "--from-x": "-90px", "--from-y": "-14px", "--from-r": "-8deg" } as React.CSSProperties}
-                      >
-                        {t}
-                      </Note>
-                    ))
-                  : (usingReference ? [0, 1, 2, 3] : [0, 1, 2]).map((i) => (
-                      <li
-                        key={i}
-                        className="flex h-[58px] w-[170px] shrink-0 items-center gap-2 rounded-[6px] border border-dashed border-n-300 px-3 text-[13px] text-muted md:w-auto"
-                      >
-                        {!usingReference && ["ตัดช่วงเงียบ คำพูดซ้ำ", "ใส่ซับ เฮดไลน์ เพลง", "จัดจังหวะให้พร้อมโพสต์"][i]}
-                      </li>
-                    ))}
-              </ul>
-            </div>
-
-            {/* footage being cut */}
-            <Phone ratio={aspect === "3:4" ? "3/4" : "9/16"} label={<span className="text-[13px] font-semibold">คลิปที่ต้องการตัดต่อ</span>}>
-              {thumb ? <div className="h-full w-full bg-cover bg-center opacity-90" style={{ backgroundImage: `url(${thumb})` }} /> : <div className="h-full w-full bg-n-800" />}
-              <span aria-hidden className="read-sweep pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-sky/35 to-transparent" />
-            </Phone>
-
-            {/* steps */}
-            <div className="col-span-2 md:col-span-1">
-              <div className="flex items-baseline justify-between">
-                <p className="text-[13px] font-medium text-ink-2">ขั้นตอน</p>
-                <p className="tnum text-[13px] text-muted">
-                  {Math.round(overall * 100)}% · {clock(elapsed)}
-                </p>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-n-100" role="progressbar" aria-valuenow={Math.round(overall * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="ความคืบหน้า">
-                <div className="h-full rounded-full bg-sky-deep transition-[width] duration-700" style={{ width: `${Math.max(3, overall * 100)}%` }} />
-              </div>
-              <ol className="mt-4 space-y-2.5">
-                {steps.map((s) => (
-                  <StepRow key={s.id} s={s} />
-                ))}
-                {phase === "rendering" && <StepRow s={{ id: "render", label: render.label || "สร้างไฟล์วิดีโอ", status: "running", progress: { done: Math.round(render.p * 100), total: 100 } }} />}
-              </ol>
-              <p className="mt-5 text-[13px] text-muted">ใช้เวลาราว 1–3 นาที เปิดหน้านี้ค้างไว้ก่อนนะ</p>
-            </div>
-          </div>
+          <>
+            <WaitingStory run={startedAt} className="mt-3 md:mt-5" />
+            <WaitBar value={shownProgress} elapsed={clock(elapsed)} className="mt-1" />
+            <WaitingTips run={startedAt} className="mt-6 border-t border-line-2 pt-5" />
+          </>
         )}
       </div>
     );
@@ -513,11 +483,11 @@ export function Studio() {
           <video key={video.url} src={video.url} controls playsInline autoPlay muted loop className="h-full w-full object-contain" />
         </div>
         {busy && (
-          <div className="absolute inset-0 grid place-items-center rounded-[22px] bg-ink/60 p-6 text-center text-white">
-            <div>
-              <LoaderCircle className="mx-auto animate-spin" size={28} />
-              <p className="mt-3 font-semibold">{phase === "rendering" ? `กำลังสร้างวิดีโอใหม่ ${Math.round(render.p * 100)}%` : "กำลังแก้ตามที่ขอ"}</p>
-              <p className="tnum mt-1 text-xs text-white/70">{clock(elapsed)}</p>
+          <div className="absolute inset-0 grid place-items-center rounded-[22px] bg-ink/75 p-6 text-center text-white">
+            <div className="w-full max-w-[220px]">
+              <Mascot size={84} action="think" className="mx-auto" />
+              <p className="mt-3 font-semibold">กำลังแก้คลิปตามที่ขอ</p>
+              <WaitBar value={shownProgress} elapsed={clock(elapsed)} tone="dark" className="mt-3 text-left" />
             </div>
           </div>
         )}
@@ -613,24 +583,6 @@ export function Studio() {
   );
 }
 
-
-function StepRow({ s }: { s: StepState }) {
-  const kind = s.status === "done" ? "tick" : s.status === "running" ? "now" : s.status === "error" || s.status === "skipped" ? "strike" : "wait";
-  return (
-    <li className={cn("flex items-start gap-2.5 text-[15px]", s.status === "pending" && "text-muted", s.status === "skipped" && "text-muted line-through decoration-n-300")}>
-      <Mark kind={kind} className={cn("mt-0.5", s.status === "done" && "text-good", s.status === "error" && "text-bad")} />
-      <span className="min-w-0">
-        <span className={cn(s.status === "running" && "font-semibold")}>{s.label}</span>
-        {s.progress && s.status === "running" && (
-          <span className="tnum ml-2 text-[13px] text-muted">
-            {s.progress.done}/{s.progress.total}
-          </span>
-        )}
-        {s.detail && s.status !== "pending" && <span className="block text-[13px] text-ink-2">{s.detail}</span>}
-      </span>
-    </li>
-  );
-}
 
 /** where the illustrations came from: free pictures need their credit under the post */
 function Credits({ credits }: { credits: ImageCredit[] }) {

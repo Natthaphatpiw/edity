@@ -38,3 +38,34 @@ export const CAPTION_MODE: Record<string, string> = {
 };
 export const MUSIC_MODE: Record<string, string> = { none: "ไม่ใส่เพลง", "subtle-bed": "เพลงเบา ๆ หลังเสียงพูด", upbeat: "เพลงจังหวะสนุก" };
 export const PACING: Record<string, string> = { "jump-tight": "ตัดถี่ ไม่เว้นช่วง", natural: "จังหวะธรรมชาติ", montage: "ตัดแบบมอนทาจ" };
+
+/* ---------------- Creator Hub and employers ---------------- */
+export const AVAILABILITY = {
+  open: { label: "รับงานอยู่", mark: "tick" as MarkKind },
+  limited: { label: "รับได้อีกไม่กี่งาน", mark: "now" as MarkKind },
+  closed: { label: "ปิดรับงานชั่วคราว", mark: "strike" as MarkKind },
+} as const;
+
+/** fields a creator profile needs before it can be published */
+export const PROFILE_FIELD: Record<string, string> = {
+  name: "ชื่อที่ใช้ในวงการ",
+  bio: "แนะนำตัว (อย่างน้อย 40 ตัวอักษร)",
+  categories: "หมวดที่ทำ",
+  platforms: "ช่องทางที่ลงงาน",
+};
+
+export const SERVICE_STATUS = {
+  published: { label: "เปิดขายอยู่", mark: "tick" as MarkKind },
+  paused: { label: "ปิดการขายชั่วคราว", mark: "strike" as MarkKind },
+  draft: { label: "ฉบับร่าง", mark: "wait" as MarkKind },
+} as const;
+
+export const PAY_STATUS = { none: "ไม่มีค่าตอบแทน", waiting: "รอรับเงิน", paid: "ได้รับแล้ว" } as const;
+export const PLANNER_KIND = { content: "คลิปของตัวเอง", job: "งานจ้าง", income: "รายรับ" } as const;
+
+/** bytes → "1.2 GB" / "340 MB" */
+export function fileSize(bytes: number) {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(bytes >= 10 * 1024 ** 3 ? 0 : 1).replace(/\.0$/, "")} GB`;
+  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}

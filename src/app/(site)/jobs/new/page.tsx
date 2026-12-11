@@ -1,14 +1,9 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { JobNew } from "@/components/market/Jobs";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "ลงประกาศหาครีเอเตอร์" };
+export const metadata: Metadata = { title: "ลงประกาศงาน" };
 
+/** Posting a job lives in the employer area now; old links and bookmarks land there. */
 export default function NewJobPage() {
-  // the form defaults its due date from the current time, so it renders per visit
-  return (
-    <Suspense fallback={<div className="mx-auto min-h-[60vh] max-w-[760px] px-4 pt-10 sm:px-6" />}>
-      <JobNew />
-    </Suspense>
-  );
+  redirect("/employer/jobs/new");
 }

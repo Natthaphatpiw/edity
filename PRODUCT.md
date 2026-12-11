@@ -21,7 +21,9 @@ Edity puts three jobs in one place:
 1. **Edit a clip with AI from a Thai brief.**
    - The creator types what they want, or uploads a clip they edited before.
    - Edity then cuts the new footage in that same style.
-   - The result opens in a full editor for finishing.
+   - The creator can attach up to six of their own pictures; Edity reads them and places each one where the clip talks about it, for a small extra charge stated beside the control.
+   - While Edity works, the page shows one progress bar, a short mascot story and tips for creators. It never names the steps of the work.
+   - The result opens in a full editor for finishing. The editor follows the layout people know from desktop video editors (media left, player centre, inspector right, timeline below); its AI help is the mascot, which opens a floating chat.
 2. **Hire or get hired.** A Fastwork-style marketplace connects creators and brands, with money held by Edity until the work is approved.
 3. **Use, create and sell templates.**
    - It works the way CapCut templates do.
@@ -45,6 +47,10 @@ Success means two things. A creator posts more clips per week with less editing 
   - chat;
   - pay into escrow.
 - **Template makers** publish to a feed where others browse by category and popularity.
+- **Two workspaces, one account.** A person can be a creator and an employer with the same sign-in:
+  - **Creator Hub** (`/hub`): the profile employers see, services for sale, portfolio and a video library, a planner for work and income, and the plan.
+  - **สำหรับนายจ้าง** (`/employer`): employer details, an AI match that turns a brief into up to five creators with reasons, search, a saved list, job posts and orders.
+  - Each has its own side menu and a link back to Edity; neither shows the site header.
 
 ## Capabilities and Constraints
 
@@ -54,18 +60,20 @@ Success means two things. A creator posts more clips per week with less editing 
 - **Backend:** a separate service, `edity_backend` (Hono, Node).
   - It handles AI stages, demo sign-in, creator memory, templates and the marketplace.
   - The same API will serve a future mobile app.
-- **Sign-in is a demo** (email only) until real auth ships. Payments are simulated. Both must be stated plainly wherever they appear.
+- **Sign-in is real** (Better Auth: email and password, email code, Google). **Payments are simulated**, and that must be stated plainly wherever money appears.
 - **Marketplace terms:**
   - buyer fee 5%, creator fee 10%;
   - auto-approve after 72 hours of buyer silence;
   - contact details unlock after payment;
   - escrow is called **Safe Pay**.
+- **Plans are separate from credits.** Free and Pro; Pro adds a video library and monthly credits. The numbers (199 baht, 10 GB, 150 credits) are a proposal read from the backend, and nothing charges money yet: say so where a plan is shown.
+- **Creator numbers are self-reported.** Follower counts and views come from the creator; pages say so and link to the channel. Never show a rating, response time or on-time rate for a creator with no record on Edity.
 - **Undecided:** pricing for AI edits. Version 14 used credits: 1 credit = 1 ready-to-post clip, 5 free clips, a ฿399 trial pack. Do not present prices as live.
 
 ## Brand Commitments
 
 - **Name:** Edity (also "Edity AI"). Tagline: "Create more. Edit less."
-- **Mascot:** a sky-blue blob holding a play card, called "น้อง Edity". The internal codename "ไอฟ้า" never appears in the UI.
+- **Mascot:** a sky-blue blob holding a play card, called "น้อง Edity". The internal codename "ไอฟ้า" never appears in the UI. It appears in three places: the home close, the editor helper, and the waiting screen.
 - **Logo assets:** `public/brand/`, including:
   - `edity-logo-full.png`, `edity-wordmark*.png`, `edity-mark.png`, `favicon.svg`;
   - `mascot.png`.

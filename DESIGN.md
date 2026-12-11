@@ -32,12 +32,14 @@ colors:
   warn: "#8a5a0f"
   warn-tint: "#fbf1dc"
   star: "#c98a00"
-  ed-bg: "#0e1114"
-  ed-panel: "#161a1f"
-  ed-panel-2: "#1d2228"
-  ed-line: "#2a3038"
-  ed-text: "#e9eef2"
-  ed-muted: "#8c97a3"
+  ed-bg: "#edf2f6"
+  ed-panel: "#ffffff"
+  ed-panel-2: "#f6f9fb"
+  ed-line: "#dfe6ec"
+  ed-text: "#16191d"
+  ed-muted: "#525c67"
+  ed-accent: "#0a6fa8"
+  ed-select: "#0a6fa8"
 typography:
   display:
     fontFamily: "IBM Plex Sans Thai, ui-sans-serif, system-ui, sans-serif"
@@ -158,7 +160,7 @@ components:
 
 Edity is drawn as the creator's own filming corner seen straight on: a white desk, clips standing on it at true 9:16 phone proportion, and the things that carry meaning written on sticky notes in a Thai hand. The interface is the desk, not a dashboard laid over it. Depth comes from objects resting on the surface (a soft offset shadow under phones and cards, a lighter one under notes), never from tinted panels or glows.
 
-The system is restrained by default and lets one device do the talking: the note. Notes carry style traits, remembered habits, brief lines, and the next step of an order. Everything else is ink type on white, separated by space and hairlines. Sky marks AI work and links; ink pills are the primary action; lime is the logo's dot, kept for "you are here". The home page persuades with this desk; every other light surface (studio, templates, hire, jobs, orders, account, login) operates in the same world with fewer notes. The editor is the one dark room, a workspace for judging footage.
+The system is restrained by default and lets one device do the talking: the note. Notes carry style traits, remembered habits, brief lines, and the next step of an order. Everything else is ink type on white, separated by space and hairlines. Sky marks AI work and links; ink pills are the primary action; lime is the logo's dot, kept for "you are here". The home page persuades with this desk; every other light surface (studio, templates, hire, jobs, orders, account, login) operates in the same world with fewer notes. The editor is the same bright desk set up as a workbench: white panels on a desk-shade ground, with the footage and the dark video clips as the only dark objects, so the eye goes to the picture. Its layout follows the conventions editors already know (library upper left, player centre, inspector right, timeline with its own toolbar below); the colour, type, icons and wording are Edity's own. docs/EDITOR.md lists every tool and where it lives.
 
 Thai is the primary script, so type is set for tall vowels and tone marks: generous line height, balanced headings, and phrase units held together so a line never breaks inside a word group.
 
@@ -168,7 +170,7 @@ Thai is the primary script, so type is set for tall vowels and tone marks: gener
 - Sticky notes (sky, lime, white paper) with matte tape and a tilt within ±2.5°, set in Itim.
 - State drawn as marks (tick, strike, folded flag, dashed ring), not colour chips.
 - Pill buttons, 12px fields, 16px panels; hairline borders over fills.
-- A dark editor (ed-*) as the only exception to the white desk.
+- A bright editor (ed-*): white panels on the n-100 desk shade. Deep sky marks what is selected or switched on; ink is the one primary action (export); the lime dot marks the current tab, the current library category and the playhead.
 
 ## Colors
 
@@ -176,7 +178,7 @@ One sky-tinted neutral ramp carries the whole light UI; sky, lime and the state 
 
 ### Primary
 - **Desk Ink** (ink): all type, primary pill buttons, phone frame rings, the done segments of an order path, and the 2px focus outline.
-- **Signal Sky** (sky, sky-2): the v14 brand blue. Marks AI work: the read sweep over a phone, the avatar ring, the editor's selection colour.
+- **Signal Sky** (sky, sky-2): the v14 brand blue. Marks AI work: the read sweep over a phone, the avatar ring. In the editor its readable form, deep sky, is the selection ring and the switched-on state of a tool.
 - **Deep Sky** (sky-deep): links, text-field focus border, caret colour, range-input accent, the verified badge. The readable form of sky on white.
 - **Sky Ink** (sky-ink) on **Sky Wash** (sky-tint): the soft sky button and AI-status callouts in the studio.
 
@@ -195,7 +197,7 @@ One sky-tinted neutral ramp carries the whole light UI; sky, lime and the state 
 - **Muted** (muted): placeholders, meta lines, inactive bottom-nav labels.
 - **Second Ink** (ink-2): body copy under headings, secondary labels, nav links at rest.
 - **State**: good (with good-tint) colours a done tick; bad (with bad-tint) for errors and the danger button; warn (with warn-tint) for cautions; star for review stars only.
-- **Editor dark** (ed-bg, ed-panel, ed-panel-2, ed-line, ed-text, ed-muted): the editor workspace only. In the editor, lime is the accent and sky is selection.
+- **Editor workbench** (ed-bg, ed-panel, ed-panel-2, ed-line, ed-text, ed-muted, ed-accent, ed-select): aliases of the same ramp for the editor only (ground n-100, panels white, wells n-50, lines n-200, text n-900, secondary text n-600, accent and selection deep sky). A switched-on tool is sky-ink on sky-tint; the current tab and library category carry the lime dot; the playhead is an ink line under a lime head. Timeline clips are told apart by tint and by icon together: video n-800 with a film icon, picture n-700, sound sky-tint with a note, text lime-tint, sticker warn-tint, effect lilac. The video canvas and the full-screen backdrop stay dark, because they are footage, not interface.
 
 ### Named Rules
 **The One Ramp Rule.** Every gray is a step of the sky-tinted n-ramp. A new gray is a defect, not a token.
@@ -280,7 +282,10 @@ Interactive controls are pills (buttons, nav items, avatars, chips). Fields and 
 
 ### Navigation
 - **Desktop:** 15px medium links in ink-2, ink on hover and when active; the active link carries a 6px lime dot centred under it.
-- **Mobile:** fixed bottom bar, four items, 11px labels; the active icon sits in a lime-tint pill with a heavier stroke.
+- **Desktop:** the top links show from 1024px. The last one, Creator Hub, sits after a hairline divider because it leaves the site for a workspace.
+- **Mobile and tablet (below 1024px):** fixed bottom bar, five items, 11px labels; the active icon sits in a lime-tint pill with a heavier stroke.
+- **Workspace shell** (`/hub`, `/employer`; `src/components/workspace/`): no site header or footer. From 1024px a 236px side rail holds the logo, “กลับไป Edity”, the workspace name, its menu (current page on n-100 with a lime dot at the right), a link to the other workspace, and the account row. Below that, a top bar with the workspace name and a horizontally scrolling tab row. Pages sit in a 1080px column (780px for forms) and open with one h1, one line of help, and at most one primary action.
+- **Workspace forms** (`workspace/form.tsx`): groups are separated by space and one hairline, each under its own h2; no card around a group. The save bar sticks to the bottom of the page and names what saving does. A locked feature stays visible with its price and what it gives in one sentence; no modal upsell.
 
 ### Sticky Note (signature)
 Square-ish paper in sky, lime or white, Itim 15px, note shadow, optional tape strip, tilt within ±2.5°. Used only where a note means something: a style trait, a remembered habit, a brief line, the next step of an order, or the niche on a sample creator's cover. The peel-and-stick entrance lifts the note with the lift shadow and settles it at a fresh tilt (620ms, ease-settle); it is removed under reduced motion.
@@ -295,6 +300,22 @@ A clip at its real aspect ratio: n-900 inside, 18px radius, a hairline ink ring,
 
 ### Sample Cover
 Seeded creators have no face: their cover is a note on a desk-2 plate naming their niche and handle, in a tone picked from the category.
+
+### Waiting Count
+A number in an 18px ink circle on a Creator Hub or employer entry (header, bottom bar, workspace rail, account picture, the first row of the account page): how many things there wait for this person. It is read when a page opens, never on a timer, is never drawn at zero, stops at "9+", and is spoken as part of the link's name ("มี 2 เรื่องรอคุณ"). It is the only count allowed in navigation. Lime stays for focus and the current page.
+
+### Skip Link and Tap Targets
+Every shell (site, Creator Hub, employer) starts with "ข้ามไปที่เนื้อหา", invisible until it has focus, landing on `<main id="main">`. A link or control that stands on its own (footer link, breadcrumb, text link under a list, checkbox row) gets a row at least 40px tall below 768px and 32px above. Links inside a sentence keep the line height. The 36px small pill stays 36px.
+
+### Legal Pages
+`/terms` and `/privacy` are one 760px reading column: h1, a lead, sections split by line-2 hairlines, lists drawn with Dash. Owner facts come only from `src/lib/site/legal.ts`; an empty value removes its line, so no placeholder is ever shown.
+
+### Mascot (น้อง Edity)
+One figure, `src/components/mascot/Mascot.tsx`, drawn as vector parts traced from `public/brand/mascot.png` so it can blink, walk and hold things; nothing else draws the mascot. It appears in three places only:
+- **Home close:** the brand picture, still.
+- **Editor helper:** 68px, strolls a short stretch near where the user left it, can be dragged anywhere, put away with its own close button and called back from the top bar. Clicking it opens the AI chat as a floating window (not a modal; a bottom sheet under 640px). It stops while the video plays, during export and while anything is being dragged, and hides while a phone sheet is open. Tips are rare: the first after a calm moment, then minutes apart; closing two in a row ends them for the visit.
+- **Waiting screen:** while Edity cuts a clip the page shows one heading, one progress bar, a short looping story played by the figure with flat SVG props in the brand palette, and a rotating tip. It never names a step of the work.
+With reduced motion the figure stands still and a story is one still frame.
 
 ## Do's and Don'ts
 
@@ -312,6 +333,6 @@ Seeded creators have no face: their cover is a note on a desk-2 plate naming the
 - **Don't** put a tick on something that is not yet done.
 - **Don't** display invented usage counts, earnings, testimonials or press.
 - **Don't** use emoji in UI copy, eyebrow labels above headings, or gradient text.
-- **Don't** show the mascot outside the home close, and never write its internal codename in the UI.
+- **Don't** show the mascot anywhere but its three places (the home close, the editor helper, the waiting screen), and never write its internal codename in the UI.
 - **Don't** use Itim outside note paper, and don't tilt a note beyond ±2.5°.
 - **Don't** wrap a clip in a device bezel or float it among decorative chips.

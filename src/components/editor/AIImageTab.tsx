@@ -196,17 +196,17 @@ export function AIImageTab() {
             rows={2}
             maxLength={200}
             placeholder={picked?.asset?.credit?.query ? `เช่น ${short(picked.asset.credit.query, 24)}` : "เช่น ขวดน้ำหอมสีชมพู, ดอกกุหลาบ"}
-            className="w-full resize-none rounded-lg border border-ed-line bg-ed-panel-2 px-3 py-2 text-[13px] leading-relaxed text-ed-text placeholder:text-ed-muted/70 focus:border-ed-accent focus:outline-none"
+            className="w-full resize-none rounded-lg border border-ed-line bg-ed-panel px-3 py-2 text-[13px] leading-relaxed text-ed-text placeholder:text-n-500 focus:border-ed-accent focus:outline-none"
           />
           {onScreen.length > 0 && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
-              <span className="text-[10px] text-ed-muted">คำบนจอตอนนี้</span>
+              <span className="text-[11px] text-ed-muted">คำบนจอตอนนี้</span>
               {onScreen.map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setText(t)}
-                  className="max-w-full truncate rounded-full border border-ed-line px-2 py-0.5 text-[11px] text-ed-text transition hover:border-ed-accent/60"
+                  className="max-w-full truncate rounded-full border border-ed-line px-2 py-0.5 text-[11px] text-ed-text transition hover:border-n-400"
                 >
                   {short(t)}
                 </button>
@@ -230,8 +230,8 @@ export function AIImageTab() {
                   title={off && ready ? `ยังไม่ได้ตั้งค่า ${s.label} บนเซิร์ฟเวอร์` : undefined}
                   onClick={() => pickSource(s.id)}
                   className={cx(
-                    "rounded-md px-1 py-1.5 text-[11px] font-medium transition",
-                    source === s.id ? "bg-white/12 text-ed-text shadow-sm" : "text-ed-muted hover:text-ed-text",
+                    "rounded-md px-1 py-1.5 text-[11px] font-medium transition max-lg:min-h-10",
+                    source === s.id ? "bg-ed-panel font-medium text-ed-text shadow-sm ring-1 ring-ed-line" : "text-ed-muted hover:text-ed-text",
                     off && "cursor-not-allowed opacity-40 hover:text-ed-muted",
                   )}
                 >
@@ -240,7 +240,7 @@ export function AIImageTab() {
               );
             })}
           </div>
-          <p className="mt-1.5 text-[10px] leading-relaxed text-ed-muted">{SOURCE_NOTE[source]}</p>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-ed-muted">{SOURCE_NOTE[source]}</p>
         </fieldset>
 
         <fieldset>
@@ -258,18 +258,18 @@ export function AIImageTab() {
                   onClick={() => setLook(l)}
                   className={cx(
                     "relative overflow-hidden rounded-lg border text-left transition",
-                    on ? "border-ed-accent ring-1 ring-ed-accent" : "border-ed-line hover:border-white/30",
+                    on ? "border-ed-accent ring-1 ring-ed-accent" : "border-ed-line hover:border-n-400",
                   )}
                 >
-                  <span className="grid aspect-square place-items-center bg-white/[0.06]">
+                  <span className="grid aspect-square place-items-center bg-ed-panel-2">
                     {pic && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={pic} alt="" loading="lazy" className="h-full w-full object-contain" />
                     )}
                   </span>
-                  <span className="block truncate px-1.5 py-1 text-[10px] font-medium text-ed-text">{LOOK_NAMES[l]}</span>
+                  <span className="block truncate px-1.5 py-1 text-[11px] font-medium text-ed-text">{LOOK_NAMES[l]}</span>
                   {on && (
-                    <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-ed-accent text-black">
+                    <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-ed-accent text-white">
                       <Check size={10} strokeWidth={3} />
                     </span>
                   )}
@@ -291,7 +291,7 @@ export function AIImageTab() {
               <button
                 type="button"
                 onClick={() => abort.current?.abort()}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ed-muted hover:bg-white/5 hover:text-ed-text"
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ed-muted hover:bg-n-100 hover:text-ed-text"
               >
                 <X size={12} /> ยกเลิก
               </button>
@@ -301,7 +301,7 @@ export function AIImageTab() {
               <button
                 type="button"
                 onClick={() => void make(false)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-ed-accent px-3 py-2.5 text-[13px] font-semibold text-black transition hover:brightness-105 active:brightness-95"
+                className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full bg-ed-text px-3 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-n-700 active:scale-[0.98]"
               >
                 <Sparkles size={15} />
                 {isAI ? "วาดแล้ววางลงคลิป" : "หาภาพแล้ววางลงคลิป"}
@@ -310,7 +310,7 @@ export function AIImageTab() {
                 <button
                   type="button"
                   onClick={() => void make(true)}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-ed-line px-3 py-2 text-[12px] text-ed-text transition hover:border-white/30"
+                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full border border-ed-line px-3 py-2 text-[12px] text-ed-text transition-colors hover:border-n-400"
                 >
                   <RefreshCw size={13} />
                   แทนภาพที่เลือกอยู่
@@ -318,7 +318,7 @@ export function AIImageTab() {
               )}
             </>
           )}
-          {error && <p className="text-[11px] leading-relaxed text-rose-300">{error}</p>}
+          {error && <p role="alert" className="text-xs leading-relaxed text-bad">{error}</p>}
           {signedIn && isAI && <CreditsNotice />}
         </div>
       </div>
@@ -341,16 +341,16 @@ export function AIImageTab() {
             <button
               type="button"
               onClick={() => void copyCredits()}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ed-muted hover:bg-white/5 hover:text-ed-text"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ed-muted hover:bg-n-100 hover:text-ed-text"
             >
               {copied ? <Check size={12} /> : <Copy size={12} />}
               {copied ? "คัดลอกแล้ว" : "คัดลอก"}
             </button>
           </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-ed-muted">วางไว้ใต้โพสต์ ตามเงื่อนไขของผู้ถ่ายภาพ</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-ed-muted">วางไว้ใต้โพสต์ ตามเงื่อนไขของผู้ถ่ายภาพ</p>
           <ul className="mt-1.5 space-y-1">
             {placedCredits.map((l) => (
-              <li key={l} className="text-[10px] leading-relaxed text-ed-text/80">
+              <li key={l} className="text-[11px] leading-relaxed text-n-700">
                 {l}
               </li>
             ))}
@@ -370,7 +370,7 @@ function MadeTile({ asset }: { asset: MediaAsset }) {
       draggable
       onDragStart={(e) => e.dataTransfer.setData("application/x-edity-asset", asset.id)}
       title={asset.credit?.query || asset.name}
-      className="group relative overflow-hidden rounded-lg border border-ed-line bg-white/[0.06] transition hover:border-ed-accent/60"
+      className="group relative overflow-hidden rounded-lg border border-ed-line bg-ed-panel-2 transition hover:border-n-400"
     >
       <span className="grid aspect-square place-items-center">
         {asset.thumbnail && (
@@ -378,7 +378,7 @@ function MadeTile({ asset }: { asset: MediaAsset }) {
           <img src={asset.thumbnail} alt="" className="h-full w-full object-contain" />
         )}
       </span>
-      <span className="absolute left-1 top-1 rounded bg-black/60 px-1 py-px text-[9px] font-medium text-white/85">{ai ? "AI" : "ฟรี"}</span>
+      <span className="absolute left-1 top-1 rounded bg-n-900/75 px-1 py-px text-[10px] font-medium text-white">{ai ? "AI" : "ฟรี"}</span>
     </button>
   );
 }

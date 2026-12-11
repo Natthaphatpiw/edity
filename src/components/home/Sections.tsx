@@ -14,18 +14,18 @@ import { SampleTag } from "@/components/ui/Marks";
 /** shown when the API can't be reached, so the page never renders empty */
 const FALLBACK_TEMPLATES: Template[] = (
   [
-    ["capcut", "ซับคำใหญ่ เน้นคำเหลือง", 5, 14.5, 0, 25110],
-    ["full", "ป้ายยาครบสูตร", 6, 14.4, 0, 18420],
-    ["tutor", "สอนทีละขั้น", 5, 14, 0, 11200],
-    ["punch", "กระแทกทุกคำเด็ด", 6, 10.6, 0, 9840],
-    ["meme", "มีม POV", 4, 8.6, 0, 8930],
-    ["scrapbook", "สมุดภาพสนุกจัดเต็ม", 5, 12, 39, 3280],
+    ["perfume-notes", "น้ำหอม 3 โน้ต", "perfume", 6, 13.4],
+    ["perfume-moments", "กลิ่นนี้ใช้ตอนไหน", "perfume", 5, 11.6],
+    ["skincare-routine", "รูทีนเช้า 4 ขั้น", "skincare", 6, 13.2],
+    ["skincare-7days", "บันทึกใช้จริง 7 วัน", "skincare", 6, 15],
+    ["lip-swatch", "สวอชลิป 3 เฉด", "beauty", 6, 13],
+    ["makeup-5min", "แต่งหน้า 5 นาที", "beauty", 6, 12.6],
   ] as const
-).map(([id, title, slotCount, duration, price, uses]) => ({
+).map(([id, title, category, slotCount, duration]) => ({
   id: `tpl_${id}`,
   title,
   description: "",
-  category: "review",
+  category,
   tags: [],
   aspectRatio: "9:16",
   duration,
@@ -34,8 +34,8 @@ const FALLBACK_TEMPLATES: Template[] = (
   cover: `/brand/tpl/${id}.jpg`,
   previewVideo: `/brand/tpl/${id}.mp4`,
   author: { id: "usr_edity", name: "ทีม Edity", handle: "edity" },
-  price,
-  uses,
+  price: 0,
+  uses: 0,
   saves: 0,
   source: "edity",
   status: "published",
@@ -43,7 +43,7 @@ const FALLBACK_TEMPLATES: Template[] = (
 }));
 
 export function TemplatesRack() {
-  const { data } = useApi<Paged<Template>>("/v1/templates?sort=popular");
+  const { data } = useApi<Paged<Template>>("/v1/templates?sort=recommended");
   const items = (data?.items.length ? data.items : FALLBACK_TEMPLATES).slice(0, 6);
   return (
     <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
@@ -63,22 +63,24 @@ export function HireList() {
       {data.items.slice(0, 4).map((s) => (
         <li key={s.id}>
           <Link href={`/hire/services/${s.id}`} className="flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-desk-2 sm:px-5">
-            <Initial name={s.creator.name} size={40} />
+            <Initial name={s.creator.name} size={40} image={s.creator.avatar} />
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5 text-[15px] font-semibold">
                 <span className="truncate">{s.creator.name}</span>
                 {s.creator.verified && <BadgeCheck size={15} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
               </span>
-              <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-ink-2">
+              <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-ink-2">
                 {s.creator.platforms.slice(0, 2).map((p) => (
                   <span key={p.platform} className="flex items-center gap-1">
                     <PlatformIcon p={p.platform} size={13} />
                     <span className="tnum">{count(p.followers)}</span>
                   </span>
                 ))}
-                <span aria-hidden>·</span>
-                <span className="truncate">{MARKET_CATEGORIES[s.category as MarketCategory]}</span>
-                <SampleTag className="shrink-0" />
+                <span aria-hidden className="max-[420px]:hidden">·</span>
+                <span className="flex min-w-0 items-center gap-1.5 max-[420px]:basis-full">
+                  <span className="truncate">{MARKET_CATEGORIES[s.category as MarketCategory]}</span>
+                  {s.creator.demo && <SampleTag className="shrink-0" />}
+                </span>
               </span>
             </span>
             <span className="hidden items-center gap-1 text-[13px] sm:flex">
@@ -122,7 +124,7 @@ export function JobsList() {
         </li>
       ))}
       <li>
-        <Link href="/jobs" className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-deep hover:underline">
+        <Link href="/jobs" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-sky-deep hover:underline md:min-h-8">
           ดูงานทั้งหมด <ArrowRight size={15} />
         </Link>
       </li>

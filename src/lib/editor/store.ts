@@ -6,7 +6,11 @@ import { createProject, projectDuration } from "./ops";
 
 const HISTORY_LIMIT = 120;
 
-export type RightTab = "ai" | "inspector";
+/** the timeline pointer: pick and move clips, or cut wherever you click */
+export type TimelineTool = "select" | "blade";
+
+/** inspector tab ids; each clip kind shows the ones that apply to it */
+export type InspectorTab = "basic" | "text" | "audio" | "speed" | "animation" | "adjust";
 
 export interface AssetSignals {
   /** silent intervals in SOURCE seconds */
@@ -35,7 +39,17 @@ interface EditorState {
   playing: boolean;
   pxPerSec: number;
   snapping: boolean;
-  rightTab: RightTab;
+  /** main-track magnet: clips on the main track close up after a cut, delete or move */
+  magnet: boolean;
+  tool: TimelineTool;
+  inspectorTab: InspectorTab;
+  /** clips copied with copy / cut, pasted at the playhead */
+  clipboard: Clip[];
+  shortcutsOpen: boolean;
+  /** the crop controls of the selected picture are open */
+  cropOpen: boolean;
+  /** one short line of feedback under the timeline tools (what just happened, or why nothing did) */
+  notice: { text: string; at: number } | null;
   signals: Record<string, AssetSignals | "pending">;
   exportOpen: boolean;
 
@@ -54,7 +68,12 @@ interface EditorState {
   setPlaying: (v: boolean) => void;
   setPxPerSec: (v: number) => void;
   setSnapping: (v: boolean) => void;
-  setRightTab: (t: RightTab) => void;
+  setMagnet: (v: boolean) => void;
+  setTool: (t: TimelineTool) => void;
+  setInspectorTab: (t: InspectorTab) => void;
+  setClipboard: (clips: Clip[]) => void;
+  setShortcutsOpen: (v: boolean) => void;
+  say: (text: string) => void;
   setSignals: (assetId: string, s: AssetSignals | "pending") => void;
   setExportOpen: (v: boolean) => void;
 }
@@ -69,7 +88,13 @@ export const useEditor = create<EditorState>((set, get) => ({
   playing: false,
   pxPerSec: 60,
   snapping: true,
-  rightTab: "ai",
+  magnet: true,
+  tool: "select",
+  inspectorTab: "basic",
+  clipboard: [],
+  shortcutsOpen: false,
+  cropOpen: false,
+  notice: null,
   signals: {},
   exportOpen: false,
 
@@ -106,15 +131,17 @@ export const useEditor = create<EditorState>((set, get) => ({
   replaceProject: (p) => set({ project: p, past: [], future: [], selection: [], currentTime: 0 }),
 
   select: (ids, additive) =>
-    set((s) => {
-      const selection = additive ? [...new Set([...s.selection, ...ids])] : ids;
-      return { selection, rightTab: selection.length ? "inspector" : s.rightTab };
-    }),
+    set((s) => ({ selection: additive ? [...new Set([...s.selection, ...ids])] : ids })),
   setTime: (t) => set((s) => ({ currentTime: Math.max(0, Math.min(t, Math.max(projectDuration(s.project), 0))) })),
   setPlaying: (v) => set({ playing: v }),
   setPxPerSec: (v) => set({ pxPerSec: Math.max(8, Math.min(400, v)) }),
   setSnapping: (v) => set({ snapping: v }),
-  setRightTab: (t) => set({ rightTab: t }),
+  setMagnet: (v) => set({ magnet: v }),
+  setTool: (t) => set({ tool: t }),
+  setInspectorTab: (t) => set({ inspectorTab: t }),
+  setClipboard: (clips) => set({ clipboard: clips }),
+  setShortcutsOpen: (v) => set({ shortcutsOpen: v }),
+  say: (text) => set({ notice: { text, at: Date.now() } }),
   setSignals: (assetId, sig) => set((s) => ({ signals: { ...s.signals, [assetId]: sig } })),
   setExportOpen: (v) => set({ exportOpen: v }),
 }));

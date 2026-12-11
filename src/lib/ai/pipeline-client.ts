@@ -29,6 +29,7 @@ import type {
   EditScript,
   IllustrationPrefs,
   ImageLook,
+  PictureInfo,
   PlannerAssessment,
   ReviseResult,
   UserPreferences,
@@ -44,6 +45,8 @@ import { aiStatus, runAI, type AIStatus } from "../api/ai";
 import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
 import { fulfillImages, loadImageOptions, type ImageOptions } from "./images";
+import { forPlanner, handedPictures, readPictures, settleUserPictures } from "./pictures";
+import { checkPlan } from "./plan-check";
 
 export type StepId = "signals" | "style" | "refine" | "analyze" | "clarify" | "plan" | "review" | "images" | "apply" | "revise" | "render";
 export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
@@ -433,6 +436,27 @@ export async function runAIEdit(
 
   // 0 — deterministic signal pass
   const warnings: string[] = [];
+
+  // the user's own pictures are read while the clip is being watched (one call, kept on the asset afterwards)
+  const ownPictures = handedPictures(project);
+  let pictureNotes = new Map<string, PictureInfo>();
+  const reading =
+    mode === "gemini" && ownPictures.length
+      ? readPictures(ownPictures, userPrompt, signal).then(
+          (notes) => ({ notes, error: null as unknown }),
+          (error: unknown) => ({ notes: null, error }),
+        )
+      : null;
+  /** waits for the picture reader; a failed read still leaves the pictures to be placed by the clip's rhythm */
+  let picturesSettled = false;
+  const picturesRead = async () => {
+    const r = await reading;
+    if (!r || picturesSettled) return;
+    picturesSettled = true;
+    if (r.notes) pictureNotes = r.notes;
+    else if (stopsRun(r.error)) throw r.error;
+    else warnings.push(`อ่านรูปของคุณไม่สำเร็จ จึงวางรูปตามจังหวะคลิปแทน: ${(r.error as Error).message}`);
+  };
   step("signals", "running");
   const signals: Record<string, AssetSignals | undefined> = {};
   const audioProblemNames: string[] = [];
@@ -699,6 +723,10 @@ export async function runAIEdit(
     abortCheck();
 
     // 2 — LLM2 plan (no understanding → nothing for Gemini to plan from; the local planner uses silences)
+    await picturesRead();
+    abortCheck();
+    const planned = forPlanner(ownPictures, pictureNotes);
+    const userPictures = planned.length ? planned : undefined;
     step("plan", "running");
     let draft: EditScript | null = null;
     if (understanding) {
@@ -714,6 +742,7 @@ export async function runAIEdit(
               request: followUp ? prompt : undefined,
               styleReference,
               imageOptions,
+              userPictures,
             },
             signal,
           )
@@ -727,16 +756,26 @@ export async function runAIEdit(
       if (!fallbacks.includes("plan")) fallbacks.push("plan");
       const lp = localPlan(brief, ensureOnMain(project, assets), signals);
       // same planner as the no-key mode, but here it is a stand-in for a busy/failed Gemini stage
-      script = { ...lp, summary: lp.summary.replace("(โหมดจำลอง)", "(ระบบสำรอง)"), review: { issues: [], fixes: [], warnings: [] } };
+      script = { ...lp, summary: lp.summary.replace("(โหมดจำลอง) ", ""), review: { issues: [], fixes: [], warnings: [] } };
       step("plan", "done", `ระบบสำรอง · ${script.summary}`);
     }
     abortCheck();
 
     // 3 — LLM3 review (+ one repair round driven by the deterministic validator)
     step("review", "running");
-    if (draft) {
+    // review "auto" (a server setting): the machine-testable part of the reviewer's checklist runs first,
+    // and the reviewer is called only when it finds something, with the findings to fix
+    const check =
+      draft && (status as { review?: string }).review === "auto"
+        ? checkPlan(draft, { understanding, preferences, brief, errors: validateScript(draft, ensureOnMain(project, assets)).errors, pictureIds: userPictures?.map((x) => x.id) })
+        : null;
+    let reviewed = false;
+    if (draft && check && !check.findings.length) {
+      script = { ...draft, review: { issues: [], fixes: [], warnings: check.warnings } };
+    } else if (draft) {
       try {
-        script = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: draft, preferences: preferences ?? undefined, styleReference, imageOptions }, signal)).script;
+        script = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: draft, preferences: preferences ?? undefined, errors: check?.findings.length ? check.findings : undefined, styleReference, imageOptions, userPictures }, signal)).script;
+        reviewed = true;
       } catch (e) {
         degrade("review", e, "AI ตรวจงานไม่สำเร็จ");
         script = draft;
@@ -746,7 +785,7 @@ export async function runAIEdit(
     if (v.errors.length && draft && !fallbacks.includes("review")) {
       step("review", "running", `แก้ ${v.errors.length} จุดที่ระบบรันไม่ได้`);
       try {
-        const fixed = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: v.script, preferences: preferences ?? undefined, errors: v.errors, styleReference, imageOptions }, signal)).script;
+        const fixed = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: v.script, preferences: preferences ?? undefined, errors: v.errors, styleReference, imageOptions, userPictures }, signal)).script;
         const v2 = validateScript(fixed, ensureOnMain(project, assets));
         if (v2.script.segments.length) v = v2;
       } catch (e) {
@@ -758,19 +797,25 @@ export async function runAIEdit(
     step(
       "review",
       "done",
-      fallbacks.includes("review") || !draft
+      fallbacks.includes("review") || !draft || !reviewed
         ? "ตรวจด้วยกฎของระบบ (validator)"
         : `${script.review?.fixes?.length ?? 0} จุดที่แก้ · ${v.errors.length} ข้อผิดพลาดที่ข้ามไป`,
     );
   }
   abortCheck();
 
-  // 3.5 — the image tool: find or draw every picture the plan asked for
+  // 3.4 — the user's own pictures: each one used exactly once, or left out with a reason the user reads
+  if (ownPictures.length) {
+    await picturesRead();
+    script = settleUserPictures(script, ownPictures.map((a) => ({ id: a.id, name: a.name, info: pictureNotes.get(a.id) ?? a.picture })), understanding).script;
+  }
+
+  // 3.5 — the image tool: find or draw every picture the plan asked for (the user's own are already in the project)
   const wantsImages = !!(preferences?.illustrations?.use || style?.illustrations?.used);
-  const imageOps = script.ops.filter((o) => o.tool === "image");
+  const imageOps = script.ops.filter((o) => o.tool === "image" && !o.pictureId);
   if (!imageOps.length) step("images", "skipped", wantsImages ? "แผนนี้ไม่มีจุดที่ต้องใช้ภาพ" : "ไม่ได้ใส่ภาพประกอบ");
   else if (!wantsImages || mode === "local") {
-    script = { ...script, ops: script.ops.filter((o) => o.tool !== "image") };
+    script = { ...script, ops: script.ops.filter((o) => o.tool !== "image" || !!o.pictureId) };
     step("images", "skipped", "ไม่ได้ใส่ภาพประกอบ");
   } else {
     step("images", "running", imageOptions.aiImages ? "ให้ AI วาดภาพ และหาภาพจากคลังภาพฟรี" : "หาภาพจากคลังภาพที่ใช้ได้ฟรี", { done: 0, total: imageOps.length });
@@ -796,7 +841,9 @@ export async function runAIEdit(
 
   // 4 — validate + compile + commit (one undo step)
   step("apply", "running");
-  const onMain = ensureOnMain(useEditor.getState().project, assets);
+  const current = ensureOnMain(useEditor.getState().project, assets);
+  // what was read from each picture stays on its asset: the next plan for this project reads nothing again
+  const onMain = pictureNotes.size ? { ...current, assets: current.assets.map((a) => (pictureNotes.has(a.id) && !a.picture ? { ...a, picture: pictureNotes.get(a.id) } : a)) } : current;
   const base = imageAssets.length ? { ...onMain, assets: [...onMain.assets, ...imageAssets.filter((a) => !onMain.assets.some((x) => x.id === a.id))] } : onMain;
   const v = validateScript(script, base);
   if (!v.script.segments.length) throw new Error("แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้: " + v.errors.join(", "));

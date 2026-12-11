@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "sfmono-regular",
+        "createdAt": "2026-12-11T08:19:55.709Z",
+        "reason": "agent triage: system monospace stack for the one-time code digits in the sign-in email (src/lib/auth-email.ts, committed in db5b3ff); mail clients cannot load the site's web fonts and the code is data, so monospace is the right face there"
+      }
+    ]
+  }
+}

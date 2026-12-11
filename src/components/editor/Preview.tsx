@@ -1,14 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Pause, Play, SkipBack, SkipForward, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Maximize, Minimize, Pause, Play, ShieldCheck, StepBack, StepForward } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { ASPECT_SIZES, type Clip, type Transform } from "@/lib/editor/types";
 import { projectDuration } from "@/lib/editor/ops";
 import { renderFrame, type LayoutBox } from "@/lib/editor/render";
 import { PreviewMedia } from "@/lib/editor/playback";
 import { FONT_FAMILIES, ensureVideoFonts } from "./fonts-client";
+import { AspectSelect } from "./TopBar";
+import { editorApi, stepFrames, togglePlay } from "./actions";
 import { IconButton, fmtTime } from "./ui";
+
+const subscribeFullscreen = (cb: () => void) => {
+  document.addEventListener("fullscreenchange", cb);
+  return () => document.removeEventListener("fullscreenchange", cb);
+};
 
 type Drag =
   | { mode: "move"; id: string; px: number; py: number; start: Transform }
@@ -19,6 +26,7 @@ function hasTransform(c: Clip): c is Clip & { transform: Transform } {
 }
 
 export function Preview() {
+  const rootRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scratchRef = useRef<HTMLCanvasElement | null>(null);
@@ -31,8 +39,18 @@ export function Preview() {
 
   const aspect = useEditor((s) => s.project.aspectRatio);
   const playing = useEditor((s) => s.playing);
-  const setPlaying = useEditor((s) => s.setPlaying);
   const size = ASPECT_SIZES[aspect];
+
+  // full screen shows the player alone (the transport stays, so playback is still in reach)
+  useEffect(() => {
+    editorApi.toggleFullscreen = () => {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void rootRef.current?.requestFullscreen?.().catch(() => useEditor.getState().say("เบราว์เซอร์นี้เปิดเต็มจอไม่ได้"));
+    };
+    return () => {
+      editorApi.toggleFullscreen = undefined;
+    };
+  }, []);
 
   // fit canvas into container
   useEffect(() => {
@@ -200,10 +218,10 @@ export function Preview() {
   const showSafe = safe && aspect === "9:16";
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-ed-bg [&:fullscreen]:bg-n-900">
       <div ref={wrapRef} className="relative grid min-h-0 flex-1 place-items-center overflow-hidden">
         <div className="relative" style={{ width: box.w, height: box.h }}>
-          <canvas ref={canvasRef} className="block h-full w-full rounded-md bg-black shadow-2xl" />
+          <canvas ref={canvasRef} className="block h-full w-full rounded-md bg-black shadow-object ring-1 ring-n-900/10" />
           <div
             className="absolute inset-0 cursor-default touch-none"
             onPointerDown={onPointerDown}
@@ -213,7 +231,7 @@ export function Preview() {
           >
             {selBox && (
               <div
-                className="pointer-events-none absolute border-2 border-ed-select"
+                className="pointer-events-none absolute border-2 border-sky outline outline-1 outline-white/80"
                 style={{
                   left: selBox.cx / k - selBox.w / k / 2,
                   top: selBox.cy / k - selBox.h / k / 2,
@@ -224,68 +242,69 @@ export function Preview() {
               >
                 <div
                   data-handle="scale"
-                  className="pointer-events-auto absolute -bottom-3 -right-3 h-6 w-6 cursor-nwse-resize rounded-full border-2 border-ed-select bg-white shadow lg:-bottom-2 lg:-right-2 lg:h-4 lg:w-4"
+                  className="pointer-events-auto absolute -bottom-3 -right-3 h-6 w-6 cursor-nwse-resize rounded-full border-2 border-sky bg-white shadow lg:-bottom-2 lg:-right-2 lg:h-4 lg:w-4"
                 />
               </div>
             )}
             {showSafe && (
               <div className="pointer-events-none absolute inset-0">
-                <div className="absolute inset-x-0 top-0 border-b border-dashed border-rose-400/80 bg-rose-500/10" style={{ height: "6.5%" }} />
-                <div className="absolute inset-x-0 bottom-0 border-t border-dashed border-rose-400/80 bg-rose-500/10" style={{ height: "16%" }} />
+                <div className="absolute inset-x-0 top-0 border-b border-dashed border-bad/80 bg-bad/10" style={{ height: "6.5%" }} />
+                <div className="absolute inset-x-0 bottom-0 border-t border-dashed border-bad/80 bg-bad/10" style={{ height: "16%" }} />
                 <div
-                  className="absolute right-0 border-l border-dashed border-rose-400/80 bg-rose-500/10"
+                  className="absolute right-0 border-l border-dashed border-bad/80 bg-bad/10"
                   style={{ top: "38%", bottom: "16%", width: "13%" }}
                 />
-                <span className="absolute left-2 top-[7%] rounded bg-rose-500/80 px-1.5 text-[10px] text-white">เซฟโซน TikTok</span>
+                <span className="absolute left-2 top-[7%] rounded bg-bad px-1.5 text-[10px] text-white">เซฟโซน TikTok</span>
               </div>
             )}
           </div>
         </div>
       </div>
-      <PlayerBar playing={playing} setPlaying={setPlaying} safe={safe} setSafe={setSafe} />
+      <PlayerBar playing={playing} safe={safe} setSafe={setSafe} canSafe={aspect === "9:16"} />
     </div>
   );
 }
 
-function PlayerBar({
-  playing,
-  setPlaying,
-  safe,
-  setSafe,
-}: {
-  playing: boolean;
-  setPlaying: (v: boolean) => void;
-  safe: boolean;
-  setSafe: (v: boolean) => void;
-}) {
+function PlayerBar({ playing, safe, setSafe, canSafe }: { playing: boolean; safe: boolean; setSafe: (v: boolean) => void; canSafe: boolean }) {
   const t = useEditor((s) => s.currentTime);
   const dur = useEditor((s) => projectDuration(s.project));
-  const setTime = useEditor((s) => s.setTime);
+  const full = useSyncExternalStore(subscribeFullscreen, () => !!document.fullscreenElement, () => false);
+  const canFull = useSyncExternalStore(subscribeFullscreen, () => !!document.fullscreenEnabled, () => false);
   return (
-    <div className="flex h-10 shrink-0 items-center justify-center gap-1 border-t border-ed-line px-2 text-xs lg:h-11">
-      <span className="shrink-0 text-right text-[11px] tabular-nums text-ed-text">
+    <div className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1 border-t border-ed-line bg-ed-panel px-2 text-xs lg:h-11 lg:px-3">
+      <span className="whitespace-nowrap text-[12px] tabular-nums text-ed-text" aria-label="เวลาปัจจุบันและความยาวทั้งหมด">
         {fmtTime(t, true)} <span className="text-ed-muted">/ {fmtTime(dur, true)}</span>
       </span>
-      <IconButton label="ไปต้นคลิป" onClick={() => setTime(0)}>
-        <SkipBack size={16} />
-      </IconButton>
-      <button
-        type="button"
-        aria-label={playing ? "หยุด" : "เล่น"}
-        onClick={() => {
-          if (!playing && t >= dur - 0.05) setTime(0);
-          setPlaying(!playing);
-        }}
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-black hover:bg-ed-accent"
-      >
-        {playing ? <Pause size={16} /> : <Play size={16} className="translate-x-px" />}
-      </button>
-      <IconButton label="ไปท้ายคลิป" onClick={() => setTime(dur)}>
-        <SkipForward size={16} />
-      </IconButton>
-      <IconButton label="แสดงเซฟโซน TikTok" active={safe} onClick={() => setSafe(!safe)}>
-        <ShieldCheck size={16} />
-      </IconButton>
+      <div className="flex items-center gap-0.5">
+        <IconButton label="ถอยหนึ่งเฟรม" keys="←" onClick={() => stepFrames(-1)}>
+          <StepBack size={16} />
+        </IconButton>
+        <button
+          type="button"
+          aria-label={playing ? "หยุด" : "เล่น"}
+          title={playing ? "หยุด (Space)" : "เล่น (Space)"}
+          onClick={togglePlay}
+          className="mx-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ed-text text-white transition-colors hover:bg-n-700 active:scale-[0.96] lg:h-9 lg:w-9"
+        >
+          {playing ? <Pause size={16} /> : <Play size={16} className="translate-x-px" />}
+        </button>
+        <IconButton label="ไปข้างหน้าหนึ่งเฟรม" keys="→" onClick={() => stepFrames(1)}>
+          <StepForward size={16} />
+        </IconButton>
+      </div>
+      <div className="flex items-center justify-end gap-0.5">
+        <AspectSelect className="mr-1 hidden lg:block" />
+        {canSafe && (
+          <IconButton label="แสดงเซฟโซน TikTok" active={safe} onClick={() => setSafe(!safe)}>
+            <ShieldCheck size={16} />
+          </IconButton>
+        )}
+        {canFull && (
+          <IconButton label={full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"} keys="mod+shift+f" onClick={() => editorApi.toggleFullscreen?.()}>
+            {full ? <Minimize size={16} /> : <Maximize size={16} />}
+          </IconButton>
+        )}
+      </div>
     </div>
   );
 }

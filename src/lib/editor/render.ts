@@ -5,6 +5,7 @@
  */
 import type {
   ClipAnimation,
+  CropRect,
   EffectClip,
   FilterSettings,
   ImageClip,
@@ -286,6 +287,7 @@ function filterString(f: FilterSettings | undefined, extraBlur: number, k: numbe
     if (f.brightness !== 1) parts.push(`brightness(${f.brightness})`);
     if (f.contrast !== 1) parts.push(`contrast(${f.contrast})`);
     if (f.saturation !== 1) parts.push(`saturate(${f.saturation})`);
+    if (f.hue) parts.push(`hue-rotate(${f.hue}deg)`);
   }
   const blur = ((f?.blur ?? 0) + extraBlur) * k;
   if (blur > 0.3) parts.push(`blur(${blur.toFixed(1)}px)`);
@@ -299,6 +301,25 @@ function drawTone(ctx: Ctx, f: FilterSettings | undefined, x: number, y: number,
     ctx.globalCompositeOperation = "soft-light";
     ctx.globalAlpha *= Math.min(0.9, Math.abs(f.temperature) * 0.9);
     ctx.fillStyle = f.temperature > 0 ? "#ff8a2a" : "#2a7bff";
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+  const tint = f.tint ?? 0;
+  if (Math.abs(tint) > 0.01) {
+    ctx.save();
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.globalAlpha *= Math.min(0.8, Math.abs(tint) * 0.8);
+    ctx.fillStyle = tint > 0 ? "#ff4fd8" : "#3fd66b";
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+  const fade = f.fade ?? 0;
+  if (fade > 0.01) {
+    // screen with a dark grey: lifts the blacks, leaves the whites where they are
+    const v = Math.round(Math.min(1, fade) * 0.34 * 255);
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
     ctx.fillRect(x, y, w, h);
     ctx.restore();
   }
@@ -318,11 +339,56 @@ function fitRect(sw: number, sh: number, W: number, H: number, fit: "cover" | "c
   return { w: sw * s, h: sh * s };
 }
 
+/** the part of a source picture left after a crop, in source pixels */
+function cropBox(d: Drawable, crop: CropRect | undefined) {
+  if (!crop) return { sx: 0, sy: 0, sw: d.w, sh: d.h };
+  const l = clamp01(crop.left),
+    t = clamp01(crop.top);
+  const sw = Math.max(0.05, 1 - l - clamp01(crop.right)) * d.w;
+  const sh = Math.max(0.05, 1 - t - clamp01(crop.bottom)) * d.h;
+  return { sx: Math.min(l * d.w, d.w - sw), sy: Math.min(t * d.h, d.h - sh), sw, sh };
+}
+
+/** a framed picture needs its crop and mirror baked in, so the frame itself stays the right way round */
+const bakeCache = new Map<string, Drawable>();
+function baked(d: Drawable, crop: CropRect | undefined, flipH: boolean, flipV: boolean): Drawable {
+  if (!crop && !flipH && !flipV) return d;
+  const b = cropBox(d, crop);
+  const key = `${srcKey(d.src)}:${b.sx.toFixed(1)},${b.sy.toFixed(1)},${b.sw.toFixed(1)},${b.sh.toFixed(1)}:${flipH ? 1 : 0}${flipV ? 1 : 0}`;
+  const hit = bakeCache.get(key);
+  if (hit) return hit;
+  const cv = makeCanvas(b.sw, b.sh);
+  const g = cv.getContext("2d") as Ctx;
+  g.translate(flipH ? cv.width : 0, flipV ? cv.height : 0);
+  g.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+  g.drawImage(d.src, b.sx, b.sy, b.sw, b.sh, 0, 0, cv.width, cv.height);
+  const out: Drawable = { src: cv as CanvasImageSource, w: cv.width, h: cv.height };
+  bakeCache.set(key, out);
+  if (bakeCache.size > 24) bakeCache.delete(bakeCache.keys().next().value as string);
+  return out;
+}
+
+const hasTone = (f: FilterSettings | undefined) =>
+  !!f && (Math.abs(f.temperature) > 0.01 || f.vignette > 0.01 || Math.abs(f.tint ?? 0) > 0.01 || (f.fade ?? 0) > 0.01);
+
+/** one spare frame-sized canvas: a blended clip with colour overlays is finished here first, then mixed in */
+let layerCanvas: Canvasish | null = null;
+function layerFor(W: number, H: number) {
+  if (!layerCanvas || layerCanvas.width !== W || layerCanvas.height !== H) layerCanvas = makeCanvas(W, H);
+  const g = layerCanvas.getContext("2d") as Ctx;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = "source-over";
+  g.filter = "none";
+  g.clearRect(0, 0, W, H);
+  return { canvas: layerCanvas, g };
+}
+
 function drawMedia(
   ctx: Ctx,
   project: Project,
   c: VideoClip | ImageClip,
-  d: Drawable,
+  src: Drawable,
   t: number,
   W: number,
   H: number,
@@ -333,48 +399,71 @@ function drawMedia(
   const anim = clipAnimState(c, t, W, H);
   applyTransition(anim, c, t, W, H);
   const tr: Transform = c.transform;
-  const { w, h } = fitRect(d.w, d.h, W, H, c.fit);
+  const frame = c.type === "image" && !isMain ? (c.frame ?? "none") : "none";
+  // framed pictures get crop and mirror baked into the picture; plain ones are cropped and mirrored as they are drawn
+  const d = frame === "none" ? src : baked(src, c.crop, !!c.flipH, !!c.flipV);
+  const box = frame === "none" ? cropBox(d, c.crop) : { sx: 0, sy: 0, sw: d.w, sh: d.h };
+  const { w, h } = fitRect(box.sw, box.sh, W, H, c.fit);
   const z = zoomAt(c.zoom, t - c.start);
 
   // blurred background fill for letterboxed main footage
   if (isMain && c.fit === "contain" && project.background === "blur") {
-    const cover = fitRect(d.w, d.h, W, H, "cover");
+    const cover = fitRect(box.sw, box.sh, W, H, "cover");
     ctx.save();
     ctx.filter = `blur(${30 * k}px) brightness(0.75)`;
-    ctx.drawImage(d.src, (W - cover.w) / 2 - 20, (H - cover.h) / 2 - 20, cover.w + 40, cover.h + 40);
+    ctx.drawImage(d.src, box.sx, box.sy, box.sw, box.sh, (W - cover.w) / 2 - 20, (H - cover.h) / 2 - 20, cover.w + 40, cover.h + 40);
     ctx.restore();
   }
 
-  ctx.save();
+  const blend = c.blend && c.blend !== "normal" ? c.blend : null;
+  const alpha = clamp01(tr.opacity * anim.alpha);
+  // colour overlays are drawn over the clip's rectangle, so a blended clip is finished on its own layer first
+  const layer = blend && hasTone(c.filter) ? layerFor(W, H) : null;
+  const g = layer ? layer.g : ctx;
+
+  g.save();
   if (z && z.scale !== 1) {
-    ctx.translate(z.x * W, z.y * H);
-    ctx.scale(z.scale, z.scale);
-    ctx.translate(-z.x * W, -z.y * H);
+    g.translate(z.x * W, z.y * H);
+    g.scale(z.scale, z.scale);
+    g.translate(-z.x * W, -z.y * H);
   }
   const cx = tr.x * W + anim.dx;
   const cy = tr.y * H + anim.dy;
-  ctx.translate(cx, cy);
-  ctx.rotate(((tr.rotation + anim.rot) * Math.PI) / 180);
+  g.translate(cx, cy);
+  g.rotate(((tr.rotation + anim.rot) * Math.PI) / 180);
   const sc = tr.scale * anim.scale;
-  ctx.scale(sc, sc);
-  ctx.globalAlpha = clamp01(tr.opacity * anim.alpha);
+  g.scale(sc, sc);
+  g.globalAlpha = layer ? 1 : alpha;
+  if (blend && !layer) g.globalCompositeOperation = blend;
   if (anim.wipe < 1) {
-    ctx.beginPath();
+    g.beginPath();
     const fp = c.type === "image" && c.frame && c.frame !== "none" ? Math.min(w, h) * 0.12 : 0;
-    ctx.rect(-w / 2 - fp, -h / 2 - fp, (w + fp * 2) * anim.wipe, h + fp * 4);
-    ctx.clip();
+    g.rect(-w / 2 - fp, -h / 2 - fp, (w + fp * 2) * anim.wipe, h + fp * 4);
+    g.clip();
   }
-  const frame = c.type === "image" && !isMain ? (c.frame ?? "none") : "none";
   if (frame === "none") {
-    ctx.filter = filterString(c.filter, anim.blur, k);
-    ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
-    ctx.filter = "none";
-    drawTone(ctx, c.filter, -w / 2, -h / 2, w, h);
+    g.filter = filterString(c.filter, anim.blur, k);
+    if (c.flipH || c.flipV) {
+      g.save();
+      g.scale(c.flipH ? -1 : 1, c.flipV ? -1 : 1);
+      g.drawImage(d.src, box.sx, box.sy, box.sw, box.sh, -w / 2, -h / 2, w, h);
+      g.restore();
+    } else g.drawImage(d.src, box.sx, box.sy, box.sw, box.sh, -w / 2, -h / 2, w, h);
+    g.filter = "none";
+    drawTone(g, c.filter, -w / 2, -h / 2, w, h);
   } else {
     // frame thickness stays the same on screen whatever the picture's scale
-    drawFramed(ctx, d, w, h, frame, k / Math.max(0.05, tr.scale), c.id, filterString(c.filter, anim.blur, k));
+    drawFramed(g, d, w, h, frame, k / Math.max(0.05, tr.scale), c.id, filterString(c.filter, anim.blur, k));
   }
-  ctx.restore();
+  g.restore();
+
+  if (layer && blend) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = blend;
+    ctx.drawImage(layer.canvas as CanvasImageSource, 0, 0);
+    ctx.restore();
+  }
 
   if (anim.flash > 0) {
     ctx.save();

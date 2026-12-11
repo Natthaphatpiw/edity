@@ -103,8 +103,8 @@ export function TemplateMaker() {
 
   return (
     <div className="mx-auto max-w-[1240px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
-      <nav aria-label="ตำแหน่ง" className="text-[13px] text-muted">
-        <Link href="/templates" className="hover:text-ink hover:underline">
+      <nav aria-label="ตำแหน่ง" className="text-[13px] text-ink-2">
+        <Link href="/templates" className="inline-flex min-h-11 items-center hover:text-ink hover:underline md:min-h-8">
           เทมเพลต
         </Link>{" "}
         / สร้างใหม่

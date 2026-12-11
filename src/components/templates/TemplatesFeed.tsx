@@ -10,6 +10,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { TemplateTile } from "./TemplateTile";
 
 const SORTS: { v: TemplateSort; label: string }[] = [
+  { v: "recommended", label: "แนะนำ" },
   { v: "popular", label: "ใช้เยอะสุด" },
   { v: "new", label: "ใหม่ล่าสุด" },
   { v: "free", label: "ฟรี" },
@@ -18,7 +19,7 @@ const SORTS: { v: TemplateSort; label: string }[] = [
 
 export function TemplatesFeed() {
   const [category, setCategory] = useState<TemplateCategory | "all">("all");
-  const [sort, setSort] = useState<TemplateSort>("popular");
+  const [sort, setSort] = useState<TemplateSort>("recommended");
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   useEffect(() => {
@@ -48,11 +49,11 @@ export function TemplatesFeed() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="ค้นหา เช่น รีวิวลิป, คาเฟ่"
+            placeholder="ค้นหา เช่น น้ำหอม, สวอชลิป"
             className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-[15px] outline-none placeholder:text-muted focus:border-sky-deep"
           />
         </label>
-        <div className="flex rounded-full border border-line bg-white p-0.5" role="radiogroup" aria-label="เรียงตาม">
+        <div className="flex max-w-full overflow-x-auto rounded-full border border-line bg-white p-0.5" role="radiogroup" aria-label="เรียงตาม">
           {SORTS.map((s) => (
             <button
               key={s.v}
@@ -60,7 +61,10 @@ export function TemplatesFeed() {
               role="radio"
               aria-checked={sort === s.v}
               onClick={() => setSort(s.v)}
-              className={cn("rounded-full px-3.5 py-1.5 text-[13px] transition-colors", sort === s.v ? "bg-n-100 font-semibold text-ink" : "text-ink-2 hover:text-ink")}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] transition-colors sm:px-3.5",
+                sort === s.v ? "bg-n-100 font-semibold text-ink" : "text-ink-2 hover:text-ink",
+              )}
             >
               {s.label}
             </button>

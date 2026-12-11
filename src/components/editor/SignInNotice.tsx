@@ -5,7 +5,7 @@ import { Coins, LogIn } from "lucide-react";
 import { signInHref } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 
-const box = "mb-2 rounded-lg border border-ed-line bg-white/[0.04] px-3 py-2.5 text-[12px] leading-relaxed text-ed-text";
+const box = "mb-2 rounded-lg border border-ed-line bg-ed-panel-2 px-3 py-2.5 text-[12px] leading-relaxed text-ed-text";
 const link = "mt-1.5 inline-flex items-center gap-1 font-semibold text-ed-accent underline-offset-4 hover:underline";
 
 /**

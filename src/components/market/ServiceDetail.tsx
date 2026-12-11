@@ -100,8 +100,8 @@ function View({ d }: { d: Data }) {
 
   return (
     <div className="mx-auto max-w-[1160px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
-      <nav aria-label="ตำแหน่ง" className="text-[13px] text-muted">
-        <Link href="/hire" className="hover:text-ink hover:underline">
+      <nav aria-label="ตำแหน่ง" className="text-[13px] text-ink-2">
+        <Link href="/hire" className="inline-flex min-h-11 items-center hover:text-ink hover:underline md:min-h-8">
           จ้างครีเอเตอร์
         </Link>{" "}
         / {MARKET_CATEGORIES[s.category]}
@@ -115,9 +115,9 @@ function View({ d }: { d: Data }) {
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[14px]">
             <Link
               href={`/hire/creators/${c.id}`}
-              className="flex items-center gap-2 font-medium hover:underline"
+              className="flex min-h-10 items-center gap-2 font-medium hover:underline"
             >
-              <Initial name={c.name} size={30} /> {c.name}
+              <Initial name={c.name} image={c.avatar} size={30} /> {c.name}
             </Link>
             {c.verified && (
               <BadgeCheck
@@ -129,37 +129,51 @@ function View({ d }: { d: Data }) {
             {c.demo && <SampleTag />}
             <span className="text-ink-2">{LEVEL_LABEL[c.level]}</span>
             <span className="text-ink-2">
-              <Stars value={s.rating} /> ({s.reviewCount} รีวิว)
+              {s.reviewCount > 0 ? (
+                <>
+                  <Stars value={s.rating} /> ({s.reviewCount} รีวิว)
+                </>
+              ) : (
+                "ยังไม่มีรีวิว"
+              )}
             </span>
           </div>
 
-          <div className={cn("mt-6 overflow-hidden rounded-[18px] bg-n-100", c.demo ? "aspect-[5/2]" : "aspect-[16/9]")}>
-            {c.demo ? (
-              <SampleCover
-                category={s.category}
-                line={`@${c.handle} · ครีเอเตอร์ตัวอย่าง`}
-                size={21}
-              />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={s.cover}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            )}
-          </div>
+          {(c.demo || s.cover) && (
+            <div className={cn("mt-6 overflow-hidden rounded-[18px] bg-n-100", c.demo ? "aspect-[5/2]" : "aspect-[16/9]")}>
+              {c.demo ? (
+                <SampleCover
+                  category={s.category}
+                  line={`@${c.handle} · ครีเอเตอร์ตัวอย่าง`}
+                  size={21}
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={s.cover}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              )}
+            </div>
+          )}
 
           {!c.demo && c.portfolio.length > 0 && (
             <div className="-mx-4 mt-4 flex gap-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-              {c.portfolio.map((p) => (
-                <figure key={p.title} className="w-[120px] shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={p.thumb}
-                    alt=""
-                    className="aspect-[9/16] w-full rounded-[12px] object-cover ring-1 ring-ink/10"
-                  />
+              {c.portfolio.map((p, i) => (
+                <figure key={p.id ?? i} className="w-[120px] shrink-0">
+                  {p.thumb ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={p.thumb}
+                      alt=""
+                      className="aspect-[9/16] w-full rounded-[12px] object-cover ring-1 ring-ink/10"
+                    />
+                  ) : (
+                    <span className="grid aspect-[9/16] w-full place-items-center rounded-[12px] bg-n-100 text-n-400 ring-1 ring-ink/10">
+                      <PlatformIcon p={p.platform} size={24} />
+                    </span>
+                  )}
                   <figcaption className="mt-1 text-[12px] leading-snug text-ink-2">
                     <span className="line-clamp-1">{p.title}</span>
                     <span className="flex items-center gap-1 text-muted">
@@ -217,6 +231,7 @@ function View({ d }: { d: Data }) {
                 ))}
               </dl>
             )}
+            {reviews.length === 0 && <p className="mt-3 text-[14.5px] text-ink-2">ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น</p>}
             <ul className="mt-5 space-y-5">
               {reviews.map((r) => (
                 <li key={r.id} className="border-t border-line-2 pt-4">
@@ -350,28 +365,33 @@ function View({ d }: { d: Data }) {
 
           <div className="mt-4 rounded-[18px] border border-line bg-white p-5 text-[14px]">
             <div className="flex items-center gap-3">
-              <Initial name={c.name} size={44} />
+              <Initial name={c.name} image={c.avatar} size={44} />
               <div className="min-w-0">
                 <p className="truncate font-semibold">{c.name}</p>
                 <p className="text-ink-2">
-                  @{c.handle} · {c.city}
+                  @{c.handle}
+                  {c.city ? ` · ${c.city}` : ""}
                 </p>
               </div>
             </div>
-            <dl className="mt-4 divide-y divide-line-2 border-y border-line-2">
-              <Stat label="ตอบกลับใน" value={`~${c.responseHours} ชม.`} />
-              <Stat label="ส่งงานตรงเวลา" value={`${c.onTimePct}%`} />
-              <Stat label="งานที่เสร็จ" value={`${c.completedOrders} งาน`} />
-              <Stat label="ลูกค้าจ้างซ้ำ" value={`${c.repeatClients} ราย`} />
-            </dl>
+            {c.demo || c.completedOrders > 0 ? (
+              <dl className="mt-4 divide-y divide-line-2 border-y border-line-2">
+                {c.responseHours > 0 && <Stat label="ตอบกลับใน" value={`~${c.responseHours} ชม.`} />}
+                <Stat label="ส่งงานตรงเวลา" value={`${c.onTimePct}%`} />
+                <Stat label="งานที่เสร็จ" value={`${c.completedOrders} งาน`} />
+                <Stat label="ลูกค้าจ้างซ้ำ" value={`${c.repeatClients} ราย`} />
+              </dl>
+            ) : (
+              <p className="mt-3 text-ink-2">ยังไม่มีงานที่ทำผ่าน Edity ดูผลงานและช่องจริงในโปรไฟล์ประกอบการตัดสินใจ</p>
+            )}
             {c.demo && (
               <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
                 <SampleTag /> ตัวเลขของโปรไฟล์ตัวอย่าง
               </p>
             )}
             <Link
-              href={`/hire/creators/${c.id}`}
-              className="mt-4 inline-block font-medium text-sky-deep hover:underline"
+              href={`/hire/creators/${c.handle}`}
+              className="mt-2 inline-flex min-h-10 items-center font-medium text-sky-deep hover:underline"
             >
               ดูโปรไฟล์และผลงานทั้งหมด
             </Link>

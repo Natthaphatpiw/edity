@@ -3,7 +3,7 @@
  * The UI and the AI compiler both go through these, so a human edit and an AI edit
  * behave identically.
  */
-import type { AudioClip, Clip, MediaAsset, Project, Track, TrackKind, VideoClip } from "./types";
+import type { AudioClip, Clip, ImageClip, Marker, MediaAsset, Project, Track, TrackKind, VideoClip } from "./types";
 import { clipEnd } from "./types";
 import { DEFAULT_FILTER, DEFAULT_TRANSFORM } from "./presets";
 
@@ -254,7 +254,9 @@ export function trimClip(p: Project, id: string, edge: "start" | "end", t: numbe
       newStart -= trimStart / c.speed;
       trimStart = 0;
     }
-    return updateClip(p, id, { start: newStart, duration: end - newStart, trimStart } as Partial<Clip>);
+    const moved = newStart - c.start;
+    const zoom = c.type === "video" && c.zoom?.length ? c.zoom.map((k) => ({ ...k, t: k.t - moved })).filter((k) => k.t >= -EPS) : undefined;
+    return updateClip(p, id, { start: newStart, duration: end - newStart, trimStart, ...(zoom ? { zoom } : {}) } as Partial<Clip>);
   }
   return updateClip(p, id, { start: newStart, duration: end - newStart });
 }
@@ -267,11 +269,109 @@ export function setSpeed(p: Project, id: string, speed: number): Project {
   return updateClip(p, id, { speed: s, duration: sourceLen / s } as Partial<Clip>);
 }
 
+/** Moves every clip on a track that starts at or after `from` later by `by` seconds. */
+export function shiftTrack(p: Project, trackId: string, from: number, by: number): Project {
+  return { ...p, clips: p.clips.map((c) => (c.trackId === trackId && c.start >= from - EPS ? { ...c, start: c.start + by } : c)) };
+}
+
+/**
+ * Puts a clip on the main track at `at`, pushing later clips along (the main track never
+ * overlaps). When `at` falls inside a clip the new one goes after it.
+ */
+export function insertOnMain(p: Project, clip: Clip, at: number): Project {
+  const main = mainTrack(p);
+  const inside = clipsOnTrack(p, main.id).find((c) => c.start < at - EPS && clipEnd(c) > at + EPS);
+  const start = Math.max(0, inside ? clipEnd(inside) : at);
+  const shifted = shiftTrack(p, main.id, start, clip.duration);
+  return { ...shifted, clips: [...shifted.clips, { ...clip, trackId: main.id, start } as Clip] };
+}
+
 export function duplicateClip(p: Project, id: string): Project {
   const c = p.clips.find((x) => x.id === id);
   if (!c) return p;
   const copy = { ...structuredClone(c), id: uid("clp"), start: clipEnd(c) } as Clip;
+  if (c.trackId === mainTrack(p).id) return insertOnMain(p, copy, copy.start);
   return addClip(p, { ...copy, trackId: c.trackId });
+}
+
+/**
+ * Pastes copies of `clips` so the earliest one starts at `at`, keeping their spacing.
+ * Returns the new project and the ids of the pasted clips.
+ */
+export function pasteClips(p: Project, clips: Clip[], at: number): [Project, string[]] {
+  if (!clips.length) return [p, []];
+  const first = Math.min(...clips.map((c) => c.start));
+  const ids: string[] = [];
+  let next = p;
+  for (const src of [...clips].sort((a, b) => a.start - b.start)) {
+    if ("assetId" in src && !next.assets.some((a) => a.id === src.assetId)) continue; // its media is gone
+    const copy = { ...structuredClone(src), id: uid("clp"), start: Math.max(0, at + (src.start - first)) } as Clip;
+    const track = next.tracks.find((t) => t.id === src.trackId);
+    if (track?.kind === "video" && !track.locked) next = insertOnMain(next, copy, copy.start);
+    else next = addClip(next, { ...copy, trackId: track && !track.locked ? track.id : undefined });
+    ids.push(copy.id);
+  }
+  return [next, ids];
+}
+
+/**
+ * Cuts away the part of each clip before (`side: "left"`) or after (`"right"`) timeline time t.
+ * Clips that do not span t are left alone.
+ */
+export function cutSide(p: Project, ids: string[], t: number, side: "left" | "right"): Project {
+  let next = p;
+  for (const id of ids) {
+    const c = next.clips.find((x) => x.id === id);
+    if (!c || t <= c.start + 0.03 || t >= clipEnd(c) - 0.03) continue;
+    next = trimClip(next, id, side === "left" ? "start" : "end", t);
+  }
+  return next;
+}
+
+/**
+ * Holds one frame: splits the clip at t and puts a still picture of that moment between
+ * the two halves, pushing what follows on that track later. `still` is the picture asset
+ * made from the frame. Returns the new project and the still clip's id.
+ */
+export function insertFreeze(p: Project, clipId: string, t: number, still: MediaAsset, duration = 3): [Project, string | null] {
+  const c = p.clips.find((x) => x.id === clipId);
+  if (!c || c.type !== "video") return [p, null];
+  const at = Math.max(c.start, Math.min(clipEnd(c), t));
+  let next = addAsset(p, still);
+  if (at > c.start + 0.03 && at < clipEnd(c) - 0.03) next = splitClip(next, c.id, at)[0];
+  next = shiftTrack(next, c.trackId, at, duration);
+  const hold: ImageClip = {
+    id: uid("clp"),
+    trackId: c.trackId,
+    type: "image",
+    assetId: still.id,
+    name: still.name,
+    start: at,
+    duration,
+    transform: { ...c.transform },
+    fit: c.fit,
+    filter: { ...c.filter },
+    ...(c.flipH ? { flipH: true } : {}),
+    ...(c.flipV ? { flipV: true } : {}),
+    ...(c.crop ? { crop: { ...c.crop } } : {}),
+    ...(c.blend ? { blend: c.blend } : {}),
+  };
+  return [{ ...next, clips: [...next.clips, hold] }, hold.id];
+}
+
+export function addMarker(p: Project, t: number, label?: string): Project {
+  const markers = p.markers ?? [];
+  if (markers.some((m) => Math.abs(m.t - t) < 0.02)) return p;
+  const m: Marker = { id: uid("mrk"), t: Math.max(0, t), ...(label ? { label } : {}) };
+  return { ...p, markers: [...markers, m].sort((a, b) => a.t - b.t) };
+}
+
+export function updateMarker(p: Project, id: string, patch: Partial<Omit<Marker, "id">>): Project {
+  return { ...p, markers: (p.markers ?? []).map((m) => (m.id === id ? { ...m, ...patch } : m)).sort((a, b) => a.t - b.t) };
+}
+
+export function removeMarker(p: Project, id: string): Project {
+  return { ...p, markers: (p.markers ?? []).filter((m) => m.id !== id) };
 }
 
 /** Removes tracks that are empty (except the main video track and one audio track). */
@@ -300,6 +400,7 @@ export function sourceTimeAt(c: { start: number; trimStart: number; speed: numbe
 
 export function snapPoints(p: Project, exclude: string[] = []) {
   const pts = new Set<number>([0]);
+  for (const m of p.markers ?? []) pts.add(m.t);
   for (const c of p.clips) {
     if (exclude.includes(c.id)) continue;
     pts.add(c.start);

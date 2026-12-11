@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/ui/Logo";
+import { LEGAL, filled } from "@/lib/site/legal";
 
 const COLS = [
   {
@@ -7,15 +8,18 @@ const COLS = [
     links: [
       ["/studio", "ตัดคลิปด้วย AI"],
       ["/templates", "เทมเพลต"],
-      ["/templates/new", "สร้างเทมเพลตขาย"],
       ["/jobs", "หางานจากแบรนด์"],
+      ["/hub", "Creator Hub"],
+      ["/hub/planner", "แพลนเนอร์งานและรายรับ"],
     ],
   },
   {
-    title: "สำหรับแบรนด์",
+    title: "สำหรับนายจ้าง",
     links: [
-      ["/hire", "ค้นหาครีเอเตอร์"],
-      ["/jobs/new", "ลงประกาศงาน"],
+      ["/employer", "เริ่มที่หน้าสำหรับนายจ้าง"],
+      ["/employer/find", "ให้ AI ช่วยหาครีเอเตอร์"],
+      ["/hire", "ดูบริการและราคา"],
+      ["/employer/jobs/new", "ลงประกาศงาน"],
       ["/#safe-pay", "Safe Pay ทำงานยังไง"],
     ],
   },
@@ -32,8 +36,8 @@ const COLS = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-line pb-24 md:pb-10">
-      <div className="mx-auto grid max-w-[1240px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_repeat(3,1fr)]">
+    <footer className="mt-24 border-t border-line pb-24 lg:pb-8">
+      <div className="mx-auto grid max-w-[1240px] gap-x-10 gap-y-8 px-4 pb-8 pt-12 sm:px-6 md:grid-cols-[1.3fr_repeat(3,1fr)]">
         <div>
           <Logo />
           <p className="mt-3 text-sm text-ink-2">Create more. Edit less.</p>
@@ -44,10 +48,11 @@ export function SiteFooter() {
         {COLS.map((c) => (
           <div key={c.title}>
             <p className="text-sm font-semibold">{c.title}</p>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-1.5 md:mt-2">
               {c.links.map(([href, label]) => (
                 <li key={href}>
-                  <Link href={href} className="text-sm text-ink-2 hover:text-ink hover:underline">
+                  {/* a row of its own: 44px to tap on a phone, 32px with a mouse */}
+                  <Link href={href} className="inline-flex min-h-11 items-center text-sm text-ink-2 hover:text-ink hover:underline md:min-h-8">
                     {label}
                   </Link>
                 </li>
@@ -55,6 +60,15 @@ export function SiteFooter() {
             </ul>
           </div>
         ))}
+      </div>
+      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 border-t border-line-2 px-4 pt-3 text-[13px] text-ink-2 sm:px-6 md:pt-4">
+        <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-ink hover:underline md:min-h-8">
+          ข้อตกลงการใช้งาน
+        </Link>
+        <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-ink hover:underline md:min-h-8">
+          นโยบายความเป็นส่วนตัว
+        </Link>
+        {filled(LEGAL.operator) && <span className="md:ml-auto">ให้บริการโดย {LEGAL.operator}</span>}
       </div>
     </footer>
   );

@@ -208,7 +208,8 @@ export function localPlan(brief: CreativeBrief, project: Project, signals: Recor
 
   return {
     version: 1,
-    summary: `(โหมดจำลอง) ตัดเงียบ ${segments.length} ช่วง เหลือ ~${total.toFixed(1)} วิ ใส่ฮุก เพลง ${brief.audio.music} SFX และ CTA`,
+    // the creator reads this line on the result page: plain words, no ids or shorthand
+    summary: `(โหมดจำลอง) ตัดช่วงเงียบออก ${segments.length} ช่วง เหลือราว ${Math.round(total)} วินาที ใส่ข้อความเปิดคลิป เพลง เสียงเอฟเฟกต์ และคำชวนท้ายคลิป`,
     aspectRatio: brief.aspectRatio,
     filterPreset: brief.visual.filterPreset,
     sourceVolume: 1,

@@ -1,25 +1,47 @@
 "use client";
 
 import { useEditor } from "@/lib/editor/store";
+import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
 import {
   addAsset,
   addClip,
+  addMarker,
   appendToMain,
   clipsOnTrack,
+  compactMain,
+  cutSide,
   duplicateClip,
   getAsset,
+  insertFreeze,
   mainTrack,
   makeAudioClip,
   makeImageClip,
   makeVideoClip,
+  pasteClips,
+  projectDuration,
   removeClips,
+  shiftTrack,
+  sourceTimeAt,
   splitAt,
   uid,
 } from "@/lib/editor/ops";
 import { importFile, libraryAsset } from "@/lib/editor/media";
+import { blobForAsset } from "@/lib/editor/persist";
 import { analyzeAudio } from "@/lib/editor/audio-analysis";
 import { DEFAULT_FILTER, DEFAULT_TRANSFORM, FILTER_PRESETS, MOTION_DEFAULTS, TEXT_PRESETS } from "@/lib/editor/presets";
-import { ASPECT_SIZES, type EffectKind, type ImageClip, type ImageFrame, type MediaAsset, type TextClip, type TransitionType } from "@/lib/editor/types";
+import {
+  ASPECT_SIZES,
+  clipEnd,
+  type Clip,
+  type EffectKind,
+  type ImageClip,
+  type ImageFrame,
+  type MediaAsset,
+  type Project,
+  type TextClip,
+  type TransitionType,
+  type VideoClip,
+} from "@/lib/editor/types";
 import type { LibraryItem } from "@/lib/library/catalog";
 
 const st = () => useEditor.getState();
@@ -87,8 +109,10 @@ export function addLibraryItem(item: LibraryItem, at?: number) {
     fadeOut: isMusic ? 1 : 0,
   });
   if (isMusic) {
-    const dur = Math.max(...s.project.clips.map((c) => c.start + c.duration), item.duration);
-    clip.duration = dur;
+    // music runs the length of the clip being edited (it loops, or is cut with its fade-out);
+    // on an empty timeline it keeps its own length
+    const end = Math.max(0, ...s.project.clips.map((c) => c.start + c.duration));
+    clip.duration = end > 0 ? end : item.duration;
   }
   s.commit((p) => addClip(addAsset(p, asset), clip), { select: [clip.id] });
 }
@@ -229,24 +253,248 @@ export function applyFilter(presetId: string, all = false) {
   }));
 }
 
+/* ------------------------------ timeline tools ------------------------------ */
+
+const lockedTracks = (p: Project) => new Set(p.tracks.filter((t) => t.locked).map((t) => t.id));
+
+/** selected clips that may be edited (not on a locked track) */
+function editable(): Clip[] {
+  const s = st();
+  const locked = lockedTracks(s.project);
+  return s.project.clips.filter((c) => s.selection.includes(c.id) && !locked.has(c.trackId));
+}
+
+/** what a cutting tool works on: the selection, or with nothing selected the main-track clip under the playhead */
+function cutTargets(): Clip[] {
+  const s = st();
+  const sel = editable();
+  if (sel.length || s.selection.length) return sel;
+  const main = mainTrack(s.project);
+  if (main.locked) return [];
+  const under = s.project.clips.find((c) => c.trackId === main.id && c.start < s.currentTime && clipEnd(c) > s.currentTime);
+  return under ? [under] : [];
+}
+
+/**
+ * What a cut at the playhead works on: the selected clips the playhead is inside. When the
+ * selection sits somewhere else (or is empty) the cut still lands where the user is looking:
+ * on everything under the playhead, or with `mainOnly` just the main-track clip.
+ */
+function underPlayhead(mainOnly: boolean): Clip[] {
+  const s = st();
+  const t = s.currentTime;
+  const locked = lockedTracks(s.project);
+  const spans = (c: Clip) => !locked.has(c.trackId) && c.start < t - 0.03 && clipEnd(c) > t + 0.03;
+  const chosen = s.project.clips.filter((c) => s.selection.includes(c.id) && spans(c));
+  if (chosen.length) return chosen;
+  const main = mainTrack(s.project).id;
+  return s.project.clips.filter((c) => spans(c) && (!mainOnly || c.trackId === main));
+}
+
+const settle = (p: Project) => (st().magnet ? compactMain(p) : p);
+
+/**
+ * After a main-track clip changed length: with the magnet on the track closes up; with it off
+ * the clips that follow are pushed along, so the main track never overlaps itself.
+ */
+export function fitMain(p: Project, clipId: string): Project {
+  const main = mainTrack(p);
+  const c = p.clips.find((x) => x.id === clipId);
+  if (!c || c.trackId !== main.id) return p;
+  if (st().magnet) return compactMain(p);
+  const after = p.clips.filter((x) => x.trackId === main.id && x.id !== c.id && x.start >= c.start).sort((a, b) => a.start - b.start)[0];
+  return after && after.start < clipEnd(c) - 1e-4 ? shiftTrack(p, main.id, after.start, clipEnd(c) - after.start) : p;
+}
+
 export function splitSelectionAtPlayhead() {
   const s = st();
-  s.commit((p) => splitAt(p, s.currentTime, s.selection));
+  const ids = underPlayhead(false).map((c) => c.id);
+  if (!ids.length) return s.say("วางหัวอ่านไว้กลางคลิปที่จะตัดก่อน");
+  s.commit((p) => splitAt(p, s.currentTime, ids));
+}
+
+/** blade tool: cut one clip at the time that was clicked */
+export function splitClipAt(clipId: string, t: number) {
+  const s = st();
+  const c = s.project.clips.find((x) => x.id === clipId);
+  if (!c || lockedTracks(s.project).has(c.trackId)) return;
+  s.commit((p) => splitAt(p, t, [clipId]));
+}
+
+/** removes the part of the clip before ("left") or after ("right") the playhead */
+export function deleteSide(side: "left" | "right") {
+  const s = st();
+  const t = s.currentTime;
+  const targets = underPlayhead(true);
+  if (!targets.length) return s.say("วางหัวอ่านไว้กลางคลิปที่จะตัดก่อน");
+  const main = mainTrack(s.project).id;
+  const first = targets[0];
+  s.commit((p) => settle(cutSide(p, targets.map((c) => c.id), t, side)));
+  // after a left cut on the main track the rest slides back: follow it so the playhead stays on the same picture
+  if (side === "left" && st().magnet && first.trackId === main) {
+    const now = st().project.clips.find((c) => c.id === first.id);
+    if (now) st().setTime(now.start);
+  }
 }
 
 export function deleteSelection() {
   const s = st();
   if (!s.selection.length) return;
-  const locked = new Set(s.project.tracks.filter((t) => t.locked).map((t) => t.id));
-  const ids = s.selection.filter((id) => !locked.has(s.project.clips.find((c) => c.id === id)?.trackId ?? ""));
-  s.commit((p) => removeClips(p, ids), { select: [] });
+  const ids = editable().map((c) => c.id);
+  if (!ids.length) return s.say("แทร็กนี้ล็อกอยู่ ปลดล็อกก่อนจึงจะลบได้");
+  s.commit((p) => removeClips(p, ids, { ripple: s.magnet ? undefined : false }), { select: [] });
 }
 
 export function duplicateSelection() {
   const s = st();
-  if (s.selection.length !== 1) return;
-  s.commit((p) => duplicateClip(p, s.selection[0]));
+  const clips = editable().sort((a, b) => b.start - a.start);
+  if (!clips.length) return;
+  const before = new Set(s.project.clips.map((c) => c.id));
+  s.commit((p) => settle(clips.reduce((q, c) => duplicateClip(q, c.id), p)));
+  st().select(st().project.clips.filter((c) => !before.has(c.id)).map((c) => c.id));
 }
+
+export function copySelection() {
+  const s = st();
+  const clips = s.project.clips.filter((c) => s.selection.includes(c.id));
+  if (!clips.length) return;
+  s.setClipboard(structuredClone(clips));
+  s.say(`คัดลอก ${clips.length} ชิ้นแล้ว วางที่หัวอ่านได้`);
+}
+
+export function cutSelection() {
+  const s = st();
+  const clips = editable();
+  if (!clips.length) return;
+  s.setClipboard(structuredClone(clips));
+  s.commit((p) => removeClips(p, clips.map((c) => c.id), { ripple: s.magnet ? undefined : false }), { select: [] });
+}
+
+export function pasteClipboard() {
+  const s = st();
+  if (!s.clipboard.length) return s.say("ยังไม่ได้คัดลอกอะไร");
+  let ids: string[] = [];
+  s.commit((p) => {
+    const [next, pasted] = pasteClips(p, s.clipboard, s.currentTime);
+    ids = pasted;
+    return pasted.length ? settle(next) : p;
+  });
+  if (ids.length) st().select(ids);
+  else s.say("วางไม่ได้ ไฟล์ของคลิปที่คัดลอกไม่อยู่ในโปรเจกต์นี้แล้ว");
+}
+
+export function selectAll() {
+  const s = st();
+  s.select(s.project.clips.map((c) => c.id));
+}
+
+/** mirror / quarter-turn the selected pictures (video and image clips) */
+export function mirrorSelection() {
+  const s = st();
+  const ids = new Set(cutTargets().filter((c) => c.type === "video" || c.type === "image").map((c) => c.id));
+  if (!ids.size) return s.say("เลือกคลิปวิดีโอหรือรูปก่อน");
+  s.commit((p) => ({ ...p, clips: p.clips.map((c) => (ids.has(c.id) && (c.type === "video" || c.type === "image") ? { ...c, flipH: !c.flipH } : c)) }));
+}
+
+export function rotateSelection() {
+  const s = st();
+  const ids = new Set(cutTargets().filter((c) => "transform" in c).map((c) => c.id));
+  if (!ids.size) return s.say("เลือกคลิปที่จะหมุนก่อน");
+  s.commit((p) => ({
+    ...p,
+    clips: p.clips.map((c) => (ids.has(c.id) && "transform" in c ? ({ ...c, transform: { ...c.transform, rotation: ((Math.round(c.transform.rotation / 90) + 1) * 90) % 360 } } as Clip) : c)),
+  }));
+}
+
+/** opens the crop controls for the selected picture */
+export function openCrop() {
+  const s = st();
+  const c = cutTargets().find((x) => x.type === "video" || x.type === "image");
+  if (!c) return s.say("เลือกคลิปวิดีโอหรือรูปก่อน");
+  s.select([c.id]);
+  s.setInspectorTab("basic");
+  useEditor.setState({ cropOpen: true });
+}
+
+/**
+ * Freeze frame: decodes the exact frame under the playhead (the same decoder the export uses),
+ * keeps it as a picture in the project and holds it for 3 seconds between the two halves of the clip.
+ */
+export async function freezeFrame(): Promise<void> {
+  const s = st();
+  const t = s.currentTime;
+  const locked = lockedTracks(s.project);
+  const main = mainTrack(s.project).id;
+  const here = (c: Clip): c is VideoClip => c.type === "video" && !locked.has(c.trackId) && c.start <= t && clipEnd(c) >= t;
+  // the selected video under the playhead, else the main-track video there
+  const clip = s.project.clips.filter(here).find((c) => s.selection.includes(c.id)) ?? s.project.clips.filter(here).find((c) => c.trackId === main);
+  if (!clip) return s.say("วางหัวอ่านบนคลิปวิดีโอที่จะหยุดภาพก่อน");
+  const asset = getAsset(s.project, clip.assetId);
+  if (!asset) return;
+  const input = new Input({ source: new BlobSource(await blobForAsset(asset.id, asset.url)), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) return s.say("อ่านภาพจากคลิปนี้ไม่ได้");
+    const sink = new CanvasSink(track, { poolSize: 1 });
+    const end = Math.max(0, asset.duration - 0.05);
+    const frame = await sink.getCanvas(Math.max(0, Math.min(end, sourceTimeAt(clip, Math.min(t, clipEnd(clip) - 1 / s.project.fps)))));
+    if (!frame) return s.say("อ่านภาพจากคลิปนี้ไม่ได้");
+    const cv = frame.canvas;
+    const blob =
+      "convertToBlob" in cv
+        ? await cv.convertToBlob({ type: "image/jpeg", quality: 0.95 })
+        : await new Promise<Blob | null>((res) => (cv as HTMLCanvasElement).toBlob(res, "image/jpeg", 0.95));
+    if (!blob) return s.say("สร้างภาพนิ่งไม่สำเร็จ");
+    const still = await importFile(new File([blob], `ภาพนิ่ง ${asset.name.replace(/\.[^.]+$/, "")}.jpg`, { type: "image/jpeg" }));
+    let holdId: string | null = null;
+    st().commit((p) => {
+      const [next, id] = insertFreeze(p, clip.id, t, still);
+      holdId = id;
+      return next;
+    });
+    if (holdId) st().select([holdId]);
+  } finally {
+    input.dispose();
+  }
+}
+
+export function addMarkerAtPlayhead() {
+  const s = st();
+  const before = s.project.markers?.length ?? 0;
+  s.commit((p) => addMarker(p, s.currentTime));
+  if ((st().project.markers?.length ?? 0) === before) s.say("มีหมุดอยู่ตรงนี้แล้ว");
+}
+
+/** jumps to the previous / next cut (a clip edge or a marker) */
+export function jumpToCut(dir: -1 | 1) {
+  const s = st();
+  const pts = [0, projectDuration(s.project), ...s.project.clips.flatMap((c) => [c.start, clipEnd(c)]), ...(s.project.markers ?? []).map((m) => m.t)];
+  const t = s.currentTime;
+  const next = dir > 0 ? Math.min(...pts.filter((x) => x > t + 0.01), Infinity) : Math.max(...pts.filter((x) => x < t - 0.01), -Infinity);
+  if (Number.isFinite(next)) s.setTime(next);
+}
+
+export function togglePlay() {
+  const s = st();
+  if (!s.playing && s.currentTime >= projectDuration(s.project) - 0.05) s.setTime(0);
+  s.setPlaying(!s.playing);
+}
+
+export function stepFrames(n: number) {
+  const s = st();
+  s.setPlaying(false);
+  // land on the frame grid, so repeated steps do not drift (15 frames at 30 fps is exactly half a second)
+  const fps = s.project.fps;
+  s.setTime(Math.round(s.currentTime * fps + n) / fps);
+}
+
+export function zoomTimeline(factor: number) {
+  const s = st();
+  s.setPxPerSec(s.pxPerSec * factor);
+}
+
+/** things only a mounted component can do (it knows its own size); the component registers them */
+export const editorApi: { fitTimeline?: () => void; toggleFullscreen?: () => void } = {};
 
 export function assetName(id: string) {
   return getAsset(st().project, id)?.name ?? "";

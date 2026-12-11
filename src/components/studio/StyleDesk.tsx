@@ -6,10 +6,10 @@
  * Used as the home page's working action and as the studio's compose step.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Film, PencilLine, Plus, Upload, X } from "lucide-react";
+import { ArrowRight, Check, Film, ImagePlus, PencilLine, Plus, Upload, X } from "lucide-react";
 import { cn } from "@/lib/util/format";
-import { DEFAULT_OPTIONS, isVideo, type DeskMode, type DeskOptions, type Intake, type Platform } from "@/lib/studio/intake";
-import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
+import { DEFAULT_OPTIONS, PICTURE_ACCEPT, handOver, isPlaceablePicture, isVideo, shrinkPicture, type DeskMode, type DeskOptions, type Intake, type Platform } from "@/lib/studio/intake";
+import { MAX_USER_PICTURES, STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { aiStatus } from "@/lib/api/ai";
 import { useSession } from "@/lib/api/session";
 import { loadImageOptions } from "@/lib/ai/images";
@@ -17,6 +17,11 @@ import { Note, type NoteTone } from "@/components/ui/Note";
 import { Phone } from "@/components/ui/Phone";
 import { SampleTag } from "@/components/ui/Marks";
 import { Button } from "@/components/ui/Button";
+import { useReducedMotion } from "@/components/mascot/motion";
+
+/** what the user's own pictures add to an edit, in credits: base + each × pictures (GET /v1/ai/status) */
+type PictureCost = { base: number; each: number; max: number };
+const pictureCredits = (c: PictureCost, n: number) => Math.max(1, Math.round(c.base + c.each * n));
 
 /** what Edity read from the sample reference (illustrative, labelled ตัวอย่าง) */
 const SAMPLE_TRAITS: { text: string; tone: NoteTone; tilt: number; region?: { top: string; left: string; width: string; height: string } }[] = [
@@ -63,6 +68,7 @@ export function StyleDesk({
   onSubmit,
   onManual,
   initialMode = "reference",
+  onModeChange,
   submitting,
   compact,
   saved = [],
@@ -71,6 +77,8 @@ export function StyleDesk({
   /** "edit it myself": open the editor (with the chosen clips, if any) */
   onManual?: (i: Intake) => void;
   initialMode?: DeskMode;
+  /** the page around the desk words its heading for the chosen way of working */
+  onModeChange?: (m: DeskMode) => void;
   submitting?: boolean;
   compact?: boolean;
   /** styles the signed-in user saved before */
@@ -80,7 +88,8 @@ export function StyleDesk({
   // known only after the stored token was checked: no hint flashes for signed-in creators
   const signedOut = useSession((s) => s.ready && !s.user);
   const account = useSession((s) => s.user);
-  const [cost, setCost] = useState<{ bonus: number; clip: number; reference: number } | null>(null);
+  const [cost, setCost] = useState<{ bonus: number; clip: number; reference: number; pictures?: PictureCost } | null>(null);
+  const still = useReducedMotion();
   const [opts, setOpts] = useState<DeskOptions>(DEFAULT_OPTIONS);
   const set = (patch: Partial<DeskOptions>) => setOpts((o) => ({ ...o, ...patch }));
   const [imageReady, setImageReady] = useState<{ gemini: boolean; openai: boolean } | null>(null);
@@ -90,7 +99,10 @@ export function StyleDesk({
       .then((s) => {
         if (!live) return;
         setImageReady(s.images ? { gemini: s.images.gemini, openai: s.images.openai } : { gemini: s.configured, openai: false });
-        if (s.credits) setCost({ bonus: s.credits.signupBonus, clip: s.credits.typical.clip, reference: s.credits.typical.clipWithReference });
+        if (s.credits) {
+          const pictures = (s.credits.typical as { pictures?: PictureCost }).pictures;
+          setCost({ bonus: s.credits.signupBonus, clip: s.credits.typical.clip, reference: s.credits.typical.clipWithReference, pictures: pictures && pictures.each > 0 ? pictures : undefined });
+        }
       })
       .catch(() => undefined)
       // the saved picture choice lives in this browser only: applied after hydration so the
@@ -104,6 +116,26 @@ export function StyleDesk({
   const savedStyle = saved.find((x) => x.id === savedId) ?? null;
   const [reference, setReference] = useState<File | null>(null);
   const [footage, setFootage] = useState<File[]>([]);
+  const [pictures, setPictures] = useState<File[]>([]);
+  const [pictureNote, setPictureNote] = useState<string | null>(null);
+  const addPictures = async (files: File[]) => {
+    const usable = files.filter(isPlaceablePicture);
+    const room = MAX_USER_PICTURES - pictures.length;
+    const notes: string[] = [];
+    if (usable.length < files.length) notes.push("ใส่ได้เฉพาะรูป JPG, PNG และ WebP");
+    if (usable.length > room) notes.push(`ใส่ได้สูงสุด ${MAX_USER_PICTURES} รูป`);
+    const ready: File[] = [];
+    for (const f of usable.slice(0, Math.max(0, room))) {
+      try {
+        // scaled down here, in the browser: nothing larger ever leaves the device
+        ready.push(await shrinkPicture(f));
+      } catch (e) {
+        notes.push((e as Error).message);
+      }
+    }
+    if (ready.length) setPictures((cur) => [...cur, ...ready].slice(0, MAX_USER_PICTURES));
+    setPictureNote(notes.join(" · ") || null);
+  };
   const [brief, setBrief] = useState("");
   const [hover, setHover] = useState<number | null>(null);
   const [nudge, setNudge] = useState<"reference" | "footage" | null>(null);
@@ -122,11 +154,14 @@ export function StyleDesk({
     reference: mode === "reference" && !savedStyle ? reference : null,
     savedStyleId: mode === "reference" ? (savedStyle?.id ?? null) : null,
     footage,
+    pictures: pictures.length ? pictures : undefined,
     brief: brief.trim(),
   });
   const submit = () => {
     if (mode === "reference" && !reference && !savedStyle) return flag("reference");
     if (!footage.length) return flag("footage");
+    // only pictures handed over here are read and placed by Edity (that costs credits)
+    handOver(pictures);
     onSubmit(intake());
   };
   const flag = (what: "reference" | "footage") => {
@@ -176,9 +211,12 @@ export function StyleDesk({
             role="tab"
             type="button"
             aria-selected={mode === m}
-            onClick={() => setMode(m)}
+            onClick={() => {
+              setMode(m);
+              onModeChange?.(m);
+            }}
             className={cn(
-              "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+              "rounded-full px-4 py-1.5 text-sm font-medium transition-colors max-md:min-h-10",
               mode === m ? "bg-ink text-white" : "text-ink-2 hover:text-ink",
             )}
           >
@@ -213,7 +251,7 @@ export function StyleDesk({
               aria-pressed={savedId === x.id}
               onClick={() => setSavedId(savedId === x.id ? null : x.id)}
               className={cn(
-                "rounded-full border px-3 py-1 font-medium transition-colors",
+                "rounded-full border px-3 py-1 font-medium transition-colors max-md:min-h-10",
                 savedId === x.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-n-400",
               )}
             >
@@ -228,7 +266,8 @@ export function StyleDesk({
         className={cn(
           "mt-6 grid items-start gap-x-6 gap-y-6 md:justify-between",
           mode === "reference"
-            ? "grid-cols-2 md:grid-cols-[minmax(150px,210px)_minmax(200px,250px)_minmax(150px,210px)_auto_minmax(150px,210px)]"
+            ? // the smallest sizes add up to 692 px with the gaps: a 768 px page has 720 px for them
+              "grid-cols-2 md:grid-cols-[minmax(130px,210px)_minmax(180px,250px)_minmax(130px,210px)_auto_minmax(130px,210px)]"
             : "grid-cols-2 md:grid-cols-[minmax(260px,1fr)_minmax(150px,210px)_auto_minmax(150px,210px)]",
         )}
       >
@@ -260,19 +299,29 @@ export function StyleDesk({
                   <span className="mt-1 text-lg font-semibold leading-snug">{savedStyle.name}</span>
                 </div>
               ) : reference && refUrl ? (
-                <video src={refUrl} muted loop autoPlay playsInline className="h-full w-full object-cover" />
+                still ? (
+                  <video key="still" src={`${refUrl}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                ) : (
+                  <video key="playing" src={refUrl} muted loop autoPlay playsInline className="h-full w-full object-cover" />
+                )
               ) : (
                 <>
-                  <video
-                    src="/brand/tpl/full.mp4"
-                    poster="/brand/tpl/full.jpg"
-                    muted
-                    loop
-                    autoPlay
-                    playsInline
-                    aria-hidden
-                    className="h-full w-full object-cover opacity-[0.92]"
-                  />
+                  {still ? (
+                    // less motion asked for: the sample rests on its still frame
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src="/brand/tpl/full.jpg" alt="" className="h-full w-full object-cover opacity-[0.92]" />
+                  ) : (
+                    <video
+                      src="/brand/tpl/full.mp4"
+                      poster="/brand/tpl/full.jpg"
+                      muted
+                      loop
+                      autoPlay
+                      playsInline
+                      aria-hidden
+                      className="h-full w-full object-cover opacity-[0.92]"
+                    />
+                  )}
                   {hover !== null && SAMPLE_TRAITS[hover].region && (
                     <span
                       aria-hidden
@@ -350,7 +399,7 @@ export function StyleDesk({
                   }}
                   aria-pressed={brief === ex}
                   className={cn(
-                    "rounded-[10px] border px-2.5 py-1.5 text-left text-[13px] leading-snug transition-colors",
+                    "rounded-[10px] border px-2.5 py-1.5 text-left text-[13px] leading-snug transition-colors max-md:min-h-10",
                     brief === ex ? "border-lime-deep bg-lime-tint text-ink" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink",
                   )}
                 >
@@ -369,7 +418,7 @@ export function StyleDesk({
                   title={v.id ? STYLE_PRESETS[v.id] : "Edity เลือกแนวจากคำสั่งและเนื้อหาคลิป"}
                   onClick={() => set(v.id === "lemon8-minimal" ? { vibe: v.id, platform: "lemon8" } : { vibe: v.id })}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-[13px] font-medium transition-colors",
+                    "rounded-full border px-3 py-1 text-[13px] font-medium transition-colors max-md:min-h-10",
                     opts.vibe === v.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-n-400",
                   )}
                 >
@@ -465,18 +514,30 @@ export function StyleDesk({
       </div>
 
       {/* ---------------- options ---------------- */}
-      <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-2 pt-5">
-        <Segmented<Platform>
-          label="ลงที่"
-          value={opts.platform}
-          onChange={(platform) => set({ platform })}
-          options={[
-            { v: "tiktok", label: "TikTok / Reels" },
-            { v: "lemon8", label: "Lemon8" },
-          ]}
+      <div className="mt-7 border-t border-line-2 pt-5">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Segmented<Platform>
+            label="ลงที่"
+            value={opts.platform}
+            onChange={(platform) => set({ platform })}
+            options={[
+              { v: "tiktok", label: "TikTok / Reels" },
+              { v: "lemon8", label: "Lemon8" },
+            ]}
+          />
+          <Segmented<number> label="ความยาว" value={opts.length} onChange={(length) => set({ length })} options={LENGTHS} />
+          <ImageSwitch opts={opts} set={set} ready={imageReady} />
+        </div>
+        <PictureTray
+          pictures={pictures}
+          note={pictureNote}
+          cost={cost?.pictures}
+          onAdd={addPictures}
+          onRemove={(f) => {
+            setPictures((cur) => cur.filter((x) => x !== f));
+            setPictureNote(null);
+          }}
         />
-        <Segmented<number> label="ความยาว" value={opts.length} onChange={(length) => set({ length })} options={LENGTHS} />
-        <ImageSwitch opts={opts} set={set} ready={imageReady} />
       </div>
 
       {/* ---------------- brief + go ---------------- */}
@@ -519,7 +580,8 @@ export function StyleDesk({
         <p className="mt-2 text-[13px] text-ink-2">บัญชีทดลองใช้: ให้ AI ตัดได้โดยไม่หักเครดิต</p>
       ) : account && cost ? (
         <p className="mt-2 text-[13px] text-ink-2">
-          ใช้ราว {mode === "reference" ? cost.reference : cost.clip} เครดิตต่อคลิป คุณมี {account.credits.toLocaleString("th-TH")} เครดิต ขั้นตอนที่ไม่สำเร็จไม่คิดเครดิต
+          ใช้ราว {mode === "reference" ? cost.reference : cost.clip} เครดิตต่อคลิป
+          {pictures.length > 0 && cost.pictures ? ` บวกราว ${pictureCredits(cost.pictures, pictures.length)} เครดิตสำหรับรูป ${pictures.length} รูป` : ""} คุณมี {account.credits.toLocaleString("th-TH")} เครดิต ขั้นตอนที่ไม่สำเร็จไม่คิดเครดิต
         </p>
       ) : null}
     </div>
@@ -574,7 +636,7 @@ function Segmented<T extends string | number>({
             title={o.title}
             onClick={() => onChange(o.v)}
             className={cn(
-              "rounded-full px-3 py-1 text-[13px] transition-colors disabled:cursor-not-allowed disabled:text-n-400",
+              "rounded-full px-3 py-1 text-[13px] transition-colors disabled:cursor-not-allowed disabled:text-n-400 max-md:min-h-10",
               value === o.v ? "bg-n-100 font-semibold text-ink" : "text-ink-2 hover:text-ink",
             )}
           >
@@ -592,7 +654,7 @@ function ImageSwitch({ opts, set, ready }: { opts: DeskOptions; set: (p: Partial
   const none = ready !== null && !ready.gemini && !ready.openai;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <label htmlFor={id} className="flex cursor-pointer items-center gap-2.5 text-[13px]">
+      <label htmlFor={id} className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[13px] sm:min-h-0">
         <span className="relative inline-flex">
           <input
             id={id}
@@ -603,7 +665,7 @@ function ImageSwitch({ opts, set, ready }: { opts: DeskOptions; set: (p: Partial
             onChange={(e) => set({ aiImages: e.target.checked, imageProvider: opts.imageProvider === "openai" && ready && !ready.openai ? "gemini" : opts.imageProvider })}
             className="peer sr-only"
           />
-          <span className="h-6 w-10 rounded-full bg-n-300 transition-colors peer-checked:bg-sky-deep peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky-deep peer-disabled:opacity-40" />
+          <span className="h-6 w-10 rounded-full bg-n-300 transition-colors peer-checked:bg-sky-deep peer-focus-visible:shadow-[0_0_0_5px_var(--lime)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink peer-disabled:opacity-40" />
           <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-object transition-transform peer-checked:translate-x-4" />
         </span>
         <span className="font-medium text-ink">ให้ AI วาดภาพประกอบได้</span>
@@ -625,6 +687,144 @@ function ImageSwitch({ opts, set, ready }: { opts: DeskOptions; set: (p: Partial
           : "ปิดไว้ ถ้าคลิปต้องมีภาพประกอบ Edity จะหาจากคลังภาพที่ใช้ได้ฟรีแทน"}
       </span>
     </div>
+  );
+}
+
+/**
+ * The user's own pictures for Edity to place in the clip. An optional extra: it sits with the
+ * options, not in the steps. Pictures are scaled down in the browser before they go anywhere.
+ */
+function PictureTray({ pictures, note, cost, onAdd, onRemove }: { pictures: File[]; note: string | null; cost?: PictureCost; onAdd: (files: File[]) => void; onRemove: (f: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const full = pictures.length >= MAX_USER_PICTURES;
+  return (
+    <div
+      className={cn("relative mt-4 rounded-[14px] outline-2 outline-offset-4 transition-[outline-color] duration-150", over ? "outline-sky-deep" : "outline-transparent")}
+      style={{ outlineStyle: "solid" }}
+      onDragOver={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        onAdd(Array.from(e.dataTransfer.files));
+      }}
+    >
+      <input
+        ref={input}
+        type="file"
+        accept={PICTURE_ACCEPT}
+        multiple
+        hidden
+        onChange={(e) => {
+          onAdd(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        <span className="text-[13px] text-ink-2">รูปของคุณ</span>
+        <span className="text-[12px] text-muted">ไม่บังคับ</span>
+        <InfoDot label="เครดิตที่ใช้เมื่อให้ Edity วางรูป">
+          ให้ Edity อ่านและวางรูปให้ ใช้เครดิตมากกว่าตัดคลิปอย่างเดียว
+          {cost ? ` เพิ่มราว ${pictureCredits(cost, 1)} เครดิตเมื่อใส่ 1 รูป และราว ${pictureCredits(cost, cost.max)} เครดิตเมื่อใส่ครบ ${cost.max} รูป` : ""}
+          <span className="mt-1.5 block text-ink-2">ถ้าอยากประหยัด ตัดคลิปก่อน แล้วเพิ่มรูปเองใน Editor ได้โดยไม่ใช้เครดิต</span>
+        </InfoDot>
+        {pictures.length > 0 && (
+          <ul className="flex flex-wrap items-center gap-3 pl-1" aria-label="รูปที่ใส่ไว้">
+            {pictures.map((f) => (
+              <PictureThumb key={`${f.name}-${f.size}-${f.lastModified}`} file={f} onRemove={() => onRemove(f)} />
+            ))}
+          </ul>
+        )}
+        {!full && (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="flex h-10 items-center gap-1.5 rounded-full border border-dashed border-n-400 bg-white px-3 text-[13px] font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink md:h-8"
+          >
+            <ImagePlus size={15} strokeWidth={1.8} aria-hidden />
+            {pictures.length ? "เพิ่มรูป" : "ใส่รูป"}
+          </button>
+        )}
+        {pictures.length > 0 && (
+          <span className="text-[12px] tabular-nums text-muted">
+            {pictures.length}/{MAX_USER_PICTURES}
+          </span>
+        )}
+      </div>
+      <p className="mt-1.5 text-[12px] leading-snug text-muted">
+        {pictures.length
+          ? `Edity จะอ่านรูปแล้ววางลงในคลิปตรงช่วงที่พูดถึง${cost ? ` ใช้เครดิตเพิ่มราว ${pictureCredits(cost, pictures.length)} เครดิต` : ""}`
+          : `รูปสินค้า รีวิว หรือป้ายโปร สูงสุด ${MAX_USER_PICTURES} รูป Edity จะวางลงในคลิปตรงช่วงที่พูดถึง`}
+      </p>
+      {note && (
+        <p role="status" className="mt-1 text-[12px] leading-snug text-bad">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PictureThumb({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const url = useObjectUrl(file);
+  return (
+    <li className="relative h-11 w-11" title={file.name}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url && <img src={url} alt="" className="h-full w-full rounded-[10px] object-cover ring-1 ring-ink/20" />}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`เอารูป ${file.name} ออก`}
+        // the dot is small, the place to tap is 40 px
+        className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-ink text-white before:absolute before:-inset-2.5 before:content-[''] hover:bg-n-700"
+      >
+        <X size={11} strokeWidth={2.6} aria-hidden />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * A small round "i" with a note. The note shows on hover, on keyboard focus and on tap; a second
+ * tap or Escape puts it away. The dot is a real button, so it is reachable and announced.
+ * Place it inside a `relative` box: the note opens under that box, as wide as the box allows.
+ */
+function InfoDot({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  const [s, setS] = useState({ hover: false, focus: false, pinned: false, dismissed: false });
+  const show = !s.dismissed && (s.hover || s.focus || s.pinned);
+  const wasShown = useRef(false);
+  return (
+    <span onMouseEnter={() => setS((v) => ({ ...v, hover: true }))} onMouseLeave={() => setS((v) => ({ ...v, hover: false, dismissed: false }))}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={show}
+        aria-describedby={show ? id : undefined}
+        onPointerDown={() => (wasShown.current = show)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setS((v) => ({ ...v, pinned: false, dismissed: true }));
+          if (e.key === "Enter" || e.key === " ") wasShown.current = s.pinned && show;
+        }}
+        onClick={() => setS((v) => (wasShown.current ? { ...v, pinned: false, dismissed: true } : { ...v, pinned: true, dismissed: false }))}
+        onFocus={() => setS((v) => ({ ...v, focus: true }))}
+        onBlur={() => setS((v) => ({ ...v, focus: false, pinned: false, dismissed: false }))}
+        className="-mx-1.5 grid h-10 w-10 place-items-center rounded-full md:mx-0 md:h-7 md:w-7"
+      >
+        <span aria-hidden className={cn("grid h-[18px] w-[18px] place-items-center rounded-full border text-[11px] font-semibold leading-none transition-colors", show ? "border-ink bg-ink text-white" : "border-n-400 text-ink-2")}>
+          i
+        </span>
+      </button>
+      {/* the padding above keeps the pointer inside on its way from the dot to the note */}
+      <span id={id} role="tooltip" hidden={!show} className="absolute left-0 top-8 z-30 w-[min(340px,100%)] pt-2 md:top-7">
+        <span className="block rounded-[12px] border border-line bg-white p-3 text-[13px] leading-relaxed text-ink shadow-object">{children}</span>
+      </span>
+    </span>
   );
 }
 
@@ -694,8 +894,9 @@ function DropPhone({
               </span>
             )}
             {empty && cta && (
-              <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3 py-2 text-[12px] font-semibold text-white shadow-object transition-transform group-hover:-translate-y-0.5 sm:px-3.5 sm:text-[13px]">
-                <Upload size={14} className="hidden shrink-0 sm:block" />
+              <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3 py-2 text-[12px] font-semibold text-white shadow-object transition-transform group-hover:-translate-y-0.5 sm:px-3.5 sm:text-[13px] md:max-lg:px-2.5 md:max-lg:text-[11.5px]">
+                {/* the narrow phones of a tablet-wide desk have no room for the icon */}
+                <Upload size={14} className="hidden shrink-0 sm:max-md:block lg:block" />
                 {cta}
               </span>
             )}
@@ -705,7 +906,8 @@ function DropPhone({
               type="button"
               onClick={onClear}
               aria-label="เอาออก"
-              className="absolute right-2 top-2 z-20 grid h-8 w-8 place-items-center rounded-full bg-ink/70 text-white hover:bg-ink"
+              // 32 px to look at, 40 px to tap
+              className="absolute right-2 top-2 z-20 grid h-8 w-8 place-items-center rounded-full bg-ink/70 text-white before:absolute before:-inset-1 before:content-[''] hover:bg-ink"
             >
               <X size={15} />
             </button>
@@ -714,7 +916,7 @@ function DropPhone({
             <button
               type="button"
               onClick={more}
-              className="absolute left-2 top-2 z-20 flex h-8 items-center gap-1 rounded-full bg-white/90 px-2.5 text-[12px] font-medium text-ink hover:bg-white"
+              className="absolute left-2 top-2 z-20 flex h-8 items-center gap-1 rounded-full bg-white/90 px-2.5 text-[12px] font-medium text-ink before:absolute before:-inset-1 before:content-[''] hover:bg-white"
             >
               <Plus size={13} /> เพิ่ม
             </button>

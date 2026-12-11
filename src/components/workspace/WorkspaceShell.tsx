@@ -1,0 +1,228 @@
+"use client";
+
+import { type ReactNode, useEffect, useRef } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  ArrowLeft,
+  BriefcaseBusiness,
+  CalendarDays,
+  Clapperboard,
+  HardDrive,
+  House,
+  IdCard,
+  Megaphone,
+  PackageOpen,
+  Search,
+  Star,
+  Store,
+  type LucideIcon,
+} from "lucide-react";
+import { useSession } from "@/lib/api/session";
+import { signInHref } from "@/lib/api/client";
+import { cn } from "@/lib/util/format";
+import { ButtonLink } from "@/components/ui/Button";
+import { Logo } from "@/components/ui/Logo";
+import { Initial } from "@/components/shell/AccountButton";
+import { MAIN_TARGET, SkipLink } from "@/components/shell/SkipLink";
+import { WaitingCount } from "@/components/shell/WaitingCount";
+import { useWaitingRefresh } from "@/lib/site/waiting";
+
+type Item = { href: string; label: string; short: string; icon: LucideIcon };
+
+/** the two workspaces that sit beside the main site, each with its own menu */
+export const AREAS = {
+  hub: {
+    name: "Creator Hub",
+    home: "/hub",
+    other: { href: "/employer", label: "ไปฝั่งนายจ้าง" },
+    items: [
+      { href: "/hub", label: "หน้าหลัก", short: "หน้าหลัก", icon: House },
+      { href: "/hub/profile", label: "โปรไฟล์ครีเอเตอร์", short: "โปรไฟล์", icon: IdCard },
+      { href: "/hub/services", label: "บริการที่ขาย", short: "บริการ", icon: Store },
+      { href: "/hub/portfolio", label: "ผลงานและคลังวิดีโอ", short: "ผลงาน", icon: Clapperboard },
+      { href: "/hub/planner", label: "แพลนเนอร์", short: "แพลนเนอร์", icon: CalendarDays },
+      { href: "/hub/plan", label: "แพ็กเกจ", short: "แพ็กเกจ", icon: HardDrive },
+    ] as Item[],
+  },
+  employer: {
+    name: "สำหรับนายจ้าง",
+    home: "/employer",
+    other: { href: "/hub", label: "ไป Creator Hub" },
+    items: [
+      { href: "/employer", label: "หน้าหลัก", short: "หน้าหลัก", icon: House },
+      { href: "/employer/find", label: "หาครีเอเตอร์", short: "หาครีเอเตอร์", icon: Search },
+      { href: "/employer/jobs", label: "ประกาศงาน", short: "ประกาศงาน", icon: Megaphone },
+      { href: "/employer/saved", label: "ครีเอเตอร์ที่เก็บไว้", short: "ที่เก็บไว้", icon: Star },
+      { href: "/employer/orders", label: "ออเดอร์", short: "ออเดอร์", icon: PackageOpen },
+      { href: "/employer/profile", label: "ข้อมูลนายจ้าง", short: "ข้อมูลร้าน", icon: BriefcaseBusiness },
+    ] as Item[],
+  },
+} as const;
+
+export type Area = keyof typeof AREAS;
+
+const active = (path: string, href: string, home: string) => (href === home ? path === home : path === href || path.startsWith(`${href}/`));
+
+/**
+ * Shell of a workspace: its own menu, and always a way back to Edity. A side rail on wide
+ * screens; on a phone a top bar with the menu as one scrolling row under it.
+ * Signed-out visitors see `intro` (what this place is) instead of the pages.
+ */
+export function WorkspaceShell({ area, intro, children }: { area: Area; intro: ReactNode; children: ReactNode }) {
+  const a = AREAS[area];
+  const path = usePathname();
+  const ready = useSession((s) => s.ready);
+  const user = useSession((s) => s.user);
+  useWaitingRefresh(path);
+  // the other workspace's entry carries what waits there; this one's is on its own home page
+  const otherSide = area === "hub" ? "employer" : "hub";
+
+  // on a phone the menu row is wider than the screen: keep the current page's tab in view
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const box = row.current;
+    const on = box?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (box && on) box.scrollTo({ left: on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2 });
+  }, [path, ready, user]);
+
+  const back = (
+    <Link href="/" className="inline-flex min-h-10 items-center gap-1.5 rounded-full py-1.5 pl-2 pr-3 text-[13px] font-medium text-ink-2 transition-colors hover:bg-n-100 hover:text-ink">
+      <ArrowLeft size={15} />
+      กลับไป Edity
+    </Link>
+  );
+
+  if (ready && !user)
+    return (
+      <div className="min-h-dvh bg-white">
+        <SkipLink />
+        <header className="mx-auto flex h-16 max-w-[1100px] items-center gap-4 px-4 sm:px-6">
+          <Logo />
+          <span className="text-[15px] font-semibold">{a.name}</span>
+          <span className="ml-auto">{back}</span>
+        </header>
+        <main {...MAIN_TARGET} className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 sm:px-6">
+          {intro}
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <ButtonLink href={signInHref(path)} size="lg">
+              เข้าสู่ระบบเพื่อเริ่มใช้
+            </ButtonLink>
+            <ButtonLink href="/auth/sign-up" variant="line" size="lg">
+              สมัครสมาชิกฟรี
+            </ButtonLink>
+          </div>
+        </main>
+      </div>
+    );
+
+  return (
+    <div className="min-h-dvh bg-white lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
+      <SkipLink />
+      {/* side rail (desktop) */}
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line-2 px-3 pb-4 pt-4 lg:flex">
+        <div className="px-2">
+          <Logo />
+        </div>
+        <div className="mt-3">{back}</div>
+        <p className="mt-6 px-3 text-[15px] font-bold">{a.name}</p>
+        <nav aria-label={a.name} className="mt-2 grid gap-0.5">
+          {a.items.map((n) => {
+            const on = active(path, n.href, a.home);
+            const Icon = n.icon;
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                aria-current={on ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-[14.5px] transition-colors",
+                  on ? "bg-n-100 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-n-50 hover:text-ink",
+                )}
+              >
+                <Icon size={17} strokeWidth={on ? 2.1 : 1.8} className="shrink-0" />
+                <span className="min-w-0 truncate">{n.label}</span>
+                {on && <span aria-hidden className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-lime ring-1 ring-lime-deep/40" />}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="mt-auto grid gap-1 border-t border-line-2 pt-3">
+          <Link href={a.other.href} className="flex min-h-10 items-center gap-2 rounded-[10px] px-3 py-2 text-[13.5px] font-medium text-ink-2 hover:bg-n-50 hover:text-ink">
+            {a.other.label}
+            <WaitingCount side={otherSide} />
+          </Link>
+          {user && (
+            <Link href="/account" className="flex items-center gap-2.5 rounded-[10px] px-3 py-2 hover:bg-n-50">
+              <Initial name={user.name} image={user.image} size={28} />
+              <span className="min-w-0">
+                <span className="block truncate text-[13.5px] font-medium">{user.name}</span>
+                <span className="tnum block text-[12px] text-ink-2">
+                  {user.status === "trial" ? "ทดลองใช้ฟรี" : `${user.credits.toLocaleString("th-TH")} เครดิต`}
+                  {user.plan === "pro" ? " · Pro" : ""}
+                </span>
+              </span>
+            </Link>
+          )}
+        </div>
+      </aside>
+
+      {/* top bar + menu row (phone and tablet) */}
+      <div className="sticky top-0 z-30 border-b border-line-2 bg-white/95 backdrop-blur lg:hidden">
+        <div className="flex h-13 items-center gap-2 px-3">
+          {back}
+          <span className="ml-1 truncate text-[15px] font-bold">{a.name}</span>
+          {user && (
+            <Link href="/account" aria-label={`บัญชีของ ${user.name}`} className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full">
+              <Initial name={user.name} image={user.image} size={30} />
+            </Link>
+          )}
+        </div>
+        <nav ref={row} aria-label={a.name} className="relative flex gap-1 overflow-x-auto px-3 pb-2 [scrollbar-width:none]">
+          {a.items.map((n) => {
+            const on = active(path, n.href, a.home);
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                aria-current={on ? "page" : undefined}
+                className={cn(
+                  "inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[14px] font-medium",
+                  on ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100 hover:text-ink",
+                )}
+              >
+                {n.short}
+              </Link>
+            );
+          })}
+          <Link href={a.other.href} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[14px] font-medium text-sky-deep hover:bg-sky-tint">
+            {a.other.label}
+            <WaitingCount side={otherSide} />
+          </Link>
+        </nav>
+      </div>
+
+      <main {...MAIN_TARGET} className="min-w-0">
+        {!ready ? <div className="mx-auto min-h-[70vh] max-w-[1040px] px-4 pt-8 sm:px-8" aria-busy /> : children}
+      </main>
+    </div>
+  );
+}
+
+/** the top of a workspace page: a heading, one line of help, and the page's main action */
+export function PageHead({ title, sub, action }: { title: string; sub?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="text-[1.65rem] font-bold leading-tight md:text-[1.9rem]">{title}</h1>
+        {sub && <p className="mt-1.5 max-w-[66ch] text-[15px] text-ink-2">{sub}</p>}
+      </div>
+      {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
+    </div>
+  );
+}
+
+/** page width and padding shared by workspace pages */
+export function Page({ children, narrow, className }: { children: ReactNode; narrow?: boolean; className?: string }) {
+  return <div className={cn("mx-auto px-4 pb-24 pt-6 sm:px-8 md:pt-9", narrow ? "max-w-[780px]" : "max-w-[1080px]", className)}>{children}</div>;
+}

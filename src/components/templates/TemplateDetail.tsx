@@ -90,8 +90,8 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
 
   return (
     <div className="mx-auto max-w-[1100px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
-      <nav aria-label="ตำแหน่ง" className="text-[13px] text-muted">
-        <Link href="/templates" className="hover:text-ink hover:underline">
+      <nav aria-label="ตำแหน่ง" className="text-[13px] text-ink-2">
+        <Link href="/templates" className="inline-flex min-h-11 items-center hover:text-ink hover:underline md:min-h-8">
           เทมเพลต
         </Link>{" "}
         / {TEMPLATE_CATEGORIES[t.category]}
@@ -178,7 +178,7 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
               </p>
             )}
             {user && (
-              <button type="button" onClick={() => void save()} disabled={busy === "save"} className="mt-4 flex items-center gap-1.5 text-[14px] font-medium text-ink-2 hover:text-ink">
+              <button type="button" onClick={() => void save()} disabled={busy === "save"} className="mt-2 flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-ink-2 hover:text-ink">
                 {t.saved ? <BookmarkCheck size={16} className="text-sky-deep" /> : <Bookmark size={16} />}
                 {t.saved ? "บันทึกไว้แล้ว" : "บันทึกไว้ดูทีหลัง"}
               </button>

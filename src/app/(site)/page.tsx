@@ -6,12 +6,13 @@ import { HireList, JobsList, TemplatesRack } from "@/components/home/Sections";
 import { Note } from "@/components/ui/Note";
 import { SampleTag } from "@/components/ui/Marks";
 import { ButtonLink } from "@/components/ui/Button";
+import { HUB_ROWS } from "@/components/hub/HubIntro";
 import { FEES } from "@/lib/api/types";
 
 const SAFE_PAY = [
-  { who: "แบรนด์", text: "เลือกแพ็กเกจ ชำระเข้า Safe Pay", note: `ค่าบริการ ${FEES.buyerPct}% บวกเพิ่มจากราคา` },
+  { who: "นายจ้าง", text: "เลือกแพ็กเกจ ชำระเข้า Safe Pay", note: `ค่าบริการ ${FEES.buyerPct}% บวกเพิ่มจากราคา` },
   { who: "ครีเอเตอร์", text: "ถ่าย ตัด แล้วส่งร่างให้ตรวจก่อนลง", note: "ลิงก์ร่างแนบในออเดอร์" },
-  { who: "แบรนด์", text: "อนุมัติร่าง หรือขอแก้ตามจำนวนรอบในแพ็กเกจ", note: `เงียบเกิน ${FEES.autoApproveHours} ชม. ระบบอนุมัติให้` },
+  { who: "นายจ้าง", text: "อนุมัติร่าง หรือขอแก้ตามจำนวนรอบในแพ็กเกจ", note: `เงียบเกิน ${FEES.autoApproveHours} ชม. ระบบอนุมัติให้` },
   { who: "ครีเอเตอร์", text: "ลงโพสต์จริง แล้วแนบลิงก์โพสต์", note: "" },
   { who: "Edity", text: "ยืนยันโพสต์แล้ว ปล่อยเงินให้ครีเอเตอร์", note: `หักค่าบริการ ${FEES.creatorPct}%` },
 ];
@@ -28,18 +29,7 @@ export default function Home() {
     <>
       {/* ---------------- first viewport: the desk ---------------- */}
       <section className="mx-auto max-w-[1240px] px-4 pb-16 pt-7 sm:px-6 md:pt-10">
-        <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-          <h1 className="text-[2.05rem] font-bold leading-[1.24] tracking-[-0.015em] sm:text-[2.6rem] lg:text-[3.1rem]">
-            <span className="inline-block">ส่งคลิปตัวอย่างมาให้ Edity</span>{" "}
-            <span className="inline-block">ตัดคลิปให้แบบเดียวกัน</span>
-          </h1>
-          <p className="max-w-[54ch] pb-1.5 text-[16px] leading-relaxed text-ink-2 lg:text-[17px]">
-            Edity จะดูว่าคุณต้องการสไตล์แบบไหน แล้วตัดฟุตเทจใหม่ตามนั้น ได้คลิปที่เปิดแก้ต่อได้ทุกชิ้น
-          </p>
-        </div>
-        <div className="mt-7">
-          <HomeDesk />
-        </div>
+        <HomeDesk />
       </section>
 
       {/* ---------------- templates ---------------- */}
@@ -60,41 +50,12 @@ export default function Home() {
             <TemplatesRack />
           </div>
 
-          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-            <div>
-              <h3 className="text-xl font-semibold">นึกออกแค่ในหัว ก็ให้ AI วางเทมเพลตให้</h3>
-              <p className="mt-2 max-w-[52ch] text-ink-2">
-                พิมพ์ไอเดีย Edity วางช่องถ่าย ข้อความ เสียงเอฟเฟกต์ และเพลงให้ครบ ยังไม่ต้องมีฟุตเทจ เก็บไว้ใช้เอง หรือตั้งราคาขายให้คนอื่นใช้ก็ได้
-              </p>
-              <ButtonLink href="/templates/new" className="mt-5">
-                สร้างเทมเพลตด้วย AI
-              </ButtonLink>
-            </div>
-            <div className="relative flex flex-wrap items-start gap-4 sm:flex-nowrap">
-              <Note tone="lime" tilt={-1.5} className="w-full max-w-[270px] text-[16px]">
-                “เทมเพลตรีวิวลิป 3 เฉด สายน่ารัก จังหวะเร็ว จบด้วยชวนกดตะกร้า”
-              </Note>
-              <ol className="w-full space-y-1.5 rounded-[14px] border border-line bg-white p-4 text-[14px] shadow-object sm:mt-6">
-                {[
-                  ["ฮุก ยิ้มถือลิปทั้ง 3 แท่ง", "1.6 วิ"],
-                  ["สวอชสีที่ 1 บนแขน", "2.4 วิ"],
-                  ["สวอชสีที่ 2", "2.4 วิ"],
-                  ["สวอชสีที่ 3", "2.4 วิ"],
-                  ["ทาจริง เทียบ 3 สี", "3 วิ"],
-                  ["ชี้ตะกร้า", "2 วิ"],
-                ].map(([label, d], i) => (
-                  <li key={label} className="flex items-baseline gap-3">
-                    <span className="tnum w-5 text-right text-[12px] text-muted">{i + 1}</span>
-                    <span className="flex-1">{label}</span>
-                    <span className="tnum text-[12px] text-muted">{d}</span>
-                  </li>
-                ))}
-                <li className="flex items-center gap-2 pt-2 text-[12px] text-muted">
-                  <SampleTag /> ช่องถ่ายที่ AI วางจากไอเดียนี้
-                </li>
-              </ol>
-            </div>
-          </div>
+          <p className="mt-4 max-w-[64ch] text-[15px] text-ink-2">
+            ยังไม่มีฟุตเทจก็เริ่มได้ พิมพ์ไอเดีย แล้ว Edity วางช่องถ่าย ข้อความ เสียงเอฟเฟกต์ และเพลงให้ครบ เก็บไว้ใช้เอง หรือตั้งราคาขายก็ได้{" "}
+            <Link href="/templates/new" className="font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
+              สร้างเทมเพลตด้วย AI
+            </Link>
+          </p>
         </div>
       </section>
 
@@ -113,10 +74,17 @@ export default function Home() {
             </div>
             <div className="mt-5 flex flex-wrap gap-3">
               <ButtonLink href="/hire">ค้นหาครีเอเตอร์</ButtonLink>
-              <ButtonLink href="/jobs/new" variant="line">
-                ลงประกาศ ให้ครีเอเตอร์ยื่นข้อเสนอ
+              <ButtonLink href="/employer/find" variant="line">
+                ให้ AI ช่วยหาคนที่เหมาะกับสินค้า
               </ButtonLink>
             </div>
+            <p className="mt-3 text-[14px] text-ink-2">
+              หรือ{" "}
+              <Link href="/employer/jobs/new" className="font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
+                ลงประกาศงาน
+              </Link>{" "}
+              แล้วให้ครีเอเตอร์ยื่นข้อเสนอเข้ามา ลงประกาศไม่มีค่าใช้จ่าย
+            </p>
           </div>
 
           <div className="lg:pt-2">
@@ -147,16 +115,23 @@ export default function Home() {
       <section className="mx-auto max-w-[1240px] px-4 sm:px-6">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-14 border-t border-line-2 py-20 lg:grid-cols-2">
           <div>
-            <h2 className="text-[1.6rem] font-bold leading-tight tracking-[-0.01em] md:text-[1.9rem]">แบรนด์กำลังหาครีเอเตอร์อยู่</h2>
+            <h2 className="text-[1.75rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.1rem]">แบรนด์กำลังหาครีเอเตอร์อยู่</h2>
             <p className="mt-2 max-w-[52ch] text-ink-2">ยื่นข้อเสนอพร้อมราคาของคุณ เฉพาะเจ้าของประกาศเท่านั้นที่เห็นราคาที่คุณเสนอ</p>
             <div className="mt-6">
               <JobsList />
             </div>
+            <p className="mt-4 max-w-[52ch] text-[14px] text-ink-2">
+              ยื่นข้อเสนอได้เมื่อมีโปรไฟล์ครีเอเตอร์{" "}
+              <Link href="/hub" className="font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
+                ทำโปรไฟล์ใน Creator Hub
+              </Link>{" "}
+              ครั้งเดียว ใช้ได้กับทุกงาน
+            </p>
           </div>
           <div>
-            <h2 className="text-[1.6rem] font-bold leading-tight tracking-[-0.01em] md:text-[1.9rem]">ตัดยิ่งบ่อย Edity ยิ่งตัดได้เหมือนคุณ</h2>
+            <h2 className="text-[1.75rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.1rem]">ตัดยิ่งบ่อย Edity ยิ่งตัดได้เหมือนคุณ</h2>
             <p className="mt-2 max-w-[52ch] text-ink-2">
-              สไตล์จากคลิปตัวอย่าง คำตอบที่คุณเลือก และสิ่งที่คุณขอให้แก้ ถูกจดไว้เป็นโน้ต คุณเปิดดู แก้ หรือลบได้ทุกข้อ
+              สไตล์จากคลิปตัวอย่าง คำตอบที่คุณเลือก และสิ่งที่คุณขอให้แก้ ถูกจดไว้เป็นโน้ต คุณเปิดดู แก้ หรือลบได้ทุกข้อ อยากลองแนวใหม่ก็ปิดความจำไว้ชั่วคราวได้
             </p>
             <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-6 sm:max-w-[520px]">
               {MEMORY.map((m) => (
@@ -165,13 +140,36 @@ export default function Home() {
                 </Note>
               ))}
             </ul>
-            <p className="mt-5 flex items-center gap-2 text-[13px] text-ink-2">
+            <p className="mt-4 flex flex-wrap items-center gap-x-2 text-[13.5px] text-ink-2">
               <SampleTag /> โน้ตจริงของคุณอยู่ที่หน้า
-              <Link href="/account" className="font-medium text-sky-deep hover:underline">
+              <Link href="/account#memory" className="inline-flex min-h-8 items-center font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
                 สิ่งที่ AI จำเกี่ยวกับคุณ
               </Link>
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* ---------------- creator hub ---------------- */}
+      <section className="mx-auto max-w-[1240px] px-4 sm:px-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-8 border-t border-line-2 py-20 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div>
+            <h2 className="text-[1.75rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.1rem]">
+              ตัดคลิปเสร็จแล้ว <span className="whitespace-nowrap">รับงานต่อได้ใน Creator Hub</span>
+            </h2>
+            <p className="mt-2 max-w-[48ch] text-ink-2">ที่ทำงานของครีเอเตอร์ ทำโปรไฟล์ให้นายจ้างเจอ ตั้งราคาที่รับ แล้ววางแผนงานกับรายรับในที่เดียว ใช้ได้ฟรี</p>
+            <ButtonLink href="/hub" variant="line" className="mt-6">
+              เปิด Creator Hub <ArrowRight size={17} />
+            </ButtonLink>
+          </div>
+          <dl className="divide-y divide-line-2 border-y border-line-2">
+            {HUB_ROWS.map(([name, what]) => (
+              <div key={name} className="grid gap-x-6 gap-y-0.5 py-3.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                <dt className="text-[15px] font-semibold">{name}</dt>
+                <dd className="text-[15px] text-ink-2">{what}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 

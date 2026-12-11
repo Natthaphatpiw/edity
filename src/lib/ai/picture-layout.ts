@@ -1,0 +1,224 @@
+/**
+ * Where one of the user's own pictures sits in the frame. The plan says which picture, when,
+ * and how it should sit (`layout`); the functions here turn that into a size, a crop and a
+ * spot that stays inside the frame and off the speaker's face, the captions, other on-screen
+ * text and other pictures. Pure geometry: no project, no DOM, so the eval can run it too.
+ *
+ * Boxes are shares of the frame, y pointing down: { x0: 0, y0: 0, x1: 1, y1: 1 } is the frame.
+ */
+import { PICTURE_LAYOUTS, type PictureInfo, type PictureKind, type PictureLayout } from "./contracts";
+import type { CropRect } from "../editor/types";
+
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+/** something a picture should not cover while both are on screen */
+export interface Busy extends Box {
+  start: number;
+  end: number;
+  what: "face" | "captions" | "text" | "picture";
+}
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/** width = share of the frame width; seconds = how long the picture stays */
+export const LAYOUT_RULES: Record<PictureLayout, { width: number; minWidth: number; minSeconds: number; maxSeconds: number; seconds: number }> = {
+  full: { width: 1, minWidth: 1, minSeconds: 1.5, maxSeconds: 4, seconds: 2.6 },
+  pip: { width: 0.42, minWidth: 0.3, minSeconds: 2, maxSeconds: 6, seconds: 3 },
+  side: { width: 0.34, minWidth: 0.26, minSeconds: 2, maxSeconds: 6, seconds: 3 },
+  sticker: { width: 0.22, minWidth: 0.16, minSeconds: 1.2, maxSeconds: 5, seconds: 2.5 },
+};
+
+/** pictures whose point is their small print: they need the whole screen to be read */
+const TEXT_HEAVY: PictureKind[] = ["screenshot", "chart", "document", "promo", "before-after"];
+export const isTextHeavy = (info?: Pick<PictureInfo, "kind" | "text"> | null) => !!info && TEXT_HEAVY.includes(info.kind);
+
+export const isLayout = (v: unknown): v is PictureLayout => typeof v === "string" && (PICTURE_LAYOUTS as readonly string[]).includes(v);
+
+/**
+ * The layout a picture really gets. The plan's wish stands unless the picture could not be read
+ * that way: a screenshot is never a sticker, and a sticker must work at a fifth of the width.
+ */
+export function layoutFor(want: unknown, info?: PictureInfo | null): PictureLayout {
+  const asked = isLayout(want) ? want : undefined;
+  if (!info) return asked ?? "pip";
+  const heavy = isTextHeavy(info);
+  if (!asked) return heavy ? "full" : info.kind === "logo" && info.readsSmall ? "sticker" : "pip";
+  if (heavy && asked !== "full" && (asked !== "pip" || info.text.replace(/\s/g, "").length > 24)) return "full";
+  if (asked === "sticker" && !info.readsSmall) return "pip";
+  return asked;
+}
+
+/** how long it stays: the plan's wish inside the layout's limits, and long enough to read its text */
+export function secondsFor(layout: PictureLayout, wanted: number | undefined, info?: PictureInfo | null): number {
+  const r = LAYOUT_RULES[layout];
+  const chars = (info?.text ?? "").replace(/\s/g, "").length;
+  const toRead = chars >= 8 ? 1.2 + chars * 0.045 : 0;
+  const base = typeof wanted === "number" && Number.isFinite(wanted) && wanted > 0.2 ? wanted : r.seconds;
+  return clamp(Math.max(base, toRead), r.minSeconds, r.maxSeconds);
+}
+
+/** widest and narrowest picture shape (width / height) each layout shows without cropping */
+const SHAPES: Record<Exclude<PictureLayout, "full">, [number, number]> = {
+  pip: [0.75, 1.6],
+  side: [0.66, 1.34],
+  sticker: [0.75, 1.34],
+};
+
+/** cuts a picture of shape `a` down to shape `target`, keeping the focus point in view */
+export function cropTo(a: number, target: number, focusX: number, focusY: number): CropRect {
+  const fx = clamp(focusX / 100, 0, 1),
+    fy = clamp(focusY / 100, 0, 1);
+  if (a > target) {
+    // too wide: keep a share of the width
+    const keep = clamp(target / a, 0.1, 1);
+    const left = clamp(fx - keep / 2, 0, 1 - keep);
+    return { left, right: Math.max(0, 1 - keep - left), top: 0, bottom: 0 };
+  }
+  const keep = clamp(a / target, 0.1, 1);
+  const top = clamp(fy - keep / 2, 0, 1 - keep);
+  return { left: 0, right: 0, top, bottom: Math.max(0, 1 - keep - top) };
+}
+
+export interface PictureShape {
+  /** width / height of what is shown, after the crop */
+  aspect: number;
+  crop?: CropRect;
+  /** fills the whole frame (only `full`, and only when little of the picture is lost) */
+  cover: boolean;
+}
+
+/**
+ * Crop and shape for a layout.
+ *   full    fills the frame when at least 70% of the picture survives (a picture of text: only
+ *           when it is as tall as the frame or taller, and 78% survives); otherwise it is shown
+ *           whole, as a card across the screen
+ *   others  shown whole unless far taller or wider than the layout's slot; then cropped round
+ *           the focus point (never a picture whose point is its text)
+ */
+export function shapeFor(layout: PictureLayout, width: number, height: number, frameAspect: number, info?: PictureInfo | null): PictureShape {
+  const a = width > 0 && height > 0 ? width / height : 1;
+  const fx = info?.focusX ?? 50,
+    fy = info?.focusY ?? 50;
+  // a picture nobody read (the reader failed) is never cropped blind: it could be all text
+  if (!info) {
+    if (layout === "full" && Math.min(a / frameAspect, frameAspect / a) >= 0.92) return { aspect: frameAspect, crop: cropTo(a, frameAspect, 50, 50), cover: true };
+    return { aspect: a, cover: false };
+  }
+  if (layout === "full") {
+    const kept = Math.min(a / frameAspect, frameAspect / a);
+    // a picture of text may lose a strip above and below (a phone screenshot's status bar), never its sides: lines would be cut
+    const fills = isTextHeavy(info) ? a <= frameAspect * 1.02 && kept >= 0.78 : kept >= 0.7;
+    if (fills) return { aspect: frameAspect, crop: kept > 0.985 ? undefined : cropTo(a, frameAspect, fx, isTextHeavy(info) ? 50 : fy), cover: true };
+    return { aspect: a, cover: false };
+  }
+  const [lo, hi] = SHAPES[layout];
+  if (isTextHeavy(info) || (a >= lo && a <= hi)) return { aspect: a, cover: false };
+  const target = a < lo ? lo : hi;
+  return { aspect: target, crop: cropTo(a, target, fx, fy), cover: false };
+}
+
+/** where the speaker's face is, for each value the video understanding reports */
+export const FACE_BOX: Record<"top" | "middle" | "bottom", Box> = {
+  top: { x0: 0.25, x1: 0.75, y0: 0.1, y1: 0.44 },
+  middle: { x0: 0.25, x1: 0.75, y0: 0.28, y1: 0.62 },
+  bottom: { x0: 0.25, x1: 0.75, y0: 0.5, y1: 0.84 },
+};
+
+/** a picture's box must stay inside this: clear of the app's own top bar and bottom caption */
+export const PICTURE_AREA = { x0: 0.05, x1: 0.95, y0: 0.09, y1: 0.8, lowerX1: 0.87 };
+
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+const together = (start: number, end: number, b: Busy) => start < b.end - 0.04 && end > b.start + 0.04;
+const WEIGHT = { face: 1, captions: 0.9, text: 0.8 } as const;
+/** where each layout likes to sit (centre y), before anything is in the way */
+const HOME_Y: Record<Exclude<PictureLayout, "full">, number> = { pip: 0.3, side: 0.42, sticker: 0.24 };
+
+export interface Placement {
+  /** centre, shares of the frame */
+  x: number;
+  y: number;
+  /** share of the frame width / height the picture takes */
+  width: number;
+  height: number;
+  /** covers nothing it should not */
+  clear: boolean;
+  side: "left" | "right" | "centre";
+}
+
+/**
+ * Finds the spot for a picture-in-picture, side card or sticker: the largest size (down to the
+ * layout's minimum) that covers no face, caption, text or other picture, nearest to where that
+ * layout usually sits. When nothing is free it takes the spot that covers least. Two pictures
+ * never share a spot.
+ */
+export function placePicture(o: {
+  layout: Exclude<PictureLayout, "full">;
+  aspect: number;
+  /** frame width / height */
+  frameAspect: number;
+  start: number;
+  end: number;
+  busy: Busy[];
+  /** how many pictures came before (alternates the side) */
+  nth: number;
+  wantX?: number;
+  wantY?: number;
+  wantWidth?: number;
+}): Placement {
+  const rule = LAYOUT_RULES[o.layout];
+  const busy = o.busy.filter((b) => together(o.start, o.end, b));
+  const first = clamp(o.wantWidth ?? rule.width, rule.minWidth, Math.min(0.6, rule.width * 1.25));
+  const widths = [...new Set([first, first * 0.86, first * 0.72, rule.minWidth].map((w) => Math.round(Math.max(rule.minWidth, w) * 1000) / 1000))];
+  const homeY = o.wantY ?? HOME_Y[o.layout];
+  const rightFirst = o.wantX !== undefined ? o.wantX >= 0.5 : o.nth % 2 === 0;
+  let best: (Placement & { cost: number }) | null = null;
+
+  for (const w0 of widths) {
+    // never taller than half the frame
+    const heightOf = (w: number) => (w * o.frameAspect) / o.aspect;
+    const w = heightOf(w0) > 0.5 ? (0.5 * o.aspect) / o.frameAspect : w0;
+    const h = heightOf(w);
+    let bestHere: (Placement & { cost: number }) | null = null;
+    for (let y = PICTURE_AREA.y0 + h / 2; y <= PICTURE_AREA.y1 - h / 2 + 1e-6; y += 0.02) {
+      const x1Limit = y + h / 2 > 0.5 ? PICTURE_AREA.lowerX1 : PICTURE_AREA.x1;
+      const spots: [number, Placement["side"]][] = [
+        [x1Limit - w / 2, "right"],
+        [PICTURE_AREA.x0 + w / 2, "left"],
+      ];
+      if (o.wantX !== undefined) spots.unshift([clamp(o.wantX, PICTURE_AREA.x0 + w / 2, x1Limit - w / 2), o.wantX > 0.6 ? "right" : o.wantX < 0.4 ? "left" : "centre"]);
+      for (const [x, side] of spots) {
+        const box: Box = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
+        if (busy.some((b) => b.what === "picture" && overlap(box, b) > 0)) continue;
+        const covered = busy.reduce((s, b) => (b.what === "picture" ? s : s + (overlap(box, b) / (w * h)) * WEIGHT[b.what]), 0);
+        const cost = covered * 10 + Math.abs(y - homeY) * 0.5 + (o.wantX !== undefined ? Math.abs(x - o.wantX) * 0.5 : (side === "right") === rightFirst ? 0 : 0.03);
+        if (!bestHere || cost < bestHere.cost) bestHere = { x, y, width: w, height: h, clear: covered < 1e-6, side, cost };
+      }
+    }
+    if (bestHere && (!best || bestHere.cost < best.cost)) best = bestHere;
+    // the largest size with a free spot wins; smaller sizes are only tried when something is covered
+    if (bestHere?.clear) return bestHere;
+  }
+  if (best) return best;
+  // every spot is taken by another picture: stack it in the usual corner anyway
+  const w = rule.minWidth,
+    h = (w * o.frameAspect) / o.aspect;
+  return { x: PICTURE_AREA.x1 - w / 2, y: clamp(homeY, PICTURE_AREA.y0 + h / 2, PICTURE_AREA.y1 - h / 2), width: w, height: h, clear: false, side: "right" };
+}
+
+/**
+ * A `full` picture that is shown whole: a card across the screen, a little above the middle.
+ * While captions are on, the card ends above them (`bottom` = where the captions begin).
+ */
+export function placeCard(aspect: number, frameAspect: number, bottom = 0.86): Placement {
+  const top = 0.075;
+  const width = Math.min(0.92, ((bottom - top) * aspect) / frameAspect);
+  const height = (width * frameAspect) / aspect;
+  return { x: 0.5, y: clamp(0.45, top + height / 2, bottom - height / 2), width, height, clear: true, side: "centre" };
+}
+
+/** the box a placement takes, for the next picture to keep away from */
+export const boxOf = (p: Pick<Placement, "x" | "y" | "width" | "height">): Box => ({ x0: p.x - p.width / 2, x1: p.x + p.width / 2, y0: p.y - p.height / 2, y1: p.y + p.height / 2 });

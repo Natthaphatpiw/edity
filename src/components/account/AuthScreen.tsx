@@ -60,6 +60,18 @@ export function AuthScreen({ path, google }: { path: string; google: boolean }) 
             </p>
           )}
           <Auth path={path} socialPosition="top" className="max-w-none" />
+          {entry && (
+            <p className="mt-4 text-[13.5px] leading-relaxed text-ink-2">
+              {path === "sign-up" ? "เมื่อสมัครสมาชิก" : "เมื่อเข้าสู่ระบบ"} ถือว่าคุณยอมรับ
+              <Link href="/terms" className="whitespace-nowrap font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
+                ข้อตกลงการใช้งาน
+              </Link>{" "}
+              และรับทราบ
+              <Link href="/privacy" className="whitespace-nowrap font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
+                นโยบายความเป็นส่วนตัว
+              </Link>
+            </p>
+          )}
         </div>
 
         {entry && (

@@ -1,0 +1,18 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { EmployerJobs } from "@/components/employer/MyJobs";
+
+export const metadata: Metadata = { title: "ประกาศงาน" };
+
+// the workspace shell shows these pages only once the signed-in session is known, so a
+// navigation here waits for it by design
+export const instant = false;
+
+export default function Page() {
+  // dates on this page are worked out from the current time, so it renders per visit
+  return (
+    <Suspense fallback={<div className="mx-auto min-h-[60vh] max-w-[1080px] px-4 pt-8 sm:px-8" aria-busy />}>
+      <EmployerJobs />
+    </Suspense>
+  );
+}

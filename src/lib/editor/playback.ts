@@ -92,6 +92,8 @@ export class PreviewMedia {
       el.muted = gain <= 0;
       if (c.type === "audio" && c.loop) el.loop = true;
       if (el.playbackRate !== c.speed) el.playbackRate = c.speed;
+      // the exporter resamples, so pitch follows speed there; keep the preview sounding the same
+      if (el.preservesPitch !== false) el.preservesPitch = false;
 
       if (playing) {
         if (el.paused) {
@@ -144,17 +146,48 @@ export class PreviewMedia {
   }
 }
 
-/** Short one-shot preview of a library sound (used in the side panel). */
+/**
+ * Short preview of a library sound (used in the side panel). Calling it again with the sound
+ * that is playing stops it. Returns whether the sound is now playing; `onStop` runs when it
+ * ends, fails to load, or is replaced by another preview.
+ */
 let previewAudio: HTMLAudioElement | null = null;
-export function previewSound(url: string) {
-  if (previewAudio) {
-    previewAudio.pause();
-    if (previewAudio.src.endsWith(url)) {
-      previewAudio = null;
-      return;
-    }
+let previewStopped: (() => void) | null = null;
+export function previewSound(url: string, onStop?: () => void): boolean {
+  const was = previewAudio;
+  const done = previewStopped;
+  previewAudio = null;
+  previewStopped = null;
+  if (was) {
+    was.onended = was.onerror = null;
+    was.pause();
+    done?.();
+    if (was.dataset.url === url) return false;
   }
-  previewAudio = new Audio(url);
-  previewAudio.volume = 0.8;
-  void previewAudio.play().catch(() => {});
+  const el = new Audio(url);
+  el.dataset.url = url;
+  el.volume = 0.8;
+  const finish = () => {
+    if (previewAudio !== el) return;
+    previewAudio = null;
+    previewStopped = null;
+    onStop?.();
+  };
+  el.onended = el.onerror = finish;
+  previewAudio = el;
+  previewStopped = onStop ?? null;
+  void el.play().catch(finish);
+  return true;
+}
+
+/** stops whatever preview is playing (the panel closed, or the list changed) */
+export function stopPreview() {
+  const was = previewAudio;
+  const done = previewStopped;
+  previewAudio = null;
+  previewStopped = null;
+  if (!was) return;
+  was.onended = was.onerror = null;
+  was.pause();
+  done?.();
 }
