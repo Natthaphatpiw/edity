@@ -28,6 +28,7 @@ import { projectDuration, sourceTimeAt } from "./ops";
 import { renderFrame, type Drawable } from "./render";
 import { blobForAsset } from "./persist";
 import { decodeAssetAudio } from "./audio-analysis";
+import { volumeAt } from "./keyframes";
 
 export interface ExportSettings {
   width: number;
@@ -48,7 +49,8 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
   const SR = 48000;
   const mutedTracks = new Set(project.tracks.filter((t) => t.muted).map((t) => t.id));
   const clips = project.clips.filter(
-    (c): c is MediaClip => (c.type === "video" || c.type === "audio") && !c.muted && !mutedTracks.has(c.trackId) && c.volume > 0,
+    (c): c is MediaClip =>
+      (c.type === "video" || c.type === "audio") && !c.muted && !mutedTracks.has(c.trackId) && (c.keys?.volume?.length ? c.keys.volume.some((k) => k.v > 0) : c.volume > 0),
   );
   const withAudio = clips.filter((c) => project.assets.find((a) => a.id === c.assetId)?.hasAudio !== false);
   if (withAudio.length === 0) return null;
@@ -91,7 +93,9 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
     src.buffer = buf;
     src.playbackRate.value = c.speed;
     const gain = ctx.createGain();
-    const v = Math.min(2, c.volume);
+    // a keyframed volume is drawn as a curve on its own gain stage; fades and ducking then work on a level of 1
+    const volumeKeys = c.keys?.volume?.length ? c.keys.volume : null;
+    const v = volumeKeys ? 1 : Math.min(2, c.volume);
     const end = clipEnd(c);
     // 10ms micro-fade on jump-cut video clips eliminates audible clicks/pops at cut boundaries
     const microFade = c.type === "video" ? Math.min(0.012, c.duration * 0.1) : 0;
@@ -127,7 +131,14 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
       gain.gain.setValueAtTime(levelAt(end - fOut), end - fOut);
       gain.gain.linearRampToValueAtTime(0, end);
     }
-    src.connect(gain).connect(limiter);
+    if (volumeKeys) {
+      const steps = Math.max(2, Math.min(6000, Math.ceil(c.duration * 100) + 1));
+      const curve = new Float32Array(steps);
+      for (let i = 0; i < steps; i++) curve[i] = Math.max(0, Math.min(2, volumeAt(c, (i / (steps - 1)) * c.duration)));
+      const keyed = ctx.createGain();
+      keyed.gain.setValueCurveAtTime(curve, c.start, Math.max(0.01, c.duration));
+      src.connect(keyed).connect(gain).connect(limiter);
+    } else src.connect(gain).connect(limiter);
     let offset = c.trimStart;
     if (c.type === "audio" && c.loop) {
       src.loop = true;

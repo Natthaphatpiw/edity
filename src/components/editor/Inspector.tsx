@@ -18,7 +18,6 @@ import {
   type LoopMotion,
   type LoopMotionType,
   type TextStyle,
-  type Transform,
   type TransitionType,
   type VideoClip,
   type ZoomKey,
@@ -39,6 +38,8 @@ import { mainTrack, projectDuration, removeMarker, setSpeed, updateClip, updateM
 import { addMarkerAtPlayhead, copySelection, deleteSelection, duplicateSelection, fitMain } from "./actions";
 import { Chip, ColorField, IconButton, NumberField, Row, Section, Select, Slider, Tabs, Toggle, btn, cx, fmtTime, textAction } from "./ui";
 import { SlotFiller } from "./SlotFiller";
+import { KeyedSlider, editClip, nowIn } from "./KeyframeControls";
+import { clearKeys, propAt, writeValues } from "@/lib/editor/keyframes";
 
 const animOptions = Object.entries(ANIMATION_LABELS).map(([value, label]) => ({ value: value as AnimationType, label }));
 
@@ -239,7 +240,6 @@ function ClipInspector({ clip }: { clip: Clip }) {
   const g = { onStart: begin, onEnd: end };
 
   const tf = "transform" in clip ? clip.transform : null;
-  const setTf = (p: Partial<Transform>, live = false) => (live ? livePatch : patch)({ transform: { ...tf!, ...p } } as Partial<Clip>);
   const media = clip.type === "video" || clip.type === "image" ? clip : null;
 
   const position = tf && (
@@ -248,27 +248,26 @@ function ClipInspector({ clip }: { clip: Clip }) {
       right={
         <button
           type="button"
-          onClick={() => setTf({ x: 0.5, y: media ? 0.5 : tf.y, scale: 1, rotation: 0 })}
+          onClick={() =>
+            editClip(clip.id, (c) => {
+              // back to the middle at full size, and no keyframes left on these values
+              let n = c;
+              for (const p of ["x", "y", "scale", "rotation"] as const) n = clearKeys(n, p, nowIn(c));
+              return "transform" in n ? ({ ...n, transform: { ...n.transform, x: 0.5, y: media ? 0.5 : n.transform.y, scale: 1, rotation: 0 } } as Clip) : n;
+            })
+          }
           className={cx(textAction, "text-ed-muted hover:text-ed-text")}
         >
           คืนค่าเดิม
         </button>
       }
     >
-      <Row label="ซ้าย–ขวา">
-        <Slider value={tf.x * 100} min={-20} max={120} step={0.5} {...g} onChange={(v) => setTf({ x: v / 100 }, true)} format={(v) => `${v.toFixed(0)}%`} />
-      </Row>
-      <Row label="บน–ล่าง">
-        <Slider value={tf.y * 100} min={-20} max={120} step={0.5} {...g} onChange={(v) => setTf({ y: v / 100 }, true)} format={(v) => `${v.toFixed(0)}%`} />
-      </Row>
-      <Row label="ขนาด">
-        <Slider value={tf.scale} min={0.1} max={4} {...g} onChange={(v) => setTf({ scale: v }, true)} format={(v) => `${v.toFixed(2)}×`} />
-      </Row>
-      <Row label="หมุน">
-        <Slider value={tf.rotation} min={-180} max={180} step={1} {...g} onChange={(v) => setTf({ rotation: v }, true)} format={(v) => `${Math.round(v)}°`} />
-      </Row>
+      <KeyedSlider clip={clip} prop="x" label="ซ้าย–ขวา" name="ตำแหน่งซ้าย–ขวา" min={-20} max={120} step={0.5} scale={100} format={(v) => `${v.toFixed(0)}%`} />
+      <KeyedSlider clip={clip} prop="y" label="บน–ล่าง" name="ตำแหน่งบน–ล่าง" min={-20} max={120} step={0.5} scale={100} format={(v) => `${v.toFixed(0)}%`} />
+      <KeyedSlider clip={clip} prop="scale" label="ขนาด" name="ขนาด" min={0.1} max={4} format={(v) => `${v.toFixed(2)}×`} />
+      <KeyedSlider clip={clip} prop="rotation" label="หมุน" name="การหมุน" min={-180} max={180} step={1} format={(v) => `${Math.round(v)}°`} />
       <div className="flex flex-wrap gap-1.5">
-        <Chip onClick={() => setTf({ rotation: ((Math.round(tf.rotation / 90) + 1) * 90) % 360 })}>
+        <Chip onClick={() => editClip(clip.id, (c) => writeValues(c, nowIn(c), { rotation: ((Math.round((propAt(c, "rotation", nowIn(c)) ?? 0) / 90) + 1) * 90) % 360 }))}>
           <span className="inline-flex items-center gap-1">
             <RotateCw size={13} aria-hidden /> หมุน 90°
           </span>
@@ -288,9 +287,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
           </>
         )}
       </div>
-      <Row label="ทึบแสง">
-        <Slider value={tf.opacity} min={0} max={1} {...g} onChange={(v) => setTf({ opacity: v }, true)} format={(v) => `${Math.round(v * 100)}%`} />
-      </Row>
+      <KeyedSlider clip={clip} prop="opacity" label="ทึบแสง" name="ความทึบแสง" min={0} max={1} format={(v) => `${Math.round(v * 100)}%`} />
       {media && (
         <>
           <Row label="การเต็มจอ">
@@ -403,9 +400,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
 
         {tab === "audio" && (clip.type === "video" || clip.type === "audio") && (
           <Section title="เสียงของคลิป">
-            <Row label="ระดับเสียง">
-              <Slider value={clip.volume} min={0} max={2} {...g} onChange={(v) => livePatch({ volume: v } as Partial<Clip>)} format={(v) => `${Math.round(v * 100)}%`} />
-            </Row>
+            <KeyedSlider clip={clip} prop="volume" label="ระดับเสียง" name="ระดับเสียง" min={0} max={2} format={(v) => `${Math.round(v * 100)}%`} />
             <Row label="ค่อย ๆ ดังขึ้น">
               <Slider value={clip.fadeIn} min={0} max={5} step={0.1} {...g} onChange={(v) => livePatch({ fadeIn: v } as Partial<Clip>)} format={(v) => `${v.toFixed(1)} วิ`} />
             </Row>

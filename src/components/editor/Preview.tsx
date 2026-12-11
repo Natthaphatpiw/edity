@@ -7,6 +7,7 @@ import { ASPECT_SIZES, type Clip, type Transform } from "@/lib/editor/types";
 import { projectDuration } from "@/lib/editor/ops";
 import { renderFrame, type LayoutBox } from "@/lib/editor/render";
 import { PreviewMedia } from "@/lib/editor/playback";
+import { clipTime, transformAt, writeValues } from "@/lib/editor/keyframes";
 import { FONT_FAMILIES, ensureVideoFonts } from "./fonts-client";
 import { AspectSelect } from "./TopBar";
 import { editorApi, stepFrames, togglePlay } from "./actions";
@@ -177,9 +178,11 @@ export function Preview() {
     if (!st.selection.includes(clip.id)) st.select([clip.id]);
     st.beginGesture();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    // start from what is on screen now: with keyframes that is the value under the playhead
+    const start = { ...transformAt(clip, clipTime(clip, st.currentTime)) };
     dragRef.current = isHandle
-      ? { mode: "scale", id: clip.id, cx: b.cx, cy: b.cy, d0: Math.hypot(x - b.cx, y - b.cy) || 1, start: { ...clip.transform } }
-      : { mode: "move", id: clip.id, px: x, py: y, start: { ...clip.transform } };
+      ? { mode: "scale", id: clip.id, cx: b.cx, cy: b.cy, d0: Math.hypot(x - b.cx, y - b.cy) || 1, start }
+      : { mode: "move", id: clip.id, px: x, py: y, start };
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -190,20 +193,23 @@ export function Preview() {
     const k = scale();
     const x = (e.clientX - rect.left) * k,
       y = (e.clientY - rect.top) * k;
+    const now = useEditor.getState().currentTime;
     useEditor.getState().live((p) => ({
       ...p,
       clips: p.clips.map((cl) => {
         if (cl.id !== d.id || !hasTransform(cl)) return cl;
+        // a keyframed value gets a key at the playhead; the rest change the clip itself
+        const lt = clipTime(cl, now);
         if (d.mode === "move") {
           let nx = d.start.x + (x - d.px) / c.width;
           let ny = d.start.y + (y - d.py) / c.height;
           // snap to centre lines
           if (Math.abs(nx - 0.5) < 0.012) nx = 0.5;
           if (Math.abs(ny - 0.5) < 0.012) ny = 0.5;
-          return { ...cl, transform: { ...cl.transform, x: nx, y: ny } } as Clip;
+          return writeValues(cl, lt, { x: nx, y: ny });
         }
         const s = Math.max(0.1, Math.min(6, d.start.scale * (Math.hypot(x - d.cx, y - d.cy) / d.d0)));
-        return { ...cl, transform: { ...cl.transform, scale: s } } as Clip;
+        return writeValues(cl, lt, { scale: s });
       }),
     }));
   };

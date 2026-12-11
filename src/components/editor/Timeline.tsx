@@ -40,6 +40,7 @@ import type { Clip, Marker, Project, Track, TrackKind } from "@/lib/editor/types
 import { clipEnd } from "@/lib/editor/types";
 import { compactMain, findTrackFor, insertOnMain, isFree, mainTrack, projectDuration, removeMarker, shiftTrack, snapPoints, trimClip } from "@/lib/editor/ops";
 import { EFFECT_LABELS } from "@/lib/editor/presets";
+import { keyTimes, moveKeysAt, removeKeysAt } from "@/lib/editor/keyframes";
 import {
   addAssetToTimeline,
   addLibraryItem,
@@ -693,9 +694,80 @@ const ClipView = memo(function ClipView({
       <div className={handle("right")} onPointerDown={(e) => onDrag(e, clip, "trim-end")}>
         {selected && <span className="h-3.5 w-0.5 rounded-full bg-white" />}
       </div>
+      {!blade &&
+        keyTimes(clip).map((t, i) => (
+          // index keys keep the same button (and its focus) while a key is nudged along the clip
+          <KeyDiamond key={i} clip={clip} t={t} x={width > 40 ? Math.max(10, Math.min(width - 10, t * pps)) : t * pps} locked={locked} dark={dark} name={clipLabel(clip, project)} />
+        ))}
     </div>
   );
 });
+
+/**
+ * One keyframe time on a clip. Drag it along the clip to retime every value keyed there; a click
+ * (or Enter) puts the playhead on it; the arrow keys nudge it by a frame and Delete removes it.
+ */
+function KeyDiamond({ clip, t, x, locked, dark, name }: { clip: Clip; t: number; x: number; locked: boolean; dark: boolean; name: string }) {
+  const st = useEditor.getState;
+  const edit = (fn: (c: Clip) => Clip) => (p: Project) => ({ ...p, clips: p.clips.map((c) => (c.id === clip.id ? fn(c) : c)) });
+  const jump = () => {
+    if (!st().selection.includes(clip.id)) st().select([clip.id]);
+    st().setTime(clip.start + t);
+  };
+  const onPointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    if (e.button !== 0 || locked) return;
+    const base = st().project;
+    const x0 = e.clientX;
+    let moved = false;
+    st().beginGesture();
+    const onMove = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientX - x0) > 2) moved = true;
+      if (!moved) return;
+      let to = t + (ev.clientX - x0) / st().pxPerSec;
+      // the playhead pulls a key onto itself when it is close
+      const head = st().currentTime - clip.start;
+      if (st().snapping && Math.abs(head - to) < 6 / st().pxPerSec) to = head;
+      useEditor.setState({ project: edit((c) => ({ ...c, keys: moveKeysAt(c.keys, t, to, c.duration) }))(base) });
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      st().endGesture();
+      if (!moved) jump();
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const frame = 1 / (st().project.fps || 30);
+    if (e.key === "Enter" || e.key === " ") jump();
+    else if (locked) return;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") st().commit(edit((c) => ({ ...c, keys: moveKeysAt(c.keys, t, t + (e.key === "ArrowLeft" ? -frame : frame), c.duration) })));
+    else if (e.key === "Delete" || e.key === "Backspace") st().commit(edit((c) => removeKeysAt(c, t)));
+    else return;
+    // handled here: the editor's own shortcuts for these keys (step a frame, delete the clip) stay out of it
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  return (
+    <button
+      type="button"
+      aria-label={`คีย์เฟรมที่ ${fmtTime(t, true)} ของ ${name}`}
+      title={locked ? "คีย์เฟรม (แทร็กล็อกอยู่)" : "คีย์เฟรม: ลากเพื่อย้าย คลิกเพื่อไปที่จุดนี้"}
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      className={cx(
+        "absolute bottom-1 z-[1] h-2.5 w-2.5 -translate-x-1/2 rotate-45 touch-none rounded-[2px] ring-1 before:absolute before:-inset-2.5 before:content-['']",
+        dark ? "bg-white ring-n-900/70" : "bg-ed-text ring-white",
+        locked ? "cursor-not-allowed" : "cursor-ew-resize",
+      )}
+      style={{ left: x }}
+    />
+  );
+}
 
 function Waveform({ signals, from, len, width, className }: { signals: AssetSignals; from: number; len: number; width: number; className: string }) {
   const path = useMemo(() => {

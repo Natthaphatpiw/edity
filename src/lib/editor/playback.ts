@@ -9,6 +9,7 @@ import type { AudioClip, Clip, Project, VideoClip } from "./types";
 import { clipEnd } from "./types";
 import { sourceTimeAt } from "./ops";
 import type { Drawable } from "./render";
+import { volumeAt } from "./keyframes";
 
 type MediaClip = VideoClip | AudioClip;
 const LOOKAHEAD = 0.8;
@@ -86,7 +87,7 @@ export class PreviewMedia {
         continue;
       }
 
-      let gain = c.muted || mutedTracks.has(c.trackId) ? 0 : c.volume * fadeGain(c, t);
+      let gain = c.muted || mutedTracks.has(c.trackId) ? 0 : volumeAt(c, t - c.start) * fadeGain(c, t);
       if (c.type === "audio" && c.duck && speechActive) gain *= 0.35;
       el.volume = Math.max(0, Math.min(1, gain));
       el.muted = gain <= 0;

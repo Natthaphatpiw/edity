@@ -19,6 +19,7 @@ import type {
 } from "./types";
 import { clipEnd } from "./types";
 import { sourceTimeAt } from "./ops";
+import { transformAt } from "./keyframes";
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -398,7 +399,7 @@ function drawMedia(
   const k = Math.min(W, H) / 1080;
   const anim = clipAnimState(c, t, W, H);
   applyTransition(anim, c, t, W, H);
-  const tr: Transform = c.transform;
+  const tr: Transform = transformAt(c, t - c.start);
   const frame = c.type === "image" && !isMain ? (c.frame ?? "none") : "none";
   // framed pictures get crop and mirror baked into the picture; plain ones are cropped and mirrored as they are drawn
   const d = frame === "none" ? src : baked(src, c.crop, !!c.flipH, !!c.flipV);
@@ -708,6 +709,7 @@ function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
 
 function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts: Record<string, string>, layout?: LayoutBox[]) {
   const st = c.style;
+  const tr = transformAt(c, t - c.start);
   const k = Math.min(W, H) / 1080;
   const anim = clipAnimState(c, t, W, H);
   const baseSize = st.size * k;
@@ -739,13 +741,13 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
   // a curve only reads on a single short line
   const arcDeg = lines.length === 1 && st.arc && Math.abs(st.arc) >= 3 ? Math.max(-300, Math.min(300, st.arc)) : 0;
 
-  const cx = c.transform.x * W + anim.dx;
-  const cy = c.transform.y * H + anim.dy;
-  const sc = c.transform.scale * anim.scale;
+  const cx = tr.x * W + anim.dx;
+  const cy = tr.y * H + anim.dy;
+  const sc = tr.scale * anim.scale;
   ctx.translate(cx, cy);
-  ctx.rotate(((c.transform.rotation + anim.rot) * Math.PI) / 180);
+  ctx.rotate(((tr.rotation + anim.rot) * Math.PI) / 180);
   ctx.scale(sc, sc);
-  ctx.globalAlpha = clamp01(c.transform.opacity * anim.alpha);
+  ctx.globalAlpha = clamp01(tr.opacity * anim.alpha);
   if (anim.blur > 0.3) ctx.filter = `blur(${(anim.blur * k).toFixed(1)}px)`;
   if (anim.wipe < 1) {
     ctx.beginPath();
@@ -902,28 +904,29 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
   }
   ctx.restore();
   const arcH = arcDeg ? (blockW / ((Math.abs(arcDeg) * Math.PI) / 180)) * (1 - Math.cos((Math.abs(arcDeg) * Math.PI) / 360)) : 0;
-  layout?.push({ clipId: c.id, cx, cy, w: (blockW + pad * 2) * sc, h: (blockH + pad + arcH) * sc, rotation: c.transform.rotation });
+  layout?.push({ clipId: c.id, cx, cy, w: (blockW + pad * 2) * sc, h: (blockH + pad + arcH) * sc, rotation: tr.rotation });
 }
 
 function drawSticker(ctx: Ctx, c: StickerClip, t: number, W: number, H: number, layout?: LayoutBox[]) {
   const k = Math.min(W, H) / 1080;
+  const tr = transformAt(c, t - c.start);
   const anim = clipAnimState(c, t, W, H);
   const size = c.size * k;
-  const cx = c.transform.x * W + anim.dx;
-  const cy = c.transform.y * H + anim.dy;
-  const sc = c.transform.scale * anim.scale;
+  const cx = tr.x * W + anim.dx;
+  const cy = tr.y * H + anim.dy;
+  const sc = tr.scale * anim.scale;
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(((c.transform.rotation + anim.rot) * Math.PI) / 180);
+  ctx.rotate(((tr.rotation + anim.rot) * Math.PI) / 180);
   ctx.scale(sc, sc);
-  ctx.globalAlpha = clamp01(c.transform.opacity * anim.alpha);
+  ctx.globalAlpha = clamp01(tr.opacity * anim.alpha);
   if (anim.blur > 0.3) ctx.filter = `blur(${(anim.blur * k).toFixed(1)}px)`;
   ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(c.emoji, 0, 0);
   ctx.restore();
-  layout?.push({ clipId: c.id, cx, cy, w: size * 1.2 * sc, h: size * 1.2 * sc, rotation: c.transform.rotation });
+  layout?.push({ clipId: c.id, cx, cy, w: size * 1.2 * sc, h: size * 1.2 * sc, rotation: tr.rotation });
 }
 
 /* ------------------------------ effects ------------------------------ */

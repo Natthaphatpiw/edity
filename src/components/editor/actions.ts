@@ -28,6 +28,7 @@ import {
 import { importFile, libraryAsset } from "@/lib/editor/media";
 import { blobForAsset } from "@/lib/editor/persist";
 import { analyzeAudio } from "@/lib/editor/audio-analysis";
+import { clipTime, propAt, writeValues } from "@/lib/editor/keyframes";
 import { DEFAULT_FILTER, DEFAULT_TRANSFORM, FILTER_PRESETS, MOTION_DEFAULTS, TEXT_PRESETS } from "@/lib/editor/presets";
 import {
   ASPECT_SIZES,
@@ -402,7 +403,12 @@ export function rotateSelection() {
   if (!ids.size) return s.say("เลือกคลิปที่จะหมุนก่อน");
   s.commit((p) => ({
     ...p,
-    clips: p.clips.map((c) => (ids.has(c.id) && "transform" in c ? ({ ...c, transform: { ...c.transform, rotation: ((Math.round(c.transform.rotation / 90) + 1) * 90) % 360 } } as Clip) : c)),
+    clips: p.clips.map((c) => {
+      if (!ids.has(c.id) || !("transform" in c)) return c;
+      // a clip whose rotation is keyframed gets the quarter turn as a key at the playhead
+      const lt = clipTime(c, s.currentTime);
+      return writeValues(c, lt, { rotation: ((Math.round((propAt(c, "rotation", lt) ?? 0) / 90) + 1) * 90) % 360 });
+    }),
   }));
 }
 

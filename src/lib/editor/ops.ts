@@ -6,6 +6,7 @@
 import type { AudioClip, Clip, ImageClip, Marker, MediaAsset, Project, Track, TrackKind, VideoClip } from "./types";
 import { clipEnd } from "./types";
 import { DEFAULT_FILTER, DEFAULT_TRANSFORM } from "./presets";
+import { scaleKeys, shiftKeys } from "./keyframes";
 
 export const uid = (p = "id") => `${p}_${crypto.randomUUID().slice(0, 8)}`;
 const EPS = 1e-4;
@@ -212,6 +213,8 @@ export function splitClip(p: Project, id: string, t: number): [Project, string |
     (left as VideoClip).zoom = c.zoom.filter((k) => k.t <= leftDur);
     (right as VideoClip).zoom = c.zoom.filter((k) => k.t >= leftDur).map((k) => ({ ...k, t: k.t - leftDur }));
   }
+  // keyframes stay whole on both halves (shifted on the right one), so each side keeps moving exactly as it did
+  if (c.keys) right.keys = shiftKeys(c.keys, -leftDur);
   if (c.type === "audio" || c.type === "video") {
     (left as AudioClip).fadeOut = 0;
     (right as AudioClip).fadeIn = 0;
@@ -256,9 +259,11 @@ export function trimClip(p: Project, id: string, edge: "start" | "end", t: numbe
     }
     const moved = newStart - c.start;
     const zoom = c.type === "video" && c.zoom?.length ? c.zoom.map((k) => ({ ...k, t: k.t - moved })).filter((k) => k.t >= -EPS) : undefined;
-    return updateClip(p, id, { start: newStart, duration: end - newStart, trimStart, ...(zoom ? { zoom } : {}) } as Partial<Clip>);
+    const keys = c.keys ? { keys: shiftKeys(c.keys, -moved) } : {};
+    return updateClip(p, id, { start: newStart, duration: end - newStart, trimStart, ...(zoom ? { zoom } : {}), ...keys } as Partial<Clip>);
   }
-  return updateClip(p, id, { start: newStart, duration: end - newStart });
+  // the start edge moved, what is on screen at each moment did not: keys move the other way by the same amount
+  return updateClip(p, id, { start: newStart, duration: end - newStart, ...(c.keys ? { keys: shiftKeys(c.keys, c.start - newStart) } : {}) });
 }
 
 export function setSpeed(p: Project, id: string, speed: number): Project {
@@ -266,7 +271,12 @@ export function setSpeed(p: Project, id: string, speed: number): Project {
   if (!c || (c.type !== "video" && c.type !== "audio")) return p;
   const s = Math.max(0.25, Math.min(4, speed));
   const sourceLen = c.duration * c.speed;
-  return updateClip(p, id, { speed: s, duration: sourceLen / s } as Partial<Clip>);
+  // keys (and zoom keys) stay on the same moments of the footage
+  const f = c.speed / s;
+  const timed: Partial<VideoClip> = {};
+  if (c.keys) timed.keys = scaleKeys(c.keys, f);
+  if (c.type === "video" && c.zoom?.length) timed.zoom = c.zoom.map((k) => ({ ...k, t: k.t * f }));
+  return updateClip(p, id, { speed: s, duration: sourceLen / s, ...timed } as Partial<Clip>);
 }
 
 /** Moves every clip on a track that starts at or after `from` later by `by` seconds. */
