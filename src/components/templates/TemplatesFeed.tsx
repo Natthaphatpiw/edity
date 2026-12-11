@@ -10,8 +10,8 @@ import { ButtonLink } from "@/components/ui/Button";
 import { TemplateTile } from "./TemplateTile";
 
 const SORTS: { v: TemplateSort; label: string }[] = [
-  { v: "recommended", label: "แนะนำ" },
   { v: "popular", label: "ใช้เยอะสุด" },
+  { v: "recommended", label: "แนะนำ" },
   { v: "new", label: "ใหม่ล่าสุด" },
   { v: "free", label: "ฟรี" },
   { v: "paid", label: "เทมเพลตขาย" },
@@ -19,7 +19,7 @@ const SORTS: { v: TemplateSort; label: string }[] = [
 
 export function TemplatesFeed() {
   const [category, setCategory] = useState<TemplateCategory | "all">("all");
-  const [sort, setSort] = useState<TemplateSort>("recommended");
+  const [sort, setSort] = useState<TemplateSort>("popular");
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   useEffect(() => {
@@ -49,7 +49,7 @@ export function TemplatesFeed() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="ค้นหา เช่น น้ำหอม, สวอชลิป"
+            placeholder="ค้นหา เช่น รีวิวลิป, คาเฟ่"
             className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-[15px] outline-none placeholder:text-muted focus:border-sky-deep"
           />
         </label>

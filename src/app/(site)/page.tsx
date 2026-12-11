@@ -50,12 +50,41 @@ export default function Home() {
             <TemplatesRack />
           </div>
 
-          <p className="mt-4 max-w-[64ch] text-[15px] text-ink-2">
-            ยังไม่มีฟุตเทจก็เริ่มได้ พิมพ์ไอเดีย แล้ว Edity วางช่องถ่าย ข้อความ เสียงเอฟเฟกต์ และเพลงให้ครบ เก็บไว้ใช้เอง หรือตั้งราคาขายก็ได้{" "}
-            <Link href="/templates/new" className="font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
-              สร้างเทมเพลตด้วย AI
-            </Link>
-          </p>
+          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+            <div>
+              <h3 className="text-xl font-semibold">นึกออกแค่ในหัว ก็ให้ AI วางเทมเพลตให้</h3>
+              <p className="mt-2 max-w-[52ch] text-ink-2">
+                พิมพ์ไอเดีย Edity วางช่องถ่าย ข้อความ เสียงเอฟเฟกต์ และเพลงให้ครบ ยังไม่ต้องมีฟุตเทจ เก็บไว้ใช้เอง หรือตั้งราคาขายให้คนอื่นใช้ก็ได้
+              </p>
+              <ButtonLink href="/templates/new" className="mt-5">
+                สร้างเทมเพลตด้วย AI
+              </ButtonLink>
+            </div>
+            <div className="relative flex flex-wrap items-start gap-4 sm:flex-nowrap">
+              <Note tone="lime" tilt={-1.5} className="w-full max-w-[270px] text-[16px]">
+                “เทมเพลตรีวิวลิป 3 เฉด สายน่ารัก จังหวะเร็ว จบด้วยชวนกดตะกร้า”
+              </Note>
+              <ol className="w-full space-y-1.5 rounded-[14px] border border-line bg-white p-4 text-[14px] shadow-object sm:mt-6">
+                {[
+                  ["ฮุก ยิ้มถือลิปทั้ง 3 แท่ง", "1.6 วิ"],
+                  ["สวอชสีที่ 1 บนแขน", "2.4 วิ"],
+                  ["สวอชสีที่ 2", "2.4 วิ"],
+                  ["สวอชสีที่ 3", "2.4 วิ"],
+                  ["ทาจริง เทียบ 3 สี", "3 วิ"],
+                  ["ชี้ตะกร้า", "2 วิ"],
+                ].map(([label, d], i) => (
+                  <li key={label} className="flex items-baseline gap-3">
+                    <span className="tnum w-5 text-right text-[12px] text-muted">{i + 1}</span>
+                    <span className="flex-1">{label}</span>
+                    <span className="tnum text-[12px] text-muted">{d}</span>
+                  </li>
+                ))}
+                <li className="flex items-center gap-2 pt-2 text-[12px] text-muted">
+                  <SampleTag /> ช่องถ่ายที่ AI วางจากไอเดียนี้
+                </li>
+              </ol>
+            </div>
+          </div>
         </div>
       </section>
 
