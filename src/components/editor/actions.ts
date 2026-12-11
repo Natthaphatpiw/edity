@@ -6,13 +6,16 @@ import {
   addAsset,
   addClip,
   addMarker,
+  addTrack,
   appendToMain,
   clipsOnTrack,
   compactMain,
   cutSide,
   duplicateClip,
   getAsset,
+  findTrackFor,
   insertFreeze,
+  mainCoversTime,
   mainTrack,
   makeAudioClip,
   makeImageClip,
@@ -20,6 +23,7 @@ import {
   pasteClips,
   projectDuration,
   removeClips,
+  removeTrack,
   shiftTrack,
   sourceTimeAt,
   splitAt,
@@ -40,6 +44,7 @@ import {
   type MediaAsset,
   type Project,
   type TextClip,
+  type TrackKind,
   type TransitionType,
   type VideoClip,
 } from "@/lib/editor/types";
@@ -88,12 +93,71 @@ export function addAssetToTimeline(asset: MediaAsset, at?: number, trackId?: str
     s.commit((p) => addClip(addAsset(p, asset), { ...makeAudioClip(asset, t), trackId }), {});
     return;
   }
+  // a picture added where the main clip is playing goes on a layer above it, not after the clip
+  if (!trackId && asset.kind === "image" && mainCoversTime(s.project, t)) {
+    addAssetAsLayer(asset, t);
+    return;
+  }
   if (!trackId) {
     s.commit((p) => appendToMain(p, asset));
     return;
   }
   const clip = asset.kind === "video" ? makeVideoClip(asset, t) : makeImageClip(asset, t);
   s.commit((p) => addClip(p, { ...clip, trackId }), { select: [clip.id] });
+}
+
+/**
+ * Puts a picture or video on a layer (row) above the main clip, starting at `at`.
+ * `trackId` asks for that row when it is free at that time; `newRow` always makes a fresh row
+ * just above the main video. Otherwise the free overlay row closest to the main clip is used,
+ * or a new one is made.
+ */
+export function addAssetAsLayer(asset: MediaAsset, at?: number, opts: { trackId?: string; newRow?: boolean } = {}) {
+  if (asset.kind === "audio") return addAssetToTimeline(asset, at);
+  const s = st();
+  const t = at ?? s.currentTime;
+  const base = asset.kind === "video" ? makeVideoClip(asset, t) : makeImageClip(asset, t);
+  // a picture lands as a framed picture over the footage instead of a full-frame cover that hides it
+  const clip = asset.kind === "image" ? { ...base, fit: "contain" as const, transform: { ...base.transform, scale: 0.6 } } : base;
+  let rowName = "";
+  let made = false;
+  s.commit(
+    (p0) => {
+      const p = p0.assets.some((a) => a.id === asset.id) ? p0 : addAsset(p0, asset);
+      let project: Project, rowId: string;
+      if (opts.newRow) {
+        const r = addTrack(p, "overlay");
+        project = r.project;
+        rowId = r.track.id;
+      } else {
+        const r = findTrackFor(p, "overlay", t, t + clip.duration, opts.trackId);
+        project = r.project;
+        rowId = r.trackId;
+      }
+      made = project.tracks.length > p.tracks.length;
+      rowName = project.tracks.find((x) => x.id === rowId)?.name ?? "";
+      return { ...project, clips: [...project.clips, { ...clip, trackId: rowId } as Clip] };
+    },
+    { select: [clip.id] },
+  );
+  s.say(made ? `เพิ่มแถวใหม่ “${rowName}” เหนือคลิปหลักแล้ว` : `วางบนแถว “${rowName}” เหนือคลิปหลักแล้ว`);
+}
+
+/** Adds an empty row (track) of this kind to the timeline. */
+export function addEmptyTrack(kind: Exclude<TrackKind, "video">) {
+  const s = st();
+  let rowName = "";
+  s.commit((p) => {
+    const r = addTrack(p, kind);
+    rowName = r.track.name;
+    return r.project;
+  });
+  s.say(`เพิ่มแถว “${rowName}” แล้ว ลากสื่อมาวางในแถวนี้ได้เลย`);
+}
+
+/** Removes a row that holds no clips. */
+export function removeEmptyTrack(trackId: string) {
+  st().commit((p) => removeTrack(p, trackId));
 }
 
 export function addLibraryItem(item: LibraryItem, at?: number) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   AudioLines,
   Captions,
@@ -19,6 +19,7 @@ import {
   Magnet,
   MousePointer2,
   Music2,
+  Plus,
   Redo2,
   RotateCw,
   Scissors,
@@ -38,11 +39,13 @@ import {
 import { useEditor, type AssetSignals } from "@/lib/editor/store";
 import type { Clip, Marker, Project, Track, TrackKind } from "@/lib/editor/types";
 import { clipEnd } from "@/lib/editor/types";
-import { compactMain, findTrackFor, insertOnMain, isFree, mainTrack, projectDuration, removeMarker, shiftTrack, snapPoints, trimClip } from "@/lib/editor/ops";
+import { appendToMain, compactMain, findTrackFor, insertOnMain, isFree, mainCoversTime, mainTrack, projectDuration, removeMarker, shiftTrack, snapPoints, trimClip } from "@/lib/editor/ops";
 import { EFFECT_LABELS } from "@/lib/editor/presets";
 import { keyTimes, moveKeysAt, removeKeysAt } from "@/lib/editor/keyframes";
 import {
+  addAssetAsLayer,
   addAssetToTimeline,
+  addEmptyTrack,
   addLibraryItem,
   addMarkerAtPlayhead,
   copySelection,
@@ -55,6 +58,7 @@ import {
   mirrorSelection,
   openCrop,
   pasteClipboard,
+  removeEmptyTrack,
   rotateSelection,
   splitClipAt,
   splitSelectionAtPlayhead,
@@ -162,6 +166,12 @@ export function Timeline() {
   const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP).matches, () => true);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [freezing, setFreezing] = useState(false);
+  // a picture or video from the media bin is being dragged over the timeline: a "new row" strip opens above the main clip
+  const [dragVisual, setDragVisual] = useState(false);
+  const [newRowHot, setNewRowHot] = useState(false);
+  const [rowMenu, setRowMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeRowMenu = useCallback(() => setRowMenu(null), []);
+  const rowButtonRef = useRef<HTMLButtonElement>(null);
   const headerW = compactHeader ? HEADER_COMPACT : HEADER_DESKTOP;
   const duration = projectDuration(project);
   const contentW = Math.max((duration + 10) * pps, 600);
@@ -328,22 +338,54 @@ export function Timeline() {
     window.addEventListener("pointercancel", onUp);
   };
 
+  const draggedAsset = (e: React.DragEvent) => {
+    const id = e.dataTransfer.getData("application/x-edity-asset");
+    return s().project.assets.find((a) => a.id === id);
+  };
+
   const onDrop = (e: React.DragEvent, track: Track) => {
     e.preventDefault();
+    setDragVisual(false);
     const t = timeAt(e.clientX);
-    const assetId = e.dataTransfer.getData("application/x-edity-asset");
     const libId = e.dataTransfer.getData("application/x-edity-library");
     if (libId) {
       const item = findAnyLibraryItem(libId);
       if (item) addLibraryItem(item, t);
       return;
     }
-    const asset = s().project.assets.find((a) => a.id === assetId);
+    const asset = draggedAsset(e);
     if (!asset) return;
     if (asset.kind === "audio") addAssetToTimeline(asset, t);
-    else if (track.kind === "video") addAssetToTimeline(asset);
-    else addAssetToTimeline(asset, t, track.kind === "overlay" ? track.id : undefined);
+    else if (track.kind === "video") {
+      // a picture dropped onto the playing clip goes on a layer above it; past the end of the clip, it joins the main row
+      if (asset.kind === "image" && mainCoversTime(s().project, t)) addAssetAsLayer(asset, t);
+      else s().commit((p) => appendToMain(p, asset));
+    } else addAssetAsLayer(asset, t, { trackId: track.kind === "overlay" ? track.id : undefined });
   };
+
+  const onDropNewRow = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragVisual(false);
+    setNewRowHot(false);
+    const asset = draggedAsset(e);
+    if (!asset || asset.kind === "audio") return;
+    addAssetAsLayer(asset, timeAt(e.clientX), { newRow: true });
+  };
+
+  // the drag can end anywhere (dropped elsewhere, or cancelled with Esc), so the strip closes on any drop or drag end
+  useEffect(() => {
+    if (!dragVisual) return;
+    const end = () => {
+      setDragVisual(false);
+      setNewRowHot(false);
+    };
+    window.addEventListener("dragend", end);
+    window.addEventListener("drop", end);
+    return () => {
+      window.removeEventListener("dragend", end);
+      window.removeEventListener("drop", end);
+    };
+  }, [dragVisual]);
 
   const toggleTrack = (id: string, key: "muted" | "hidden" | "locked") =>
     s().commit((p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === id ? { ...t, [key]: !t[key] } : t)) }));
@@ -508,77 +550,139 @@ export function Timeline() {
         className={cx("ed-scroll relative min-h-0 flex-1 overflow-auto", tool === "blade" && "cursor-crosshair")}
         onPointerMove={tool === "blade" ? moveBlade : undefined}
         onPointerLeave={() => bladeRef.current && (bladeRef.current.style.opacity = "0")}
+        onDragOver={(e) => {
+          if (!dragVisual && e.dataTransfer.types.includes("application/x-edity-visual")) setDragVisual(true);
+        }}
+        onDragLeave={(e) => {
+          if (!scrollRef.current?.contains(e.relatedTarget as Node | null)) setDragVisual(false);
+        }}
       >
         <div style={{ width: contentW + headerW }} className="relative min-h-full">
           {/* ruler */}
           <div className="sticky top-0 z-20 flex h-10 bg-ed-panel-2 lg:h-6">
-            <div className="sticky left-0 z-10 shrink-0 border-b border-r border-ed-line bg-ed-panel-2" style={{ width: headerW }} />
+            <div className="sticky left-0 z-10 shrink-0 border-b border-r border-ed-line bg-ed-panel-2" style={{ width: headerW }}>
+              <button
+                ref={rowButtonRef}
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={!!rowMenu}
+                title="เพิ่มแถว (เลเยอร์) ใหม่ในไทม์ไลน์"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setRowMenu(rowMenu ? null : { x: r.left, y: r.bottom + 4 });
+                }}
+                className="flex h-full w-full items-center gap-1.5 px-2 text-xs font-medium text-n-700 transition-colors hover:bg-n-100 hover:text-ed-text"
+              >
+                <Plus size={14} aria-hidden />
+                เพิ่มแถว
+              </button>
+            </div>
             <Ruler width={contentW} pps={pps} markers={project.markers ?? []} onPointerDown={scrub} />
           </div>
           {project.tracks.map((track) => {
             const Icon = TRACK_ICON[track.kind];
             const tb = "h-full min-w-10 rounded-none lg:h-6 lg:min-w-6 lg:rounded-md";
-            const showMute = track.kind === "video" || track.kind === "audio" || (track.kind === "overlay" && !compactHeader);
-            const showHide = track.kind === "text" || track.kind === "effect" || track.kind === "overlay" || (track.kind === "video" && !compactHeader);
+            const empty = track.kind !== "video" && !project.clips.some((c) => c.trackId === track.id);
+            const showMute = !empty && (track.kind === "video" || track.kind === "audio" || (track.kind === "overlay" && !compactHeader));
+            const showHide = !empty && (track.kind === "text" || track.kind === "effect" || track.kind === "overlay" || (track.kind === "video" && !compactHeader));
             return (
-              <div key={track.id} className="flex border-b border-ed-line" style={{ height: laneH(track) }}>
-                <div
-                  className="sticky left-0 z-10 flex shrink-0 items-center gap-0.5 border-r border-ed-line bg-ed-panel pl-2 text-xs text-n-700 lg:pr-1.5"
-                  style={{ width: headerW }}
-                >
-                  <Icon size={14} className="shrink-0 text-ed-muted" aria-hidden />
-                  {compactHeader ? <span className="flex-1" /> : <span className="ml-1 min-w-0 flex-1 truncate">{track.name}</span>}
-                  {showMute && (
-                    <IconButton label={track.muted ? `เปิดเสียง ${track.name}` : `ปิดเสียง ${track.name}`} active={track.muted} className={tb} onClick={() => toggleTrack(track.id, "muted")}>
-                      {track.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                    </IconButton>
-                  )}
-                  {showHide && (
-                    <IconButton label={track.hidden ? `แสดง ${track.name}` : `ซ่อน ${track.name}`} active={track.hidden} className={tb} onClick={() => toggleTrack(track.id, "hidden")}>
-                      {track.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </IconButton>
-                  )}
-                  <IconButton label={track.locked ? `ปลดล็อก ${track.name}` : `ล็อก ${track.name}`} active={track.locked} className={tb} onClick={() => toggleTrack(track.id, "locked")}>
-                    {track.locked ? <Lock size={14} /> : <Unlock size={14} />}
-                  </IconButton>
-                </div>
-                <div
-                  data-track-id={track.id}
-                  className={cx("relative flex-1", track.kind === "video" && "bg-ed-panel-2", track.locked && "bg-n-100", track.hidden && "opacity-50")}
-                  onPointerDown={(e) => {
-                    if (e.target === e.currentTarget) {
-                      s().select([]);
-                      scrub(e);
-                    }
-                  }}
-                  onContextMenu={(e) => e.target === e.currentTarget && openMenu(e)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => onDrop(e, track)}
-                >
-                  {project.clips
-                    .filter((c) => c.trackId === track.id)
-                    .map((c) => (
-                      <ClipView
-                        key={c.id}
-                        clip={c}
-                        project={project}
-                        pps={pps}
-                        selected={selection.includes(c.id)}
-                        locked={track.locked}
-                        blade={tool === "blade"}
-                        signals={"assetId" in c ? signals[c.assetId] : undefined}
-                        onDrag={startDrag}
-                        onMenu={openMenu}
-                        desktop={desktop}
-                      />
-                    ))}
-                  {track.kind === "video" && project.clips.every((c) => c.trackId !== track.id) && (
-                    <div className="pointer-events-none absolute inset-y-2 left-2 flex items-center rounded-md border border-dashed border-n-300 px-3 text-xs text-ed-muted">
-                      ลากวิดีโอจากคลังสื่อมาวางที่นี่ หรือกด “นำเข้า”
+              <Fragment key={track.id}>
+                {track.kind === "video" && dragVisual && (
+                  <div className="flex border-b border-ed-line" style={{ height: 41 }}>
+                    <div
+                      className="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-ed-line bg-ed-panel pl-2 text-xs font-medium text-ed-text"
+                      style={{ width: headerW }}
+                    >
+                      <Plus size={14} className="shrink-0" aria-hidden />
+                      <span className="truncate">แถวใหม่</span>
                     </div>
-                  )}
+                    <div
+                      className={cx(
+                        "relative flex flex-1 items-center border-2 border-dashed transition-colors",
+                        newRowHot ? "border-lime-deep bg-lime-tint" : "border-n-300 bg-ed-panel-2",
+                      )}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (!newRowHot) setNewRowHot(true);
+                      }}
+                      onDragLeave={() => setNewRowHot(false)}
+                      onDrop={onDropNewRow}
+                    >
+                      <span className="pointer-events-none sticky whitespace-nowrap px-2 text-xs text-n-700" style={{ left: headerW }}>
+                        วางที่นี่เพื่อสร้างแถวใหม่เหนือคลิปหลัก
+                      </span>
+                    </div>
+                  </div>
+                )}
+                <div className="flex border-b border-ed-line" style={{ height: laneH(track) }}>
+                  <div
+                    className="sticky left-0 z-10 flex shrink-0 items-center gap-0.5 border-r border-ed-line bg-ed-panel pl-2 text-xs text-n-700 lg:pr-1.5"
+                    style={{ width: headerW }}
+                  >
+                    <Icon size={14} className="shrink-0 text-ed-muted" aria-hidden />
+                    {compactHeader ? <span className="flex-1" /> : <span className="ml-1 min-w-0 flex-1 truncate">{track.name}</span>}
+                    {showMute && (
+                      <IconButton label={track.muted ? `เปิดเสียง ${track.name}` : `ปิดเสียง ${track.name}`} active={track.muted} className={tb} onClick={() => toggleTrack(track.id, "muted")}>
+                        {track.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                      </IconButton>
+                    )}
+                    {showHide && (
+                      <IconButton label={track.hidden ? `แสดง ${track.name}` : `ซ่อน ${track.name}`} active={track.hidden} className={tb} onClick={() => toggleTrack(track.id, "hidden")}>
+                        {track.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </IconButton>
+                    )}
+                    {empty && (
+                      <IconButton label={`ลบแถวว่าง ${track.name}`} className={tb} onClick={() => removeEmptyTrack(track.id)}>
+                        <Trash2 size={14} />
+                      </IconButton>
+                    )}
+                    <IconButton label={track.locked ? `ปลดล็อก ${track.name}` : `ล็อก ${track.name}`} active={track.locked} className={tb} onClick={() => toggleTrack(track.id, "locked")}>
+                      {track.locked ? <Lock size={14} /> : <Unlock size={14} />}
+                    </IconButton>
+                  </div>
+                  <div
+                    data-track-id={track.id}
+                    className={cx("relative flex-1", track.kind === "video" && "bg-ed-panel-2", track.locked && "bg-n-100", track.hidden && "opacity-50")}
+                    onPointerDown={(e) => {
+                      if (e.target === e.currentTarget) {
+                        s().select([]);
+                        scrub(e);
+                      }
+                    }}
+                    onContextMenu={(e) => e.target === e.currentTarget && openMenu(e)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => onDrop(e, track)}
+                  >
+                    {project.clips
+                      .filter((c) => c.trackId === track.id)
+                      .map((c) => (
+                        <ClipView
+                          key={c.id}
+                          clip={c}
+                          project={project}
+                          pps={pps}
+                          selected={selection.includes(c.id)}
+                          locked={track.locked}
+                          blade={tool === "blade"}
+                          signals={"assetId" in c ? signals[c.assetId] : undefined}
+                          onDrag={startDrag}
+                          onMenu={openMenu}
+                          desktop={desktop}
+                        />
+                      ))}
+                    {track.kind === "video" && project.clips.every((c) => c.trackId !== track.id) && (
+                      <div className="pointer-events-none absolute inset-y-2 left-2 flex items-center rounded-md border border-dashed border-n-300 px-3 text-xs text-ed-muted">
+                        ลากวิดีโอจากคลังสื่อมาวางที่นี่ หรือกด “นำเข้า”
+                      </div>
+                    )}
+                    {empty && (
+                      <span className="pointer-events-none sticky top-0 flex h-full w-max items-center whitespace-nowrap px-2 text-xs text-ed-muted" style={{ left: headerW }}>
+                        {track.kind === "overlay" ? "แถวว่าง · ลากรูปหรือวิดีโอมาวาง" : track.kind === "audio" ? "แถวว่าง · ลากเสียงมาวาง" : "แถวว่าง · ลากคลิปมาวาง"}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </Fragment>
             );
           })}
           <Playhead scrollRef={scrollRef} headerW={headerW} />
@@ -587,6 +691,7 @@ export function Timeline() {
       </div>
 
       {menu && <ClipMenu menu={menu} onClose={() => setMenu(null)} onFreeze={runFreeze} />}
+      {rowMenu && <PopMenu x={rowMenu.x} y={rowMenu.y} label="เพิ่มแถว" items={ADD_ROW_ITEMS} onClose={closeRowMenu} anchor={rowButtonRef} />}
     </div>
   );
 }
@@ -877,54 +982,12 @@ function Waveform({ signals, from, len, width, className }: { signals: AssetSign
 }
 
 /** right-click menu: the same tools as the row above, next to the pointer */
+type MenuItem = { label: string; keys?: string; icon: React.ReactNode; run: () => void; disabled?: boolean; danger?: boolean } | "sep";
+
 function ClipMenu({ menu, onClose, onFreeze }: { menu: Menu; onClose: () => void; onFreeze: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const mod = useMod();
   const hasClipboard = useEditor((s) => s.clipboard.length > 0);
-  const [pos, setPos] = useState({ x: menu.x, y: menu.y });
-
-  // keep the menu inside the window
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setPos({ x: Math.max(8, Math.min(menu.x, window.innerWidth - r.width - 8)), y: Math.max(8, Math.min(menu.y, window.innerHeight - r.height - 8)) });
-    el.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-  }, [menu.x, menu.y]);
-
-  useEffect(() => {
-    const away = (e: Event) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
-    };
-    const key = (e: KeyboardEvent) => {
-      // the menu owns the keyboard while it is open, so Esc closes only the menu and no editing shortcut fires behind it
-      e.stopPropagation();
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      e.preventDefault();
-      const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-      const i = items.indexOf(document.activeElement as HTMLButtonElement);
-      items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
-    };
-    window.addEventListener("pointerdown", away, true);
-    window.addEventListener("wheel", onClose, { passive: true });
-    window.addEventListener("resize", onClose);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      window.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("wheel", onClose);
-      window.removeEventListener("resize", onClose);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [onClose]);
-
-  type Item = { label: string; keys?: string; icon: React.ReactNode; run: () => void; disabled?: boolean; danger?: boolean } | "sep";
-  const paste: Item = { label: "วางที่หัวอ่าน", keys: "mod+v", icon: <ClipboardPaste size={15} />, run: pasteClipboard, disabled: !hasClipboard };
-  const items: Item[] = menu.onClip
+  const paste: MenuItem = { label: "วางที่หัวอ่าน", keys: "mod+v", icon: <ClipboardPaste size={15} />, run: pasteClipboard, disabled: !hasClipboard };
+  const items: MenuItem[] = menu.onClip
     ? [
         { label: "ตัดคลิปที่หัวอ่าน", keys: "mod+b", icon: <SquareSplitHorizontal size={15} />, run: splitSelectionAtPlayhead },
         { label: "ตัดทิ้งด้านซ้าย", keys: "q", icon: <CutSideIcon side="left" size={15} />, run: () => deleteSide("left") },
@@ -942,13 +1005,83 @@ function ClipMenu({ menu, onClose, onFreeze }: { menu: Menu; onClose: () => void
         "sep",
         { label: "ลบ", keys: "Delete", icon: <Trash2 size={15} />, run: deleteSelection, danger: true },
       ]
-    : [paste, { label: "ปักหมุดตรงนี้", keys: "m", icon: <Flag size={15} />, run: addMarkerAtPlayhead }];
+    : [paste, { label: "ปักหมุดตรงนี้", keys: "m", icon: <Flag size={15} />, run: addMarkerAtPlayhead }, "sep", ...ADD_ROW_ITEMS];
+  return <PopMenu x={menu.x} y={menu.y} label="คำสั่งของคลิป" items={items} onClose={onClose} />;
+}
+
+/** the rows (layers) a person can add by hand; the main video row is always there */
+const ADD_ROW_ITEMS: MenuItem[] = [
+  { label: "เพิ่มแถวภาพหรือวิดีโอซ้อน", icon: <Layers size={15} />, run: () => addEmptyTrack("overlay") },
+  { label: "เพิ่มแถวข้อความ", icon: <Type size={15} />, run: () => addEmptyTrack("text") },
+  { label: "เพิ่มแถวเสียง", icon: <AudioLines size={15} />, run: () => addEmptyTrack("audio") },
+  { label: "เพิ่มแถวเอฟเฟกต์", icon: <Sparkles size={15} />, run: () => addEmptyTrack("effect") },
+];
+
+function PopMenu({
+  x,
+  y,
+  label,
+  items,
+  onClose,
+  anchor,
+}: {
+  x: number;
+  y: number;
+  label: string;
+  items: MenuItem[];
+  onClose: () => void;
+  /** the button that opens the menu: a press on it toggles the menu itself, so it is not an outside press */
+  anchor?: React.RefObject<HTMLElement | null>;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const mod = useMod();
+  const [pos, setPos] = useState({ x, y });
+
+  // keep the menu inside the window
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    setPos({ x: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)), y: Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) });
+    el.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  }, [x, y]);
+
+  useEffect(() => {
+    const away = (e: Event) => {
+      const target = e.target as Node;
+      if (!ref.current?.contains(target) && !anchor?.current?.contains(target)) onClose();
+    };
+    const key = (e: KeyboardEvent) => {
+      // the menu owns the keyboard while it is open, so Esc closes only the menu and no editing shortcut fires behind it
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const all = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+      const i = all.indexOf(document.activeElement as HTMLButtonElement);
+      all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length]?.focus();
+    };
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("wheel", onClose, { passive: true });
+    window.addEventListener("resize", onClose);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("wheel", onClose);
+      window.removeEventListener("resize", onClose);
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [onClose, anchor]);
 
   return (
     <div
       ref={ref}
       role="menu"
-      aria-label="คำสั่งของคลิป"
+      aria-label={label}
       className="fixed z-[60] w-60 rounded-xl border border-ed-line bg-ed-panel p-1 text-[13px] text-ed-text shadow-lift"
       style={{ left: pos.x, top: pos.y }}
       onContextMenu={(e) => e.preventDefault()}
