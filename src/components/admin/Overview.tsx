@@ -5,7 +5,7 @@ import { useApi } from "@/lib/api/hooks";
 import type { AdminDay, AdminOverview } from "@/lib/api/types";
 import { AdminPage } from "./AdminShell";
 import { DailyChart } from "./DailyChart";
-import { ErrorLine, Panel, RangePicker, ShareBar, Skeleton, Stat, StatusBadge, bytes, kindLabel, num, thb, usd, useDays } from "./ui";
+import { ErrorLine, Panel, RangePicker, ShareBar, Skeleton, Stat, StatusBadge, baht, bytes, kindLabel, num, thb, usd, useDays } from "./ui";
 
 const PAID = "#257de0";
 const TRIAL = "#f47230";
@@ -21,7 +21,7 @@ export function Overview() {
   return (
     <AdminPage
       title="ภาพรวมระบบ"
-      sub={`ผู้ใช้ การเข้าชม และต้นทุน AI ใน ${days} วันล่าสุด (นับตามวันเวลาไทย)`}
+      sub={`ผู้ใช้ การเข้าชม รายได้ และต้นทุน AI ใน ${days} วันล่าสุด (นับตามวันเวลาไทย)`}
       action={<RangePicker days={days} onChange={setDays} />}
     >
       {error && <ErrorLine error={error} onRetry={reload} />}
@@ -42,8 +42,11 @@ function Body({ o }: { o: AdminOverview }) {
   const r = o.usdThb;
   const paidUsd = o.cost.totalUsd - o.cost.freeUsd;
   const days = o.series;
+  const left = o.income.totalThb - o.cost.totalUsd * r;
+  const proRuns = o.cost.byTier.find((t) => t.tier === "pro")?.runs ?? 0;
+  const balancedRuns = o.cost.byTier.find((t) => t.tier === "balanced")?.runs ?? 0;
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="ผู้ใช้ทั้งหมด" value={num(o.users.total)} sub={`ใหม่ ${num(o.users.newInRange)} คนในช่วงนี้ · ยืนยันอีเมลแล้ว ${num(o.users.verified)}`} />
         <Stat label="ผู้ใช้ที่ใช้งาน 7 วันล่าสุด" value={num(o.users.active7d)} sub={`วันนี้ ${num(o.users.active1d)} · 30 วัน ${num(o.users.active30d)}`} />
@@ -52,10 +55,10 @@ function Body({ o }: { o: AdminOverview }) {
           value={o.traffic.tracking ? num(o.traffic.visitors) : "ยังไม่มีข้อมูล"}
           sub={o.traffic.tracking ? `${num(o.traffic.views)} ครั้งที่เปิดหน้า · เข้าสู่ระบบ ${num(o.traffic.signedInVisitors)} คน` : "เริ่มนับหลังรัน migration และ deploy"}
         />
+        <Stat label="เปิด Editor" value={num(o.traffic.editorOpens)} sub={`export เสร็จ ${num(o.traffic.exports)} คลิป · ใช้เทมเพลต ${num(o.traffic.templateUses)} ครั้ง`} />
+        <Stat label="รายได้ที่บันทึก" value={baht(o.income.totalThb)} sub={`หลังหักต้นทุน AI ${baht(left, true)}`} />
         <Stat label="ต้นทุน AI" value={thb(o.cost.totalUsd, r)} sub={`${usd(o.cost.totalUsd)} · ทดลองใช้ฟรี ${pct(o.cost.freeUsd, o.cost.totalUsd)}`} />
-        <Stat label="งาน AI (ครั้งที่สั่ง)" value={num(o.traffic.aiRuns)} sub={`${num(o.traffic.aiCalls)} ครั้งที่เรียกโมเดล`} />
-        <Stat label="เปิด Editor" value={num(o.traffic.editorOpens)} sub={`ใช้เทมเพลต ${num(o.traffic.templateUses)} ครั้ง`} />
-        <Stat label="Export คลิป" value={num(o.traffic.exports)} sub="นับเมื่อ export เสร็จ" />
+        <Stat label="งาน AI (ครั้งที่สั่ง)" value={num(o.traffic.aiRuns)} sub={`โหมดโปร ${num(proRuns)} · สมดุล ${num(balancedRuns)} · เรียกโมเดล ${num(o.traffic.aiCalls)} ครั้ง`} />
         <Stat
           label="เครดิตที่หักไป"
           value={num(o.cost.creditsCharged)}
@@ -63,7 +66,7 @@ function Body({ o }: { o: AdminOverview }) {
         />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Panel title="ต้นทุน AI รายวัน" sub={`รวม ${thb(o.cost.totalUsd, r)} · บัญชีที่จ่ายเครดิต ${thb(paidUsd, r)}`}>
           <DailyChart<AdminDay>
             rows={days}
@@ -106,7 +109,7 @@ function Body({ o }: { o: AdminOverview }) {
         </Panel>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Panel
           title="ใครใช้ต้นทุนมากที่สุด"
           sub="ต้นทุน AI จริงต่อบัญชีในช่วงนี้"
@@ -162,7 +165,7 @@ function Body({ o }: { o: AdminOverview }) {
         </Panel>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Panel title="หน้าที่คนเปิดมากที่สุด" sub="ไม่รวมหน้าผู้ดูแลระบบ">
           {o.traffic.topPaths.length === 0 ? (
             <p className="text-[14px] text-ink-2">ยังไม่มีการนับ</p>

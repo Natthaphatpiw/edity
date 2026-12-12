@@ -24,6 +24,10 @@ const CODE_MINUTES = 10;
 /** codes one address / one network may be sent per day (on top of Better Auth's per-minute limits) */
 const CODES_PER_EMAIL = 12;
 const CODES_PER_IP = 60;
+/** days the per-address and per-IP send counters are kept after the day they count */
+const KEEP_COUNTERS_DAYS = 7;
+/** days a request-limiter row (keyed by IP and path) is kept after its last request */
+const KEEP_RATE_LIMITS_DAYS = 1;
 
 const PREFIX: Record<string, string> = { user: "usr", users: "usr", session: "ses", account: "acc", verification: "ver" };
 
@@ -78,6 +82,26 @@ function create() {
     }
   };
 
+  /**
+   * Deletes IP addresses nobody needs any more. Runs when someone signs in, so no scheduler is
+   * needed. An ended session keeps its row (the admin console reads "last seen" from it) but loses
+   * its IP and browser. Never blocks a sign-in.
+   */
+  const forgetOldAddresses = async () => {
+    try {
+      await pool.query(
+        `with counters as (delete from usage_counters where day < (now() at time zone 'Asia/Bangkok')::date - $1::int),
+              limits as (delete from auth_rate_limits where last_request < $2::bigint),
+              codes as (delete from auth_verifications where expires_at < now() - interval '1 day')
+         update auth_sessions set ip_address = null, user_agent = null
+         where expires_at < now() and (ip_address is not null or user_agent is not null)`,
+        [KEEP_COUNTERS_DAYS, Date.now() - KEEP_RATE_LIMITS_DAYS * 86_400_000],
+      );
+    } catch (e) {
+      console.error("[auth] could not delete old IP addresses:", e instanceof Error ? e.message : e);
+    }
+  };
+
   const google = authMethods().google;
 
   return betterAuth({
@@ -117,6 +141,9 @@ function create() {
       // Google proves the address, and Better Auth only links into a local account whose
       // email is already verified, so nobody can pre-register someone else's address.
       accountLinking: { enabled: true, trustedProviders: ["google"] },
+      // Google's access and refresh tokens are stored encrypted (key: BETTER_AUTH_SECRET). Rows from
+      // before this was on are replaced at that person's next Google sign-in.
+      encryptOAuthTokens: true,
     },
     verification: {
       modelName: "auth_verifications",
@@ -175,6 +202,13 @@ function create() {
           before: async (user) => ({ data: { ...user, name: user.name?.trim() || user.email.split("@")[0].slice(0, 60) } }),
         },
       },
+      // encryptOAuthTokens leaves Google's ID token (name, email, picture) in plain text. Nothing
+      // here reads it after the sign-in itself, so it is not stored at all.
+      account: {
+        create: { before: async (account) => ({ data: { ...account, idToken: null } }) },
+        update: { before: async (account) => ({ data: { ...account, idToken: null } }) },
+      },
+      session: { create: { after: forgetOldAddresses } },
     },
 
     rateLimit: {

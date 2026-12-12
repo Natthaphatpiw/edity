@@ -7,7 +7,7 @@ import { useApi } from "@/lib/api/hooks";
 import type { AdminSettings, AdminUserRow } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { AdminPage } from "./AdminShell";
-import { ErrorLine, PlanBadge, RangePicker, Skeleton, StatusBadge, ago, num, thb, useDays } from "./ui";
+import { ErrorLine, PlanBadge, RangePicker, Skeleton, StatusBadge, ago, baht, num, thb, useDays } from "./ui";
 
 const PAGE = 50;
 const SORTS = [
@@ -111,7 +111,7 @@ export function Users() {
           <p className="rounded-[14px] border border-dashed border-n-300 px-5 py-10 text-center text-[15px] text-ink-2">ไม่พบบัญชีที่ตรงกับที่ค้นหา</p>
         ) : (
           <div className={cn("overflow-x-auto rounded-[14px] border border-line-2 bg-white", loading && "opacity-60")}>
-            <table className="w-full min-w-[860px] text-[14px]">
+            <table className="w-full min-w-[940px] text-[14px]">
               <thead className="bg-n-50 text-left text-[12.5px] text-ink-2">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">บัญชี</th>
@@ -120,6 +120,7 @@ export function Users() {
                   <th className="px-3 py-2.5 text-right font-medium">เครดิต</th>
                   <th className="px-3 py-2.5 text-right font-medium">ต้นทุน {days} วัน</th>
                   <th className="px-3 py-2.5 text-right font-medium">ต้นทุนทั้งหมด</th>
+                  <th className="px-3 py-2.5 text-right font-medium">จ่ายมาแล้ว</th>
                   <th className="px-4 py-2.5 font-medium">ใช้งานล่าสุด</th>
                 </tr>
               </thead>
@@ -145,6 +146,7 @@ export function Users() {
                     <td className={cn("tnum px-3 py-2.5 text-right", u.credits <= 0 && u.status === "standard" && "text-bad")}>{num(u.credits)}</td>
                     <td className="tnum px-3 py-2.5 text-right font-semibold">{u.costUsd > 0 ? thb(u.costUsd, rate) : "-"}</td>
                     <td className="tnum px-3 py-2.5 text-right">{u.costAllUsd > 0 ? thb(u.costAllUsd, rate) : "-"}</td>
+                    <td className="tnum px-3 py-2.5 text-right">{u.paidThb ? baht(u.paidThb) : "-"}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-ink-2">{ago(u.lastSeen)}</td>
                   </tr>
                 ))}

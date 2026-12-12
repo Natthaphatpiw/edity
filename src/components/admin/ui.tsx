@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import type { PlanId, UserStatus } from "@/lib/api/types";
+import type { AiProvider, PlanId, UserStatus } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 
 /** what each kind of AI call in the credit history is, in plain Thai */
@@ -17,15 +17,21 @@ export const KIND_LABEL: Record<string, string> = {
   revise: "แก้ตามคำสั่ง",
   style: "จับสไตล์",
   "style-reference": "จับสไตล์จากคลิปตัวอย่าง",
-  pictures: "หาภาพประกอบ",
-  overlays: "ข้อความบนคลิป",
+  pictures: "อ่านรูปที่ผู้ใช้ใส่",
+  overlays: "ดูคลิปเสริมที่ผู้ใช้ใส่",
   template: "สร้างเทมเพลต",
   match: "จับคู่ครีเอเตอร์",
   image: "สร้างภาพด้วย AI",
+  "image-openai": "สร้างภาพด้วย AI (OpenAI)",
   search: "ค้นหาภาพ",
+  translate: "แปลคำค้นภาพ",
   grant: "เพิ่มหรือปรับเครดิต",
 };
 export const kindLabel = (k: string) => KIND_LABEL[k] ?? k;
+
+/** the two quality modes, named as the creator sees them */
+export const TIER_LABEL: Record<"pro" | "balanced" | "none", string> = { pro: "ละเอียดระดับโปร", balanced: "สมดุล", none: "ไม่แยกโหมด" };
+export const PROVIDER_LABEL: Record<AiProvider, string> = { gemini: "Gemini", openai: "OpenAI" };
 
 export const STATUS_LABEL: Record<UserStatus, string> = {
   standard: "ปกติ (หักเครดิต)",
@@ -34,17 +40,20 @@ export const STATUS_LABEL: Record<UserStatus, string> = {
 };
 export const PLAN_LABEL: Record<PlanId, string> = { free: "ฟรี", pro: "Pro" };
 
-/** baht with satang for small amounts: ฿0.82, ฿32.10, ฿1,240 */
-export function thb(usd: number, rate: number) {
-  const v = usd * rate;
+/** a USD cost in baht, with satang for small amounts: ฿0.82, ฿32.10, ฿1,240 */
+export const thb = (usd: number, rate: number) => baht(usd * rate, true);
+/** an amount already in baht; prices drop ".00" unless `exact` */
+export function baht(v: number, exact = false) {
+  if (!exact && Number.isInteger(v)) return `${v < 0 ? "-" : ""}฿${Math.abs(v).toLocaleString("th-TH")}`;
   const digits = Math.abs(v) >= 1000 ? 0 : 2;
-  return `฿${v.toLocaleString("th-TH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  return `${v < 0 ? "-" : ""}฿${Math.abs(v).toLocaleString("th-TH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 /** $0.0123, $1.24, $1,240 */
 export function usd(v: number) {
   const digits = Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 1 ? 2 : 4;
   return `$${v.toLocaleString("en-US", { minimumFractionDigits: Math.min(2, digits), maximumFractionDigits: digits })}`;
 }
+export const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 export const num = (n: number) => Math.round(n).toLocaleString("th-TH");
 /** 1.2K, 34M (tokens) */
 export function compact(n: number) {
@@ -190,15 +199,17 @@ export function Skeleton({ className }: { className?: string }) {
 /** one line saying what an admin changed */
 export function describeAction(a: { action: string; detail: Record<string, unknown> }) {
   const d = a.detail;
+  const t = Number(d.thb ?? 0);
+  const paid = t ? ` · ${t > 0 ? "รับเงิน" : "คืนเงิน"} ${baht(Math.abs(t))}` : "";
   if (a.action === "credits") {
     const n = Number(d.amount);
-    return `${n > 0 ? "เพิ่ม" : "หัก"} ${Math.abs(n).toLocaleString("th-TH")} เครดิต (คงเหลือ ${Number(d.balance).toLocaleString("th-TH")})${d.note ? ` · ${String(d.note)}` : ""}`;
+    return `${n > 0 ? "เพิ่ม" : "หัก"} ${Math.abs(n).toLocaleString("th-TH")} เครดิต (คงเหลือ ${Number(d.balance).toLocaleString("th-TH")})${paid}${d.note ? ` · ${String(d.note)}` : ""}`;
   }
   if (a.action === "status") return `เปลี่ยนสถานะจาก ${STATUS_LABEL[d.from as UserStatus] ?? String(d.from)} เป็น ${STATUS_LABEL[d.to as UserStatus] ?? String(d.to)}`;
   if (a.action === "plan") {
     const to = PLAN_LABEL[d.to as PlanId] ?? String(d.to);
     const until = d.until ? ` ถึง ${new Date(String(d.until)).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}` : d.to === "pro" ? " ไม่มีวันหมดอายุ" : "";
-    return `เปลี่ยนแพ็กเกจจาก ${PLAN_LABEL[d.from as PlanId] ?? String(d.from)} เป็น ${to}${until}`;
+    return `เปลี่ยนแพ็กเกจจาก ${PLAN_LABEL[d.from as PlanId] ?? String(d.from)} เป็น ${to}${until}${paid}`;
   }
   return a.action;
 }
