@@ -1,0 +1,125 @@
+"use client";
+
+import { useApi } from "@/lib/api/hooks";
+import type { AdminSettings } from "@/lib/api/types";
+import { AdminPage } from "./AdminShell";
+import { ErrorLine, Panel, Skeleton, bytes, kindLabel, num, usd } from "./ui";
+
+/** what the server charges with right now; changed through the backend's environment variables */
+export function Settings() {
+  const { data, error, reload } = useApi<AdminSettings>("/v1/admin/settings");
+  return (
+    <AdminPage
+      title="ราคาและโมเดล"
+      sub="ค่าที่เซิร์ฟเวอร์ใช้คิดต้นทุนและเครดิตอยู่ตอนนี้ แก้ได้ที่ Environment Variables ของโปรเจกต์ backend บน Vercel แล้ว deploy ใหม่"
+    >
+      {error && <ErrorLine error={error} onRetry={reload} />}
+      {!data ? (
+        <Skeleton className="h-[480px]" />
+      ) : (
+        <div className="grid gap-5">
+          <Panel title="เครดิต">
+            <dl className="grid gap-x-6 gap-y-3 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
+              <Item k="เครดิตต่อต้นทุน $1" v={num(data.creditsPerUsd)} env="CREDITS_PER_USD" />
+              <Item k="เครดิตต้อนรับสมาชิกใหม่" v={num(data.signupBonus)} env="CREDITS_SIGNUP_BONUS" />
+              <Item k="ติดลบได้ถึง" v={`${num(data.overdraft)} เครดิต`} env="CREDITS_OVERDRAFT" />
+              <Item k="อัตราแลกเปลี่ยน" v={`1 USD = ${data.usdThb} บาท`} env="USD_THB" />
+            </dl>
+            <p className="mt-4 text-[13px] text-ink-2">
+              ทุก 1 บาทของต้นทุน AI หักผู้ใช้ประมาณ {(data.creditsPerUsd / data.usdThb).toFixed(1)} เครดิต
+            </p>
+          </Panel>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Panel title="ราคาโมเดลข้อความและวิดีโอ" sub="USD ต่อ 1 ล้านโทเคน">
+              <table className="w-full text-[14px]">
+                <thead className="text-left text-[12.5px] text-ink-2">
+                  <tr>
+                    <th className="pb-2 font-medium">โมเดล</th>
+                    <th className="pb-2 text-right font-medium">เข้า</th>
+                    <th className="pb-2 text-right font-medium">ออก</th>
+                    <th className="pb-2 text-right font-medium">แคช</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.textPrices.map((p) => (
+                    <tr key={p.model} className="border-t border-line-2">
+                      <td className="py-2 pr-2 font-mono text-[13px]">{p.model}</td>
+                      <td className="tnum py-2 text-right">{usd(p.in)}</td>
+                      <td className="tnum py-2 text-right">{usd(p.out)}</td>
+                      <td className="tnum py-2 text-right">{usd(p.cached)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-3 text-[13px] text-ink-2">โทเคนที่โมเดลใช้คิด (thinking) นับเป็นโทเคนออก</p>
+            </Panel>
+            <Panel title="ราคาสร้างภาพ" sub="USD ต่อภาพ">
+              <table className="w-full text-[14px]">
+                <tbody>
+                  {data.imagePrices.map((p) => (
+                    <tr key={p.model} className="border-t border-line-2 first:border-t-0">
+                      <td className="py-2 pr-2 font-mono text-[13px]">{p.model}</td>
+                      <td className="tnum py-2 text-right">{usd(p.usd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-3 text-[13px] text-ink-2">เปลี่ยนราคาได้ด้วย AI_PRICES_JSON</p>
+            </Panel>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Panel title="โมเดลของแต่ละขั้น">
+              <table className="w-full text-[14px]">
+                <tbody>
+                  {data.stages.map((s) => (
+                    <tr key={s.stage} className="border-t border-line-2 first:border-t-0">
+                      <td className="py-2 pr-2">
+                        {s.stage === "image-openai" ? "สร้างภาพ (OpenAI)" : kindLabel(s.stage)}
+                        <span className="block font-mono text-[11.5px] text-ink-2">{s.stage}</span>
+                      </td>
+                      <td className="py-2 text-right font-mono text-[13px]">{s.model}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Panel>
+            <Panel title="แพ็กเกจ" sub={data.selfServePlans ? "ผู้ใช้สมัคร Pro เองได้" : "ผู้ใช้สมัคร Pro เองไม่ได้ ผู้ดูแลเปิดให้ทีละบัญชี"}>
+              <table className="w-full text-[14px]">
+                <thead className="text-left text-[12.5px] text-ink-2">
+                  <tr>
+                    <th className="pb-2 font-medium">แพ็กเกจ</th>
+                    <th className="pb-2 text-right font-medium">ราคา/เดือน</th>
+                    <th className="pb-2 text-right font-medium">เครดิต/เดือน</th>
+                    <th className="pb-2 text-right font-medium">พื้นที่วิดีโอ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.plans.map((p) => (
+                    <tr key={p.id} className="border-t border-line-2">
+                      <td className="py-2">{p.name}</td>
+                      <td className="tnum py-2 text-right">{p.priceThb ? `฿${num(p.priceThb)}` : "ฟรี"}</td>
+                      <td className="tnum py-2 text-right">{num(p.monthlyCredits)}</td>
+                      <td className="tnum py-2 text-right">{p.storageBytes ? bytes(p.storageBytes) : "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Panel>
+          </div>
+        </div>
+      )}
+    </AdminPage>
+  );
+}
+
+function Item({ k, v, env }: { k: string; v: string; env: string }) {
+  return (
+    <div>
+      <dt className="text-ink-2">{k}</dt>
+      <dd className="tnum text-[17px] font-semibold">{v}</dd>
+      <dd className="font-mono text-[11.5px] text-ink-2">{env}</dd>
+    </div>
+  );
+}

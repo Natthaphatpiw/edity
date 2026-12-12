@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/lib/site/track";
 import { useEffect, useRef, useState } from "react";
 import { Film, LayoutGrid, SlidersHorizontal, X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
@@ -45,6 +46,7 @@ export function EditorApp() {
   // restore last project (IndexedDB blobs + localStorage JSON) after mount
   useEffect(() => {
     let alive = true;
+    track("editor_open");
     void ensureVideoFonts();
     // "ตัดต่อเองใน Editor" from the desk: start a fresh project with the chosen clips
     const handed = useIntake.getState().pending?.manual ? useIntake.getState().take() : null;

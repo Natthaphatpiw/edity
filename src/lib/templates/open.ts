@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/lib/site/track";
 import { useEditor } from "@/lib/editor/store";
 import { saveProject } from "@/lib/editor/persist";
 import { importFile } from "@/lib/editor/media";
@@ -13,6 +14,7 @@ import { compileTemplate, emptySlots, fillSlot } from "./compile";
  * slots without a file stay as placeholders to fill inside the editor.
  */
 export async function openTemplateInEditor(spec: TemplateSpec, title: string, files: File[] = []) {
+  track("template_use");
   let p = compileTemplate(spec, title);
   const errors: string[] = [];
   for (const [i, f] of files.entries()) {
