@@ -13,7 +13,7 @@ import { useAssistant } from "@/lib/editor/assistant-store";
 import { resetAIMemory, type AIRunResult, type StepId, type StepState } from "@/lib/ai/pipeline-client";
 import { clearChat, sendToAI, skipClarifyWithDefaults, stopAI, submitClarify, useAIChat, type ChatMsg } from "@/lib/ai/chat-store";
 import { ClarifyCards } from "@/components/ai/ClarifyCards";
-import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
+import { DEFAULT_AI_TIER, STYLE_PRESETS, type AITier, type StylePreset } from "@/lib/ai/contracts";
 import type { Clip } from "@/lib/editor/types";
 import { Mascot } from "@/components/mascot/Mascot";
 import { useEasedProgress } from "@/components/mascot/Waiting";
@@ -80,6 +80,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
   const pendingClarify = useAIChat((s) => s.pendingClarify);
   const [input, setInput] = useState("");
   const [style, setStyle] = useState<StylePreset | null>(null);
+  const [tier, setTier] = useState<AITier>(DEFAULT_AI_TIER);
   const [showStyles, setShowStyles] = useState(false);
   const [showIdeas, setShowIdeas] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
@@ -100,7 +101,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
     const prompt = style && !edited ? `${text}\n(สไตล์ที่เลือก: ${style} — ${STYLE_PRESETS[style]})` : text;
     setInput("");
     try {
-      await sendToAI(text, { prompt, context: selected ? clipLabel(selected) : undefined, selection });
+      await sendToAI(text, { prompt, tier, context: selected ? clipLabel(selected) : undefined, selection });
     } catch {
       /* the error is shown in the message */
     }
@@ -230,7 +231,31 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
             >
               <SquarePen size={17} />
             </button>
-            <span className="ml-1 hidden min-w-0 flex-1 truncate text-[11.5px] text-muted sm:block">Enter ส่ง · Shift+Enter ขึ้นบรรทัดใหม่</span>
+            <div className="ml-1 flex rounded-full border border-line bg-white p-0.5 text-[11.5px]" role="radiogroup" aria-label="โหมดตัดต่อ">
+              {(
+                [
+                  ["pro", "โปร", "ละเอียดระดับโปร — ดูคลิปและตรวจงานครบทุกขั้น"],
+                  ["balanced", "สมดุล", "สมดุล — ไวและประหยัดเครดิตลงราว 30%"],
+                ] as const
+              ).map(([v, label, title]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={tier === v}
+                  disabled={busy}
+                  title={title}
+                  onClick={() => setTier(v)}
+                  className={cn(
+                    "rounded-full px-2 py-0.5 transition-colors disabled:opacity-40",
+                    tier === v ? "bg-ink font-semibold text-white" : "text-ink-2 hover:text-ink",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="ml-1 hidden min-w-0 flex-1 truncate text-[11.5px] text-muted sm:block">Enter ส่ง</span>
             {busy ? (
               <button type="button" onClick={stopAI} aria-label="หยุด" title="หยุด" className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink text-white transition-colors hover:bg-n-700">
                 <Square size={14} fill="currentColor" />

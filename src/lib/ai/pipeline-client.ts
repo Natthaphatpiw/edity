@@ -20,21 +20,23 @@ import { analyzeAudio } from "../editor/audio-analysis";
 import { blobForAsset } from "../editor/persist";
 import { mainTrack, projectDuration } from "../editor/ops";
 import type { ImageCredit, MediaAsset, Project } from "../editor/types";
-import type {
-  AssetUnderstanding,
-  ChunkAnalysis,
-  ClarifyAnswers,
-  ClarifyPayload,
-  CreativeBrief,
-  EditScript,
-  IllustrationPrefs,
-  ImageLook,
-  OverlayClipInfo,
-  PictureInfo,
-  PlannerAssessment,
-  ReviseResult,
-  UserPreferences,
-  VideoUnderstanding,
+import {
+  DEFAULT_AI_TIER,
+  type AITier,
+  type AssetUnderstanding,
+  type ChunkAnalysis,
+  type ClarifyAnswers,
+  type ClarifyPayload,
+  type CreativeBrief,
+  type EditScript,
+  type IllustrationPrefs,
+  type ImageLook,
+  type OverlayClipInfo,
+  type PictureInfo,
+  type PlannerAssessment,
+  type ReviseResult,
+  type UserPreferences,
+  type VideoUnderstanding,
 } from "./contracts";
 import { chunkWindows, compact, mergeChunks } from "./merge";
 import { compileScript, validateScript, type CompileStats } from "./compiler";
@@ -258,10 +260,14 @@ async function uploadAsset(asset: MediaAsset, signal?: AbortSignal): Promise<Gem
  * Reads the style of a clip the creator edited before. The reference never goes on the
  * timeline; it is only shown to the AI as an example.
  */
-export async function readStyleReference(file: File, duration: number, opts: { note?: string; signal?: AbortSignal } = {}): Promise<StyleDNA> {
+export async function readStyleReference(file: File, duration: number, opts: { note?: string; tier?: AITier; signal?: AbortSignal } = {}): Promise<StyleDNA> {
   const key = `ref:${file.name}:${file.size}:${file.lastModified}`;
   const f = await uploadBlob(key, file, file.name, opts.signal);
-  const r = await post<{ dna: StyleDNA }>("style-reference", { file: { uri: f.uri, mimeType: f.mimeType }, name: file.name, duration, note: opts.note }, opts.signal);
+  const r = await post<{ dna: StyleDNA }>(
+    "style-reference",
+    { file: { uri: f.uri, mimeType: f.mimeType }, name: file.name, duration, note: opts.note, tier: opts.tier ?? DEFAULT_AI_TIER },
+    opts.signal,
+  );
   return r.dna;
 }
 
@@ -376,6 +382,7 @@ type Memory = {
   understanding: VideoUnderstanding | null;
   preferences?: UserPreferences | null;
   style?: StyleDNA | null;
+  tier?: AITier;
 };
 const MEMORY_KEY = "edity:ai-memory";
 let memory: Memory | null = null;
@@ -411,6 +418,8 @@ export async function runAIEdit(
     /** interactive LLM2 ↔ LLM_tool Q&A callback (returns user's chosen options) */
     askUser?: (req: ClarifyRequest) => Promise<ClarifyResponse>;
     skipClarify?: boolean;
+    /** quality tier ("pro" default vs "balanced") */
+    tier?: AITier;
     /** edit in the style of a clip the creator made before */
     reference?: StyleReference;
     /** called once the reference has been read (to offer "remember this style") */
@@ -418,6 +427,7 @@ export async function runAIEdit(
   },
 ): Promise<PipelineResult> {
   const { onStep, signal } = opts;
+  const tier: AITier = opts.tier ?? loadMemory()?.tier ?? DEFAULT_AI_TIER;
   const step = (id: StepId, status: StepStatus, detail?: string, progress?: StepState["progress"]) =>
     onStep({ id, label: STEP_LABELS[id], status, detail, progress });
   const abortCheck = () => {
@@ -449,7 +459,7 @@ export async function runAIEdit(
   let pictureNotes = new Map<string, PictureInfo>();
   const reading =
     mode === "gemini" && ownPictures.length
-      ? readPictures(ownPictures, userPrompt, signal).then(
+      ? readPictures(ownPictures, userPrompt, signal, tier).then(
           (notes) => ({ notes, error: null as unknown }),
           (error: unknown) => ({ notes: null, error }),
         )
@@ -468,7 +478,7 @@ export async function runAIEdit(
   let overlayNotes = new Map<string, OverlayClipInfo>();
   const readingOverlays =
     mode === "gemini" && ownOverlays.length
-      ? readOverlays(ownOverlays, uploadAsset, userPrompt, signal).then(
+      ? readOverlays(ownOverlays, uploadAsset, userPrompt, signal, tier).then(
           (notes) => ({ notes, error: null as unknown }),
           (error: unknown) => ({ notes: null, error }),
         )
@@ -522,7 +532,7 @@ export async function runAIEdit(
     } else {
       step("style", "running", "อัปโหลดคลิปตัวอย่าง แล้วให้ AI ดูวิธีตัดของคุณ");
       try {
-        style = await readStyleReference(opts.reference.file, opts.reference.duration, { note: userPrompt || undefined, signal });
+        style = await readStyleReference(opts.reference.file, opts.reference.duration, { note: userPrompt || undefined, tier, signal });
         opts.onStyle?.(style);
         step("style", "done", style.summary);
       } catch (e) {
@@ -569,7 +579,7 @@ export async function runAIEdit(
       previousBrief: followUp ? memory!.brief : undefined,
     };
     try {
-      brief = (await post<{ brief: CreativeBrief }>("refine", { prompt: effectivePrompt, context: ctx, styleReference }, signal)).brief;
+      brief = (await post<{ brief: CreativeBrief }>("refine", { prompt: effectivePrompt, context: ctx, styleReference, tier }, signal)).brief;
       step("refine", "done", `สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio} · ${brief.audience}`);
     } catch (e) {
       degrade("refine", e, "AI อ่านคำขอไม่สำเร็จ");
@@ -619,6 +629,7 @@ export async function runAIEdit(
                 silences: compact(sil),
                 brief,
                 fps: a.duration <= 150 ? 1.5 : 1,
+                tier,
               },
               signal,
             );
@@ -688,6 +699,7 @@ export async function runAIEdit(
             imageProvider: imageOptions.provider,
             userPictures,
             userOverlays,
+            tier,
           },
           signal,
         );
@@ -713,6 +725,7 @@ export async function runAIEdit(
                 videoSummary: cl.assessment?.videoInsightSummary,
                 userPictures,
                 userOverlays,
+                tier,
               },
               signal,
             );
@@ -795,6 +808,7 @@ export async function runAIEdit(
               imageOptions,
               userPictures,
               userOverlays,
+              tier,
             },
             signal,
           )
@@ -826,7 +840,8 @@ export async function runAIEdit(
           overlayIds: userOverlays?.map((x) => x.id),
         })
       : null;
-    const autoReview = (status as { review?: string }).review === "auto";
+    const reviewPolicy = status.reviewByTier?.[tier] ?? status.review ?? (tier === "balanced" ? "auto" : "always");
+    const autoReview = reviewPolicy === "auto";
     let reviewed = false;
     if (draft && autoReview && draftCheck && !draftCheck.findings.length) {
       script = { ...draft, review: { issues: [], fixes: [], warnings: draftCheck.warnings } };
@@ -845,6 +860,7 @@ export async function runAIEdit(
               imageOptions,
               userPictures,
               userOverlays,
+              tier,
             },
             signal,
           )
@@ -872,6 +888,7 @@ export async function runAIEdit(
               imageOptions,
               userPictures,
               userOverlays,
+              tier,
             },
             signal,
           )
@@ -958,7 +975,7 @@ export async function runAIEdit(
   step("apply", "done", `${out.stats.originalDuration.toFixed(1)}s → ${out.stats.finalDuration.toFixed(1)}s`);
 
   // don't cache a degraded run as "the" analysis — the next request should try Gemini again
-  if (!fallbacks.includes("analyze")) saveMemory({ key, brief, understanding, preferences, style });
+  if (!fallbacks.includes("analyze")) saveMemory({ key, brief, understanding, preferences, style, tier });
   if (mode === "gemini") rememberEdit(preferences, userPrompt || v.script.summary);
   return {
     mode,
@@ -1008,16 +1025,18 @@ export async function runAIRequest(
     full?: boolean;
     askUser?: (req: ClarifyRequest) => Promise<ClarifyResponse>;
     skipClarify?: boolean;
+    tier?: AITier;
     reference?: StyleReference;
     onStyle?: (dna: StyleDNA) => void;
   },
 ): Promise<AIRunResult> {
   const { onStep, signal } = opts;
+  const tier: AITier = opts.tier ?? loadMemory()?.tier ?? DEFAULT_AI_TIER;
   const step = (id: StepId, status: StepStatus, detail?: string) => onStep({ id, label: STEP_LABELS[id], status, detail });
   const p = useEditor.getState().project;
   const hasEdit = p.clips.some((c) => c.aiNote);
   const status = await aiStatus();
-  if (opts.full || opts.reference || !hasEdit || !status.configured) return { kind: "edit", ...(await runAIEdit(prompt, opts)) };
+  if (opts.full || opts.reference || !hasEdit || !status.configured) return { kind: "edit", ...(await runAIEdit(prompt, { ...opts, tier })) };
 
   step("revise", "running");
   rememberRequest(prompt);
@@ -1025,10 +1044,10 @@ export async function runAIRequest(
     selection: opts.selection ?? [],
     playhead: opts.playhead ?? 0,
   });
-  const r = await post<{ result: ReviseResult }>("revise", { request: prompt, timeline, brief: loadMemory()?.brief }, signal);
+  const r = await post<{ result: ReviseResult }>("revise", { request: prompt, timeline, brief: loadMemory()?.brief, tier }, signal);
   if (r.result.action === "replan" || !r.result.patches?.length) {
     step("revise", "done", r.result.reply || "ต้องวางแผนตัดใหม่ทั้งคลิป");
-    return { kind: "edit", ...(await runAIEdit(prompt, opts)) };
+    return { kind: "edit", ...(await runAIEdit(prompt, { ...opts, tier })) };
   }
   step("revise", "done", `${r.result.patches.length} จุดที่ต้องแก้`);
   step("apply", "running");

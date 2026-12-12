@@ -14,7 +14,7 @@ import { ASPECT_SIZES } from "@/lib/editor/types";
 import { saveProject } from "@/lib/editor/persist";
 import { clearChat, sendToAI, skipClarifyWithDefaults, stopAI, submitClarify, useAIChat } from "@/lib/ai/chat-store";
 import { resetAIMemory, type AIRunResult, type StepId, type StepState, type StyleReference } from "@/lib/ai/pipeline-client";
-import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
+import { DEFAULT_AI_TIER, STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { styleHighlights, type StyleDNA } from "@/lib/ai/reference";
 import { ensureSignedIn, loadMemory, rememberStyle, useSession } from "@/lib/api/session";
 import { aiBlocked, api, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
@@ -256,7 +256,7 @@ export function Studio() {
       const display = i.brief || (reference ? "ตัดตามคลิปต้นแบบของฉัน" : vibeLabel ? `ตัดแนว${vibeLabel}` : "ตัดต่อคลิปนี้ให้พร้อมโพสต์");
       // reference with no brief: no questions, straight to editing in that style (length still counts)
       const prompt = reference ? (i.brief ? briefPrompt(i.brief, i) : i.length ? `ความยาวเป้าหมาย: ประมาณ ${i.length} วินาที` : "") : briefPrompt(i.brief, i);
-      const res = await sendToAI(display, { prompt, reference, onStyle: setStyle });
+      const res = await sendToAI(display, { prompt, reference, tier: i.tier ?? DEFAULT_AI_TIER, onStyle: setStyle });
       if (!res) {
         setPhase("compose");
         return;
@@ -276,7 +276,8 @@ export function Studio() {
     setNow(Date.now());
     setPhase("revising");
     try {
-      const res = await sendToAI(request, full ? { prompt: briefPrompt(intake?.brief || "ตัดต่อคลิปนี้ให้พร้อมโพสต์"), full: true } : {});
+      const tier = intake?.tier ?? DEFAULT_AI_TIER;
+      const res = await sendToAI(request, full ? { prompt: briefPrompt(intake?.brief || "ตัดต่อคลิปนี้ให้พร้อมโพสต์"), full: true, tier } : { tier });
       if (!res) {
         setPhase("done");
         return;

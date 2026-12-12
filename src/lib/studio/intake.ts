@@ -5,7 +5,7 @@
  * desk parks them here and the next page picks them up on mount (same tab, client navigation).
  */
 import { create } from "zustand";
-import type { ImageProvider, StylePreset } from "@/lib/ai/contracts";
+import { DEFAULT_AI_TIER, type AITier, type ImageProvider, type StylePreset } from "@/lib/ai/contracts";
 
 export type DeskMode = "reference" | "brief";
 export type Platform = "tiktok" | "lemon8";
@@ -14,6 +14,8 @@ export interface DeskOptions {
   platform: Platform;
   /** target length in seconds, 0 = let Edity decide */
   length: number;
+  /** AI quality tier: "pro" (default, highest polish) or "balanced" (faster, lighter on credits) */
+  tier: AITier;
   /** brief mode: the look picked from the chips, null = let Edity decide */
   vibe: StylePreset | null;
   /** illustrations: search free-to-use pictures always; AI-made pictures only when switched on */
@@ -21,7 +23,7 @@ export interface DeskOptions {
   imageProvider: ImageProvider;
 }
 
-export const DEFAULT_OPTIONS: DeskOptions = { platform: "tiktok", length: 0, vibe: null, aiImages: false, imageProvider: "gemini" };
+export const DEFAULT_OPTIONS: DeskOptions = { platform: "tiktok", length: 0, tier: DEFAULT_AI_TIER, vibe: null, aiImages: false, imageProvider: "gemini" };
 
 export interface Intake extends DeskOptions {
   mode: DeskMode;

@@ -8,7 +8,7 @@
  *
  * Where a picture sits in the frame is decided later, by the compiler (picture-layout.ts).
  */
-import { MAX_USER_PICTURES, type EditScript, type PictureInfo, type PlanOp, type UserPicture, type VideoUnderstanding } from "./contracts";
+import { MAX_USER_PICTURES, type AITier, type EditScript, type PictureInfo, type PlanOp, type UserPicture, type VideoUnderstanding } from "./contracts";
 import { LAYOUT_RULES, layoutFor } from "./picture-layout";
 import type { MediaAsset, Project } from "../editor/types";
 import { blobCache, getBlob } from "../editor/persist";
@@ -62,7 +62,7 @@ async function encode(asset: MediaAsset, side = READ_SIDE, quality = 0.82): Prom
  * Reads the pictures that have not been read yet and returns every picture's notes by asset id.
  * Costs credits once per picture (its own line in the ledger: kind "pictures").
  */
-export async function readPictures(assets: MediaAsset[], about: string, signal?: AbortSignal): Promise<Map<string, PictureInfo>> {
+export async function readPictures(assets: MediaAsset[], about: string, signal?: AbortSignal, tier?: AITier): Promise<Map<string, PictureInfo>> {
   const out = new Map<string, PictureInfo>();
   const todo: MediaAsset[] = [];
   for (const a of assets) {
@@ -79,7 +79,7 @@ export async function readPictures(assets: MediaAsset[], about: string, signal?:
   if (!encoded.length) return out;
   const res = await runAI<{ pictures: (PictureInfo & { id: string; read: boolean })[] }>(
     "pictures",
-    { pictures: encoded.map(({ a, img }) => ({ id: a.id, name: a.name, width: img.width, height: img.height, data: img.data, mimeType: img.mimeType })), about: about.slice(0, 400) },
+    { pictures: encoded.map(({ a, img }) => ({ id: a.id, name: a.name, width: img.width, height: img.height, data: img.data, mimeType: img.mimeType })), about: about.slice(0, 400), ...(tier ? { tier } : {}) },
     signal,
   );
   for (const p of res.pictures ?? []) {

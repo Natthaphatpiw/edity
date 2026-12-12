@@ -9,7 +9,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { ArrowRight, Check, Film, ImagePlus, Layers, PencilLine, Plus, Upload, X } from "lucide-react";
 import { cn } from "@/lib/util/format";
 import { DEFAULT_OPTIONS, PICTURE_ACCEPT, handOver, handOverOverlays, isPlaceablePicture, isVideo, shrinkPicture, type DeskMode, type DeskOptions, type Intake, type Platform } from "@/lib/studio/intake";
-import { MAX_USER_OVERLAYS, MAX_USER_PICTURES, STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
+import { MAX_USER_OVERLAYS, MAX_USER_PICTURES, STYLE_PRESETS, type AITier, type StylePreset } from "@/lib/ai/contracts";
+import type { TierTypicalCredits } from "@/lib/api/types";
 import { aiStatus } from "@/lib/api/ai";
 import { useSession } from "@/lib/api/session";
 import { loadImageOptions } from "@/lib/ai/images";
@@ -88,7 +89,15 @@ export function StyleDesk({
   // known only after the stored token was checked: no hint flashes for signed-in creators
   const signedOut = useSession((s) => s.ready && !s.user);
   const account = useSession((s) => s.user);
-  const [cost, setCost] = useState<{ bonus: number; clip: number; reference: number; pictures?: PictureCost; overlays?: PictureCost } | null>(null);
+  const [cost, setCost] = useState<{
+    bonus: number;
+    clip: number;
+    reference: number;
+    tiers?: Record<AITier, TierTypicalCredits>;
+    proDiscountPct: number;
+    pictures?: PictureCost;
+    overlays?: PictureCost;
+  } | null>(null);
   const still = useReducedMotion();
   const [opts, setOpts] = useState<DeskOptions>(DEFAULT_OPTIONS);
   const set = (patch: Partial<DeskOptions>) => setOpts((o) => ({ ...o, ...patch }));
@@ -106,6 +115,8 @@ export function StyleDesk({
             bonus: s.credits.signupBonus,
             clip: s.credits.typical.clip,
             reference: s.credits.typical.clipWithReference,
+            tiers: s.credits.typical.tiers,
+            proDiscountPct: s.credits.proDiscountPct ?? 0,
             pictures: pictures && pictures.each > 0 ? pictures : undefined,
             overlays: overlays && overlays.each > 0 ? overlays : undefined,
           });
@@ -193,6 +204,16 @@ export function StyleDesk({
   };
 
   const showingSample = mode === "reference" && !reference && !savedStyle;
+  const isProPlan = account?.plan === "pro";
+  const proDiscountPct = isProPlan && cost?.proDiscountPct ? cost.proDiscountPct : 0;
+  const estimateFor = (tier: AITier) => {
+    if (!cost) return null;
+    const base = cost.tiers ? (mode === "reference" ? cost.tiers[tier].clipWithReference : cost.tiers[tier].clip) : mode === "reference" ? cost.reference : cost.clip;
+    return tier === "pro" && proDiscountPct > 0 ? Math.max(1, Math.round(base * (1 - proDiscountPct / 100))) : base;
+  };
+  const activeClipCost = estimateFor(opts.tier);
+  const proClipCost = estimateFor("pro");
+  const balancedClipCost = estimateFor("balanced");
 
   return (
     <div>
@@ -537,6 +558,23 @@ export function StyleDesk({
       {/* ---------------- options ---------------- */}
       <div className="mt-7 border-t border-line-2 pt-5">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Segmented<AITier>
+            label="โหมดตัดต่อ"
+            value={opts.tier}
+            onChange={(tier) => set({ tier })}
+            options={[
+              {
+                v: "pro",
+                label: proClipCost ? `ละเอียดระดับโปร (~${proClipCost})` : "ละเอียดระดับโปร",
+                title: "ดูคลิปและตรวจงานละเอียดทุกขั้น เหมาะกับงานลูกค้าและคลิปสำคัญ",
+              },
+              {
+                v: "balanced",
+                label: balancedClipCost ? `สมดุล (~${balancedClipCost})` : "สมดุล",
+                title: "ตัดไวและประหยัดเครดิตลงราว 30% โดยยังวางแผนตัดต่อระดับโปรครบถ้วน",
+              },
+            ]}
+          />
           <Segmented<Platform>
             label="ลงที่"
             value={opts.platform}
@@ -613,9 +651,15 @@ export function StyleDesk({
         <p className="mt-2 text-[13px] text-ink-2">ให้ AI ตัดต้องเข้าสู่ระบบก่อน{cost ? ` สมัครใหม่ได้ ${cost.bonus} เครดิตฟรี` : ""} กดตัดได้เลย คลิปที่เลือกไว้จะยังอยู่</p>
       ) : account?.status === "trial" ? (
         <p className="mt-2 text-[13px] text-ink-2">บัญชีทดลองใช้: ให้ AI ตัดได้โดยไม่หักเครดิต</p>
-      ) : account && cost ? (
+      ) : account && cost && activeClipCost !== null ? (
         <p className="mt-2 text-[13px] text-ink-2">
-          ใช้ราว {mode === "reference" ? cost.reference : cost.clip} เครดิตต่อคลิป
+          ใช้ราว {activeClipCost} เครดิตต่อคลิป (
+          {opts.tier === "pro"
+            ? proDiscountPct > 0
+              ? `โหมดละเอียดระดับโปร · ส่วนลดสมาชิก Pro ${proDiscountPct}%`
+              : "โหมดละเอียดระดับโปร"
+            : "โหมดสมดุล · ประหยัดกว่าและไวขึ้น"}
+          )
           {pictures.length > 0 && cost.pictures ? ` บวกราว ${pictureCredits(cost.pictures, pictures.length)} เครดิตสำหรับรูป ${pictures.length} รูป` : ""}
           {overlays.length > 0 && cost.overlays ? ` บวกราว ${pictureCredits(cost.overlays, overlays.length)} เครดิตสำหรับคลิปรอง ${overlays.length} คลิป` : ""} คุณมี{" "}
           {account.credits.toLocaleString("th-TH")} เครดิต ขั้นตอนที่ไม่สำเร็จไม่คิดเครดิต

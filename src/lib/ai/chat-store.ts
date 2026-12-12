@@ -9,7 +9,7 @@ import { api, getToken, newRunId, setRun } from "../api/client";
 import { useSession } from "../api/session";
 import type { CreditSummary } from "../api/types";
 import { useEditor } from "../editor/store";
-import type { ClarifyAnswers } from "./contracts";
+import type { AITier, ClarifyAnswers } from "./contracts";
 import { runAIRequest, type AIRunResult, type ClarifyRequest, type ClarifyResponse, type StepState, type StyleReference } from "./pipeline-client";
 import type { StyleDNA } from "./reference";
 
@@ -100,6 +100,7 @@ export async function sendToAI(
     selection?: string[];
     full?: boolean;
     skipClarify?: boolean;
+    tier?: AITier;
     reference?: StyleReference;
     onStyle?: (dna: StyleDNA) => void;
   } = {},
@@ -136,6 +137,7 @@ export async function sendToAI(
       playhead: ed.currentTime,
       full: opts.full,
       skipClarify: opts.skipClarify,
+      tier: opts.tier,
       reference: opts.reference,
       onStyle: opts.onStyle,
       askUser,

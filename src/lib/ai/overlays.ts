@@ -9,6 +9,7 @@
 import {
   MAX_USER_OVERLAYS,
   OVERLAY_LAYOUTS,
+  type AITier,
   type EditScript,
   type OverlayClipInfo,
   type OverlayLayout,
@@ -47,6 +48,7 @@ export async function readOverlays(
   uploadAsset: (asset: MediaAsset, signal?: AbortSignal) => Promise<{ uri: string; mimeType: string }>,
   about: string,
   signal?: AbortSignal,
+  tier?: AITier,
 ): Promise<Map<string, OverlayClipInfo>> {
   const out = new Map<string, OverlayClipInfo>();
   const todo: MediaAsset[] = [];
@@ -68,6 +70,7 @@ export async function readOverlays(
           width: a.width,
           height: a.height,
           about: about.slice(0, 400),
+          ...(tier ? { tier } : {}),
         },
         signal,
       );

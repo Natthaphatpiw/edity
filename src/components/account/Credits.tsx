@@ -63,11 +63,24 @@ export function CreditsSection({ user }: { user: User }) {
           )}
 
           {t && (
-            <dl className="mt-7 max-w-[340px] divide-y divide-line-2 border-y border-line-2 text-[14px]">
+            <dl className="mt-7 max-w-[360px] divide-y divide-line-2 border-y border-line-2 text-[14px]">
               {(
                 [
-                  ["ให้ AI ตัดคลิปหนึ่งคลิป", t.clip],
-                  ["ตัดตามคลิปต้นแบบ", t.clipWithReference],
+                  ...(t.tiers
+                    ? ([
+                        [
+                          user.plan === "pro" && sum?.proDiscountPct
+                            ? `ตัดคลิป (ละเอียดระดับโปร · ลด ${sum.proDiscountPct}%)`
+                            : "ตัดคลิป (โหมดละเอียดระดับโปร)",
+                          t.tiers.pro.clip,
+                        ],
+                        ["ตัดคลิป (โหมดสมดุล · ประหยัด)", t.tiers.balanced.clip],
+                        ["ตัดตามคลิปต้นแบบ (โปร / สมดุล)", `${t.tiers.pro.clipWithReference} / ${t.tiers.balanced.clipWithReference}`],
+                      ] as const)
+                    : ([
+                        ["ให้ AI ตัดคลิปหนึ่งคลิป", t.clip],
+                        ["ตัดตามคลิปต้นแบบ", t.clipWithReference],
+                      ] as const)),
                   ["ให้ AI วางเทมเพลต", t.template],
                   ["รูปประกอบที่ AI วาด หนึ่งรูป", t.image],
                   ["ขอแก้คลิป หนึ่งครั้ง", t.revise],

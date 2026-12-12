@@ -18,12 +18,24 @@ export function Settings() {
         <Skeleton className="h-[480px]" />
       ) : (
         <div className="grid gap-5">
-          <Panel title="เครดิต">
+          <Panel title="เครดิตและเฟสราคา">
             <dl className="grid gap-x-6 gap-y-3 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
+              {data.pricingStage && <Item k="เฟสราคา" v={`Stage ${data.pricingStage}`} env="PRICING_STAGE" />}
               <Item k="เครดิตต่อต้นทุน $1" v={num(data.creditsPerUsd)} env="CREDITS_PER_USD" />
+              {data.proDiscountPct !== undefined && <Item k="ส่วนลดสมาชิก Pro (โหมดโปร)" v={`${data.proDiscountPct}%`} env="PRO_PLAN_DISCOUNT_PCT" />}
               <Item k="เครดิตต้อนรับสมาชิกใหม่" v={num(data.signupBonus)} env="CREDITS_SIGNUP_BONUS" />
               <Item k="ติดลบได้ถึง" v={`${num(data.overdraft)} เครดิต`} env="CREDITS_OVERDRAFT" />
               <Item k="อัตราแลกเปลี่ยน" v={`1 USD = ${data.usdThb} บาท`} env="USD_THB" />
+              {data.providers && (
+                <Item
+                  k="ผู้ให้บริการที่เปิดใช้"
+                  v={[data.providers.gemini && "Gemini", data.providers.openai && "OpenAI"].filter(Boolean).join(" + ") || "ยังไม่ตั้งค่า"}
+                  env="GEMINI_API_KEY / OPENAI_API_KEY"
+                />
+              )}
+              {data.tierMultipliers && (
+                <Item k="ตัวคูณโหมด (สมดุล / โปร)" v={`${data.tierMultipliers.balanced}x / ${data.tierMultipliers.pro}x`} env="AI_TIER_MULT_*" />
+              )}
             </dl>
             <p className="mt-4 text-[13px] text-ink-2">
               ทุก 1 บาทของต้นทุน AI หักผู้ใช้ประมาณ {(data.creditsPerUsd / data.usdThb).toFixed(1)} เครดิต
@@ -70,8 +82,14 @@ export function Settings() {
           </div>
 
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel title="โมเดลของแต่ละขั้น">
+            <Panel title="โมเดลของแต่ละขั้น" sub="แสดงทั้งโหมดละเอียดระดับโปร (ค่าเริ่มต้น) และโหมดสมดุล">
               <table className="w-full text-[14px]">
+                <thead className="text-left text-[12px] text-ink-2">
+                  <tr>
+                    <th className="pb-2 font-medium">ขั้น</th>
+                    <th className="pb-2 text-right font-medium">โปร / สมดุล</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {data.stages.map((s) => (
                     <tr key={s.stage} className="border-t border-line-2 first:border-t-0">
@@ -79,7 +97,10 @@ export function Settings() {
                         {s.stage === "image-openai" ? "สร้างภาพ (OpenAI)" : kindLabel(s.stage)}
                         <span className="block font-mono text-[11.5px] text-ink-2">{s.stage}</span>
                       </td>
-                      <td className="py-2 text-right font-mono text-[13px]">{s.model}</td>
+                      <td className="py-2 text-right font-mono text-[12.5px]">
+                        <div>{s.pro ?? s.model}</div>
+                        {s.balanced && s.balanced !== s.pro && <div className="text-[11.5px] text-ink-2">{s.balanced}</div>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

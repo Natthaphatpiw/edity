@@ -12,9 +12,13 @@
  * Callers get the same result (or a thrown ApiError) either way.
  */
 import { api, ApiError, quietly } from "./client";
+import type { AITier } from "@/lib/ai/contracts";
+import type { TierTypicalCredits } from "./types";
 
 export interface AIStatus {
   configured: boolean;
+  providers?: { gemini: boolean; openai: boolean };
+  defaultTier?: AITier;
   models: Record<string, string>;
   /** stages go through POST /v1/ai/jobs */
   queue?: boolean;
@@ -22,15 +26,21 @@ export interface AIStatus {
   queueMaxBytes?: number;
   /** the image tool: free search always; AI pictures per provider that has a key */
   images?: { search: boolean; gemini: boolean; openai: boolean };
+  /** review policy (flat for default tier, plus per-tier breakdown) */
+  review?: "auto" | "always";
+  reviewByTier?: Record<AITier, "auto" | "always">;
   /** free credits for a new account, and what typical work costs (for "about N credits" hints) */
   credits?: {
     signupBonus: number;
+    pricingStage?: 1 | 2 | 3;
+    proDiscountPct?: number;
     typical: {
       clip: number;
       clipWithReference: number;
       revise: number;
       image: number;
       template: number;
+      tiers?: Record<AITier, TierTypicalCredits>;
       pictures?: { base: number; each: number; max: number };
       overlays?: { base: number; each: number; max: number };
     };
