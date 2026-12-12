@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
-import type { AdminSettings, AdminUserDetail, AdminUserPatch, AdminUserRow, PlanId, UserStatus } from "@/lib/api/types";
+import type { AdminCreditChange, AdminSettings, AdminUserDetail, AdminUserPatch, AdminUserRow, CreditPack, PlanId, PlanInfo, UserStatus } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { AdminPage } from "./AdminShell";
@@ -19,7 +19,9 @@ import {
   Skeleton,
   Stat,
   StatusBadge,
+  TIER_LABEL,
   ago,
+  baht,
   bytes,
   compact,
   dateTime,
@@ -83,7 +85,7 @@ export function UserDetail() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="เครดิตคงเหลือ" value={num(u.credits)} sub={<StatusBadge status={u.status} />} />
         <Stat label="ต้นทุน AI 30 วัน" value={thb(u.costUsd, rate)} sub={`${usd(u.costUsd)} · ${num(u.runs)} งาน`} />
-        <Stat label="ต้นทุน AI ทั้งหมด" value={thb(u.costAllUsd, rate)} sub={usd(u.costAllUsd)} />
+        <Stat label="ต้นทุน AI ทั้งหมด" value={thb(u.costAllUsd, rate)} sub={u.paidThb ? `จ่ายมาแล้ว ${baht(u.paidThb)}` : usd(u.costAllUsd)} />
         <Stat
           label="แพ็กเกจ"
           value={<PlanBadge plan={u.plan} />}
@@ -92,9 +94,9 @@ export function UserDetail() {
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <CreditForm user={u} onDone={changed} />
+        <CreditForm user={u} onDone={changed} packs={settings?.pricing?.packs ?? []} />
         <StatusForm user={u} onDone={changed} />
-        <PlanForm user={u} onDone={changed} proCredits={settings?.plans.find((p) => p.id === "pro")?.monthlyCredits} />
+        <PlanForm user={u} onDone={changed} pro={settings?.plans.find((p) => p.id === "pro")} />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -181,6 +183,12 @@ export function UserDetail() {
                     <td className="px-3 py-2">
                       {kindLabel(l.kind)}
                       {l.free && <span className="ml-1.5 rounded-full bg-sky-tint px-1.5 py-0.5 text-[11.5px] text-sky-ink">ฟรี</span>}
+                      {l.tier && (
+                        <span className="block text-[12.5px] text-ink-2">
+                          {TIER_LABEL[l.tier]}
+                          {l.discountPct ? ` · ลดสมาชิก Pro ${l.discountPct}%` : ""}
+                        </span>
+                      )}
                       {l.note && <span className="block text-[12.5px] text-ink-2">{l.note}</span>}
                     </td>
                     <td className="px-3 py-2 font-mono text-[12.5px] text-ink-2">{l.model ?? "-"}</td>
@@ -236,24 +244,42 @@ function Feedback({ err, ok }: { err: string | null; ok: string | null }) {
 
 const field = "h-11 w-full rounded-[10px] border border-line bg-white px-3 text-[15px] hover:border-n-400";
 
-function CreditForm({ user, onDone }: FormProps) {
+/** "", "299", "299.50" → baht, or null when it is not a number */
+const parseBaht = (v: string) => {
+  const n = v.trim() ? Number(v) : 0;
+  return Number.isFinite(n) && n >= 0 && n <= 1_000_000 ? n : null;
+};
+const typedBaht = (v: string) => v.replace(/[^\d.]/g, "");
+
+function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }) {
   const [mode, setMode] = useState<"add" | "take">("add");
+  const [pack, setPack] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
+  const [paid, setPaid] = useState("");
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
   const s = useSubmit(onDone);
   const n = Math.floor(Number(amount));
-  const valid = Number.isFinite(n) && n > 0 && n <= 1_000_000;
+  const money = parseBaht(paid);
+  const valid = Number.isFinite(n) && n > 0 && n <= 1_000_000 && money !== null;
   const delta = mode === "add" ? n : -n;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!valid) return;
     if (!confirming) return setConfirming(true);
+    const body: AdminCreditChange = {
+      amount: delta,
+      note: note.trim() || undefined,
+      ...(pack && mode === "add" ? { pack } : {}),
+      ...(money ? { paidThb: mode === "add" ? money : -money } : {}),
+    };
     void s
-      .run(() => api<{ user: AdminUserRow }>(`/v1/admin/users/${user.id}/credits`, { body: { amount: delta, note: note.trim() || undefined } }), `${mode === "add" ? "เพิ่ม" : "หัก"} ${num(n)} เครดิตแล้ว`)
+      .run(() => api<{ user: AdminUserRow }>(`/v1/admin/users/${user.id}/credits`, { body }), `${mode === "add" ? "เพิ่ม" : "หัก"} ${num(n)} เครดิตแล้ว`)
       .then(() => {
         setAmount("");
+        setPaid("");
+        setPack(null);
         setNote("");
         setConfirming(false);
       });
@@ -274,38 +300,75 @@ function CreditForm({ user, onDone }: FormProps) {
               type="button"
               role="radio"
               aria-checked={mode === k}
-              onClick={() => (setMode(k), setConfirming(false), s.clear())}
+              onClick={() => (setMode(k), setPack(null), setConfirming(false), s.clear())}
               className={cn("min-h-9 rounded-full text-[14px] font-medium", mode === k ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100")}
             >
               {l}
             </button>
           ))}
         </div>
+        {mode === "add" && packs.length > 0 && (
+          <div role="group" aria-label="แพ็กเครดิต" className="grid grid-cols-2 gap-2">
+            {packs.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={pack === p.id}
+                onClick={() => {
+                  const on = pack !== p.id;
+                  setPack(on ? p.id : null);
+                  setAmount(on ? String(p.credits) : "");
+                  setPaid(on ? String(p.priceThb) : "");
+                  setConfirming(false);
+                  s.clear();
+                }}
+                className={cn("rounded-[12px] border px-3 py-2 text-left transition-colors", pack === p.id ? "border-ink bg-n-50" : "border-line hover:border-n-400")}
+              >
+                <span className="block text-[14px] font-medium">
+                  {p.name} <span className="tnum">{baht(p.priceThb)}</span>
+                </span>
+                <span className="tnum block text-[12.5px] text-ink-2">{num(p.credits)} เครดิต</span>
+              </button>
+            ))}
+          </div>
+        )}
         <label className="grid gap-1 text-[14px]">
           จำนวนเครดิต
           <input
             inputMode="numeric"
             value={amount}
-            onChange={(e) => (setAmount(e.target.value.replace(/[^\d]/g, "")), setConfirming(false), s.clear())}
+            onChange={(e) => (setAmount(e.target.value.replace(/[^\d]/g, "")), setPack(null), setConfirming(false), s.clear())}
             placeholder="เช่น 100"
             className={cn(field, "tnum")}
           />
         </label>
-        <div className="flex flex-wrap gap-1.5">
-          {[50, 100, 300, 1000].map((v) => (
-            <button key={v} type="button" onClick={() => (setAmount(String(v)), setConfirming(false))} className="min-h-9 rounded-full border border-line px-3 text-[13.5px] text-ink-2 hover:border-n-400 hover:text-ink">
-              {num(v)}
-            </button>
-          ))}
-        </div>
+        <label className="grid gap-1 text-[14px]">
+          {mode === "add" ? "รับเงินมา (บาท)" : "คืนเงินให้ผู้ใช้ (บาท)"}
+          <input
+            inputMode="decimal"
+            value={paid}
+            onChange={(e) => (setPaid(typedBaht(e.target.value)), setConfirming(false), s.clear())}
+            placeholder={mode === "add" ? "เว้นว่างถ้าให้ฟรี" : "เว้นว่างถ้าไม่ได้คืนเงิน"}
+            aria-invalid={money === null}
+            className={cn(field, "tnum")}
+          />
+        </label>
         <label className="grid gap-1 text-[14px]">
           เหตุผล (ผู้ใช้เห็นในประวัติเครดิต)
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="เช่น โอนเงินซื้อเครดิต 299 บาท" className={field} />
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder={money ? "เว้นว่างได้ ระบบใส่แพ็กและจำนวนเงินให้" : "เช่น ชดเชยงานที่มีปัญหา"} className={field} />
         </label>
         {confirming && valid ? (
           <div className="rounded-[12px] bg-n-50 p-3 text-[14px]">
             <p>
               {mode === "add" ? "เพิ่ม" : "หัก"} <b className="tnum">{num(n)}</b> เครดิต ยอดใหม่จะเป็น <b className="tnum">{num(user.credits + delta)}</b> เครดิต
+              {money ? (
+                <>
+                  {" "}
+                  และบันทึก{mode === "add" ? "รับเงิน" : "คืนเงิน"} <b className="tnum">{baht(money)}</b>
+                </>
+              ) : mode === "add" ? (
+                " โดยไม่มีการรับเงิน"
+              ) : null}
             </p>
             <div className="mt-2 flex gap-2">
               <Button type="submit" size="sm" disabled={s.busy} variant={mode === "take" ? "danger" : "ink"}>
@@ -370,15 +433,22 @@ function StatusForm({ user, onDone }: FormProps) {
   );
 }
 
-function PlanForm({ user, onDone, proCredits }: FormProps & { proCredits?: number }) {
+/** when Pro would end if `days` were added now: after the current end date while it still runs */
+const proUntil = (user: AdminUserRow, days: number) =>
+  new Date(Math.max(Date.now(), user.plan === "pro" && user.planUntil ? Date.parse(user.planUntil) : 0) + days * 86_400_000).toISOString();
+
+function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
   const [plan, setPlan] = useState<PlanId>(user.plan);
   const [days, setDays] = useState("30");
   const [forever, setForever] = useState(false);
+  const [paid, setPaid] = useState("");
   const s = useSubmit(onDone);
   const d = Math.floor(Number(days));
   const validDays = forever || (Number.isFinite(d) && d >= 1 && d <= 3650);
   const label = plan === "pro" ? (forever ? "ให้ Pro ไม่มีวันหมดอายุ" : `ให้ Pro ${num(d || 0)} วัน`) : "เปลี่ยนเป็นแพ็กเกจฟรี";
-  const canSave = plan === "pro" ? validDays : user.plan !== "free";
+  const money = parseBaht(paid);
+  const canSave = money !== null && (plan === "pro" ? validDays : user.plan !== "free");
+  const running = user.plan === "pro" && !!user.planUntil;
 
   return (
     <Panel
@@ -389,8 +459,11 @@ function PlanForm({ user, onDone, proCredits }: FormProps & { proCredits?: numbe
         onSubmit={(e) => {
           e.preventDefault();
           if (!canSave) return;
-          const body: AdminUserPatch = plan === "pro" ? { plan, planDays: forever ? null : d } : { plan };
-          void s.run(() => api<{ user: AdminUserRow }>(`/v1/admin/users/${user.id}`, { method: "PATCH", body }), "บันทึกแพ็กเกจแล้ว");
+          const body: AdminUserPatch = {
+            ...(plan === "pro" ? { plan, planDays: forever ? null : d } : { plan }),
+            ...(money ? { paidThb: plan === "pro" ? money : -money } : {}),
+          };
+          void s.run(() => api<{ user: AdminUserRow }>(`/v1/admin/users/${user.id}`, { method: "PATCH", body }), "บันทึกแพ็กเกจแล้ว").then(() => setPaid(""));
         }}
         className="grid gap-3"
       >
@@ -416,7 +489,7 @@ function PlanForm({ user, onDone, proCredits }: FormProps & { proCredits?: numbe
         {plan === "pro" && (
           <>
             <label className="grid gap-1 text-[14px]">
-              จำนวนวัน (นับจากวันนี้)
+              {running ? "เพิ่มวัน (ต่อจากวันหมดอายุเดิม)" : "จำนวนวัน (นับจากวันนี้)"}
               <input
                 inputMode="numeric"
                 value={days}
@@ -436,10 +509,24 @@ function PlanForm({ user, onDone, proCredits }: FormProps & { proCredits?: numbe
               <input type="checkbox" checked={forever} onChange={(e) => setForever(e.target.checked)} className="h-4 w-4 accent-[#0f1e2d]" />
               ไม่มีวันหมดอายุ
             </label>
+            {!forever && validDays && <p className="text-[13px] text-ink-2">Pro จะใช้ได้ถึง {dateTime(proUntil(user, d))}</p>}
             <p className="text-[13px] text-ink-2">
-              บัญชี Pro ได้เครดิตประจำเดือน{proCredits ? ` ${num(proCredits)} เครดิต` : ""}เองเมื่อเจ้าของบัญชีเปิด Edity ครั้งถัดไป และทุก 30 วันหลังจากนั้น
+              บัญชี Pro ได้เครดิตประจำเดือน{pro?.monthlyCredits ? ` ${num(pro.monthlyCredits)} เครดิต` : ""}เองเมื่อเจ้าของบัญชีเปิด Edity ครั้งถัดไป และทุก 30 วันหลังจากนั้น
             </p>
           </>
+        )}
+        {(plan === "pro" || user.plan === "pro") && (
+          <label className="grid gap-1 text-[14px]">
+            {plan === "pro" ? "รับเงินมา (บาท)" : "คืนเงินให้ผู้ใช้ (บาท)"}
+            <input
+              inputMode="decimal"
+              value={paid}
+              onChange={(e) => (setPaid(typedBaht(e.target.value)), s.clear())}
+              placeholder={plan === "pro" ? `เว้นว่างถ้าให้ฟรี${pro?.priceThb ? ` · ราคา ${baht(pro.priceThb)}/เดือน` : ""}` : "เว้นว่างถ้าไม่ได้คืนเงิน"}
+              aria-invalid={money === null}
+              className={cn(field, "tnum")}
+            />
+          </label>
         )}
         <Button type="submit" disabled={!canSave || s.busy}>
           {s.busy ? "กำลังบันทึก…" : label}

@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, Coins, House, ScrollText, SlidersHorizontal, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Banknote, Coins, House, ScrollText, SlidersHorizontal, Users, type LucideIcon } from "lucide-react";
 import { useSession } from "@/lib/api/session";
 import { signInHref } from "@/lib/api/client";
 import { cn } from "@/lib/util/format";
@@ -15,9 +15,10 @@ import { MAIN_TARGET, SkipLink } from "@/components/shell/SkipLink";
 const ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/admin", label: "ภาพรวม", icon: House },
   { href: "/admin/users", label: "ผู้ใช้", icon: Users },
+  { href: "/admin/revenue", label: "รายได้และราคา", icon: Banknote },
   { href: "/admin/costs", label: "ต้นทุน AI", icon: Coins },
   { href: "/admin/log", label: "บันทึกการแก้ไข", icon: ScrollText },
-  { href: "/admin/settings", label: "ราคาและโมเดล", icon: SlidersHorizontal },
+  { href: "/admin/settings", label: "โมเดลและค่าระบบ", icon: SlidersHorizontal },
 ];
 
 const isOn = (path: string, href: string) => (href === "/admin" ? path === href : path === href || path.startsWith(`${href}/`));
