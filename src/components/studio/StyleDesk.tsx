@@ -6,10 +6,10 @@
  * Used as the home page's working action and as the studio's compose step.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Film, ImagePlus, PencilLine, Plus, Upload, X } from "lucide-react";
+import { ArrowRight, Check, Film, ImagePlus, Layers, PencilLine, Plus, Upload, X } from "lucide-react";
 import { cn } from "@/lib/util/format";
-import { DEFAULT_OPTIONS, PICTURE_ACCEPT, handOver, isPlaceablePicture, isVideo, shrinkPicture, type DeskMode, type DeskOptions, type Intake, type Platform } from "@/lib/studio/intake";
-import { MAX_USER_PICTURES, STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
+import { DEFAULT_OPTIONS, PICTURE_ACCEPT, handOver, handOverOverlays, isPlaceablePicture, isVideo, shrinkPicture, type DeskMode, type DeskOptions, type Intake, type Platform } from "@/lib/studio/intake";
+import { MAX_USER_OVERLAYS, MAX_USER_PICTURES, STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { aiStatus } from "@/lib/api/ai";
 import { useSession } from "@/lib/api/session";
 import { loadImageOptions } from "@/lib/ai/images";
@@ -88,7 +88,7 @@ export function StyleDesk({
   // known only after the stored token was checked: no hint flashes for signed-in creators
   const signedOut = useSession((s) => s.ready && !s.user);
   const account = useSession((s) => s.user);
-  const [cost, setCost] = useState<{ bonus: number; clip: number; reference: number; pictures?: PictureCost } | null>(null);
+  const [cost, setCost] = useState<{ bonus: number; clip: number; reference: number; pictures?: PictureCost; overlays?: PictureCost } | null>(null);
   const still = useReducedMotion();
   const [opts, setOpts] = useState<DeskOptions>(DEFAULT_OPTIONS);
   const set = (patch: Partial<DeskOptions>) => setOpts((o) => ({ ...o, ...patch }));
@@ -100,8 +100,15 @@ export function StyleDesk({
         if (!live) return;
         setImageReady(s.images ? { gemini: s.images.gemini, openai: s.images.openai } : { gemini: s.configured, openai: false });
         if (s.credits) {
-          const pictures = (s.credits.typical as { pictures?: PictureCost }).pictures;
-          setCost({ bonus: s.credits.signupBonus, clip: s.credits.typical.clip, reference: s.credits.typical.clipWithReference, pictures: pictures && pictures.each > 0 ? pictures : undefined });
+          const pictures = s.credits.typical.pictures;
+          const overlays = s.credits.typical.overlays;
+          setCost({
+            bonus: s.credits.signupBonus,
+            clip: s.credits.typical.clip,
+            reference: s.credits.typical.clipWithReference,
+            pictures: pictures && pictures.each > 0 ? pictures : undefined,
+            overlays: overlays && overlays.each > 0 ? overlays : undefined,
+          });
         }
       })
       .catch(() => undefined)
@@ -118,6 +125,18 @@ export function StyleDesk({
   const [footage, setFootage] = useState<File[]>([]);
   const [pictures, setPictures] = useState<File[]>([]);
   const [pictureNote, setPictureNote] = useState<string | null>(null);
+  const [overlays, setOverlays] = useState<File[]>([]);
+  const [overlayNote, setOverlayNote] = useState<string | null>(null);
+  const addOverlays = (files: File[]) => {
+    const usable = files.filter(isVideo);
+    const room = MAX_USER_OVERLAYS - overlays.length;
+    const notes: string[] = [];
+    if (usable.length < files.length) notes.push("ใส่ได้เฉพาะไฟล์วิดีโอ MP4, MOV หรือ WebM");
+    if (usable.length > room) notes.push(`ใส่คลิปเสริมได้สูงสุด ${MAX_USER_OVERLAYS} คลิป`);
+    const next = usable.slice(0, Math.max(0, room));
+    if (next.length) setOverlays((cur) => [...cur, ...next].slice(0, MAX_USER_OVERLAYS));
+    setOverlayNote(notes.join(" · ") || null);
+  };
   const addPictures = async (files: File[]) => {
     const usable = files.filter(isPlaceablePicture);
     const room = MAX_USER_PICTURES - pictures.length;
@@ -155,13 +174,15 @@ export function StyleDesk({
     savedStyleId: mode === "reference" ? (savedStyle?.id ?? null) : null,
     footage,
     pictures: pictures.length ? pictures : undefined,
+    overlays: overlays.length ? overlays : undefined,
     brief: brief.trim(),
   });
   const submit = () => {
     if (mode === "reference" && !reference && !savedStyle) return flag("reference");
     if (!footage.length) return flag("footage");
-    // only pictures handed over here are read and placed by Edity (that costs credits)
+    // only pictures & overlay clips handed over here are analyzed and placed by Edity (that costs credits)
     handOver(pictures);
+    handOverOverlays(overlays);
     onSubmit(intake());
   };
   const flag = (what: "reference" | "footage") => {
@@ -538,6 +559,16 @@ export function StyleDesk({
             setPictureNote(null);
           }}
         />
+        <OverlayTray
+          overlays={overlays}
+          note={overlayNote}
+          cost={cost?.overlays}
+          onAdd={addOverlays}
+          onRemove={(f) => {
+            setOverlays((cur) => cur.filter((x) => x !== f));
+            setOverlayNote(null);
+          }}
+        />
       </div>
 
       {/* ---------------- brief + go ---------------- */}
@@ -570,10 +601,14 @@ export function StyleDesk({
           {nudge === "reference" ? "ใส่คลิปต้นแบบก่อน 1 คลิป แตะที่จอแรกได้เลย" : "ใส่คลิปที่ต้องการตัดต่อก่อน แตะที่จอได้เลย"}
         </p>
       )}
-      {brief.trim() && mode === "reference" && (
-        <p className="mt-2 text-[13px] text-ink-2">มีคำสั่งเพิ่ม Edity จะถามกลับ 2–3 ข้อก่อนตัด เพื่อให้ตรงกับที่คุณต้องการ</p>
+      {mode === "reference" && (brief.trim() || pictures.length > 0 || overlays.length > 0) && (
+        <p className="mt-2 text-[13px] text-ink-2">
+          {overlays.length > 0 || pictures.length > 0
+            ? "Edity จะวิเคราะห์ไฟล์ที่แนบมา แล้วถามก่อนตัดว่าจะให้วางแบบไหนและช่วงไหนของคลิป"
+            : "มีคำสั่งเพิ่ม Edity จะถามกลับ 2–3 ข้อก่อนตัด เพื่อให้ตรงกับที่คุณต้องการ"}
+        </p>
       )}
-      {mode === "brief" && <p className="mt-2 text-[13px] text-ink-2">ก่อนตัด Edity จะถามสั้น ๆ 3–4 ข้อ เช่น อยากได้ซับแบบไหน ใส่ภาพประกอบไหม กดเลือกได้เลยไม่ต้องพิมพ์</p>}
+      {mode === "brief" && <p className="mt-2 text-[13px] text-ink-2">ก่อนตัด Edity จะถามสั้น ๆ เช่น ระดับความกระชับ รูปแบบซับ เสียงเอฟเฟกต์ และตำแหน่งไฟล์แนบ กดเลือกหรือพิมพ์เองได้เลย</p>}
       {signedOut ? (
         <p className="mt-2 text-[13px] text-ink-2">ให้ AI ตัดต้องเข้าสู่ระบบก่อน{cost ? ` สมัครใหม่ได้ ${cost.bonus} เครดิตฟรี` : ""} กดตัดได้เลย คลิปที่เลือกไว้จะยังอยู่</p>
       ) : account?.status === "trial" ? (
@@ -581,7 +616,9 @@ export function StyleDesk({
       ) : account && cost ? (
         <p className="mt-2 text-[13px] text-ink-2">
           ใช้ราว {mode === "reference" ? cost.reference : cost.clip} เครดิตต่อคลิป
-          {pictures.length > 0 && cost.pictures ? ` บวกราว ${pictureCredits(cost.pictures, pictures.length)} เครดิตสำหรับรูป ${pictures.length} รูป` : ""} คุณมี {account.credits.toLocaleString("th-TH")} เครดิต ขั้นตอนที่ไม่สำเร็จไม่คิดเครดิต
+          {pictures.length > 0 && cost.pictures ? ` บวกราว ${pictureCredits(cost.pictures, pictures.length)} เครดิตสำหรับรูป ${pictures.length} รูป` : ""}
+          {overlays.length > 0 && cost.overlays ? ` บวกราว ${pictureCredits(cost.overlays, overlays.length)} เครดิตสำหรับคลิปรอง ${overlays.length} คลิป` : ""} คุณมี{" "}
+          {account.credits.toLocaleString("th-TH")} เครดิต ขั้นตอนที่ไม่สำเร็จไม่คิดเครดิต
         </p>
       ) : null}
     </div>
@@ -781,6 +818,102 @@ function PictureThumb({ file, onRemove }: { file: File; onRemove: () => void }) 
         onClick={onRemove}
         aria-label={`เอารูป ${file.name} ออก`}
         // the dot is small, the place to tap is 40 px
+        className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-ink text-white before:absolute before:-inset-2.5 before:content-[''] hover:bg-n-700"
+      >
+        <X size={11} strokeWidth={2.6} aria-hidden />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Secondary overlay video clips (B-roll / PiP) for Edity to analyze and layer over or splice into the main clip.
+ */
+function OverlayTray({ overlays, note, cost, onAdd, onRemove }: { overlays: File[]; note: string | null; cost?: PictureCost; onAdd: (files: File[]) => void; onRemove: (f: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const full = overlays.length >= MAX_USER_OVERLAYS;
+  return (
+    <div
+      className={cn("relative mt-4 rounded-[14px] outline-2 outline-offset-4 transition-[outline-color] duration-150", over ? "outline-sky-deep" : "outline-transparent")}
+      style={{ outlineStyle: "solid" }}
+      onDragOver={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        onAdd(Array.from(e.dataTransfer.files));
+      }}
+    >
+      <input
+        ref={input}
+        type="file"
+        accept="video/*,.mov,.mp4,.m4v,.webm"
+        multiple
+        hidden
+        onChange={(e) => {
+          onAdd(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        <span className="text-[13px] text-ink-2">คลิปฟุตเทจรอง (B-roll / ซ้อนจอ)</span>
+        <span className="text-[12px] text-muted">ไม่บังคับ</span>
+        <InfoDot label="เครดิตที่ใช้เมื่อให้ Edity วิเคราะห์และวางคลิปฟุตเทจรอง">
+          การวิเคราะห์และวางคลิปฟุตเทจรองใช้เครดิตมากกว่าตัดคลิปหลักอย่างเดียว เพราะ AI ต้องดูเนื้อหาในคลิปรองเพื่อจับจังหวะให้ตรงคำพูด
+          {cost ? ` เพิ่มราว ${pictureCredits(cost, 1)} เครดิตสำหรับ 1 คลิป และราว ${pictureCredits(cost, cost.max)} เครดิตเมื่อใส่ครบ ${cost.max} คลิป` : ""}
+          <span className="mt-1.5 block text-ink-2">ถ้าอยากประหยัดเครดิต ตัดคลิปหลักก่อนแล้วค่อยลากคลิปรองวางใน Editor เองได้ฟรี</span>
+        </InfoDot>
+        {overlays.length > 0 && (
+          <ul className="flex flex-wrap items-center gap-3 pl-1" aria-label="คลิปรองที่ใส่ไว้">
+            {overlays.map((f) => (
+              <OverlayThumb key={`${f.name}-${f.size}-${f.lastModified}`} file={f} onRemove={() => onRemove(f)} />
+            ))}
+          </ul>
+        )}
+        {!full && (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="flex h-10 items-center gap-1.5 rounded-full border border-dashed border-n-400 bg-white px-3 text-[13px] font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink md:h-8"
+          >
+            <Layers size={15} strokeWidth={1.8} aria-hidden />
+            {overlays.length ? "เพิ่มคลิปรอง" : "ใส่คลิปรอง"}
+          </button>
+        )}
+        {overlays.length > 0 && (
+          <span className="text-[12px] tabular-nums text-muted">
+            {overlays.length}/{MAX_USER_OVERLAYS}
+          </span>
+        )}
+      </div>
+      <p className="mt-1.5 text-[12px] leading-snug text-muted">
+        {overlays.length
+          ? `Edity จะดูคลิปรองแล้วถามว่าจะวางซ้อนในเฟรมเดียวกัน (PiP) หรือสลับเต็มจอช่วงไหน · ใช้เครดิตเพิ่มขึ้น${cost ? `ราว ${pictureCredits(cost, overlays.length)} เครดิต` : ""}`
+          : `คลิปสาธิต คลิปสินค้า หรือ B-roll สูงสุด ${MAX_USER_OVERLAYS} คลิป สำหรับวางซ้อนในเฟรมเดียวกันหรือสลับเต็มจอ (ใช้เครดิตเพิ่มจากคลิปหลัก)`}
+      </p>
+      {note && (
+        <p role="status" className="mt-1 text-[12px] leading-snug text-bad">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function OverlayThumb({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const url = useObjectUrl(file);
+  return (
+    <li className="relative h-11 w-16" title={file.name}>
+      {url && <video src={`${url}#t=0.3`} muted playsInline preload="metadata" className="h-full w-full rounded-[10px] bg-n-900 object-cover ring-1 ring-ink/20" />}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`เอาคลิปรอง ${file.name} ออก`}
         className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-ink text-white before:absolute before:-inset-2.5 before:content-[''] hover:bg-n-700"
       >
         <X size={11} strokeWidth={2.6} aria-hidden />

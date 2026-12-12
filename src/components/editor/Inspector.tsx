@@ -23,6 +23,7 @@ import {
   type ZoomKey,
 } from "@/lib/editor/types";
 import {
+  ANIMATION_GROUPS,
   ANIMATION_LABELS,
   DEFAULT_FILTER,
   EFFECT_LABELS,
@@ -377,8 +378,8 @@ function ClipInspector({ clip }: { clip: Clip }) {
             )}
             {position}
             {media && <CropSection clip={media} patch={patch} livePatch={livePatch} g={g} />}
-            {clip.type === "image" && !isMain && (
-              <Section title="กรอบภาพ">
+            {(clip.type === "image" || clip.type === "video") && !isMain && (
+              <Section title="กรอบภาพ / PiP">
                 <Row label="แบบ">
                   <Select
                     value={clip.frame ?? "none"}
@@ -455,7 +456,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
         {tab === "animation" && (clip.type === "text" || clip.type === "sticker" || clip.type === "video" || clip.type === "image") && (
           <>
             <Section title="ตอนเข้าและตอนออก">
-              <AnimRow label="เข้า" value={clip.animationIn} onChange={(a) => patch({ animationIn: a } as Partial<Clip>)} />
+              <AnimRow label="เข้า" value={clip.animationIn} showGroups={clip.type === "text"} onChange={(a) => patch({ animationIn: a } as Partial<Clip>)} />
               <AnimRow label="ออก" value={clip.animationOut} onChange={(a) => patch({ animationOut: a } as Partial<Clip>)} />
             </Section>
             <Section title="ขยับระหว่างอยู่บนจอ">
@@ -647,16 +648,36 @@ function MotionRow({ value, onChange, g }: { value?: LoopMotion; onChange: (m: L
   );
 }
 
-function AnimRow({ label, value, onChange }: { label: string; value?: ClipAnimation; onChange: (a?: ClipAnimation) => void }) {
+function AnimRow({ label, value, showGroups, onChange }: { label: string; value?: ClipAnimation; showGroups?: boolean; onChange: (a?: ClipAnimation) => void }) {
+  const active = value?.type ?? "none";
+  const pick = (v: AnimationType) => onChange(v === "none" ? undefined : { type: v, duration: value?.duration ?? (v === "tracking-in" || v === "wave" || v === "letter-pop" ? 0.42 : 0.32) });
   return (
-    <Row label={label}>
-      <Select value={value?.type ?? "none"} options={animOptions} onChange={(v) => onChange(v === "none" ? undefined : { type: v, duration: value?.duration ?? 0.4 })} />
-      {value && (
-        <div className="w-20 shrink-0">
-          <NumberField value={value.duration} step={0.05} min={0.05} suffix="วิ" onChange={(d) => onChange({ ...value, duration: Math.max(0.05, d) })} />
+    <div className="space-y-2">
+      <Row label={label}>
+        <Select value={active} options={animOptions} onChange={pick} />
+        {value && (
+          <div className="w-20 shrink-0">
+            <NumberField value={value.duration} step={0.05} min={0.05} suffix="วิ" onChange={(d) => onChange({ ...value, duration: Math.max(0.05, d) })} />
+          </div>
+        )}
+      </Row>
+      {showGroups && (
+        <div className="space-y-2 rounded-lg border border-ed-line bg-ed-panel/50 p-2">
+          {ANIMATION_GROUPS.map((grp) => (
+            <div key={grp.id}>
+              <p className="mb-1 text-[10px] font-medium text-ed-muted">{grp.label}</p>
+              <div className="flex flex-wrap gap-1">
+                {grp.items.map((id) => (
+                  <Chip key={id} active={active === id} onClick={() => pick(id as AnimationType)}>
+                    {ANIMATION_LABELS[id]}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       )}
-    </Row>
+    </div>
   );
 }
 

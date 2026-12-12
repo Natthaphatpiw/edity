@@ -29,6 +29,7 @@ import type {
   EditScript,
   IllustrationPrefs,
   ImageLook,
+  OverlayClipInfo,
   PictureInfo,
   PlannerAssessment,
   ReviseResult,
@@ -46,6 +47,7 @@ import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
 import { fulfillImages, loadImageOptions, type ImageOptions } from "./images";
 import { forPlanner, handedPictures, readPictures, settleUserPictures } from "./pictures";
+import { forPlannerOverlays, handedOverlays, readOverlays, settleUserOverlays } from "./overlays";
 import { checkPlan } from "./plan-check";
 
 export type StepId = "signals" | "style" | "refine" | "analyze" | "clarify" | "plan" | "review" | "images" | "apply" | "revise" | "render";
@@ -91,6 +93,7 @@ export interface ClarifyRequest {
 export interface ClarifyResponse {
   answers: ClarifyAnswers;
   extraNote?: string;
+  customAnswers?: Record<string, string>;
   skipped?: boolean;
 }
 
@@ -126,13 +129,16 @@ export { aiStatus, type AIStatus };
  */
 const stopsRun = (e: unknown) => (e as Error).name === "AbortError" || needsSignIn(e) || outOfCredits(e) || aiBlocked(e);
 
-/** the questions step's illustration answers, read directly (look ids or "none", then how often) */
-function illustrationsFromAnswer(answers: ClarifyAnswers, prev?: IllustrationPrefs): IllustrationPrefs | undefined {
+/** the questions step's illustration answers, read directly (look ids or "none" or "__custom__", then how often) */
+function illustrationsFromAnswer(answers: ClarifyAnswers, customAnswers?: Record<string, string>, prev?: IllustrationPrefs): IllustrationPrefs | undefined {
   const pick = (k: string) => (Array.isArray(answers[k]) ? (answers[k] as string[])[0] : undefined);
   const id = pick("q_illustrations");
   if (!id) return prev;
   if (id === "none") return { use: false, look: prev?.look ?? "photo-cutout", frame: "none", density: "few", subjects: [] };
-  const look = id as ImageLook;
+  const isCustom = id === "__custom__";
+  const customNote = isCustom ? (customAnswers?.q_illustrations ?? "").trim() : "";
+  if (isCustom && !customNote) return prev;
+  const look: ImageLook = isCustom ? (prev?.look ?? "realistic") : (id as ImageLook);
   const frame: IllustrationPrefs["frame"] = look === "painting" ? "torn" : look === "realistic" ? "polaroid" : "outline";
   const d = pick("q_illustration_density");
   const density: IllustrationPrefs["density"] = d === "few" || d === "some" || d === "many" ? d : (prev?.density ?? "some");
@@ -268,9 +274,10 @@ async function signalsFor(asset: MediaAsset): Promise<AssetSignals | null> {
   return sig;
 }
 
-/** Video assets the AI should edit: those on the main track, else every uploaded video. */
+/** Video assets the AI should edit on the main track (excludes secondary overlay videos handed separately). */
 function sourceAssets(p: Project): MediaAsset[] {
   const main = mainTrack(p);
+  const overlayIds = new Set(handedOverlays(p).map((a) => a.id));
   const onMain = [
     ...new Set(
       p.clips
@@ -280,7 +287,7 @@ function sourceAssets(p: Project): MediaAsset[] {
     ),
   ];
   const assets = onMain.map((id) => p.assets.find((a) => a.id === id)).filter((a): a is MediaAsset => !!a && a.kind === "video");
-  return assets.length ? assets : p.assets.filter((a) => a.kind === "video" && a.source === "upload");
+  return assets.length ? assets : p.assets.filter((a) => a.kind === "video" && a.source === "upload" && !overlayIds.has(a.id));
 }
 
 /** Make sure every source video is on the main track once (the AI rebuilds from sources). */
@@ -437,7 +444,7 @@ export async function runAIEdit(
   // 0 — deterministic signal pass
   const warnings: string[] = [];
 
-  // the user's own pictures are read while the clip is being watched (one call, kept on the asset afterwards)
+  // the user's own pictures & secondary overlay videos are read in parallel while the main clip is watched
   const ownPictures = handedPictures(project);
   let pictureNotes = new Map<string, PictureInfo>();
   const reading =
@@ -447,7 +454,6 @@ export async function runAIEdit(
           (error: unknown) => ({ notes: null, error }),
         )
       : null;
-  /** waits for the picture reader; a failed read still leaves the pictures to be placed by the clip's rhythm */
   let picturesSettled = false;
   const picturesRead = async () => {
     const r = await reading;
@@ -456,6 +462,25 @@ export async function runAIEdit(
     if (r.notes) pictureNotes = r.notes;
     else if (stopsRun(r.error)) throw r.error;
     else warnings.push(`อ่านรูปของคุณไม่สำเร็จ จึงวางรูปตามจังหวะคลิปแทน: ${(r.error as Error).message}`);
+  };
+
+  const ownOverlays = handedOverlays(project);
+  let overlayNotes = new Map<string, OverlayClipInfo>();
+  const readingOverlays =
+    mode === "gemini" && ownOverlays.length
+      ? readOverlays(ownOverlays, uploadAsset, userPrompt, signal).then(
+          (notes) => ({ notes, error: null as unknown }),
+          (error: unknown) => ({ notes: null, error }),
+        )
+      : null;
+  let overlaysSettled = false;
+  const overlaysRead = async () => {
+    const r = await readingOverlays;
+    if (!r || overlaysSettled) return;
+    overlaysSettled = true;
+    if (r.notes) overlayNotes = r.notes;
+    else if (stopsRun(r.error)) throw r.error;
+    else warnings.push(`วิเคราะห์คลิปเสริมไม่สำเร็จ จึงวางคลิปรองตามจังหวะคลิปแทน: ${(r.error as Error).message}`);
   };
   step("signals", "running");
   const signals: Record<string, AssetSignals | undefined> = {};
@@ -633,10 +658,19 @@ export async function runAIEdit(
     }
     abortCheck();
 
+    // Wait for attached pictures & secondary overlay clips BEFORE clarify so the AI can ask how & when to place them!
+    await Promise.all([picturesRead(), overlaysRead()]);
+    abortCheck();
+    const plannedPictures = forPlanner(ownPictures, pictureNotes);
+    const userPictures = plannedPictures.length ? plannedPictures : undefined;
+    const plannedOverlays = forPlannerOverlays(ownOverlays, overlayNotes);
+    const userOverlays = plannedOverlays.length ? plannedOverlays : undefined;
+
     // 1.8 — LLM2 Assess ↔ LLM_tool Interactive Clarification (before final planning)
     const u = compact(understanding);
-    if (style && !userPrompt && !followUp) {
-      // only a reference clip: its style answers what the Q&A would ask
+    const hasAttachedMedia = !!(userPictures?.length || userOverlays?.length);
+    if (style && !userPrompt && !hasAttachedMedia && !followUp) {
+      // only a reference clip with no prompt and no attached media: its style answers what the Q&A would ask
       preferences = styleToPreferences(style);
       step("clarify", "skipped", "ใช้สไตล์จากคลิปตัวอย่างแทนการถามคำถาม");
     } else if (understanding && opts.askUser && !opts.skipClarify && !followUp) {
@@ -644,12 +678,22 @@ export async function runAIEdit(
       try {
         const cl = await post<{ assessment: PlannerAssessment; clarify: ClarifyPayload }>(
           "clarify",
-          { prompt: effectivePrompt, brief, understanding: u, styleReference, askIllustrations: !style, aiImages: imageOptions.aiImages, imageProvider: imageOptions.provider },
+          {
+            prompt: effectivePrompt,
+            brief,
+            understanding: u,
+            styleReference,
+            askIllustrations: !style,
+            aiImages: imageOptions.aiImages,
+            imageProvider: imageOptions.provider,
+            userPictures,
+            userOverlays,
+          },
           signal,
         );
         abortCheck();
         if (cl.clarify.questions?.length) {
-          step("clarify", "running", `รอคุณเลือก ${cl.clarify.questions.length} ข้อ (กดเลือกได้เลย ไม่ต้องพิมพ์)`);
+          step("clarify", "running", `รอคุณเลือก ${cl.clarify.questions.length} ข้อ (กดเลือกหรือพิมพ์คำตอบเองได้)`);
           const ans = await opts.askUser({
             clarify: cl.clarify,
             videoSummary: cl.assessment?.videoInsightSummary || understanding.map((x) => x.summary).join(" "),
@@ -664,27 +708,35 @@ export async function runAIEdit(
                 prompt: effectivePrompt,
                 clarify: cl.clarify,
                 answers: ans.answers,
+                customAnswers: ans.customAnswers,
                 extraNote: ans.extraNote,
                 videoSummary: cl.assessment?.videoInsightSummary,
+                userPictures,
+                userOverlays,
               },
               signal,
             );
-            preferences = { ...syn.preferences, illustrations: illustrationsFromAnswer(ans.answers, syn.preferences.illustrations) };
+            preferences = { ...syn.preferences, illustrations: illustrationsFromAnswer(ans.answers, ans.customAnswers, syn.preferences.illustrations) };
             step("clarify", "done", preferences.summaryForUser);
           } catch (e) {
             if (stopsRun(e)) throw e;
-            // deterministic fallback if synthesize fails: summarize chosen slider values & option labels directly
+            // deterministic fallback if synthesize fails: summarize chosen slider values, option labels & custom answers directly
             let sfxPct = brief.audio.sfxDensity === "high" ? 70 : brief.audio.sfxDensity === "low" ? 20 : brief.audio.sfxDensity === "none" ? 0 : 45;
+            let pacingPct = brief.pacing.cutAggressiveness === "low" ? 25 : brief.pacing.cutAggressiveness === "high" ? 75 : 50;
             const picked = cl.clarify.questions
               .map((q) => {
                 const raw = ans.answers[q.id];
+                const customText = ans.customAnswers?.[q.id]?.trim();
                 if (q.inputType === "slider" && typeof raw === "number" && q.slider) {
                   if (q.topic === "sfx") sfxPct = raw;
+                  if (q.topic === "pacing") pacingPct = raw;
                   const zone = q.slider.zones.find((z) => raw >= z.min && raw <= z.max);
                   return `${q.topic}: ${raw}${q.slider.unit}${zone ? ` (${zone.label})` : ""}`;
                 }
                 const ids = Array.isArray(raw) ? raw : [];
+                if (ids[0] === "__custom__" && customText) return `${q.topic} (ผู้ใช้กำหนดเอง): ${customText}`;
                 const labels = (q.options ?? []).filter((o) => ids.includes(o.id)).map((o) => o.label);
+                if (customText) labels.push(`เพิ่มเติม: ${customText}`);
                 return labels.length ? `${q.topic}: ${labels.join(", ")}` : "";
               })
               .filter(Boolean);
@@ -692,18 +744,21 @@ export async function runAIEdit(
               sfxPct <= 0 ? "none" : sfxPct <= 25 ? "subtle-smooth" : sfxPct <= 55 ? "balanced-kol" : sfxPct <= 80 ? "fun-energetic" : "extreme-viral";
             const textSfxSync: UserPreferences["textSfxSync"] =
               sfxPct <= 0 ? "none" : sfxPct <= 25 ? "key-headers" : sfxPct <= 60 ? "important-texts" : "almost-all-texts";
+            const pacingStyle: UserPreferences["pacingStyle"] = pacingPct <= 30 ? "natural" : pacingPct <= 70 ? "tight-kol" : "ultra-fast";
             preferences = {
               summaryForUser: picked.join(" · ") || "ใช้ค่าแนะนำ",
               summaryForPlanner: `${picked.join(" | ")}${ans.extraNote ? ` | เพิ่มเติม: ${ans.extraNote}` : ""}`,
               captionMode: brief.captions.mode,
+              textEnergy: "balanced-kol",
               sfxIntensityPct: sfxPct,
               sfxStyle,
               textSfxSync,
               musicMode: brief.audio.music === "none" ? "none" : "subtle-bed",
-              pacingStyle: "tight-kol",
+              pacingTightnessPct: pacingPct,
+              pacingStyle,
               keepFunnyMoments: true,
               directives: picked,
-              illustrations: illustrationsFromAnswer(ans.answers),
+              illustrations: illustrationsFromAnswer(ans.answers, ans.customAnswers),
             };
             step("clarify", "done", preferences.summaryForUser);
           }
@@ -723,10 +778,6 @@ export async function runAIEdit(
     abortCheck();
 
     // 2 — LLM2 plan (no understanding → nothing for Gemini to plan from; the local planner uses silences)
-    await picturesRead();
-    abortCheck();
-    const planned = forPlanner(ownPictures, pictureNotes);
-    const userPictures = planned.length ? planned : undefined;
     step("plan", "running");
     let draft: EditScript | null = null;
     if (understanding) {
@@ -743,6 +794,7 @@ export async function runAIEdit(
               styleReference,
               imageOptions,
               userPictures,
+              userOverlays,
             },
             signal,
           )
@@ -763,18 +815,40 @@ export async function runAIEdit(
 
     // 3 — LLM3 review (+ one repair round driven by the deterministic validator)
     step("review", "running");
-    // review "auto" (a server setting): the machine-testable part of the reviewer's checklist runs first,
-    // and the reviewer is called only when it finds something, with the findings to fix
-    const check =
-      draft && (status as { review?: string }).review === "auto"
-        ? checkPlan(draft, { understanding, preferences, brief, errors: validateScript(draft, ensureOnMain(project, assets)).errors, pictureIds: userPictures?.map((x) => x.id) })
-        : null;
+    // Always run deterministic checkPlan so review gets concrete findings (over-cutting, sparse text/SFX, missing images, duplicate titles)
+    const draftCheck = draft
+      ? checkPlan(draft, {
+          understanding,
+          preferences,
+          brief,
+          errors: validateScript(draft, ensureOnMain(project, assets)).errors,
+          pictureIds: userPictures?.map((x) => x.id),
+          overlayIds: userOverlays?.map((x) => x.id),
+        })
+      : null;
+    const autoReview = (status as { review?: string }).review === "auto";
     let reviewed = false;
-    if (draft && check && !check.findings.length) {
-      script = { ...draft, review: { issues: [], fixes: [], warnings: check.warnings } };
+    if (draft && autoReview && draftCheck && !draftCheck.findings.length) {
+      script = { ...draft, review: { issues: [], fixes: [], warnings: draftCheck.warnings } };
     } else if (draft) {
       try {
-        script = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: draft, preferences: preferences ?? undefined, errors: check?.findings.length ? check.findings : undefined, styleReference, imageOptions, userPictures }, signal)).script;
+        script = (
+          await post<{ script: EditScript }>(
+            "review",
+            {
+              brief,
+              understanding: u,
+              script: draft,
+              preferences: preferences ?? undefined,
+              errors: draftCheck?.findings.length ? draftCheck.findings : undefined,
+              styleReference,
+              imageOptions,
+              userPictures,
+              userOverlays,
+            },
+            signal,
+          )
+        ).script;
         reviewed = true;
       } catch (e) {
         degrade("review", e, "AI ตรวจงานไม่สำเร็จ");
@@ -785,7 +859,23 @@ export async function runAIEdit(
     if (v.errors.length && draft && !fallbacks.includes("review")) {
       step("review", "running", `แก้ ${v.errors.length} จุดที่ระบบรันไม่ได้`);
       try {
-        const fixed = (await post<{ script: EditScript }>("review", { brief, understanding: u, script: v.script, preferences: preferences ?? undefined, errors: v.errors, styleReference, imageOptions, userPictures }, signal)).script;
+        const fixed = (
+          await post<{ script: EditScript }>(
+            "review",
+            {
+              brief,
+              understanding: u,
+              script: v.script,
+              preferences: preferences ?? undefined,
+              errors: v.errors,
+              styleReference,
+              imageOptions,
+              userPictures,
+              userOverlays,
+            },
+            signal,
+          )
+        ).script;
         const v2 = validateScript(fixed, ensureOnMain(project, assets));
         if (v2.script.segments.length) v = v2;
       } catch (e) {
@@ -804,10 +894,14 @@ export async function runAIEdit(
   }
   abortCheck();
 
-  // 3.4 — the user's own pictures: each one used exactly once, or left out with a reason the user reads
+  // 3.4 — the user's own pictures & secondary overlay videos: each one placed cleanly, or explained
   if (ownPictures.length) {
     await picturesRead();
     script = settleUserPictures(script, ownPictures.map((a) => ({ id: a.id, name: a.name, info: pictureNotes.get(a.id) ?? a.picture })), understanding).script;
+  }
+  if (ownOverlays.length) {
+    await overlaysRead();
+    script = settleUserOverlays(script, ownOverlays.map((a) => ({ id: a.id, name: a.name, duration: a.duration, info: overlayNotes.get(a.id) ?? a.overlay })), understanding).script;
   }
 
   // 3.5 — the image tool: find or draw every picture the plan asked for (the user's own are already in the project)
@@ -842,8 +936,18 @@ export async function runAIEdit(
   // 4 — validate + compile + commit (one undo step)
   step("apply", "running");
   const current = ensureOnMain(useEditor.getState().project, assets);
-  // what was read from each picture stays on its asset: the next plan for this project reads nothing again
-  const onMain = pictureNotes.size ? { ...current, assets: current.assets.map((a) => (pictureNotes.has(a.id) && !a.picture ? { ...a, picture: pictureNotes.get(a.id) } : a)) } : current;
+  // what was read from each picture / overlay stays on its asset: the next plan reads nothing again
+  const onMain =
+    pictureNotes.size || overlayNotes.size
+      ? {
+          ...current,
+          assets: current.assets.map((a) => ({
+            ...a,
+            ...(pictureNotes.has(a.id) && !a.picture ? { picture: pictureNotes.get(a.id) } : {}),
+            ...(overlayNotes.has(a.id) && !a.overlay ? { overlay: overlayNotes.get(a.id) } : {}),
+          })),
+        }
+      : current;
   const base = imageAssets.length ? { ...onMain, assets: [...onMain.assets, ...imageAssets.filter((a) => !onMain.assets.some((x) => x.id === a.id))] } : onMain;
   const v = validateScript(script, base);
   if (!v.script.segments.length) throw new Error("แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้: " + v.errors.join(", "));

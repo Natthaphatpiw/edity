@@ -31,6 +31,8 @@ export interface Intake extends DeskOptions {
   footage: File[];
   /** the user's own pictures for Edity to place in the clip (optional, costs extra credits to read) */
   pictures?: File[];
+  /** secondary overlay video clips / B-roll / PiP for Edity to place (optional, costs extra credits to analyze) */
+  overlays?: File[];
   brief: string;
   /** "edit it myself": open the footage in the editor instead of the AI studio */
   manual?: boolean;
@@ -69,12 +71,17 @@ export const isPlaceablePicture = (f: File) => /^image\/(jpeg|png|webp)$/.test(f
 export const PICTURE_SIDE = 1600;
 
 const handed = new WeakSet<Blob>();
+const handedOverlaySet = new WeakSet<Blob>();
 /**
  * Marks pictures as given to Edity to place in this clip. Only these are read by the picture
  * reader (which costs credits); a picture dropped into the editor on its own never is.
  */
 export const handOver = (files: File[]) => files.forEach((f) => handed.add(f));
 export const handedOver = (b: Blob | null | undefined) => !!b && handed.has(b);
+
+/** Marks secondary overlay video clips as given to Edity to analyze and place (PiP / cutaway / split). */
+export const handOverOverlays = (files: File[]) => files.forEach((f) => handedOverlaySet.add(f));
+export const handedOverlay = (b: Blob | null | undefined) => !!b && handedOverlaySet.has(b);
 
 /**
  * Scales a picture down to PICTURE_SIDE on its long side. A picture that is already small

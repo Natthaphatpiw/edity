@@ -40,12 +40,12 @@ let abort: AbortController | null = null;
 let clarifyResolver: ((res: ClarifyResponse) => void) | null = null;
 let clarifyRejecter: ((err: Error) => void) | null = null;
 
-export function submitClarify(answers: ClarifyAnswers, extraNote?: string) {
+export function submitClarify(answers: ClarifyAnswers, extraNote?: string, customAnswers?: Record<string, string>) {
   const resolve = clarifyResolver;
   clarifyResolver = null;
   clarifyRejecter = null;
   useAIChat.setState({ pendingClarify: null });
-  resolve?.({ answers, extraNote: extraNote?.trim() || undefined });
+  resolve?.({ answers, extraNote: extraNote?.trim() || undefined, customAnswers });
 }
 
 export function skipClarifyWithDefaults() {

@@ -103,8 +103,8 @@ export async function requestPicture(o: {
 
 async function fetchPicture(op: PlanOp, o: ImageOptions & { aspect: string; allowGenerate: boolean; signal?: AbortSignal }) {
   const look = (op.imageLook as ImageLook) || "photo-cutout";
-  const prompt = op.imagePrompt?.trim();
-  const query = op.imageQuery?.trim() || prompt?.split(/[,.]/)[0]?.slice(0, 60);
+  const query = op.imageQuery?.trim() || op.imagePrompt?.trim()?.split(/[,.]/)[0]?.slice(0, 60);
+  const prompt = op.imagePrompt?.trim() || (query ? `${query}, clean aesthetic, no text` : undefined);
   if (o.aiImages && o.allowGenerate && prompt) {
     try {
       return await requestPicture({ source: o.provider, text: prompt, look, signal: o.signal });
@@ -115,7 +115,18 @@ async function fetchPicture(op: PlanOp, o: ImageOptions & { aspect: string; allo
     }
   }
   if (!query) throw new Error("ไม่มีคำค้นภาพ");
-  return requestPicture({ source: "library", text: query, look, signal: o.signal });
+  try {
+    return await requestPicture({ source: "library", text: query, look, signal: o.signal });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    // Retry once with a shorter 2-word core query if the descriptive query was too narrow
+    const words = query.split(/\s+/).filter((w) => w.length > 2);
+    const simpler = words.length > 2 ? `${words[0]} ${words[words.length - 1]}` : words.length === 2 ? words[0] : "";
+    if (simpler && simpler.toLowerCase() !== query.toLowerCase()) {
+      return await requestPicture({ source: "library", text: simpler, look, signal: o.signal });
+    }
+    throw e;
+  }
 }
 
 /** keeps a picture like an uploaded file (IndexedDB) and makes its image asset */

@@ -84,17 +84,41 @@ interface AnimState {
   dx: number;
   dy: number;
   scale: number;
+  scaleX: number;
+  scaleY: number;
   reveal: number; // typewriter 0..1
   letterPop: number; // letter-pop progress 0..1 (< 1 while animating in)
+  wave: number; // wave per-grapheme progress 0..1 (< 1 while animating in)
   extraTracking: number; // tracking-in extra letter spacing (px at 1080 ref)
   wipe: number; // 0..1 visible fraction from the left
+  split: number; // 0..1 visible fraction expanding from horizontal center
+  glitch: number; // 0..1 RGB chromatic offset intensity
   blur: number;
   flash: number; // white overlay alpha
   dark: number; // black overlay alpha
 }
 
 function baseAnim(): AnimState {
-  return { alpha: 1, rot: 0, wordPop: 1, dx: 0, dy: 0, scale: 1, reveal: 1, letterPop: 1, extraTracking: 0, wipe: 1, blur: 0, flash: 0, dark: 0 };
+  return {
+    alpha: 1,
+    rot: 0,
+    wordPop: 1,
+    dx: 0,
+    dy: 0,
+    scale: 1,
+    scaleX: 1,
+    scaleY: 1,
+    reveal: 1,
+    letterPop: 1,
+    wave: 1,
+    extraTracking: 0,
+    wipe: 1,
+    split: 1,
+    glitch: 0,
+    blur: 0,
+    flash: 0,
+    dark: 0,
+  };
 }
 
 function applyAnim(s: AnimState, a: ClipAnimation | undefined, p: number, W: number, H: number, dir: "in" | "out") {
@@ -186,6 +210,71 @@ function applyAnim(s: AnimState, a: ClipAnimation | undefined, p: number, W: num
       s.alpha *= Math.min(1, e * 1.4);
       if (dir === "in") s.scale *= 1.08 - 0.08 * e;
       break;
+    case "rise-blur":
+      s.dy += (1 - e) * 0.065 * H * (dir === "in" ? 1 : -1);
+      s.blur += (1 - e) * 14;
+      s.alpha *= Math.min(1, e * 1.3);
+      break;
+    case "elastic": {
+      const el = cp === 0 ? 0 : cp === 1 ? 1 : Math.pow(2, -9 * cp) * Math.sin((cp * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
+      s.scale *= dir === "in" ? Math.max(0.05, 0.2 + 0.8 * el) : 0.4 + 0.6 * e;
+      s.alpha *= Math.min(1, cp * 4);
+      break;
+    }
+    case "stamp":
+      if (dir === "in") {
+        const hit = Math.min(1, cp / 0.55);
+        const recoil = cp > 0.55 ? Math.sin(((cp - 0.55) / 0.45) * Math.PI) * 0.08 : 0;
+        s.scale *= 2.15 - 1.15 * easeOut(hit) - recoil;
+        s.alpha *= Math.min(1, cp * 5);
+        s.blur += (1 - easeOut(hit)) * 10;
+      } else {
+        s.scale *= 1 + (1 - e) * 0.5;
+        s.alpha *= e;
+      }
+      break;
+    case "scale-bounce":
+      if (dir === "in") {
+        const b = easeOutBounce(cp);
+        const squash = Math.sin(cp * Math.PI * 2) * (1 - cp) * 0.16;
+        s.scale *= Math.max(0.05, 0.2 + 0.8 * b);
+        s.scaleX *= 1 + squash;
+        s.scaleY *= 1 - squash * 0.7;
+        s.alpha *= Math.min(1, cp * 4);
+      } else {
+        s.scale *= 0.4 + 0.6 * e;
+        s.alpha *= e;
+      }
+      break;
+    case "wave":
+      if (dir === "in") s.wave = cp;
+      else s.alpha *= e;
+      break;
+    case "split-in":
+      s.split = e;
+      s.alpha *= Math.min(1, e * 1.4);
+      break;
+    case "flip-in":
+      s.scaleY *= Math.max(0.02, e);
+      s.dy += (1 - e) * 0.03 * H * (dir === "in" ? 1 : -1);
+      s.alpha *= Math.min(1, cp * 2.4);
+      break;
+    case "glitch-in":
+      if (dir === "in") {
+        s.glitch = 1 - cp;
+        s.dx += Math.sin(cp * 48) * (1 - cp) * 0.022 * W;
+        s.dy += Math.cos(cp * 37) * (1 - cp) * 0.008 * H;
+        s.alpha *= cp < 0.12 ? 0.35 : cp < 0.22 ? 1 : cp < 0.3 ? 0.55 : 1;
+      } else {
+        s.dx += Math.sin(cp * 36) * (1 - cp) * 0.018 * W;
+        s.alpha *= e;
+      }
+      break;
+    case "shake-in":
+      s.dx += Math.sin(cp * Math.PI * 5) * (1 - cp) * 0.026 * W;
+      s.rot += Math.sin(cp * Math.PI * 5) * (1 - cp) * 4.5;
+      s.alpha *= Math.min(1, cp * 4.5);
+      break;
   }
 }
 
@@ -206,10 +295,27 @@ function applyMotion(s: AnimState, m: LoopMotion | undefined, lt: number, W: num
     case "pulse":
       s.scale *= 1 + a * 0.07 * (0.5 - 0.5 * Math.cos(ph)) * ramp;
       break;
+    case "heartbeat": {
+      const cyc = (Math.max(0.02, m.speed) * Math.max(0, lt)) % 1;
+      const beat1 = cyc < 0.18 ? Math.sin((cyc / 0.18) * Math.PI) : 0;
+      const beat2 = cyc >= 0.24 && cyc < 0.42 ? Math.sin(((cyc - 0.24) / 0.18) * Math.PI) * 0.72 : 0;
+      s.scale *= 1 + a * 0.11 * Math.max(beat1, beat2) * ramp;
+      break;
+    }
     case "wiggle":
       s.rot += Math.sin(ph) * a * 6 * ramp;
       s.dx += Math.sin(ph * 1.37 + 1) * a * 0.005 * W * ramp;
       break;
+    case "jitter": {
+      const tick = Math.floor(Math.max(0, lt) * Math.max(1, m.speed * 2));
+      const jx = Math.sin(tick * 12.9898) * 43758.5453;
+      const jy = Math.sin(tick * 78.233 + 1.7) * 43758.5453;
+      const jr = Math.sin(tick * 39.425 + 3.1) * 43758.5453;
+      s.dx += ((jx - Math.floor(jx)) * 2 - 1) * a * 0.004 * W * ramp;
+      s.dy += ((jy - Math.floor(jy)) * 2 - 1) * a * 0.004 * H * ramp;
+      s.rot += ((jr - Math.floor(jr)) * 2 - 1) * a * 2.8 * ramp;
+      break;
+    }
     case "spin":
       s.rot += (360 * Math.max(0.02, m.speed) * Math.max(0, lt) * Math.max(0.3, a)) % 360;
       break;
@@ -401,10 +507,11 @@ function drawMedia(
   const anim = clipAnimState(c, t, W, H);
   applyTransition(anim, c, t, W, H);
   const tr: Transform = transformAt(c, t - c.start);
-  const frame = c.type === "image" && !isMain ? (c.frame ?? "none") : "none";
-  // framed pictures get crop and mirror baked into the picture; plain ones are cropped and mirrored as they are drawn
-  let d = frame === "none" ? src : baked(src, c.crop, !!c.flipH, !!c.flipV);
-  let box = frame === "none" ? cropBox(d, c.crop) : { sx: 0, sy: 0, sw: d.w, sh: d.h };
+  const frame = !isMain ? (c.frame ?? "none") : "none";
+  const isVid = c.type === "video";
+  // framed pictures get crop and mirror baked into the picture; plain ones and live video frames crop as drawn
+  let d = frame === "none" || isVid ? src : baked(src, c.crop, !!c.flipH, !!c.flipV);
+  let box = frame === "none" || isVid ? cropBox(d, c.crop) : { sx: 0, sy: 0, sw: d.w, sh: d.h };
   const { w, h } = fitRect(box.sw, box.sh, W, H, c.fit);
   const z = zoomAt(c.zoom, t - c.start);
 
@@ -454,13 +561,19 @@ function drawMedia(
   g.translate(cx, cy);
   g.rotate(((tr.rotation + anim.rot) * Math.PI) / 180);
   const sc = tr.scale * anim.scale;
-  g.scale(sc, sc);
+  g.scale(sc * anim.scaleX, sc * anim.scaleY);
   g.globalAlpha = layer ? 1 : alpha;
   if (blend && !layer) g.globalCompositeOperation = blend;
   if (anim.wipe < 1) {
     g.beginPath();
-    const fp = c.type === "image" && c.frame && c.frame !== "none" ? Math.min(w, h) * 0.12 : 0;
+    const fp = frame !== "none" ? Math.min(w, h) * 0.12 : 0;
     g.rect(-w / 2 - fp, -h / 2 - fp, (w + fp * 2) * anim.wipe, h + fp * 4);
+    g.clip();
+  } else if (anim.split < 1) {
+    g.beginPath();
+    const fp = frame !== "none" ? Math.min(w, h) * 0.12 : 0;
+    const sw = (w + fp * 2) * anim.split;
+    g.rect(-sw / 2, -h / 2 - fp, sw, h + fp * 4);
     g.clip();
   }
   if (frame === "none") {
@@ -474,8 +587,13 @@ function drawMedia(
     g.filter = "none";
     drawTone(g, filter, -w / 2, -h / 2, w, h);
   } else {
-    // frame thickness stays the same on screen whatever the picture's scale
-    drawFramed(g, d, w, h, frame, k / Math.max(0.05, tr.scale), c.id, filterString(filter, anim.blur, k));
+    // frame thickness stays the same on screen whatever the picture/video's scale
+    drawFramed(g, d, w, h, frame, k / Math.max(0.05, tr.scale), c.id, filterString(filter, anim.blur, k), {
+      box,
+      isVideo: isVid,
+      flipH: isVid ? !!c.flipH : false,
+      flipV: isVid ? !!c.flipV : false,
+    });
   }
   g.restore();
 
@@ -611,11 +729,67 @@ function softShadow(ctx: Ctx, u: number) {
   ctx.shadowOffsetY = 9 * u;
 }
 
-/** draws a picture overlay centred on the origin, in its frame. u = 1 px at 1080 in local units */
-function drawFramed(ctx: Ctx, d: Drawable, w: number, h: number, frame: string, u: number, seed: string, filter: string) {
+/** draws a picture or overlay video centred on the origin, in its frame. u = 1 px at 1080 in local units */
+function drawFramed(
+  ctx: Ctx,
+  d: Drawable,
+  w: number,
+  h: number,
+  frame: string,
+  u: number,
+  seed: string,
+  filter: string,
+  opts?: { box?: { sx: number; sy: number; sw: number; sh: number }; isVideo?: boolean; flipH?: boolean; flipV?: boolean },
+) {
   const m = Math.min(w, h);
+  const bx = opts?.box ?? { sx: 0, sy: 0, sw: d.w, sh: d.h };
+  const blit = (dx: number, dy: number, dw: number, dh: number) => {
+    if (opts?.flipH || opts?.flipV) {
+      ctx.save();
+      ctx.scale(opts.flipH ? -1 : 1, opts.flipV ? -1 : 1);
+      ctx.drawImage(d.src, bx.sx, bx.sy, bx.sw, bx.sh, dx, dy, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.drawImage(d.src, bx.sx, bx.sy, bx.sw, bx.sh, dx, dy, dw, dh);
+    }
+  };
   switch (frame) {
+    case "rounded": {
+      const r = Math.min(m * 0.08, 36 * u);
+      const border = Math.max(2, 5 * u);
+      ctx.save();
+      softShadow(ctx, u);
+      ctx.fillStyle = "rgba(255,255,255,0.96)";
+      roundRect(ctx, -w / 2 - border, -h / 2 - border, w + border * 2, h + border * 2, r + border);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      roundRect(ctx, -w / 2, -h / 2, w, h, r);
+      ctx.clip();
+      ctx.filter = filter;
+      blit(-w / 2, -h / 2, w, h);
+      ctx.restore();
+      return;
+    }
     case "outline": {
+      if (opts?.isVideo) {
+        // Live video frame: crisp white rounded border without static per-frame die-cut cache
+        const r = Math.min(m * 0.05, 22 * u);
+        const border = Math.max(3, 9 * u);
+        ctx.save();
+        softShadow(ctx, u);
+        ctx.fillStyle = "#fff";
+        roundRect(ctx, -w / 2 - border, -h / 2 - border, w + border * 2, h + border * 2, r + border);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        roundRect(ctx, -w / 2, -h / 2, w, h, r);
+        ctx.clip();
+        ctx.filter = filter;
+        blit(-w / 2, -h / 2, w, h);
+        ctx.restore();
+        return;
+      }
       const cut = dieCut(d, w, h, Math.max(3, 9 * u));
       ctx.save();
       ctx.filter = filter;
@@ -628,7 +802,7 @@ function drawFramed(ctx: Ctx, d: Drawable, w: number, h: number, frame: string, 
       ctx.save();
       ctx.filter = filter;
       softShadow(ctx, u);
-      ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
+      blit(-w / 2, -h / 2, w, h);
       ctx.restore();
       return;
     }
@@ -641,7 +815,7 @@ function drawFramed(ctx: Ctx, d: Drawable, w: number, h: number, frame: string, 
       ctx.restore();
       ctx.save();
       ctx.filter = filter;
-      ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
+      blit(-w / 2, -h / 2, w, h);
       ctx.restore();
       return;
     }
@@ -661,7 +835,7 @@ function drawFramed(ctx: Ctx, d: Drawable, w: number, h: number, frame: string, 
       ctx.filter = filter;
       // cover the circle
       const s = (r * 2) / m;
-      ctx.drawImage(d.src, (-w * s) / 2, (-h * s) / 2, w * s, h * s);
+      blit((-w * s) / 2, (-h * s) / 2, w * s, h * s);
       ctx.restore();
       return;
     }
@@ -678,13 +852,13 @@ function drawFramed(ctx: Ctx, d: Drawable, w: number, h: number, frame: string, 
       tornPath(ctx, -w / 2, -h / 2, w, h, amp * 0.7, seed + "i");
       ctx.clip();
       ctx.filter = filter;
-      ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
+      blit(-w / 2, -h / 2, w, h);
       ctx.restore();
       return;
     }
   }
   ctx.filter = filter;
-  ctx.drawImage(d.src, -w / 2, -h / 2, w, h);
+  blit(-w / 2, -h / 2, w, h);
   ctx.filter = "none";
 }
 
@@ -794,18 +968,23 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
   const sc = tr.scale * anim.scale;
   ctx.translate(cx, cy);
   ctx.rotate(((tr.rotation + anim.rot) * Math.PI) / 180);
-  ctx.scale(sc, sc);
+  ctx.scale(sc * anim.scaleX, sc * anim.scaleY);
   ctx.globalAlpha = clamp01(tr.opacity * anim.alpha);
   if (anim.blur > 0.3) ctx.filter = `blur(${(anim.blur * k).toFixed(1)}px)`;
   if (anim.wipe < 1) {
     ctx.beginPath();
     ctx.rect(-blockW / 2 - pad, -blockH / 2 - pad, (blockW + pad * 2) * anim.wipe, blockH + pad * 2);
     ctx.clip();
+  } else if (anim.split < 1) {
+    ctx.beginPath();
+    const sw = (blockW + pad * 2) * anim.split;
+    ctx.rect(-sw / 2, -blockH / 2 - pad, sw, blockH + pad * 2);
+    ctx.clip();
   }
 
-  // per-unit pop: letters (letter-pop) or words (word-pop)
-  const unitMode: "letter" | "word" | null = anim.letterPop < 1 ? "letter" : anim.wordPop < 1 ? "word" : null;
-  const unitPop = unitMode === "letter" ? anim.letterPop : anim.wordPop;
+  // per-unit animation: letters (letter-pop / wave) or words (word-pop)
+  const unitMode: "letter" | "word" | "wave" | null = anim.wave < 1 ? "wave" : anim.letterPop < 1 ? "letter" : anim.wordPop < 1 ? "word" : null;
+  const unitPop = unitMode === "wave" ? anim.wave : unitMode === "letter" ? anim.letterPop : anim.wordPop;
   const unitsOf = (txt: string) => (unitMode === "word" ? words(txt) : graphemes(txt));
   const allGraphemes = lines.reduce((s, l) => s + graphemes(l.text).length, 0);
   const allUnits = unitMode ? lines.reduce((s, l) => s + unitsOf(l.text).length, 0) : 0;
@@ -814,6 +993,17 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
   if (anim.reveal < 1) budget = Math.floor(allGraphemes * anim.reveal);
 
   const drawStyledGlyph = (txt: string, x: number, y: number, hl: boolean, lineScale: number) => {
+    if (anim.glitch > 0.05) {
+      const off = anim.glitch * 10 * k;
+      ctx.save();
+      ctx.shadowColor = "transparent";
+      ctx.globalAlpha *= 0.55;
+      ctx.fillStyle = "#00f0ff";
+      ctx.fillText(txt, x - off, y);
+      ctx.fillStyle = "#ff2a85";
+      ctx.fillText(txt, x + off, y);
+      ctx.restore();
+    }
     if (st.strokeWidth > 0) {
       ctx.save();
       ctx.lineJoin = "round";
@@ -837,13 +1027,18 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
     ctx.fillText(txt, x, y);
     ctx.shadowColor = "transparent";
   };
-  /** spring scale + fade for unit i of n at progress p */
+  /** spring scale + fade (+ wave vertical bounce) for unit i of n at progress p */
   const unitState = (i: number, n: number, p: number) => {
-    const stagger = unitMode === "word" ? 0.55 : 0.62;
+    const stagger = unitMode === "word" ? 0.55 : unitMode === "wave" ? 0.52 : 0.62;
     const span = 1 - stagger;
     const startP = n > 1 ? (i / (n - 1)) * stagger : 0;
     const lp = clamp01((p - startP) / Math.max(0.08, span));
-    return { lp, scale: Math.max(0.05, 0.25 + 0.75 * easeOutBack(lp)), alpha: Math.min(1, lp * 2.6) };
+    if (unitMode === "wave") {
+      const hop = Math.sin(lp * Math.PI) * 26 * k;
+      const dropIn = (1 - easeOut(lp)) * 18 * k;
+      return { lp, scale: 0.72 + 0.28 * easeOut(lp), dy: dropIn - hop, alpha: Math.min(1, lp * 2.8) };
+    }
+    return { lp, scale: Math.max(0.05, 0.25 + 0.75 * easeOutBack(lp)), dy: 0, alpha: Math.min(1, lp * 2.6) };
   };
 
   let yCursor = -blockH / 2;
@@ -897,6 +1092,7 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
           ctx.rotate(sign * phi);
           if (st1) {
             ctx.globalAlpha *= st1.alpha;
+            if (st1.dy) ctx.translate(0, st1.dy);
             ctx.scale(st1.scale, st1.scale);
           }
           drawStyledGlyph(ch, -cw / 2, 0, r.hl, lineScale);
@@ -904,7 +1100,7 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
         }
       }
     } else if (unitMode && allUnits > 0) {
-      // per-letter / per-word spring pop (CapCut/TikTok signature, safe for Thai tone marks)
+      // per-letter / per-word spring pop or wave (CapCut/TikTok signature, safe for Thai tone marks)
       for (const r of runs) {
         for (const u of unitsOf(r.text)) {
           const uw = ctx.measureText(u).width;
@@ -913,7 +1109,7 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
           if (us.lp > 0.01) {
             ctx.save();
             ctx.globalAlpha *= us.alpha;
-            ctx.translate(x0 + uw / 2, y);
+            ctx.translate(x0 + uw / 2, y + us.dy);
             ctx.scale(us.scale, us.scale);
             drawStyledGlyph(u, -uw / 2, 0, r.hl, lineScale);
             ctx.restore();

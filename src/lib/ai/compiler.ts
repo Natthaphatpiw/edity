@@ -5,7 +5,7 @@
  * LLMs decide WHAT to do; this code guarantees it is executable and maps source
  * times onto the final timeline.
  */
-import { IMAGE_FRAMES, LOOP_MOTIONS, type EditScript, type PictureLayout, type PlanOp, type PlanSegment, type TimedText, type VideoUnderstanding } from "./contracts";
+import { IMAGE_FRAMES, LOOP_MOTIONS, OVERLAY_LAYOUTS, type EditScript, type OverlayLayout, type PictureLayout, type PlanOp, type PlanSegment, type TimedText, type VideoUnderstanding } from "./contracts";
 import { FACE_BOX, LAYOUT_RULES, boxOf, layoutFor, placeCard, placePicture, secondsFor, shapeFor, type Busy, type Placement } from "./picture-layout";
 import type { AnimationType, AspectRatio, AudioClip, Clip, ClipAnimation, EffectKind, ImageFrame, LoopMotion, LoopMotionType, MediaAsset, Project, TextClip, TransitionType, VideoClip } from "../editor/types";
 import { ASPECT_SIZES } from "../editor/types";
@@ -31,6 +31,37 @@ const colourOf = (v: unknown): string | undefined => {
 };
 const isMotion = (v: unknown): v is LoopMotionType => typeof v === "string" && (LOOP_MOTIONS as readonly string[]).includes(v) && v !== "none";
 const motionOf = (type: LoopMotionType, amount?: number): LoopMotion => ({ type, ...MOTION_DEFAULTS[type], ...(isNum(amount) ? { amount } : {}) });
+
+/**
+ * Strips decorative emoji spam from AI-generated video text while keeping rare semantic icons
+ * (❤️, ⭐, 🎄, etc., at most 1 per text). Punctuation like !!!, ?!, >,<, .. is preserved.
+ */
+const ALLOWED_SEMANTIC_EMOJI = new Set(["❤", "❤️", "♥", "⭐", "★", "🎄", "🎁", "🎂"]);
+const EMOJI_TOKEN_RE = /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu;
+function sanitizeVideoText(text: string): string {
+  let kept = 0;
+  return text
+    .replace(EMOJI_TOKEN_RE, (m) => {
+      const base = m.replace(/\uFE0F/g, "");
+      if ((ALLOWED_SEMANTIC_EMOJI.has(m) || ALLOWED_SEMANTIC_EMOJI.has(base)) && kept < 1) {
+        kept++;
+        return m;
+      }
+      return "";
+    })
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/^ +| +$/gm, "")
+    .trim();
+}
+
+/** Normalized key for detecting duplicate overlapping titles/headers (e.g. same product name emitted twice). */
+function normTextKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/^\d+\s*[.)-]?\s*/, "")
+    .replace(/[\s\p{P}\p{S}]+/gu, "")
+    .trim();
+}
 
 export interface ValidationResult {
   script: EditScript;
@@ -82,7 +113,7 @@ export function validateScript(input: EditScript, project: Project): ValidationR
   const ops: PlanOp[] = [];
   (s.ops ?? []).forEach((op, i) => {
     const where = `ops[${i}] (${op.tool})`;
-    if (!["text", "captions", "sfx", "music", "zoom", "sticker", "effect", "image"].includes(op.tool)) {
+    if (!["text", "captions", "sfx", "music", "zoom", "sticker", "effect", "image", "overlay"].includes(op.tool)) {
       errors.push(`${where}: ไม่รู้จักเครื่องมือ`);
       return;
     }
@@ -147,6 +178,14 @@ export function validateScript(input: EditScript, project: Project): ValidationR
     if (op.tool === "image" && !op.imageQuery?.trim() && !op.imagePrompt?.trim() && !op.imageAssetId) {
       errors.push(`${where}: ภาพประกอบต้องมี imageQuery หรือ imagePrompt`);
       return;
+    }
+    if (op.tool === "overlay") {
+      const ov = op.overlayId ? project.assets.find((a) => a.id === op.overlayId && a.kind === "video") : undefined;
+      if (!ov) {
+        warnings.push(`${where}: ไม่มีคลิปรอง "${op.overlayId ?? ""}" ในโปรเจกต์ ข้ามไป`);
+        return;
+      }
+      if (!op.overlayMode || !(OVERLAY_LAYOUTS as readonly string[]).includes(op.overlayMode)) op.overlayMode = "pip";
     }
     if (op.motion && !(LOOP_MOTIONS as readonly string[]).includes(op.motion)) op.motion = undefined;
     if (op.frame && !(IMAGE_FRAMES as readonly string[]).includes(op.frame)) op.frame = undefined;
@@ -268,31 +307,55 @@ export interface CompileStats {
   images?: number;
   /** how many of those are the user's own pictures */
   ownPictures?: number;
+  /** secondary overlay video clips placed (PiP / cutaway / split) */
+  overlays?: number;
 }
 
-/** Gently snaps segment edges to nearby signal-detected silence boundaries so speech isn't clipped mid-syllable. */
+/**
+ * Gently snaps segment edges to nearby silence OR transcript sentence boundaries so speech is
+ * NEVER sliced mid-syllable or mid-word (even when background music masks signal silences).
+ */
 function snapSegmentsToSilences(segments: PlanSegment[], understanding: VideoUnderstanding | null): PlanSegment[] {
   if (!understanding?.length) return segments;
-  const silByAsset = new Map(understanding.map((u) => [u.assetId, u.signalSilences ?? []]));
-  const PAD = 0.05;
-  const TOL = 0.22;
-  return segments.map((g) => {
-    const sils = silByAsset.get(g.assetId);
-    if (!sils?.length) return g;
+  const byAsset = new Map(understanding.map((u) => [u.assetId, u]));
+  const PAD = 0.06;
+  const SIL_TOL = 0.22;
+  const LINE_TOL = 0.42;
+  return segments.map((g, idx) => {
+    const u = byAsset.get(g.assetId);
+    if (!u) return g;
+    const sils = u.signalSilences ?? [];
+    const lines = u.transcript ?? [];
     let { from, to } = g;
-    // if `from` sits near the end of a silence (start of speech), snap inside the silence tail
+    let snappedFrom = false;
+    let snappedTo = false;
+    // 1) Snap into detected silence gaps when close
     for (const s of sils) {
-      if (Math.abs(from - s.end) <= TOL && from > s.start) {
+      if (Math.abs(from - s.end) <= SIL_TOL && from > s.start) {
         from = Math.max(s.start, s.end - PAD);
+        snappedFrom = true;
         break;
       }
     }
-    // if `to` sits near the start of a silence (end of speech), snap inside the silence head
     for (const s of sils) {
-      if (Math.abs(to - s.start) <= TOL && to < s.end) {
+      if (Math.abs(to - s.start) <= SIL_TOL && to < s.end) {
         to = Math.min(s.end, s.start + PAD);
+        snappedTo = true;
         break;
       }
+    }
+    // 2) Protect spoken sentences: if an edge cuts inside a transcript line, expand slightly to its boundary
+    const prev = segments[idx - 1];
+    const next = segments[idx + 1];
+    const minFrom = prev && prev.assetId === g.assetId ? Math.max(0, prev.to) : 0;
+    const maxTo = next && next.assetId === g.assetId ? Math.min(u.duration, next.from) : u.duration;
+    if (!snappedFrom) {
+      const hit = lines.find((l) => from > l.start + 0.08 && from < l.end - 0.12 && from - l.start <= LINE_TOL);
+      if (hit) from = Math.max(minFrom, hit.start - PAD);
+    }
+    if (!snappedTo) {
+      const hit = lines.find((l) => to > l.start + 0.12 && to < l.end - 0.08 && l.end - to <= LINE_TOL);
+      if (hit) to = Math.min(maxTo, hit.end + PAD);
     }
     return to - from >= 0.2 ? { ...g, from, to } : g;
   });
@@ -347,6 +410,7 @@ export function compileScript(
     stickers: 0,
     effects: 0,
     images: 0,
+    overlays: 0,
   };
   p = applyOps(p, script.ops, { entries, total, mainId: main.id, understanding, defaultAssetId: script.segments[0]?.assetId ?? "", style }, stats, warnings);
   return { project: pruneTracks(p), stats, warnings };
@@ -399,7 +463,7 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
 
 
   const hasCaptions = ops.some((o) => o.tool === "captions");
-  type Box = { clipId?: string; start: number; end: number; x: number; y: number; preset?: string; fixed?: boolean; fullWidth?: boolean; region?: "top" | "middle" | "bottom" };
+  type Box = { clipId?: string; start: number; end: number; x: number; y: number; preset?: string; textKey?: string; fixed?: boolean; fullWidth?: boolean; region?: "top" | "middle" | "bottom" };
   const placed: Box[] = [];
   // seed occupied boxes from any text already burned into the source footage
   for (const u of understanding ?? []) {
@@ -494,7 +558,19 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
     const animIn = opIn ?? (rs && rs.animationIn !== "none" && ANIMATION_LABELS[rs.animationIn] ? rs.animationIn : undefined);
     const animOut = op.animationOut ?? (rs && rs.animationOut !== "none" && ANIMATION_LABELS[rs.animationOut] ? rs.animationOut : undefined);
     const animInDur =
-      animIn === "tracking-in" ? 0.45 : animIn === "letter-pop" || animIn === "word-pop" ? 0.38 : animIn === "typewriter" ? clamp(text.length * 0.045, 0.35, 1.1) : animIn === "swing" || animIn === "drop" ? 0.6 : presetId === "caption-punchy" ? 0.14 : 0.28;
+      animIn === "tracking-in" || animIn === "rise-blur"
+        ? 0.45
+        : animIn === "letter-pop" || animIn === "word-pop" || animIn === "wave"
+          ? 0.4
+          : animIn === "typewriter"
+            ? clamp(text.length * 0.045, 0.35, 1.1)
+            : animIn === "swing" || animIn === "drop" || animIn === "elastic" || animIn === "scale-bounce"
+              ? 0.55
+              : animIn === "stamp" || animIn === "glitch-in" || animIn === "shake-in"
+                ? 0.32
+                : presetId === "caption-punchy"
+                  ? 0.14
+                  : 0.28;
     const refTilt = rs && rs.rotation ? clamp(Math.abs(rs.rotation), 0, 20) * (rs.rotationVaries && nth % 2 ? -1 : 1) : 0;
     const rot = isNum(op.rotation) ? clamp(op.rotation, -25, 25) : refTilt;
     // never dead still: kinetic words breathe a little unless the reference shows them still
@@ -554,8 +630,12 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
   }
   const ownSpans = own.map((o) => ({ start: o.start, end: o.end }));
 
-  // captions after the other on-screen text (they step out of its way), pictures last (they are placed around both)
-  const ordered = [...ops.filter((o) => o.tool !== "image" && o.tool !== "captions"), ...ops.filter((o) => o.tool === "captions"), ...ops.filter((o) => o.tool === "image" && !ownAsset(o))];
+  // captions after the other on-screen text (they step out of its way), overlays & pictures last (placed around both)
+  const ordered = [
+    ...ops.filter((o) => o.tool !== "image" && o.tool !== "captions" && o.tool !== "overlay"),
+    ...ops.filter((o) => o.tool === "captions"),
+    ...ops.filter((o) => o.tool === "image" && !ownAsset(o)),
+  ];
   for (const op of ordered) {
     switch (op.tool) {
       case "text": {
@@ -564,8 +644,15 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
           warnings.push(`ข้าม “${op.text}” เพราะช่วงเวลาถูกตัดออก`);
           break;
         }
+        const cleanText = sanitizeVideoText(op.text ?? "");
+        if (!cleanText) break;
+        const tKey = normTextKey(cleanText);
+        // Never draw the same title / product name twice simultaneously (fixes duplicate header bug)
+        if (tKey.length >= 3 && placed.some((b) => !b.fixed && b.textKey && (b.textKey === tKey || (tKey.length >= 6 && (b.textKey.includes(tKey) || tKey.includes(b.textKey)))) && overlapsTime(r.start, Math.max(r.end, r.start + 0.6), b.start, b.end))) {
+          break;
+        }
         const presetId = op.preset && TEXT_PRESETS[op.preset] ? op.preset : "title-tiktok";
-        const chars = (op.text ?? "").replace(/\s+/g, "").length;
+        const chars = cleanText.replace(/\s+/g, "").length;
         const isKinetic = presetId === "keyword-pop" || presetId === "verdict-yes" || presetId === "verdict-no";
         const rawDur = r.end - r.start;
         // Respect LLM's explicit timing when already reasonable; only enforce a readable minimum when too short
@@ -575,10 +662,10 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
         const wantedX = placeX(op);
         const wantedY = placeY(op, defY);
         const resolved = resolvePlacement(r.start, end, wantedX, wantedY, presetId);
-        const clip = textClip(op, op.text!, resolved.start, resolved.end, "title-tiktok", resolved.y, op.highlights);
+        const clip = textClip(op, cleanText, resolved.start, resolved.end, "title-tiktok", resolved.y, op.highlights);
         clip.transform.y = resolved.y;
         p = addClip(p, clip);
-        placed.push({ clipId: clip.id, start: clip.start, end: clip.start + clip.duration, x: clip.transform.x, y: clip.transform.y, preset: presetId });
+        placed.push({ clipId: clip.id, start: clip.start, end: clip.start + clip.duration, x: clip.transform.x, y: clip.transform.y, preset: presetId, textKey: tKey });
         stats.texts++;
         break;
       }
@@ -611,7 +698,9 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
           // Nudge the caption up when text occupies its band at this moment: burned-in bottom text, or a
           // planned text (a "tap the basket" button at the bottom is the usual one)
           const taken = (y: number) => placed.some((b) => overlapsTime(caps[i].start, end, b.start, b.end) && (b.fixed ? b.region === "bottom" && y > 0.66 : Math.abs(b.y - y) < 0.105));
-          const clip = textClip({ ...op, why: "" }, caps[i].text, caps[i].start, end, "caption-punchy", 0.72, hl);
+          const cleanCap = sanitizeVideoText(caps[i].text);
+          if (!cleanCap) continue;
+          const clip = textClip({ ...op, why: "" }, cleanCap, caps[i].start, end, "caption-punchy", 0.72, hl);
           const baseY = clip.transform.y;
           clip.transform.y = [baseY, baseY - 0.1, baseY - 0.14, baseY - 0.2].find((y) => y >= 0.5 && !taken(y)) ?? Math.min(baseY, 0.62);
           clip.aiNote = op.why || "ซับจากเสียงพูด";
@@ -863,6 +952,92 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
       });
       stats.images = (stats.images ?? 0) + 1;
       stats.ownPictures = (stats.ownPictures ?? 0) + 1;
+    }
+  }
+
+  /* ---- secondary overlay video clips (PiP / cutaway / split) ---- */
+  const overlayOps = ops.filter((o) => o.tool === "overlay" && o.overlayId);
+  if (overlayOps.length) {
+    const fr = ASPECT_SIZES[p.aspectRatio];
+    const fa = fr.w / fr.h;
+    const sourceAt = (t: number) => {
+      const e = entries.find((x) => t >= x.tlStart - 1e-6 && t < x.tlStart + (x.to - x.from) / x.speed);
+      return e ? { assetId: e.assetId, time: e.from + (t - e.tlStart) * e.speed } : null;
+    };
+    const faces = (start: number, end: number): Busy[] => {
+      const regions = new Set<"top" | "middle" | "bottom">();
+      for (const t of [start + 0.05, (start + end) / 2, end - 0.05]) {
+        const at = sourceAt(t);
+        const scene = at ? understanding?.find((u) => u.assetId === at.assetId)?.scenes?.find((sc) => at.time >= sc.start && at.time < sc.end) : undefined;
+        if (scene && scene.faceRegion !== "none" && FACE_BOX[scene.faceRegion]) regions.add(scene.faceRegion);
+      }
+      return [...regions].map((r) => ({ ...FACE_BOX[r], start, end, what: "face" as const }));
+    };
+    const texts: Busy[] = placed.map((b) => ({ x0: b.x - 0.24, x1: b.x + 0.24, y0: b.y - 0.06, y1: b.y + 0.06, start: b.start, end: b.end, what: "text" as const }));
+    const captions: Busy[] = captionSpans.map((c) => ({ x0: 0.07, x1: 0.93, y0: c.y - 0.065, y1: c.y + 0.065, start: c.start, end: c.end, what: "captions" as const }));
+    const placedOverlays: Busy[] = [];
+    for (const [idx, op] of overlayOps.entries()) {
+      const ovAsset = p.assets.find((a) => a.id === op.overlayId && a.kind === "video");
+      if (!ovAsset) continue;
+      const r = primary(op);
+      if (!r) continue;
+      const mode: OverlayLayout = op.overlayMode && (OVERLAY_LAYOUTS as readonly string[]).includes(op.overlayMode) ? op.overlayMode : "pip";
+      const srcDur = Math.max(0.5, ovAsset.duration || 4);
+      const clipFrom = isNum(op.clipFrom) ? clamp(op.clipFrom, 0, Math.max(0, srcDur - 0.4)) : clamp(ovAsset.overlay?.bestStart ?? 0, 0, Math.max(0, srcDur - 0.4));
+      const clipTo = isNum(op.clipTo) && op.clipTo > clipFrom + 0.3 ? Math.min(srcDur, op.clipTo) : Math.min(srcDur, clipFrom + Math.max(1.5, r.end - r.start));
+      const avail = Math.max(0.4, clipTo - clipFrom);
+      const dur = clamp(Math.min(r.end - r.start, avail), 0.5, Math.min(8, total - r.start));
+      if (dur < 0.4) continue;
+      const mute = op.muteOverlay !== false;
+      const clip = makeVideoClip(ovAsset, r.start, clipFrom, clipFrom + dur) as Omit<VideoClip, "trackId">;
+      clip.duration = dur;
+      clip.muted = mute;
+      clip.volume = mute ? 0 : 0.65;
+      clip.aiNote = op.why || `คลิปเสริม (${mode})`;
+      const ow = ovAsset.width || 1080;
+      const oh = ovAsset.height || 1920;
+      const oAspect = ow / Math.max(1, oh);
+      if (mode === "cutaway") {
+        clip.fit = "cover";
+        clip.transform = { ...DEFAULT_TRANSFORM, x: 0.5, y: 0.5, scale: 1, rotation: 0 };
+        clip.animationIn = { type: (op.animationIn && ANIMATION_LABELS[op.animationIn] ? op.animationIn : "fade") as AnimationType, duration: 0.2 };
+        clip.animationOut = { type: (op.animationOut && ANIMATION_LABELS[op.animationOut] ? op.animationOut : "fade") as AnimationType, duration: 0.2 };
+      } else if (mode === "split") {
+        clip.fit = "contain";
+        const fitted = Math.min(1, oAspect / fa);
+        const wantW = 0.92;
+        clip.transform = { ...DEFAULT_TRANSFORM, x: 0.5, y: 0.28, scale: wantW / Math.max(0.1, fitted), rotation: 0 };
+        clip.frame = (op.frame && op.frame !== "none" ? op.frame : "rounded") as ImageFrame;
+        clip.animationIn = { type: (op.animationIn && ANIMATION_LABELS[op.animationIn] ? op.animationIn : "slide-down") as AnimationType, duration: 0.3 };
+        clip.animationOut = { type: "fade", duration: 0.2 };
+      } else {
+        // PiP layered in-frame (like usecase.mov): rounded card away from face, captions & texts
+        const spot = placePicture({
+          layout: "pip",
+          aspect: clamp(oAspect, 0.56, 1.6),
+          frameAspect: fa,
+          start: r.start,
+          end: r.start + dur,
+          busy: [...faces(r.start, r.start + dur), ...captions, ...texts, ...placedOverlays],
+          nth: idx,
+          wantX: op.position === "custom" && isNum(op.x) ? clamp(op.x / 100, 0.14, 0.86) : undefined,
+          wantY: op.position === "custom" && isNum(op.y) ? clamp(op.y / 100, 0.14, 0.78) : undefined,
+          wantWidth: isNum(op.scale) && op.scale > 0.1 ? clamp(op.scale > 1.5 ? op.scale / 100 : op.scale, 0.28, 0.54) : 0.42,
+        });
+        placedOverlays.push({ ...boxOf(spot), start: r.start, end: r.start + dur, what: "picture" });
+        const fitted = Math.min(1, oAspect / fa);
+        clip.fit = "contain";
+        clip.transform = { ...DEFAULT_TRANSFORM, x: spot.x, y: spot.y, scale: spot.width / Math.max(0.05, fitted), rotation: isNum(op.rotation) ? clamp(op.rotation, -10, 10) : 0 };
+        clip.frame = (op.frame && op.frame !== "none" ? op.frame : "rounded") as ImageFrame;
+        const animIn = op.animationIn && ANIMATION_LABELS[op.animationIn] && op.animationIn !== "none" ? op.animationIn : spot.side === "left" ? "slide-right" : "slide-left";
+        clip.animationIn = { type: animIn as AnimationType, duration: 0.32 };
+        clip.animationOut = { type: (op.animationOut && ANIMATION_LABELS[op.animationOut] ? op.animationOut : "fade") as AnimationType, duration: 0.2 };
+      }
+      // Explicitly target an overlay track (above main video, below text)
+      const existingOverlayTrack = p.tracks.find((tr) => tr.kind === "overlay" && !tr.locked);
+      p = addClip(p, { ...clip, trackId: existingOverlayTrack?.id ?? "__new_overlay__" });
+      // Ensure trackId wasn't left literal if no overlay track existed (addClip handles overlay via trackKindFor when trackId is non-main)
+      stats.overlays = (stats.overlays ?? 0) + 1;
     }
   }
   return p;

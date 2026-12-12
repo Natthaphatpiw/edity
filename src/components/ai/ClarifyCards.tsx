@@ -10,16 +10,18 @@
  * Questions and options may depend on another answer (showWhen); hidden ones are not sent.
  */
 import { useMemo, useState } from "react";
-import { Ban, Check } from "lucide-react";
+import { Ban, Check, PencilLine } from "lucide-react";
 import type { ClarifyRequest } from "@/lib/ai/pipeline-client";
 import type { ClarifyAnswers, ClarifyCondition, ClarifyOption, ClarifyQuestion, ClarifySliderConfig, ClarifySliderZone } from "@/lib/ai/contracts";
 
 interface Props {
   request: ClarifyRequest;
   theme: "light" | "dark";
-  onSubmit: (answers: ClarifyAnswers, extraNote?: string) => void;
+  onSubmit: (answers: ClarifyAnswers, extraNote?: string, customAnswers?: Record<string, string>) => void;
   onSkip: () => void;
 }
+
+const CUSTOM_ID = "__custom__";
 
 const EMOJI_RE = /\p{Extended_Pictographic}\uFE0F?/gu;
 function cleanCopy(text?: string) {
@@ -62,6 +64,7 @@ function normalize(questions: ClarifyQuestion[], ans: ClarifyAnswers): ClarifyAn
       if (q.inputType !== "choice" && q.inputType !== "toggle") continue;
       const opts = visibleOptions(q, out);
       const cur = first(out[q.id]);
+      if (cur === CUSTOM_ID) continue;
       if (cur && opts.some((o) => o.id === cur)) continue;
       const pick = opts.find((o) => o.recommended) ?? opts.find((o) => o.id !== "none") ?? opts[0];
       out[q.id] = pick ? [pick.id] : [];
@@ -103,11 +106,19 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
   const { clarify, videoSummary } = request;
   const defaults = useMemo(() => initialAnswers(clarify.questions), [clarify.questions]);
   const [answers, setAnswers] = useState<ClarifyAnswers>(defaults);
+  const [customTexts, setCustomTexts] = useState<Record<string, string>>({});
+  const [customOpen, setCustomOpen] = useState<Record<string, boolean>>({});
   const [extraNote, setExtraNote] = useState("");
   const [showNote, setShowNote] = useState(false);
 
   const selectSingle = (qId: string, optionId: string) => {
     setAnswers((cur) => ({ ...cur, [qId]: [optionId] }));
+    if (optionId !== CUSTOM_ID) setCustomOpen((cur) => ({ ...cur, [qId]: false }));
+  };
+
+  const activateCustomSingle = (qId: string) => {
+    setCustomOpen((cur) => ({ ...cur, [qId]: true }));
+    setAnswers((cur) => ({ ...cur, [qId]: [CUSTOM_ID] }));
   };
 
   const toggleMulti = (qId: string, optionId: string) => {
@@ -128,8 +139,27 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
   const shown = clarify.questions.filter((q) => holds(q.showWhen, effective));
   const submit = () => {
     const out: ClarifyAnswers = {};
-    for (const q of shown) if (effective[q.id] !== undefined) out[q.id] = effective[q.id];
-    onSubmit(out, extraNote);
+    const custom: Record<string, string> = {};
+    for (const q of shown) {
+      const val = effective[q.id];
+      const typed = (customTexts[q.id] ?? "").trim();
+      const isSingleCustom = Array.isArray(val) && val[0] === CUSTOM_ID;
+      if (isSingleCustom) {
+        if (typed) {
+          out[q.id] = [CUSTOM_ID];
+          custom[q.id] = typed;
+        } else {
+          // empty custom field: fall back to the recommended option
+          const opts = visibleOptions(q, effective);
+          const rec = opts.find((o) => o.recommended) ?? opts[0];
+          if (rec) out[q.id] = [rec.id];
+        }
+      } else {
+        if (val !== undefined) out[q.id] = val;
+        if (q.inputType === "multi" && typed) custom[q.id] = typed;
+      }
+    }
+    onSubmit(out, extraNote, Object.keys(custom).length ? custom : undefined);
   };
   const introText = cleanCopy(clarify.intro) || "ปรับแต่งสไตล์ที่ต้องการแล้วกดเริ่มได้เลย";
   const summaryText = cleanCopy(videoSummary);
@@ -193,35 +223,60 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
                 light={light}
                 onChange={(v) => setSlider(q.id, v)}
               />
-            ) : (q.inputType === "choice" || !q.inputType) && visibleOptions(q, effective).some((o) => o.preview || o.previews) ? (
-              <TileControl
-                options={visibleOptions(q, effective)}
-                pictureOf={(o) => previewOf(q, o, effective)}
-                selected={Array.isArray(effective[q.id]) ? (effective[q.id] as string[]) : []}
-                light={light}
-                onSelect={(id) => selectSingle(q.id, id)}
-              />
-            ) : q.inputType === "toggle" ? (
-              <ToggleControl
-                options={visibleOptions(q, effective)}
-                selected={Array.isArray(effective[q.id]) ? (effective[q.id] as string[]) : []}
-                light={light}
-                onSelect={(id) => selectSingle(q.id, id)}
-              />
             ) : q.inputType === "multi" ? (
-              <MultiControl
-                options={q.options ?? []}
-                selected={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
-                light={light}
-                onToggle={(id) => toggleMulti(q.id, id)}
-              />
+              <>
+                <MultiControl
+                  options={q.options ?? []}
+                  selected={Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : []}
+                  light={light}
+                  onToggle={(id) => toggleMulti(q.id, id)}
+                />
+                <CustomAnswerBox
+                  mode="multi"
+                  active={!!customOpen[q.id] || !!(customTexts[q.id] ?? "").trim()}
+                  value={customTexts[q.id] ?? ""}
+                  light={light}
+                  onActivate={() => setCustomOpen((cur) => ({ ...cur, [q.id]: !cur[q.id] }))}
+                  onChange={(v) => setCustomTexts((cur) => ({ ...cur, [q.id]: v }))}
+                />
+              </>
             ) : (
-              <ChoiceControl
-                options={visibleOptions(q, effective)}
-                selected={Array.isArray(effective[q.id]) ? (effective[q.id] as string[]) : []}
-                light={light}
-                onSelect={(id) => selectSingle(q.id, id)}
-              />
+              <>
+                {(q.inputType === "choice" || !q.inputType) && visibleOptions(q, effective).some((o) => o.preview || o.previews) ? (
+                  <TileControl
+                    options={visibleOptions(q, effective)}
+                    pictureOf={(o) => previewOf(q, o, effective)}
+                    selected={Array.isArray(effective[q.id]) ? (effective[q.id] as string[]) : []}
+                    light={light}
+                    onSelect={(id) => selectSingle(q.id, id)}
+                  />
+                ) : q.inputType === "toggle" ? (
+                  <ToggleControl
+                    options={visibleOptions(q, effective)}
+                    selected={Array.isArray(effective[q.id]) ? (effective[q.id] as string[]) : []}
+                    light={light}
+                    onSelect={(id) => selectSingle(q.id, id)}
+                  />
+                ) : (
+                  <ChoiceControl
+                    options={visibleOptions(q, effective)}
+                    selected={Array.isArray(effective[q.id]) ? (effective[q.id] as string[]) : []}
+                    light={light}
+                    onSelect={(id) => selectSingle(q.id, id)}
+                  />
+                )}
+                <CustomAnswerBox
+                  mode="single"
+                  active={first(effective[q.id]) === CUSTOM_ID || !!customOpen[q.id]}
+                  value={customTexts[q.id] ?? ""}
+                  light={light}
+                  onActivate={() => activateCustomSingle(q.id)}
+                  onChange={(v) => {
+                    setCustomTexts((cur) => ({ ...cur, [q.id]: v }));
+                    if (v.trim() && first(effective[q.id]) !== CUSTOM_ID) activateCustomSingle(q.id);
+                  }}
+                />
+              </>
             )}
           </div>
         ))}
@@ -658,6 +713,72 @@ function ChoiceControl({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/* ---------------- Inline Custom Answer ("พิมพ์คำตอบเองได้") ---------------- */
+function CustomAnswerBox({
+  mode,
+  active,
+  value,
+  light,
+  onActivate,
+  onChange,
+}: {
+  mode: "single" | "multi";
+  active: boolean;
+  value: string;
+  light: boolean;
+  onActivate: () => void;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className={light ? "mt-2.5" : "mt-2"}>
+      {!active ? (
+        <button
+          type="button"
+          onClick={onActivate}
+          className={
+            light
+              ? "inline-flex items-center gap-1.5 rounded-xl border border-dashed border-n-300 bg-white px-3 py-1.5 text-xs font-medium text-ink-2 transition hover:border-ink hover:text-ink"
+              : "inline-flex items-center gap-1.5 rounded-lg border border-dashed border-ed-line px-2.5 py-1 text-[11px] text-ed-muted transition hover:border-white/40 hover:text-white"
+          }
+        >
+          <PencilLine size={12} aria-hidden />
+          {mode === "multi" ? "พิมพ์เพิ่มเติมเอง" : "อื่น ๆ / พิมพ์คำตอบเอง"}
+        </button>
+      ) : (
+        <div
+          className={
+            light
+              ? "rounded-xl border border-ink bg-white p-2.5"
+              : "rounded-lg border border-ed-accent bg-black/30 p-2"
+          }
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className={light ? "inline-flex items-center gap-1.5 text-xs font-semibold text-ink" : "inline-flex items-center gap-1.5 text-[11px] font-semibold text-ed-accent"}>
+              <PencilLine size={12} aria-hidden />
+              {mode === "multi" ? "ระบุเพิ่มเติมสำหรับข้อนี้" : "กำหนดคำตอบเอง"}
+            </span>
+          </div>
+          <input
+            type="text"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={
+              mode === "multi"
+                ? "พิมพ์สิ่งที่อยากเน้นเพิ่มในข้อนี้ได้เลย..."
+                : "พิมพ์ความต้องการของคุณสำหรับข้อนี้ เช่น วางมุมขวาบนตอนพูดถึงผิวดี"
+            }
+            className={
+              light
+                ? "w-full rounded-lg border border-line bg-n-50 px-3 py-2 text-xs text-ink outline-none placeholder:text-muted focus:border-sky-deep focus:bg-white"
+                : "w-full rounded-md border border-ed-line bg-black/40 px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-ed-accent"
+            }
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -53,10 +53,10 @@ export function EditorApp() {
         ...createProject(handed.footage[0]?.name.replace(/\.[^.]+$/, "") || "คลิปใหม่"),
         aspectRatio: handed.platform === "lemon8" ? "3:4" : "9:16",
       });
-      // pictures picked at the desk come along into the media bin, ready to drop on the timeline
-      const pictures = handed.pictures ?? [];
+      // pictures & secondary overlay clips picked at the desk come along into the media bin
+      const extras = [...(handed.pictures ?? []), ...(handed.overlays ?? [])];
       const run = importFiles(handed.footage, { addToTimeline: true })
-        .then(() => (pictures.length ? importFiles(pictures, { addToTimeline: false }) : undefined))
+        .then(() => (extras.length ? importFiles(extras, { addToTimeline: false }) : undefined))
         .finally(() => {
           if (handOff === run) handOff = null;
         });

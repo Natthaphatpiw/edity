@@ -243,8 +243,9 @@ export function Studio() {
       const { importFiles } = await import("@/components/editor/actions");
       const errs = await importFiles(i.footage, { addToTimeline: true });
       if (!useEditor.getState().project.assets.some((a) => a.kind === "video")) throw new Error(errs[0] ?? "อ่านไฟล์วิดีโอไม่ได้");
-      // the user's own pictures go into the media bin only; the plan decides where each one appears
+      // the user's own pictures & secondary overlay videos go into the media bin only; the plan places them
       if (i.pictures?.length) await importFiles(i.pictures, { addToTimeline: false });
+      if (i.overlays?.length) await importFiles(i.overlays, { addToTimeline: false });
 
       let reference: StyleReference | undefined;
       if (i.mode === "reference") {
@@ -641,6 +642,7 @@ function Facts({ r }: { r: Extract<AIRunResult, { kind: "edit" }> }) {
     r.stats.zooms > 0 && `ซูมเน้น ${r.stats.zooms}`,
     r.stats.stickers + r.stats.effects > 0 && `สติกเกอร์/เอฟเฟกต์ ${r.stats.stickers + r.stats.effects}`,
     (r.stats.images ?? 0) > 0 && `ภาพประกอบ ${r.stats.images}`,
+    (r.stats.overlays ?? 0) > 0 && `คลิปรอง/ซ้อนภาพ ${r.stats.overlays}`,
   ].filter(Boolean) as string[];
   return (
     <ul className="mt-4 grid max-w-[560px] grid-cols-2 gap-x-4 gap-y-1.5 text-[14px]">

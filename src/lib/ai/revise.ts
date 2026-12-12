@@ -87,6 +87,8 @@ function matchesRole(p: Project, c: Clip, role: ReviseTargetRole) {
       return c.type === role;
     case "video":
       return c.type === "video" && c.trackId === main.id;
+    case "overlay":
+      return (c.type === "video" || c.type === "image") && c.trackId !== main.id;
   }
 }
 
@@ -283,10 +285,10 @@ function updateOne(c: Clip, patch: RevisePatch, isMain: boolean): Clip {
   if (animatable && patch.animationOut) {
     n = { ...n, animationOut: patch.animationOut === "none" ? undefined : ANIMATION_LABELS[patch.animationOut] ? { type: patch.animationOut as AnimationType, duration: 0.25 } : (n as TextClip).animationOut } as Clip;
   }
-  if ((n.type === "text" || n.type === "sticker" || n.type === "image") && patch.motion && MOTION_LABELS[patch.motion]) {
+  if ((n.type === "text" || n.type === "sticker" || n.type === "image" || (n.type === "video" && !isMain)) && patch.motion && MOTION_LABELS[patch.motion]) {
     n = { ...n, motion: patch.motion === "none" ? undefined : { type: patch.motion as LoopMotionType, ...MOTION_DEFAULTS[patch.motion] } } as Clip;
   }
-  if (n.type === "image" && patch.frame && FRAME_LABELS[patch.frame]) n = { ...n, frame: patch.frame as ImageFrame };
+  if ((n.type === "image" || (n.type === "video" && !isMain)) && patch.frame && FRAME_LABELS[patch.frame]) n = { ...n, frame: patch.frame as ImageFrame } as Clip;
   switch (n.type) {
     case "text": {
       let style = { ...n.style };

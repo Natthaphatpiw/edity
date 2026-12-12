@@ -72,6 +72,7 @@ export function mergeChunks(
     ...meta,
     chunks: parts.map((p) => ({ ...p.win, ok: !!p.analysis })),
     summary: ok.map((a, i) => `[ช่วง ${i + 1}] ${a.summary}`).join("\n"),
+    hasExistingMusic: ok.some((a) => !!a.hasExistingMusic),
     transcript: dedupe(cat("transcript") as ChunkAnalysis["transcript"]),
     products: dedupe(cat("products") as ChunkAnalysis["products"]).map((p, i) => ({ ...p, index: p.index || i + 1 })),
     existingText: dedupe(cat("existingText") as ChunkAnalysis["existingText"]),
