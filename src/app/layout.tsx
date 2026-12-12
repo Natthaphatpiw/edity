@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { itim, plexThai } from "./fonts";
 import { BRAND } from "@/lib/brand";
 import { SessionBridge } from "@/components/shell/SessionBridge";
+import { PageViews } from "@/components/shell/PageViews";
 
 export const metadata: Metadata = {
   // absolute base for og:image; set NEXT_PUBLIC_SITE_URL to the deployed origin
@@ -24,6 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full">
         {children}
         <SessionBridge />
+        {/* reads the path, which on a dynamic route is known only at request time */}
+        <Suspense fallback={null}>
+          <PageViews />
+        </Suspense>
       </body>
     </html>
   );

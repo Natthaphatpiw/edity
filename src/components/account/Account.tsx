@@ -61,6 +61,11 @@ export function Account() {
           </p>
         </div>
         <div className="flex w-full items-center gap-2 sm:w-auto">
+          {user.isAdmin && (
+            <ButtonLink href="/admin" variant="sky" size="sm">
+              หน้าผู้ดูแลระบบ
+            </ButtonLink>
+          )}
           <ButtonLink href="/account/settings/account" variant="line" size="sm">
             ตั้งค่าบัญชี
           </ButtonLink>

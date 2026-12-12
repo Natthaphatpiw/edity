@@ -13,6 +13,7 @@ import { api, ApiError } from "@/lib/api/client";
 import { uploadVideo } from "@/lib/api/media";
 import { useSession } from "@/lib/api/session";
 import type { CreatorVideo } from "@/lib/api/types";
+import { track } from "@/lib/site/track";
 
 const RES = [
   { id: "1080", label: "1080p", scale: 1 },
@@ -75,6 +76,7 @@ export function ExportDialog() {
       const r = await exportProject(project, { width: W, height: H, fps, quality }, FONT_FAMILIES, (p, label) => setState({ phase: "running", p, label }), ac.signal);
       setOut({ url: URL.createObjectURL(r.blob), r });
       setState({ phase: "done", p: 1, label: "เสร็จแล้ว" });
+      track("export");
     } catch (e) {
       const err = e as Error;
       setState({ phase: err.name === "AbortError" ? "idle" : "error", p: 0, label: "", error: err.message });

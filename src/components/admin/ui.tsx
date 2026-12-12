@@ -1,0 +1,207 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import type { PlanId, UserStatus } from "@/lib/api/types";
+import { cn } from "@/lib/util/format";
+
+/** what each kind of AI call in the credit history is, in plain Thai */
+export const KIND_LABEL: Record<string, string> = {
+  refine: "เกลาคำสั่ง",
+  analyze: "ดูคลิปต้นฉบับ",
+  assess: "ประเมินว่าต้องถามอะไร",
+  clarify: "ถามกลับก่อนตัด",
+  synthesize: "สรุปสิ่งที่ต้องการ",
+  plan: "วางแผนตัดต่อ",
+  review: "ตรวจงานก่อนส่ง",
+  revise: "แก้ตามคำสั่ง",
+  style: "จับสไตล์",
+  "style-reference": "จับสไตล์จากคลิปตัวอย่าง",
+  pictures: "หาภาพประกอบ",
+  overlays: "ข้อความบนคลิป",
+  template: "สร้างเทมเพลต",
+  match: "จับคู่ครีเอเตอร์",
+  image: "สร้างภาพด้วย AI",
+  search: "ค้นหาภาพ",
+  grant: "เพิ่มหรือปรับเครดิต",
+};
+export const kindLabel = (k: string) => KIND_LABEL[k] ?? k;
+
+export const STATUS_LABEL: Record<UserStatus, string> = {
+  standard: "ปกติ (หักเครดิต)",
+  trial: "ทดลองใช้ฟรี",
+  suspended: "พักการใช้ AI",
+};
+export const PLAN_LABEL: Record<PlanId, string> = { free: "ฟรี", pro: "Pro" };
+
+/** baht with satang for small amounts: ฿0.82, ฿32.10, ฿1,240 */
+export function thb(usd: number, rate: number) {
+  const v = usd * rate;
+  const digits = Math.abs(v) >= 1000 ? 0 : 2;
+  return `฿${v.toLocaleString("th-TH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+/** $0.0123, $1.24, $1,240 */
+export function usd(v: number) {
+  const digits = Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 1 ? 2 : 4;
+  return `$${v.toLocaleString("en-US", { minimumFractionDigits: Math.min(2, digits), maximumFractionDigits: digits })}`;
+}
+export const num = (n: number) => Math.round(n).toLocaleString("th-TH");
+/** 1.2K, 34M (tokens) */
+export function compact(n: number) {
+  if (Math.abs(n) >= 1e9) return `${(n / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
+  if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
+  if (Math.abs(n) >= 1e3) return `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+  return String(Math.round(n));
+}
+export function bytes(n: number) {
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2)} GB`;
+  if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(1)} MB`;
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+  return `${n} B`;
+}
+/** "เมื่อ 5 นาทีที่แล้ว", "3 วันที่แล้ว" */
+export function ago(iso: string | undefined, now = Date.now()) {
+  if (!iso) return "ยังไม่เคย";
+  const m = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (m < 1) return "เมื่อสักครู่";
+  if (m < 60) return `${m} นาทีที่แล้ว`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} ชม. ที่แล้ว`;
+  const d = Math.floor(h / 24);
+  if (d < 60) return `${d} วันที่แล้ว`;
+  return `${Math.floor(d / 30)} เดือนที่แล้ว`;
+}
+
+export const RANGES = [
+  [7, "7 วัน"],
+  [30, "30 วัน"],
+  [90, "90 วัน"],
+  [365, "1 ปี"],
+] as const;
+
+/** the date range of the admin pages, kept in the address (?days=) so a link keeps it */
+export function useDays(): [number, (d: number) => void] {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const d = Number(sp.get("days"));
+  const days = RANGES.some(([r]) => r === d) ? d : 30;
+  const set = (v: number) => {
+    const p = new URLSearchParams(sp.toString());
+    if (v === 30) p.delete("days");
+    else p.set("days", String(v));
+    const q = p.toString();
+    router.replace(q ? `${path}?${q}` : path, { scroll: false });
+  };
+  return [days, set];
+}
+
+export function RangePicker({ days, onChange }: { days: number; onChange: (d: number) => void }) {
+  return (
+    <div role="group" aria-label="ช่วงเวลา" className="inline-flex rounded-full border border-line bg-white p-1">
+      {RANGES.map(([d, label]) => (
+        <button
+          key={d}
+          type="button"
+          aria-pressed={days === d}
+          onClick={() => onChange(d)}
+          className={cn(
+            "min-h-9 rounded-full px-3.5 text-[14px] font-medium transition-colors",
+            days === d ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100 hover:text-ink",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** one figure: a label, the value, and one quiet line under it */
+export function Stat({ label, value, sub, className }: { label: string; value: ReactNode; sub?: ReactNode; className?: string }) {
+  return (
+    <div className={cn("min-w-0 rounded-[14px] border border-line-2 bg-white px-3.5 py-3 sm:px-4 sm:py-3.5", className)}>
+      <p className="text-[13.5px] text-ink-2">{label}</p>
+      <p className="tnum mt-1 break-words text-[1.3rem] font-semibold leading-tight sm:text-[1.55rem]">{value}</p>
+      {sub && <p className="tnum mt-1 text-[13px] text-ink-2">{sub}</p>}
+    </div>
+  );
+}
+
+/** a titled block of the console */
+export function Panel({ title, sub, action, children, className }: { title: string; sub?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cn("rounded-[16px] border border-line-2 bg-white p-4 sm:p-5", className)}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 className="text-[16.5px] font-semibold">{title}</h2>
+          {sub && <p className="mt-0.5 text-[13.5px] text-ink-2">{sub}</p>}
+        </div>
+        {action}
+      </div>
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+const STATUS_TONE: Record<UserStatus, string> = {
+  standard: "bg-n-100 text-ink-2",
+  trial: "bg-sky-tint text-sky-ink",
+  suspended: "bg-bad-tint text-bad",
+};
+export function StatusBadge({ status }: { status: UserStatus }) {
+  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12.5px] font-medium", STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>;
+}
+export function PlanBadge({ plan }: { plan: PlanId }) {
+  return plan === "pro" ? (
+    <span className="inline-flex rounded-full bg-lime-tint px-2.5 py-0.5 text-[12.5px] font-semibold text-lime-ink">Pro</span>
+  ) : (
+    <span className="text-[13px] text-ink-2">ฟรี</span>
+  );
+}
+
+/** a share of a whole as a thin bar (inside a table cell) */
+export function ShareBar({ value, max, label }: { value: number; max: number; label: string }) {
+  const w = max > 0 ? Math.max(value > 0 ? 2 : 0, (value / max) * 100) : 0;
+  return (
+    <div className="h-2 w-full min-w-16 rounded-full bg-n-100" role="img" aria-label={label}>
+      <div className="h-2 rounded-full bg-[#257de0]" style={{ width: `${w}%` }} />
+    </div>
+  );
+}
+
+export function ErrorLine({ error, onRetry }: { error: string; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[12px] border border-bad/30 bg-bad-tint px-4 py-3 text-[14px] text-bad">
+      {error}
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="min-h-9 rounded-full border border-bad/30 bg-white px-3 font-medium hover:bg-bad-tint">
+          ลองอีกครั้ง
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cn("animate-pulse rounded-[14px] bg-n-100", className)} />;
+}
+
+/** one line saying what an admin changed */
+export function describeAction(a: { action: string; detail: Record<string, unknown> }) {
+  const d = a.detail;
+  if (a.action === "credits") {
+    const n = Number(d.amount);
+    return `${n > 0 ? "เพิ่ม" : "หัก"} ${Math.abs(n).toLocaleString("th-TH")} เครดิต (คงเหลือ ${Number(d.balance).toLocaleString("th-TH")})${d.note ? ` · ${String(d.note)}` : ""}`;
+  }
+  if (a.action === "status") return `เปลี่ยนสถานะจาก ${STATUS_LABEL[d.from as UserStatus] ?? String(d.from)} เป็น ${STATUS_LABEL[d.to as UserStatus] ?? String(d.to)}`;
+  if (a.action === "plan") {
+    const to = PLAN_LABEL[d.to as PlanId] ?? String(d.to);
+    const until = d.until ? ` ถึง ${new Date(String(d.until)).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}` : d.to === "pro" ? " ไม่มีวันหมดอายุ" : "";
+    return `เปลี่ยนแพ็กเกจจาก ${PLAN_LABEL[d.from as PlanId] ?? String(d.from)} เป็น ${to}${until}`;
+  }
+  return a.action;
+}
+
+export const dateTime = (iso: string) =>
+  new Date(iso).toLocaleString("th-TH", { day: "numeric", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" });
