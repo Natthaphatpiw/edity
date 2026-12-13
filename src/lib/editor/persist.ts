@@ -72,6 +72,29 @@ export function saveProject(p: Project) {
   }
 }
 
+/**
+ * Gives a stored project its files back: uploaded media is read from this browser's storage.
+ * `missing` counts the files that are not here (another device, or storage was cleared); clips
+ * that used them are left out.
+ */
+export async function reviveProject(p: Project): Promise<{ project: Project; missing: number }> {
+  const assets = [];
+  let missing = 0;
+  for (const a of p.assets) {
+    if (a.source === "upload") {
+      const blob = blobCache.get(a.id) ?? (await getBlob(a.id));
+      if (!blob) {
+        missing++;
+        continue;
+      }
+      blobCache.set(a.id, blob);
+      assets.push({ ...a, url: URL.createObjectURL(blob) });
+    } else assets.push(a);
+  }
+  const ids = new Set(assets.map((a) => a.id));
+  return { project: { ...p, assets, clips: p.clips.filter((c) => !("assetId" in c) || ids.has(c.assetId)) }, missing };
+}
+
 /** Loads the saved project and re-creates object URLs for uploaded media. */
 export async function loadProject(): Promise<Project | null> {
   let raw: string | null = null;
@@ -82,19 +105,7 @@ export async function loadProject(): Promise<Project | null> {
   }
   if (!raw) return null;
   try {
-    const p = JSON.parse(raw) as Project;
-    const assets = [];
-    for (const a of p.assets) {
-      if (a.source === "upload") {
-        const blob = await getBlob(a.id);
-        if (!blob) continue; // media gone — drop asset
-        blobCache.set(a.id, blob);
-        assets.push({ ...a, url: URL.createObjectURL(blob) });
-      } else assets.push(a);
-    }
-    const ids = new Set(assets.map((a) => a.id));
-    const clips = p.clips.filter((c) => !("assetId" in c) || ids.has(c.assetId));
-    return { ...p, assets, clips };
+    return (await reviveProject(JSON.parse(raw) as Project)).project;
   } catch {
     return null;
   }

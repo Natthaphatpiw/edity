@@ -375,6 +375,34 @@ async function pool<T, R>(items: T[], limit: number, fn: (x: T, i: number) => Pr
   return out;
 }
 
+/**
+ * What is said in one short clip, line by line (seconds on that clip). Used outside the edit
+ * pipeline, for openings added to a finished clip. Costs credits like reading footage does.
+ */
+export async function readSpeech(asset: MediaAsset, opts: { tier?: AITier; signal?: AbortSignal } = {}): Promise<ChunkAnalysis["transcript"]> {
+  const f = await uploadAsset(asset, opts.signal);
+  const signals = await analyzeAudio(asset.id, asset.url);
+  const parts = await pool(chunkWindows(asset.duration), 3, async (win) => {
+    const r = await post<{ analysis: ChunkAnalysis }>(
+      "analyze",
+      {
+        file: { uri: f.uri, mimeType: f.mimeType },
+        assetName: asset.name,
+        start: win.start,
+        end: win.end,
+        duration: asset.duration,
+        silences: compact((signals?.silences ?? []).filter((s) => s.end > win.start && s.start < win.end)),
+        brief: localBrief(""),
+        fps: 1,
+        tier: opts.tier ?? "balanced",
+      },
+      opts.signal,
+    );
+    return { win, analysis: r.analysis };
+  });
+  return mergeChunks({ assetId: asset.id, assetName: asset.name, duration: asset.duration, signalSilences: signals?.silences ?? [] }, parts).transcript.filter((l) => l.text.trim() && l.end > l.start);
+}
+
 /* ---------------- session memory for follow-up requests ---------------- */
 type Memory = {
   key: string;

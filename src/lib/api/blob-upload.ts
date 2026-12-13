@@ -38,6 +38,9 @@ export async function uploadToBlob(
   const { upload } = await import("@vercel/blob/client");
   const token = getToken();
   const { onProgress } = opts;
+  // the SDK reports progress on a timer, so its last report can come after the upload has resolved:
+  // passing it on would put a finished upload's bar back on screen
+  let open = true;
   const blob = await upload(pathname, file, {
     access: opts.status.access ?? "public",
     contentType: opts.contentType,
@@ -46,7 +49,9 @@ export async function uploadToBlob(
     clientPayload: JSON.stringify(opts.clientPayload),
     multipart: file.size > 50 * 1024 * 1024,
     abortSignal: opts.signal,
-    onUploadProgress: onProgress ? (p) => onProgress(Math.round(p.percentage)) : undefined,
+    onUploadProgress: onProgress ? (p) => open && onProgress(Math.round(p.percentage)) : undefined,
+  }).finally(() => {
+    open = false;
   });
   return blob.url;
 }

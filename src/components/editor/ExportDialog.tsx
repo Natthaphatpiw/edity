@@ -8,12 +8,8 @@ import { ASPECT_SIZES } from "@/lib/editor/types";
 import { projectDuration } from "@/lib/editor/ops";
 import { FONT_FAMILIES, ensureVideoFonts } from "./fonts-client";
 import { btn, cx, fmtTime } from "./ui";
-import Link from "next/link";
-import { api, ApiError } from "@/lib/api/client";
-import { uploadVideo } from "@/lib/api/media";
-import { useSession } from "@/lib/api/session";
-import type { CreatorVideo } from "@/lib/api/types";
-import { track } from "@/lib/site/track";
+import { SaveClip } from "@/components/clips/SaveClip";
+import { countExport } from "@/lib/templates/open";
 
 const RES = [
   { id: "1080", label: "1080p", scale: 1 },
@@ -76,7 +72,7 @@ export function ExportDialog() {
       const r = await exportProject(project, { width: W, height: H, fps, quality }, FONT_FAMILIES, (p, label) => setState({ phase: "running", p, label }), ac.signal);
       setOut({ url: URL.createObjectURL(r.blob), r });
       setState({ phase: "done", p: 1, label: "เสร็จแล้ว" });
-      track("export");
+      countExport(project);
     } catch (e) {
       const err = e as Error;
       setState({ phase: err.name === "AbortError" ? "idle" : "error", p: 0, label: "", error: err.message });
@@ -144,7 +140,11 @@ export function ExportDialog() {
           </div>
         )}
 
-        {out && <SaveToHub key={out.url} blob={out.r.blob} filename={filename} title={project.name || "คลิปจาก Edity"} />}
+        {out && (
+          <div className="mt-3 flex justify-center">
+            <SaveClip key={out.url} size="sm" blob={out.r.blob} name={filename} title={project.name || "คลิปจาก Edity"} project={() => useEditor.getState().project} />
+          </div>
+        )}
 
         <div className="mt-5 flex justify-end gap-2">
           {state.phase === "running" ? (
@@ -191,58 +191,5 @@ function Pill({ on, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonEl
     >
       {children}
     </button>
-  );
-}
-
-/**
- * Keeps the finished clip in the account's Creator Hub video library (paid plans), where it can
- * be shown on the creator's profile. Free accounts see what it is and where to get it.
- */
-function SaveToHub({ blob, filename, title }: { blob: Blob; filename: string; title: string }) {
-  const user = useSession((s) => s.user);
-  const [st, setSt] = useState<{ phase: "idle" | "saving" | "saved" | "error"; pct: number; error?: string }>({ phase: "idle", pct: 0 });
-  if (!user) return null;
-
-  if (user.plan !== "pro")
-    return (
-      <p className="mt-3 text-xs leading-relaxed text-ed-muted">
-        ใช้แพ็กเกจ Pro แล้วเก็บคลิปนี้ไว้ในคลังวิดีโอของ Creator Hub เพื่อโชว์ในโปรไฟล์ให้นายจ้างกดเล่นได้{" "}
-        <Link href="/hub/plan" className="font-medium text-ed-text underline underline-offset-2">
-          ดูแพ็กเกจ
-        </Link>
-      </p>
-    );
-
-  const save = async () => {
-    setSt({ phase: "saving", pct: 0 });
-    try {
-      const up = await uploadVideo(blob, filename, user.id, (pct) => setSt({ phase: "saving", pct }));
-      await api<{ video: CreatorVideo }>("/v1/hub/videos", { method: "POST", body: { ...up, title: title.slice(0, 100), source: "edity" } });
-      setSt({ phase: "saved", pct: 100 });
-    } catch (e) {
-      setSt({ phase: "error", pct: 0, error: e instanceof ApiError || e instanceof Error ? e.message : "เก็บไม่สำเร็จ ลองอีกครั้ง" });
-    }
-  };
-
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-ed-line px-3 py-2 text-xs">
-      {st.phase === "saved" ? (
-        <>
-          <span>เก็บไว้ในคลังวิดีโอแล้ว</span>
-          <Link href="/hub/portfolio" className="ml-auto font-medium underline underline-offset-2">
-            เปิดคลังเพื่อโชว์ในโปรไฟล์
-          </Link>
-        </>
-      ) : (
-        <>
-          <span className="min-w-0 flex-1 text-ed-muted">
-            {st.phase === "saving" ? `กำลังอัปโหลดเข้าคลัง ${st.pct}%` : st.phase === "error" ? <span className="text-bad">{st.error}</span> : "เก็บคลิปนี้ไว้ในคลังวิดีโอของ Creator Hub"}
-          </span>
-          <button type="button" onClick={() => void save()} disabled={st.phase === "saving"} className="min-h-9 rounded-full border border-ed-line px-3 py-1.5 font-medium transition-colors hover:border-n-400 disabled:opacity-50 max-lg:min-h-10">
-            {st.phase === "error" ? "ลองอีกครั้ง" : "เก็บไว้ใน Creator Hub"}
-          </button>
-        </>
-      )}
-    </div>
   );
 }

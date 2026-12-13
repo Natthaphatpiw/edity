@@ -6,6 +6,7 @@ import { ArrowRight, Check, Pencil, Trash2, X } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
+import { orderNet, orderTotal } from "@/lib/api/types";
 import type { CreatorMemory, CreatorProfile, MemoryEventKind, Order, StyleProfile, Template, User } from "@/lib/api/types";
 import { styleHighlights } from "@/lib/ai/reference";
 import { CAPTION_MODE, MUSIC_MODE, ORDER_STATUS, PACING } from "@/lib/market/labels";
@@ -56,7 +57,7 @@ export function Account() {
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[1.8rem] font-bold leading-tight">{user.name}</h1>
           <p className="break-words text-[14px] text-ink-2">
-            {user.role === "creator" ? "ครีเอเตอร์" : "นายจ้าง"} · {user.email}
+            {user.email}
             {user.status === "trial" && " · ทดลองใช้ฟรี"}
           </p>
         </div>
@@ -400,7 +401,7 @@ function TemplatesSection() {
   const groups = data
     ? ([
         ["ที่ฉันสร้าง", data.made],
-        ["ที่ซื้อไว้", data.bought],
+        ["ที่ปลดล็อกไว้", data.bought],
         ["ที่บันทึกไว้", data.saved],
       ] as const)
     : [];
@@ -413,7 +414,7 @@ function TemplatesSection() {
           </h2>
           {data && data.earnings > 0 && (
             <p className="mt-1 text-ink-2">
-              รายได้จากการขาย <b className="tnum font-semibold text-ink">{baht(data.earnings)}</b> (จำลอง)
+              ส่วนแบ่งจากเทมเพลตพรีเมียม <b className="tnum font-semibold text-ink">{baht(data.earnings)}</b>
             </p>
           )}
         </div>
@@ -484,7 +485,7 @@ function OrdersSection({ userId }: { userId: string }) {
                       {st.label} · {asBuyer ? `จ้าง ${o.creatorName}` : `ลูกค้า ${o.buyerName}`} · {thDate(o.createdAt)}
                     </span>
                   </span>
-                  <span className="tnum text-[15px] font-semibold">{baht(asBuyer ? o.price + o.buyerFee : o.price - o.creatorFee)}</span>
+                  <span className="tnum text-[15px] font-semibold">{baht(asBuyer ? orderTotal(o) : orderNet(o))}</span>
                 </Link>
               </li>
             );

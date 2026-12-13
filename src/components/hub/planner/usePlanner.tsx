@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api/client";
-import type { DealType, PayStatus, PlannerCheck, PlannerData, PlannerItem, PlannerKind, PlannerStatus, Platform } from "@/lib/api/types";
+import type { CrmStage, DealType, PayStatus, PlannerCheck, PlannerData, PlannerItem, PlannerKind, PlannerStatus, Platform, ScriptData } from "@/lib/api/types";
 
 /** the fields a creator can change; `null` clears the ones that can be empty */
 export type ItemPatch = Partial<{
@@ -25,6 +25,13 @@ export type ItemPatch = Partial<{
   draftUrl: string | null;
   postUrl: string | null;
   views: number | null;
+  crmStage: CrmStage | null;
+  scriptData: ScriptData | null;
+  gmv: number | null;
+  whtPct: number;
+  taxDocUrl: string | null;
+  taxYear: number | null;
+  clientContact: string;
 }>;
 export type NewItem = ItemPatch & { title: string };
 export type Saved<T = unknown> = ({ ok: true } & T) | { ok: false; error: string };

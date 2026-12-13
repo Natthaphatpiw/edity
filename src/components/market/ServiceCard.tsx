@@ -39,7 +39,7 @@ export function ServiceCardView({ s, demo: asDemo }: { s: SC; demo?: boolean }) 
           <Initial name={s.creator.name} image={s.creator.avatar} size={26} />
           <span className="min-w-0 truncate text-[13px] font-medium">{s.creator.name}</span>
           {s.creator.verified && <BadgeCheck size={15} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
-          {demo && <SampleTag className="ml-auto shrink-0" />}
+          {demo ? <SampleTag className="ml-auto shrink-0" /> : s.boosted && <span className="ml-auto shrink-0 rounded-full border border-n-300 px-2 py-0.5 text-[12px] font-medium leading-none text-ink-2">โปรโมต</span>}
         </div>
         <p className="mt-2 line-clamp-2 text-[15px] font-medium leading-snug">{s.title}</p>
         <p className="mt-1.5 text-[12px] text-muted">

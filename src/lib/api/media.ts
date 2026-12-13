@@ -74,9 +74,12 @@ export function readVideo(file: Blob): Promise<VideoFacts> {
   });
 }
 
+/** what the video library takes */
+export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+
 /**
- * Uploads a clip to the account's video library folder (paid plans; the API refuses otherwise)
- * and its poster. Resolves to what POST /v1/hub/videos needs.
+ * Uploads a clip to the account's video library folder (the API refuses when the plan's space is
+ * used up) and its poster. Resolves to what POST /v1/hub/videos needs.
  */
 export async function uploadVideo(
   file: Blob,
@@ -112,4 +115,18 @@ export async function uploadVideo(
     }).catch(() => undefined);
   }
   return { url, thumb, duration: facts.duration, width: facts.width, height: facts.height };
+}
+
+/** uploads a transfer slip or a tax paper (PDF or picture) to the account's private folder */
+export async function uploadDocument(file: File, userId: string): Promise<string> {
+  const status = await uploadStatus();
+  if (!status?.ready) throw new Error(NOT_READY);
+  if (!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(file.type)) throw new Error("ใช้ได้เฉพาะไฟล์ PDF, JPG, PNG หรือ WebP");
+  if (file.size > 10 * 1024 * 1024) throw new Error("ไฟล์ต้องไม่เกิน 10 MB");
+  try {
+    return await uploadToBlob(`${status.prefix}/docs/${userId}/${blobFileName(file.name, "document")}`, file, { status, clientPayload: { kind: "doc" }, contentType: file.type });
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new Error("อัปโหลดไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง");
+  }
 }

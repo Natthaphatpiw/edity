@@ -21,6 +21,12 @@ export const KIND_LABEL: Record<string, string> = {
   overlays: "ดูคลิปเสริมที่ผู้ใช้ใส่",
   template: "สร้างเทมเพลต",
   match: "จับคู่ครีเอเตอร์",
+  script: "เขียนสคริปต์",
+  hooks: "คิดแบบเปิดคลิป",
+  lemon8: "ทำเวอร์ชัน Lemon8",
+  brief: "ร่างบรีฟให้นายจ้าง",
+  // the proposal coach and the bio coach are booked under the same name
+  proposal: "ช่วยเขียนข้อเสนอและโปรไฟล์",
   image: "สร้างภาพด้วย AI",
   "image-openai": "สร้างภาพด้วย AI (OpenAI)",
   search: "ค้นหาภาพ",
@@ -54,7 +60,8 @@ export function usd(v: number) {
   return `$${v.toLocaleString("en-US", { minimumFractionDigits: Math.min(2, digits), maximumFractionDigits: digits })}`;
 }
 export const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
-export const num = (n: number) => Math.round(n).toLocaleString("th-TH");
+// "+ 0" turns a negative zero into a plain one
+export const num = (n: number) => (Math.round(n) + 0).toLocaleString("th-TH");
 /** 1.2K, 34M (tokens) */
 export function compact(n: number) {
   if (Math.abs(n) >= 1e9) return `${(n / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
@@ -211,6 +218,22 @@ export function describeAction(a: { action: string; detail: Record<string, unkno
     const until = d.until ? ` ถึง ${new Date(String(d.until)).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}` : d.to === "pro" ? " ไม่มีวันหมดอายุ" : "";
     return `เปลี่ยนแพ็กเกจจาก ${PLAN_LABEL[d.from as PlanId] ?? String(d.from)} เป็น ${to}${until}${paid}`;
   }
+  const money = (v: unknown) => baht(Number(v ?? 0));
+  const tail = (...xs: unknown[]) => xs.filter(Boolean).map((x) => ` · ${String(x)}`).join("");
+  if (a.action === "payment") {
+    const ref = d.bankRef ?? d.transferRef;
+    if (d.to === "paid") return `ยืนยันรับเงิน ${money(d.amountThb)}${tail(d.label, ref && `อ้างอิง ${String(ref)}`)}`;
+    if (d.to === "refunded") return `โอนคืน ${money(d.refundedThb)}${tail(d.label, ref && `อ้างอิง ${String(ref)}`)}`;
+    return `ไม่รับสลิป ${money(d.amountThb)}${tail(d.label, d.note)}`;
+  }
+  if (a.action === "payout") {
+    if (d.to === "void") return `ยกเลิกยอดที่ต้องโอน ${money(d.netThb)}${tail(d.label, d.note)}`;
+    const wht = Number(d.whtThb ?? 0);
+    return `โอนให้ผู้รับ ${money(Number(d.netThb ?? 0) - wht)}${tail(d.label, wht > 0 && `หักภาษี ${baht(wht)}`, d.transferRef && `อ้างอิง ${String(d.transferRef)}`)}`;
+  }
+  if (a.action === "dispute") return `ตัดสินงานที่มีปัญหา ${d.outcome === "refund" ? "คืนเงินผู้จ้าง" : "ปล่อยเงินให้ครีเอเตอร์"}${tail(d.title, d.note)}`;
+  if (a.action === "order") return `เปิดดูงานที่มีปัญหา${tail(d.title, d.order)}`;
+  if (a.action === "royalty") return `แบ่งส่วนแบ่งเทมเพลตเดือน ${String(d.month)} ${money(d.poolThb)} ให้ ${Number(d.authors ?? 0)} คน`;
   return a.action;
 }
 

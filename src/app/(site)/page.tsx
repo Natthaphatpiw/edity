@@ -54,7 +54,7 @@ export default function Home() {
             <div>
               <h3 className="text-xl font-semibold">นึกออกแค่ในหัว ก็ให้ AI วางเทมเพลตให้</h3>
               <p className="mt-2 max-w-[52ch] text-ink-2">
-                พิมพ์ไอเดีย Edity วางช่องถ่าย ข้อความ เสียงเอฟเฟกต์ และเพลงให้ครบ ยังไม่ต้องมีฟุตเทจ เก็บไว้ใช้เอง หรือตั้งราคาขายให้คนอื่นใช้ก็ได้
+                พิมพ์ไอเดีย Edity วางช่องถ่าย ข้อความ เสียงเอฟเฟกต์ และเพลงให้ครบ ยังไม่ต้องมีฟุตเทจ เก็บไว้ใช้เอง หรือแบ่งปันให้คนอื่นใช้ก็ได้
               </p>
               <ButtonLink href="/templates/new" className="mt-5">
                 สร้างเทมเพลตด้วย AI
@@ -114,6 +114,11 @@ export default function Home() {
               </Link>{" "}
               แล้วให้ครีเอเตอร์ยื่นข้อเสนอเข้ามา ลงประกาศไม่มีค่าใช้จ่าย
             </p>
+            <p className="mt-2 text-[14px] text-ink-2">
+              <Link href="/for-brands" className="inline-flex min-h-8 items-center font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
+                สำหรับแบรนด์และร้านค้า: ราคาและวิธีทำงาน
+              </Link>
+            </p>
           </div>
 
           <div className="lg:pt-2">
@@ -134,7 +139,7 @@ export default function Home() {
               ))}
             </ol>
             <Note tone="white" tilt={-0.8} className="ml-10 max-w-[420px] text-[14px]">
-              แลกเบอร์หรือ LINE ได้หลังชำระเงินแล้ว เงินของทั้งสองฝ่ายจะได้อยู่ในความคุ้มครอง (ช่วงนี้การชำระเงินยังเป็นการจำลอง)
+              แลกเบอร์หรือ LINE ได้หลังชำระเงินแล้ว เงินของทั้งสองฝ่ายจะได้อยู่ในความคุ้มครอง
             </Note>
           </div>
         </div>
@@ -186,10 +191,15 @@ export default function Home() {
             <h2 className="text-[1.75rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.1rem]">
               ตัดคลิปเสร็จแล้ว <span className="whitespace-nowrap">รับงานต่อได้ใน Creator Hub</span>
             </h2>
-            <p className="mt-2 max-w-[48ch] text-ink-2">ที่ทำงานของครีเอเตอร์ ทำโปรไฟล์ให้นายจ้างเจอ ตั้งราคาที่รับ แล้ววางแผนงานกับรายรับในที่เดียว ใช้ได้ฟรี</p>
-            <ButtonLink href="/hub" variant="line" className="mt-6">
-              เปิด Creator Hub <ArrowRight size={17} />
-            </ButtonLink>
+            <p className="mt-2 max-w-[48ch] text-ink-2">ส่งคลิปให้แบรนด์ตรวจ เก็บเงิน และหางานถัดไป ในบัญชีเดียวกับที่ใช้ตัดคลิป เริ่มใช้ฟรี</p>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+              <ButtonLink href="/hub" variant="line">
+                เปิด Creator Hub <ArrowRight size={17} />
+              </ButtonLink>
+              <Link href="/for-creators" className="inline-flex min-h-10 items-center text-[15px] font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
+                ดูตัวอย่างและราคา
+              </Link>
+            </div>
           </div>
           <dl className="divide-y divide-line-2 border-y border-line-2">
             {HUB_ROWS.map(([name, what]) => (

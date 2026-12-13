@@ -12,6 +12,8 @@ import { baht, cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+import { Problem } from "@/components/workspace/Modal";
+import { askCoach, myFeePct, RATES_NOTE } from "./finance/rates";
 import { areaClass, Chips, Field, focusFirstInvalid, Group, inputClass, NumberInput, PicturePicker, SaveNote } from "@/components/workspace/form";
 
 type Pack = { name: string; description: string; price: string; days: string; revisions: string; deliverables: string; usageRights: string };
@@ -65,6 +67,19 @@ function problems(f: Form): string[] {
   return out;
 }
 
+/** three sizes of the same job, priced by Edity's formula from the biggest channel on the profile */
+async function threePacks(f: Form, profile: HubProfile): Promise<Pack[]> {
+  const top = Math.max(0, ...(profile.creator?.platforms ?? []).map((x) => x.followers));
+  const views = Math.max(0, ...(profile.creator?.platforms ?? []).map((x) => x.avgViews));
+  const { rateCard: r } = await askCoach({ niche: MARKET_CATEGORIES[f.category], followers: top, avgViews: views, useAi: false });
+  const where = f.platforms[0] ? PLATFORMS[f.platforms[0]] : "ช่องของฉัน";
+  return [
+    { ...emptyPack(0), price: String(r.ugc), deliverables: "คลิปแนวตั้ง 1 คลิป ส่งเป็นไฟล์ให้แบรนด์ลงเอง", usageRights: "ไม่รวม", description: "ได้คลิปไปลงช่องของแบรนด์เอง" },
+    { ...emptyPack(1), price: String(r.organic), deliverables: `คลิปแนวตั้ง 1 คลิป ลงใน ${where}`, usageRights: "ไม่รวม", description: "รีวิวให้คนดูในช่องของฉันเห็น" },
+    { ...emptyPack(2), price: String(r.threeHooksBundle + r.sparkAds30d), days: "10", revisions: "2", deliverables: `คลิปแนวตั้ง 1 คลิป ลงใน ${where}\nช่วงเปิดคลิป 3 แบบให้เลือกใช้`, usageRights: "ยิงโฆษณาได้ 30 วัน", description: "สำหรับแบรนด์ที่จะยิงโฆษณาต่อ" },
+  ];
+}
+
 const Loading = () => (
   <Page narrow>
     <div className="h-[60vh] animate-pulse rounded-[16px] bg-n-50" aria-busy />
@@ -108,6 +123,8 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
   const [err, setErr] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const fee = myFeePct(user);
+  const [pricing, setPricing] = useState<{ busy?: boolean; err?: string; before?: Pack[] }>({});
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setF((x) => ({ ...x, [k]: v }));
@@ -120,6 +137,17 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
   const descBad = tried && f.description.trim().length < 30;
   const profileOpen = profile.creator?.status === "published";
   const live = service?.status === "published";
+
+  const suggest = async () => {
+    setPricing({ busy: true });
+    try {
+      const packs = await threePacks(f, profile);
+      setPricing({ before: f.packages });
+      set("packages", packs);
+    } catch (e) {
+      setPricing({ err: (e as Error).message });
+    }
+  };
 
   const save = async (publish: boolean) => {
     setTried(true);
@@ -219,8 +247,34 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
 
         <Group
           title="แพ็กเกจและราคา"
-          sub={`ใส่ได้ 1 ถึง 3 แบบ ราคาที่ตั้งคือราคาที่นายจ้างเห็น คุณได้รับหลังหักค่าบริการ ${FEES.creatorPct}% เมื่องานจบ`}
+          sub={`ใส่ได้ 1 ถึง 3 แบบ ราคาที่ตั้งคือราคาที่นายจ้างเห็น คุณได้รับหลังหักค่าบริการ ${fee}% เมื่องานจบ`}
         >
+          <div className="rounded-[12px] bg-n-50 px-4 py-3.5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p className="min-w-0 flex-1 basis-[260px] text-[14.5px]">
+                {pricing.before ? "ใส่ให้แล้ว 3 แพ็กเกจ แก้ราคาและรายละเอียดได้ทุกช่อง" : "ยังไม่แน่ใจเรื่องราคา ให้ Edity เสนอ 3 แพ็กเกจจากผู้ติดตามและยอดดูในโปรไฟล์ของคุณ"}
+              </p>
+              {pricing.before ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="line"
+                  onClick={() => {
+                    set("packages", pricing.before!);
+                    setPricing({});
+                  }}
+                >
+                  กลับไปแบบเดิม
+                </Button>
+              ) : (
+                <Button type="button" size="sm" variant="line" disabled={pricing.busy} onClick={() => void suggest()}>
+                  {pricing.busy ? "กำลังคิดราคา…" : "ช่วยตั้ง 3 แพ็กเกจ"}
+                </Button>
+              )}
+            </div>
+            <p className="mt-1.5 text-[13px] text-ink-2">{RATES_NOTE}</p>
+            {pricing.err && <Problem className="mt-2">{pricing.err}</Problem>}
+          </div>
           {f.packages.map((p, i) => {
             const price = Number(p.price) || 0;
             return (
@@ -247,7 +301,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                 </div>
                 {price >= 100 && (
                   <p className="tnum -mt-2 text-[13.5px] text-ink-2">
-                    คุณได้รับ {baht(Math.round(price * (1 - FEES.creatorPct / 100)))} · นายจ้างจ่าย {baht(Math.round(price * (1 + FEES.buyerPct / 100)))} (รวมค่าบริการฝั่งนายจ้าง {FEES.buyerPct}%)
+                    คุณได้รับ {baht(Math.round(price * (1 - fee / 100)))} · นายจ้างจ่าย {baht(Math.round(price * (1 + FEES.buyerPct / 100)))} (รวมค่าบริการฝั่งนายจ้าง {FEES.buyerPct}%)
                   </p>
                 )}
                 <Field label="ลูกค้าได้อะไร" hint="บรรทัดละหนึ่งข้อ เช่น คลิปแนวตั้ง 30-45 วินาที 1 คลิป" error={tried && !p.deliverables.trim() ? "ใส่อย่างน้อยหนึ่งข้อ" : null}>

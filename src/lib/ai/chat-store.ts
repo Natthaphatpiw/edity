@@ -103,6 +103,8 @@ export async function sendToAI(
     tier?: AITier;
     reference?: StyleReference;
     onStyle?: (dna: StyleDNA) => void;
+    /** the free look at the first seconds: the server has to open it for this run first */
+    freePreview?: boolean;
   } = {},
 ): Promise<AIRunResult | null> {
   if (useAIChat.getState().busy || !display.trim()) return null;
@@ -131,6 +133,7 @@ export async function sendToAI(
       useAIChat.setState({ pendingClarify: req });
     });
   try {
+    if (opts.freePreview) await api("/v1/ai/preview", { method: "POST", signal: abort.signal });
     const result = await runAIRequest((opts.prompt ?? display).trim(), {
       signal: abort.signal,
       selection: opts.selection ?? ed.selection,

@@ -42,6 +42,8 @@ export function Dropdown<T extends string>({
 }
 
 export const CATEGORY_OPTIONS = Object.entries(MARKET_CATEGORIES) as [MarketCategory, string][];
+/** what a product can be: the last two describe how a creator works, not what is sold */
+export const PRODUCT_OPTIONS = CATEGORY_OPTIONS.filter(([k]) => k !== "ugc" && k !== "live");
 export const PLATFORM_OPTIONS = Object.entries(PLATFORMS) as [Platform, string][];
 export const DEAL_OPTIONS = Object.entries(DEAL_TYPES) as [DealType, string][];
 export const KIND_OPTIONS = Object.entries(EMPLOYER_KINDS) as [EmployerKind, string][];

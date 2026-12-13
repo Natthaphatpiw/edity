@@ -6,17 +6,18 @@ const COLS = [
   {
     title: "สำหรับครีเอเตอร์",
     links: [
+      ["/for-creators", "Edity ช่วยอะไรได้บ้าง"],
       ["/studio", "ตัดคลิปด้วย AI"],
       ["/templates", "เทมเพลต"],
       ["/jobs", "หางานจากแบรนด์"],
       ["/hub", "Creator Hub"],
-      ["/hub/planner", "แพลนเนอร์งานและรายรับ"],
     ],
   },
   {
     title: "สำหรับนายจ้าง",
     links: [
-      ["/employer", "เริ่มที่หน้าสำหรับนายจ้าง"],
+      ["/for-brands", "ราคาและวิธีทำงาน"],
+      ["/employer", "เข้าพื้นที่นายจ้าง"],
       ["/employer/find", "ให้ AI ช่วยหาครีเอเตอร์"],
       ["/hire", "ดูบริการและราคา"],
       ["/employer/jobs/new", "ลงประกาศงาน"],
@@ -42,7 +43,7 @@ export function SiteFooter() {
           <Logo />
           <p className="mt-3 text-sm text-ink-2">Create more. Edit less.</p>
           <p className="mt-6 max-w-xs text-[13px] leading-relaxed text-muted">
-            เวอร์ชันทดลอง: การชำระเงินค่าเทมเพลตและค่าจ้างเป็นการจำลอง และโปรไฟล์ครีเอเตอร์ที่ติดป้าย “ตัวอย่าง” เป็นข้อมูลสาธิต
+            โปรไฟล์ครีเอเตอร์และงานที่ติดป้าย “ตัวอย่าง” เป็นข้อมูลสาธิต
           </p>
         </div>
         {COLS.map((c) => (

@@ -20,6 +20,7 @@ import { useEasedProgress } from "@/components/mascot/Waiting";
 import { cn } from "@/lib/util/format";
 import { CreditsNotice, SignInNotice } from "./SignInNotice";
 import { useSignedIn } from "@/lib/api/session";
+import { takeChat } from "@/lib/studio/handoff";
 
 const FIRST_PROMPTS = [
   "ตัดต่อคลิปรีวิวน้ำหอมอันนี้ให้ดูน่าสนใจหน่อย สำหรับกลุ่มวัยรุ่นที่ชอบน้ำหอม",
@@ -91,6 +92,17 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
   const selected = selection.length === 1 ? clips.find((c) => c.id === selection[0]) : undefined;
   const signedIn = useSignedIn();
   const tipsOff = useAssistant((s) => s.tipsOff);
+
+  // a client's comments brought from a review room: in the box, ready to read through and send
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const given = takeChat();
+      if (!given) return;
+      setInput(given);
+      useAssistant.getState().setOpen(true);
+    });
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });

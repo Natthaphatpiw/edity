@@ -13,6 +13,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { Mark, SampleTag } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Initial } from "@/components/shell/AccountButton";
+import { Promoted } from "@/components/deals/shared";
 
 /** the channel an employer looks at first: the one with the most followers */
 export const topPlatform = (c: Pick<CreatorCard, "platforms">) =>
@@ -154,6 +155,7 @@ export function CreatorCardView({ c, onSavedChange }: { c: CreatorCard; onSavedC
             </Link>
             {c.verified && <BadgeCheck size={16} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
             {c.demo && <SampleTag className="shrink-0" />}
+            {c.boosted && <Promoted />}
           </p>
           <p className="truncate text-[13px] text-ink-2">
             @{c.handle}
@@ -195,6 +197,11 @@ export function CreatorCardView({ c, onSavedChange }: { c: CreatorCard; onSavedC
         <div className="grid min-w-0 gap-0.5 text-[13px] text-ink-2">
           <CreatorAvailability c={c} className="text-ink" />
           <CreatorRating c={c} />
+          {c.score !== undefined && (
+            <span>
+              Edity Score <b className="tnum font-semibold text-ink">{c.score}</b>/100
+            </span>
+          )}
         </div>
         {c.rateFrom > 0 ? (
           <p className="shrink-0 text-right">

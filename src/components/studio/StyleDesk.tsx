@@ -73,6 +73,7 @@ export function StyleDesk({
   submitting,
   compact,
   saved = [],
+  initialBrief = "",
 }: {
   onSubmit: (i: Intake) => void;
   /** "edit it myself": open the editor (with the chosen clips, if any) */
@@ -84,6 +85,8 @@ export function StyleDesk({
   compact?: boolean;
   /** styles the signed-in user saved before */
   saved?: SavedStyleChip[];
+  /** text brought from another page (a script, a client's brief) */
+  initialBrief?: string;
 }) {
   const [mode, setMode] = useState<DeskMode>(initialMode);
   // known only after the stored token was checked: no hint flashes for signed-in creators
@@ -166,7 +169,7 @@ export function StyleDesk({
     if (ready.length) setPictures((cur) => [...cur, ...ready].slice(0, MAX_USER_PICTURES));
     setPictureNote(notes.join(" · ") || null);
   };
-  const [brief, setBrief] = useState("");
+  const [brief, setBrief] = useState(initialBrief);
   const [hover, setHover] = useState<number | null>(null);
   const [nudge, setNudge] = useState<"reference" | "footage" | null>(null);
   const refUrl = useObjectUrl(reference);

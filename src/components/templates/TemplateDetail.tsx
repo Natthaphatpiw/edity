@@ -4,16 +4,17 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, Music2, Upload } from "lucide-react";
-import { api, ApiError, signInHref } from "@/lib/api/client";
+import { api, ApiError, outOfCredits, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
+import { useCheckout } from "@/lib/billing/checkout-store";
 import type { Template } from "@/lib/api/types";
 import { TEMPLATE_CATEGORIES, type TemplateSpec } from "@/lib/ai/template-spec";
 import { MUSIC_LIBRARY } from "@/lib/library/catalog";
 import { FILTER_PRESETS, TRANSITION_LABELS } from "@/lib/editor/presets";
 import { openTemplateInEditor } from "@/lib/templates/open";
 import { isVideo } from "@/lib/studio/intake";
-import { baht, cn } from "@/lib/util/format";
+import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { SampleTag } from "@/components/ui/Marks";
 import { TemplateTile } from "./TemplateTile";
@@ -43,33 +44,35 @@ export function DetailSkeleton() {
 function Detail({ t, related, onChange }: { t: View; related: Template[]; onChange: (t: View) => void }) {
   const router = useRouter();
   const user = useSession((s) => s.user);
+  const openCheckout = useCheckout((s) => s.openCheckout);
   const files = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<null | "use" | "buy" | "save">(null);
+  const [busy, setBusy] = useState<null | "use" | "credits" | "save">(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirmBuy, setConfirmBuy] = useState(false);
   const locked = t.price > 0 && !t.owned;
+  const creditCost = t.creditPrice ?? 12;
 
   const use = async (picked: File[]) => {
     setBusy("use");
     setError(null);
     try {
       const { spec } = await api<{ spec: TemplateSpec }>(`/v1/templates/${t.id}/use`, { method: "POST" });
-      await openTemplateInEditor(spec, t.title, picked);
+      await openTemplateInEditor(spec, t.title, picked, t.id);
       router.push("/editor");
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 402 ? "ซื้อเทมเพลตนี้ก่อนจึงจะใช้ได้" : (e as Error).message);
+      setError(e instanceof ApiError && e.status === 402 ? "ปลดล็อกเทมเพลตนี้ก่อนจึงจะใช้ได้" : (e as Error).message);
       setBusy(null);
     }
   };
-  const buy = async () => {
-    setBusy("buy");
+  const unlockWithCredits = async () => {
+    setBusy("credits");
     setError(null);
     try {
-      const r = await api<{ template: View } | View>(`/v1/templates/${t.id}/purchase`, { method: "POST" });
-      onChange({ ...t, ...("template" in r ? r.template : r), owned: true });
-      setConfirmBuy(false);
+      const r = await api<{ template: View; credits: number }>(`/v1/templates/${t.id}/unlock-credits`, { method: "POST" });
+      onChange({ ...t, ...r.template, owned: true });
+      void useSession.getState().refreshCredits();
     } catch (e) {
-      setError((e as Error).message);
+      if (outOfCredits(e)) openCheckout({ kind: "credits", heading: "เติมเครดิต", sub: `ปลดล็อกเทมเพลตนี้ใช้ ${creditCost} เครดิต`, onSuccess: () => void unlockWithCredits() });
+      else setError((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -122,8 +125,8 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
           {/* action */}
           <div className="mt-6 rounded-[18px] border border-line bg-white p-5">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="tnum text-[1.6rem] font-bold">{t.price > 0 ? baht(t.price) : "ฟรี"}</span>
-              {t.price > 0 && <span className="text-[13px] text-ink-2">{t.owned ? "ซื้อแล้ว ใช้ได้ไม่จำกัด" : "ซื้อครั้งเดียว ใช้ได้ไม่จำกัด"}</span>}
+              <span className="tnum text-[1.6rem] font-bold">{t.price > 0 && !t.owned ? `${creditCost} เครดิต` : t.price > 0 ? "ปลดล็อกแล้ว" : "ฟรี"}</span>
+              {t.price > 0 && <span className="text-[13.5px] text-ink-2">{t.owned ? "ใช้ได้ไม่จำกัด" : "ปลดล็อกครั้งเดียว ใช้ได้ตลอด"}</span>}
             </div>
             <input
               ref={files}
@@ -140,26 +143,21 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
             {locked ? (
               !user ? (
                 <Link href={signInHref(`/templates/${t.id}`)} className="mt-4 inline-flex h-11 items-center rounded-full bg-ink px-5 font-semibold text-white">
-                  เข้าสู่ระบบเพื่อซื้อ
+                  เข้าสู่ระบบเพื่อปลดล็อก
                 </Link>
-              ) : confirmBuy ? (
-                <div className="mt-4">
-                  <p className="text-[14px] text-ink-2">
-                    ยืนยันซื้อ {t.title} ราคา {baht(t.price)} ตอนนี้เป็นการชำระเงินจำลอง ไม่มีการตัดเงินจริง
-                  </p>
-                  <div className="mt-3 flex gap-2">
-                    <Button onClick={() => void buy()} disabled={busy === "buy"}>
-                      {busy === "buy" ? "กำลังซื้อ…" : `ยืนยันซื้อ ${baht(t.price)}`}
-                    </Button>
-                    <Button variant="quiet" onClick={() => setConfirmBuy(false)}>
-                      ยังไม่ซื้อ
-                    </Button>
-                  </div>
-                </div>
               ) : (
-                <Button className="mt-4" onClick={() => setConfirmBuy(true)}>
-                  ซื้อเทมเพลตนี้
-                </Button>
+                <div className="mt-4">
+                  <Button onClick={() => void unlockWithCredits()} disabled={busy === "credits"}>
+                    {busy === "credits" ? "กำลังปลดล็อก…" : `ปลดล็อกด้วย ${creditCost} เครดิต`}
+                  </Button>
+                  <p className="mt-3 text-[14px] text-ink-2">
+                    หรือ{" "}
+                    <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "ใช้เทมเพลตได้ทุกชิ้น", onSuccess: () => onChange({ ...t, owned: true }) })} className="min-h-9 font-semibold text-ink underline underline-offset-4">
+                      สมัคร Pro
+                    </button>{" "}
+                    แล้วใช้ได้ทุกเทมเพลต
+                  </p>
+                </div>
               )
             ) : (
               <div className="mt-4 flex flex-wrap gap-2.5">

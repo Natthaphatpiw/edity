@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { Order, OrderStatus } from "@/lib/api/types";
+import { orderTotal } from "@/lib/api/types";
 import { ORDER_STATUS } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -21,11 +22,21 @@ const NEXT: Record<OrderStatus, { mine?: boolean; done?: boolean; text: string }
   revision_requested: { text: "รอครีเอเตอร์แก้ร่างตามที่คุณขอ" },
   draft_approved: { text: "รอครีเอเตอร์ลงโพสต์จริงและแนบลิงก์" },
   posted: { mine: true, text: "คุณต้องเปิดดูโพสต์แล้วยืนยัน Safe Pay จึงปล่อยเงินให้ครีเอเตอร์" },
-  completed: { done: true, text: "งานจบแล้ว เขียนรีวิวให้ครีเอเตอร์ได้ในออเดอร์" },
+  completed: { done: true, text: "งานจบแล้ว เอาคลิปไปใช้ต่อและรีวิวครีเอเตอร์ได้ในออเดอร์" },
   cancelled: { done: true, text: "ออเดอร์นี้ถูกยกเลิก" },
   disputed: { text: "แจ้งปัญหาไว้แล้ว รอทีม Edity ตรวจสอบ" },
   refunded: { done: true, text: "คืนเงินให้คุณแล้ว" },
 };
+
+/** the step for this order: a parcel, an ad-only clip or a finished review changes who moves next */
+function nextOf(o: Order): { mine?: boolean; done?: boolean; text: string } {
+  if (["in_progress", "revision_requested"].includes(o.status) && o.sendsProduct && !o.productReceivedAt)
+    return o.trackingNo ? { text: "สินค้ากำลังเดินทาง รอครีเอเตอร์กดว่าได้รับของ" } : { mine: true, text: "คุณต้องส่งสินค้าแล้วใส่เลขพัสดุ กำหนดส่งงานเริ่มนับตอนของถึง" };
+  if (o.status === "draft_submitted" && o.needsPost === false) return { mine: true, text: "คุณต้องตรวจร่าง อนุมัติแล้วงานจบและ Safe Pay ปล่อยเงิน" };
+  if (o.status === "in_progress" && o.dueAt) return { text: `รอครีเอเตอร์ส่งร่าง กำหนดวันที่ ${thDate(o.dueAt)}` };
+  if (o.status === "completed" && o.review) return { done: true, text: "งานจบแล้ว และคุณรีวิวแล้ว" };
+  return NEXT[o.status];
+}
 
 export function EmployerOrders() {
   const userId = useSession((s) => s.user?.id);
@@ -33,13 +44,13 @@ export function EmployerOrders() {
   const all = Array.isArray(data) ? data : (data?.items ?? null);
   // the same account can also be the creator of other orders; those live in Creator Hub
   const orders = all?.filter((o) => o.buyerId === userId) ?? null;
-  const mine = orders?.filter((o) => NEXT[o.status]?.mine) ?? [];
-  const moving = orders?.filter((o) => !NEXT[o.status]?.mine && !NEXT[o.status]?.done) ?? [];
-  const done = orders?.filter((o) => NEXT[o.status]?.done) ?? [];
+  const mine = orders?.filter((o) => nextOf(o).mine) ?? [];
+  const moving = orders?.filter((o) => !nextOf(o).mine && !nextOf(o).done) ?? [];
+  const done = orders?.filter((o) => nextOf(o).done) ?? [];
 
   return (
     <Page>
-      <PageHead title="ออเดอร์" sub="งานที่คุณจ้างครีเอเตอร์ เงินพักไว้ที่ Safe Pay จนคุณยืนยันโพสต์ ตอนนี้การชำระเงินยังเป็นแบบจำลอง ไม่มีการตัดเงินจริง" />
+      <PageHead title="ออเดอร์" sub="งานที่คุณจ้างครีเอเตอร์ เงินพักไว้ที่ Safe Pay จนงานเสร็จตามที่ตกลง" />
       <div className="mt-8">
         {error && !data ? (
           <Empty
@@ -61,7 +72,7 @@ export function EmployerOrders() {
         ) : (
           <div className="grid gap-9">
             <Group id="o-mine" title="รอคุณอยู่" orders={mine} empty="ไม่มีออเดอร์ที่รอคุณ" />
-            {moving.length > 0 && <Group id="o-moving" title="ครีเอเตอร์กำลังทำ" orders={moving} />}
+            {moving.length > 0 && <Group id="o-moving" title="กำลังเดินงาน" orders={moving} />}
             {done.length > 0 && <Group id="o-done" title="จบแล้ว" orders={done} />}
           </div>
         )}
@@ -85,7 +96,7 @@ function Group({ id, title, orders, empty }: { id: string; title: string; orders
         <ul className="mt-3 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
           {orders.map((o) => {
             const st = ORDER_STATUS[o.status];
-            const next = NEXT[o.status];
+            const next = nextOf(o);
             return (
               <li key={o.id}>
                 <Link href={`/orders/${o.id}`} className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-4 transition-colors hover:bg-n-50 sm:grid-cols-[20px_minmax(0,1fr)_auto] sm:px-5">
@@ -96,11 +107,11 @@ function Group({ id, title, orders, empty }: { id: string; title: string; orders
                       {st.label} · จ้าง {o.creatorName} · สั่งเมื่อ {thDate(o.createdAt)}
                     </span>
                     <span className={cn("mt-1.5 block text-[14.5px]", next.mine ? "font-medium text-ink" : "text-ink-2")}>
-                      {o.status === "completed" && o.review ? "งานจบแล้ว และคุณรีวิวแล้ว" : next.text}
+                      {next.text}
                     </span>
                   </span>
                   <span className="col-start-2 text-[13.5px] text-ink-2 sm:col-start-3 sm:text-right">
-                    <span className="tnum text-[15.5px] font-semibold text-ink">{baht(o.price + o.buyerFee)}</span>
+                    <span className="tnum text-[15.5px] font-semibold text-ink">{baht(orderTotal(o))}</span>
                     <span className="sm:block"> รวมค่าบริการ</span>
                   </span>
                 </Link>

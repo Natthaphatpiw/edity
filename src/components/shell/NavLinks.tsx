@@ -31,7 +31,7 @@ function NavLinksView({ path }: { path: string }) {
               href={n.href}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[15px] font-medium transition-colors",
+                "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[15px] font-medium transition-colors xl:px-3.5",
                 on ? "text-ink" : "text-ink-2 hover:text-ink",
               )}
             >

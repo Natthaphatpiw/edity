@@ -2,21 +2,21 @@
 
 /**
  * /employer: for a new employer, the three things Edity needs to know, asked in place;
- * afterwards what is waiting for them, then the brief box as the main thing to do.
+ * afterwards the one thing to do next, the brief box, and where everything stands.
  */
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
-import type { EmployerKind, EmployerOverview, EmployerProfile, MarketCategory } from "@/lib/api/types";
+import type { Campaign, EmployerKind, EmployerOverview, EmployerProfile, MarketCategory } from "@/lib/api/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Dash, Mark, type MarkKind } from "@/components/ui/Marks";
 import { ListSkeleton } from "@/components/home/Sections";
 import { Chips, Empty, Field, inputClass } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { BriefBox } from "./Brief";
-import { CATEGORY_OPTIONS, KIND_OPTIONS } from "./controls";
+import { PRODUCT_OPTIONS, KIND_OPTIONS } from "./controls";
 
 type Mine = { employer?: EmployerProfile };
 
@@ -111,7 +111,7 @@ function Start({ onDone }: { onDone: (e: EmployerProfile) => void }) {
             <span className="text-[12.5px] text-muted">ไม่บังคับ เลือกได้ไม่เกิน 4</span>
           </p>
           <div className="mt-1.5">
-            <Chips options={CATEGORY_OPTIONS} value={categories} onChange={setCategories} max={4} label="หมวดสินค้า" />
+            <Chips options={PRODUCT_OPTIONS} value={categories} onChange={setCategories} max={4} label="หมวดสินค้า" />
           </div>
         </div>
         {error && (
@@ -133,75 +133,113 @@ function Start({ onDone }: { onDone: (e: EmployerProfile) => void }) {
   );
 }
 
-/* ---------------- every visit after: what waits, then the brief ---------------- */
+/* ---------------- every visit after: the one next step, where things stand, then the brief ---------------- */
+interface Step {
+  title: string;
+  text: string;
+  go: string;
+  href: string;
+}
+
+/** the most useful thing to do now; work that waits for the employer always comes first */
+function nextStep(o: EmployerOverview, campaigns: Campaign[]): Step | null {
+  if (o.ordersToDo > 0) return { title: `มี ${o.ordersToDo} ออเดอร์รอคุณ`, text: "รอชำระ ตรวจร่าง หรือยืนยันโพสต์ งานจะเดินต่อเมื่อคุณตอบ", go: "ไปที่ออเดอร์", href: "/employer/orders" };
+  if (o.proposalsNew > 0) return { title: `มี ${o.proposalsNew} ข้อเสนอใหม่`, text: "ครีเอเตอร์บอกราคาและวันส่งงานมาแล้ว เลือกคนที่ชอบได้เลย", go: "ดูข้อเสนอ", href: "/employer/jobs" };
+  // a campaign with people on its list but nobody hired yet
+  const waiting = campaigns.find((c) => c.status !== "completed" && (c.memberCount ?? 0) > 0 && !c.hiredCount);
+  if (waiting) return { title: `“${waiting.title}” ยังไม่ได้จ้างใคร`, text: `มีครีเอเตอร์ในรายชื่อ ${waiting.memberCount} คน เปิดดูว่าใครพร้อมรับงานแล้ว`, go: "เปิดแคมเปญ", href: `/employer/campaigns?id=${waiting.id}` };
+  return null;
+}
+
 function Desk({ employer }: { employer: EmployerProfile }) {
-  const { data: o, error } = useApi<EmployerOverview>("/v1/employer/overview");
-  // the first two need an answer from the employer; the other two are where things stand
-  const all: { n: number; text: string; unit: string; go: string; href: string; mark: MarkKind | null }[] = o
+  const { data: o, error, reload } = useApi<EmployerOverview>("/v1/employer/overview");
+  const camps = useApi<{ items: Campaign[] }>("/v1/employer/campaigns");
+  const items = camps.data?.items ?? [];
+  const running = items.filter((c) => c.status !== "completed").length;
+  const next = o ? nextStep(o, items) : null;
+  const lines: { n: number; text: string; unit: string; href: string; mark: MarkKind | null }[] = o
     ? [
-        { n: o.proposalsNew, text: "ข้อเสนอใหม่ที่ยังไม่ได้ตอบ", unit: "รายการ", go: "ดูข้อเสนอ", href: "/employer/jobs", mark: "now" },
-        { n: o.ordersToDo, text: "ออเดอร์ที่รอคุณชำระ ตรวจร่าง หรือยืนยันโพสต์", unit: "รายการ", go: "ดูออเดอร์", href: "/employer/orders", mark: "now" },
-        { n: o.jobsOpen, text: "ประกาศที่เปิดรับข้อเสนออยู่", unit: "ประกาศ", go: "ดูประกาศ", href: "/employer/jobs", mark: "wait" },
-        { n: o.saved, text: "ครีเอเตอร์ที่เก็บไว้", unit: "คน", go: "ดูรายชื่อ", href: "/employer/saved", mark: null },
-      ]
+        { n: o.ordersActive, text: "ออเดอร์ที่กำลังเดินอยู่", unit: "รายการ", href: "/employer/orders", mark: "now" as const },
+        { n: running, text: "แคมเปญที่เปิดอยู่", unit: "แคมเปญ", href: "/employer/campaigns", mark: "now" as const },
+        { n: o.jobsOpen, text: "ประกาศที่เปิดรับข้อเสนอ", unit: "ประกาศ", href: "/employer/jobs", mark: "wait" as const },
+        { n: o.saved, text: "ครีเอเตอร์ที่เก็บไว้", unit: "คน", href: "/employer/saved", mark: null },
+      ].filter((l) => l.n > 0)
     : [];
-  const lines = all.filter((l) => l.n > 0);
 
   return (
     <Page>
-      <PageHead title={employer.name} sub="งานจ้างที่กำลังเดินอยู่ และทางเริ่มหาครีเอเตอร์คนต่อไป" />
+      <PageHead title={employer.name} />
 
-      <section aria-labelledby="todo-h" className="mt-8 max-w-[820px]">
-        <h2 id="todo-h" className="text-[1.15rem] font-bold leading-tight">
-          งานของคุณตอนนี้
-        </h2>
-        <div className="mt-3">
-          {error ? (
-            <p className="text-[14.5px] text-ink-2">โหลดรายการที่ค้างอยู่ไม่ได้ {error}</p>
-          ) : !o ? (
-            <ListSkeleton rows={2} />
-          ) : lines.length === 0 ? (
-            <p className="flex items-start gap-2 text-[15px] text-ink-2">
-              <Mark kind="tick" className="mt-0.5 text-good" />
-              <span>ไม่มีอะไรค้าง ยังไม่มีข้อเสนอหรือออเดอร์ที่ต้องตอบ</span>
+      <div className="mt-6 max-w-[820px]">
+        {error ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="alert" className="text-[14.5px] text-bad">
+              โหลดงานที่ค้างอยู่ไม่ได้ {error}
             </p>
-          ) : (
-            <ul className="divide-y divide-line-2 rounded-[16px] border border-line bg-white">
-              {lines.map((l) => (
-                <li key={l.text}>
-                  <Link href={l.href} className="grid min-h-14 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-n-50 sm:px-5">
-                    {l.mark ? <Mark kind={l.mark} className={l.mark === "wait" ? "text-n-500" : undefined} /> : <Dash className="mx-auto mt-0" />}
-                    <span className="min-w-0 text-[15px]">
-                      {l.text} <b className="tnum font-bold">{l.n}</b> {l.unit}
-                    </span>
-                    <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[14px] font-medium text-ink-2">
-                      <span className="max-sm:sr-only">{l.go}</span>
-                      <ChevronRight size={16} aria-hidden />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
+            <Button variant="line" size="sm" className="h-10" onClick={reload}>
+              ลองอีกครั้ง
+            </Button>
+          </div>
+        ) : !o ? (
+          <div className="h-24 animate-pulse rounded-[16px] bg-n-100" aria-busy />
+        ) : next ? (
+          <section aria-label="สิ่งที่ควรทำต่อ" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[16px] border border-ink px-4 py-4 sm:px-5">
+            <div className="flex min-w-0 flex-1 basis-[260px] items-start gap-3">
+              <Mark kind="now" className="mt-1" />
+              <div className="min-w-0">
+                <h2 className="text-[1.15rem] font-bold leading-snug">{next.title}</h2>
+                <p className="mt-0.5 text-[14.5px] text-ink-2">{next.text}</p>
+              </div>
+            </div>
+            <ButtonLink href={next.href}>{next.go}</ButtonLink>
+          </section>
+        ) : null}
+      </div>
 
-      <section aria-labelledby="brief-h" className="mt-11 max-w-[820px]">
+      <section aria-labelledby="brief-h" className={next ? "mt-10 max-w-[820px]" : "max-w-[820px]"}>
         <h2 id="brief-h" className="text-[1.3rem] font-bold leading-tight">
-          ให้ AI ช่วยหาครีเอเตอร์
+          {next ? "หาครีเอเตอร์คนต่อไป" : "เริ่มจากเล่าว่าอยากได้คลิปแบบไหน"}
         </h2>
-        <p className="mt-1 text-[14.5px] text-ink-2">ได้รายชื่อไม่เกิน 5 คน พร้อมคะแนนความเข้ากับงานและเหตุผล</p>
+        <p className="mt-1 text-[14.5px] text-ink-2">AI เลือกครีเอเตอร์ให้ไม่เกิน 5 คน พร้อมเหตุผล</p>
         <div className="mt-4">
           <BriefBox compact />
         </div>
+        <p className="mt-5 flex flex-wrap gap-x-5 text-[14.5px] text-ink-2">
+          <span className="inline-flex min-h-10 items-center">หรือจะ</span>
+          {(
+            [
+              ["ลงประกาศรอข้อเสนอ", "/employer/jobs/new"],
+              ["จ้างหลายคนในแคมเปญเดียว", "/employer/campaigns?new=1"],
+              ["ซื้อคลิปเหมาเป็นแพ็ก", "/employer/packs"],
+            ] as const
+          ).map(([t, href]) => (
+            <Link key={href} href={href} className="inline-flex min-h-10 items-center font-medium text-ink underline decoration-n-300 underline-offset-4 hover:decoration-ink">
+              {t}
+            </Link>
+          ))}
+        </p>
       </section>
 
-      <div className="mt-10 flex max-w-[820px] flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line-2 pt-6">
-        <p className="max-w-[46ch] text-[14.5px] text-ink-2">หรือเล่างานครั้งเดียว แล้วให้ครีเอเตอร์ที่สนใจยื่นข้อเสนอพร้อมราคาเข้ามา ลงประกาศไม่มีค่าใช้จ่าย</p>
-        <ButtonLink href="/employer/jobs/new" variant="line">
-          ลงประกาศงาน
-        </ButtonLink>
-      </div>
+      {lines.length > 0 && (
+        <section aria-labelledby="now-h" className="mt-10 max-w-[820px]">
+          <h2 id="now-h" className="text-[1.15rem] font-bold leading-tight">
+            ภาพรวมตอนนี้
+          </h2>
+          <ul className="mt-3 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+            {lines.map((l) => (
+              <li key={l.text}>
+                <Link href={l.href} className="grid min-h-14 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-n-50 sm:px-5">
+                  {l.mark ? <Mark kind={l.mark} className={l.mark === "wait" ? "text-n-500" : undefined} /> : <Dash className="mx-auto mt-0" />}
+                  <span className="min-w-0 text-[15px]">
+                    {l.text} <b className="tnum font-bold">{l.n}</b> {l.unit}
+                  </span>
+                  <ChevronRight size={16} className="text-ink-2" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </Page>
   );
 }

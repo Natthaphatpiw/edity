@@ -14,6 +14,14 @@ import { Page } from "@/components/workspace/WorkspaceShell";
 import { summarise, ymd } from "./planner/shared";
 
 
+/** what the hub is for, in the order a clip goes through it */
+const PATH = [
+  { href: "/studio", title: "ตัดคลิป", text: "ให้ AI ตัด แล้วเก็บเข้าคลัง" },
+  { href: "/hub/videos", title: "ส่งให้ตรวจ", text: "ลูกค้าปักคอมเมนต์ในคลิป" },
+  { href: "/hub/finance", title: "เก็บเงิน", text: "ใบแจ้งหนี้และยอดค้างจ่าย" },
+  { href: "/hub/mediakit", title: "ได้งานต่อ", text: "ส่งมีเดียคิทให้แบรนด์" },
+];
+
 /** the one thing to do next, decided from where the creator stands */
 function nextStep(o: HubOverview): { title: string; body: string; href: string; cta: string } | null {
   if (o.profile.status !== "published")
@@ -52,8 +60,11 @@ export function HubHome() {
   // what is waiting on the creator, most pressing first; lines with nothing in them are left out
   const todo = o
     ? ([
-        o.ordersToDo > 0 && { n: o.ordersToDo, text: "ออเดอร์รอคุณส่งงานหรือโพสต์", href: "/account#orders" },
+        o.invitesNew > 0 && { n: o.invitesNew, text: "คำชวนร่วมแคมเปญรอคุณตอบ", href: "/hub/deals" },
+        o.inquiriesNew > 0 && { n: o.inquiriesNew, text: "แบรนด์ทักมาจากมีเดียคิท", href: "/hub/deals" },
+        o.ordersToDo > 0 && { n: o.ordersToDo, text: "ออเดอร์รอคุณส่งงานหรือโพสต์", href: "/hub/deals" },
         late.length > 0 && { n: late.length, text: "รายการในแพลนเนอร์เลยกำหนด", href: "/hub/planner" },
+        o.overduePayments > 0 && { n: o.overduePayments, text: "งานที่โพสต์แล้วเกิน 15 วัน ยังไม่ได้รับเงิน", href: "/hub/finance" },
         o.jobsForMe > 0 && { n: o.jobsForMe, text: "ประกาศงานเปิดรับในหมวดของคุณ", href: "/jobs" },
         o.proposalsWaiting > 0 && { n: o.proposalsWaiting, text: "ข้อเสนอที่ยื่นไป รอนายจ้างตอบ", href: "/jobs" },
       ].filter(Boolean) as { n: number; text: string; href: string }[])
@@ -63,6 +74,22 @@ export function HubHome() {
     <Page>
       <h1 className="text-[1.65rem] font-bold leading-tight md:text-[1.9rem]">{user ? `สวัสดี ${user.name}` : "Creator Hub"}</h1>
       {error && <p className="mt-3 text-[14px] text-bad">{error}</p>}
+
+      <nav aria-label="หนึ่งคลิปตั้งแต่ตัดจนได้งานต่อ" className="mt-5">
+        <ol className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {PATH.map(({ href, title, text }, i) => (
+            <li key={href}>
+              <Link href={href} className="group flex h-full gap-3 rounded-[14px] bg-n-50 px-3.5 py-3 transition-colors hover:bg-sky-tint">
+                <span className="tnum pt-px text-[15px] font-semibold text-ink-2">{i + 1}</span>
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-semibold leading-snug">{title}</span>
+                  <span className="mt-0.5 block text-[13.5px] leading-snug text-ink-2">{text}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </nav>
 
       <div className="mt-7 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="min-w-0">
@@ -211,23 +238,6 @@ export function HubHome() {
               </Link>
             </section>
           )}
-
-          <section aria-labelledby="edity-h" className="border-t border-line-2 pt-6">
-            <h2 id="edity-h" className="text-[15px] font-semibold">
-              กลับไปทำคลิป
-            </h2>
-            <p className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1.5 text-[14.5px]">
-              <Link href="/studio" className="font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
-                ตัดคลิปด้วย AI
-              </Link>
-              <Link href="/templates" className="font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
-                เทมเพลต
-              </Link>
-              <Link href="/editor" className="font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
-                ตัดต่อเอง
-              </Link>
-            </p>
-          </section>
         </aside>
       </div>
     </Page>

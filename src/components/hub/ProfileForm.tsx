@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { api, ApiError } from "@/lib/api/client";
+import { api, ApiError, outOfCredits } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import {
@@ -22,13 +22,16 @@ import {
   type Platform,
   type User,
 } from "@/lib/api/types";
+import { useCheckout } from "@/lib/billing/checkout-store";
 import { AVAILABILITY, PROFILE_FIELD } from "@/lib/market/labels";
-import { cn } from "@/lib/util/format";
+import { baht, cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Mark } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { areaClass, Chips, Field, Group, inputClass, NumberInput, PicturePicker, SaveNote } from "@/components/workspace/form";
+import { Problem } from "@/components/workspace/Modal";
+import { askCoach, RATES_NOTE, type Coach, type Rates } from "./finance/rates";
 
 type Row = { platform: Platform; followers: string; avgViews: string; url: string };
 type Form = {
@@ -102,7 +105,6 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
   const [saved, setSaved] = useState(() => JSON.stringify(f));
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [err, setErr] = useState<string | null>(null);
-
   const dirty = JSON.stringify(f) !== saved;
   // leaving with unsaved changes asks first
   useEffect(() => {
@@ -217,6 +219,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
             >
               <textarea value={f.bio} onChange={(e) => set("bio", e.target.value)} maxLength={600} rows={5} className={areaClass} />
             </Field>
+            <BioDraft f={f} onUse={(p) => (p.tagline !== undefined ? set("tagline", p.tagline.slice(0, 80)) : set("bio", (p.bio ?? "").slice(0, 600)))} />
             <Field label="จังหวัดที่อยู่" hint="มีผลกับงานที่ต้องไปถ่ายที่ร้านหรือรับของด่วน" optional className="max-w-[320px]">
               <input value={f.city} onChange={(e) => set("city", e.target.value)} maxLength={60} className={inputClass} autoComplete="address-level1" />
             </Field>
@@ -312,6 +315,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
             <Field label="ราคาเริ่มต้นต่อคลิป" hint="เว้นว่างได้ ระบบจะใช้ราคาแพ็กเกจถูกสุดของบริการที่คุณลงแทน" optional>
               <NumberInput value={f.rateFrom} onChange={(v) => set("rateFrom", v)} suffix="บาท" className="max-w-[240px]" />
             </Field>
+            <RateHelp f={f} onUse={(n) => set("rateFrom", String(n))} />
             <div>
               <p className="text-[14px] font-semibold">ตอนนี้รับงานไหม</p>
               <div className="mt-2">
@@ -394,5 +398,129 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
         </aside>
       </div>
     </Page>
+  );
+}
+
+const about = (f: Form) => ({
+  niche: f.categories.map((c) => MARKET_CATEGORIES[c]).join(" และ "),
+  style: f.styles.map((s) => CONTENT_STYLES[s]).join(", "),
+  followers: Math.max(0, ...f.platforms.map((p) => Number(p.followers) || 0)),
+  avgViews: Math.max(0, ...f.platforms.map((p) => Number(p.avgViews) || 0)),
+});
+
+/** an AI draft shown beside the field; it goes in only when the creator picks it */
+function BioDraft({ f, onUse }: { f: Form; onUse: (p: { tagline?: string; bio?: string }) => void }) {
+  const refreshCredits = useSession((s) => s.refreshCredits);
+  const openCheckout = useCheckout((s) => s.openCheckout);
+  const [draft, setDraft] = useState<Coach | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const write = async () => {
+    if (!f.categories.length) return setErr("เลือกหมวดที่ทำด้านล่างก่อน AI จะได้เขียนตรงกับแนวของคุณ");
+    setBusy(true);
+    setErr(null);
+    try {
+      setDraft(await askCoach({ ...about(f), useAi: true }));
+    } catch (e) {
+      setErr((e as Error).message);
+      if (outOfCredits(e)) openCheckout({ kind: "credits", heading: "เครดิต AI หมดแล้ว" });
+    } finally {
+      setBusy(false);
+      void refreshCredits();
+    }
+  };
+
+  return (
+    <div className="-mt-1 rounded-[12px] bg-n-50 px-4 py-3.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="min-w-0 flex-1 basis-[240px] text-[14.5px]">
+          นึกไม่ออก ให้ AI ร่างคำโปรยและแนะนำตัวให้เลือก <span className="text-ink-2">ใช้เครดิตตามจริง</span>
+        </p>
+        <Button type="button" size="sm" variant="line" disabled={busy} onClick={() => void write()}>
+          {busy ? "กำลังร่าง…" : draft ? "ร่างใหม่" : "ให้ AI ช่วยร่าง"}
+        </Button>
+      </div>
+      {err && <Problem className="mt-2">{err}</Problem>}
+      {draft && (
+        <dl className="mt-3 grid gap-3 border-t border-line pt-3">
+          {(
+            [
+              ["คำโปรย", draft.tagline, { tagline: draft.tagline }, f.tagline === draft.tagline.slice(0, 80)],
+              ["แนะนำตัว", draft.bio, { bio: draft.bio }, f.bio === draft.bio.slice(0, 600)],
+            ] as const
+          ).map(([label, text, patch, used]) => (
+            <div key={label} className="flex flex-wrap items-start gap-x-4 gap-y-1.5">
+              <div className="min-w-0 flex-1 basis-[260px]">
+                <dt className="text-[13px] text-ink-2">{label}</dt>
+                <dd className="text-[14.5px] leading-relaxed">{text}</dd>
+              </div>
+              <Button type="button" size="sm" variant="line" disabled={used} onClick={() => onUse(patch)}>
+                {used ? "ใช้อยู่" : "ใช้ข้อความนี้"}
+              </Button>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+const RATE_ROWS: [keyof Rates, string][] = [
+  ["organic", "รีวิวลงในช่องของคุณ"],
+  ["ugc", "ทำคลิปให้แบรนด์ลงเอง"],
+  ["threeHooksBundle", "คลิปเดียว ช่วงเปิด 3 แบบ"],
+  ["sparkAds30d", "เพิ่มสิทธิ์ยิงโฆษณา 30 วัน"],
+];
+
+function RateHelp({ f, onUse }: { f: Form; onUse: (price: number) => void }) {
+  const [r, setR] = useState<{ rates: Rates; followers: number; avgViews: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const work = async () => {
+    const a = about(f);
+    setBusy(true);
+    setErr(null);
+    try {
+      setR({ rates: (await askCoach({ ...a, useAi: false })).rateCard, followers: a.followers, avgViews: a.avgViews });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="-mt-1 rounded-[12px] bg-n-50 px-4 py-3.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="min-w-0 flex-1 basis-[240px] text-[14.5px]">ไม่แน่ใจว่าควรตั้งเท่าไร ให้ Edity ประเมินจากผู้ติดตามและยอดดูที่กรอกไว้ ไม่ใช้เครดิต</p>
+        <Button type="button" size="sm" variant="line" disabled={busy} onClick={() => void work()}>
+          {busy ? "กำลังคิดราคา…" : r ? "ประเมินใหม่" : "ช่วยประเมินราคา"}
+        </Button>
+      </div>
+      {err && <Problem className="mt-2">{err}</Problem>}
+      {r && (
+        <>
+          <dl className="tnum mt-3 grid gap-x-8 gap-y-1.5 border-t border-line pt-3 text-[14.5px] sm:grid-cols-2">
+            {RATE_ROWS.map(([k, label]) => (
+              <div key={k} className="flex justify-between gap-3">
+                <dt className="text-ink-2">{label}</dt>
+                <dd className="font-semibold">
+                  {k === "sparkAds30d" && "+"}
+                  {baht(r.rates[k])}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button type="button" size="sm" variant="line" disabled={f.rateFrom === String(r.rates.ugc)} onClick={() => onUse(r.rates.ugc)}>
+              ใช้ {baht(r.rates.ugc)} เป็นราคาเริ่มต้น
+            </Button>
+            <p className="tnum min-w-0 flex-1 basis-[240px] text-[13px] text-ink-2">
+              คิดจากผู้ติดตาม {r.followers.toLocaleString("th-TH")} คน ยอดดู {r.avgViews.toLocaleString("th-TH")} ครั้ง {RATES_NOTE}
+            </p>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

@@ -28,7 +28,8 @@ export function useApi<T>(path: string | null, deps: unknown[] = []) {
   }, [path, key]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  const setData = useCallback((data: T) => setSlot((s) => ({ ...s, data, error: null })), []);
+  /** takes the new data, or a function of what is there now (for answers that arrive while others are on their way) */
+  const setData = useCallback((next: T | ((prev: T | null) => T)) => setSlot((s) => ({ ...s, data: typeof next === "function" ? (next as (prev: T | null) => T)(s.data) : next, error: null })), []);
 
   const settled = slot.key === key;
   return {
