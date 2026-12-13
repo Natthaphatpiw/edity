@@ -5,19 +5,23 @@ import Link from "next/link";
 import { ArrowUpRight, Plus, Store } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
-import { FEES, MARKET_CATEGORIES, type HubOverview, type Service } from "@/lib/api/types";
+import { useSession } from "@/lib/api/session";
+import { MARKET_CATEGORIES, type HubOverview, type PaymentCatalog, type Service } from "@/lib/api/types";
+import { useCheckout } from "@/lib/billing/checkout-store";
 import { SERVICE_STATUS } from "@/lib/market/labels";
 import { baht, cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Mark } from "@/components/ui/Marks";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { Empty } from "@/components/workspace/form";
+import { myFeePct } from "./finance/rates";
 
 const MAX = 12;
 
 export function ServiceList() {
   const { data, error, setData } = useApi<{ items: Service[] }>("/v1/hub/services");
   const { data: o } = useApi<HubOverview>("/v1/hub/overview");
+  const user = useSession((s) => s.user);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -48,7 +52,7 @@ export function ServiceList() {
     <Page>
       <PageHead
         title="บริการที่ขาย"
-        sub={`ตั้งแพ็กเกจและราคาไว้ นายจ้างสั่งได้เลยแล้วจ่ายผ่าน Safe Pay Edity หักค่าบริการ ${FEES.creatorPct}% จากยอดที่คุณตั้งเมื่องานจบ`}
+        sub={`ตั้งแพ็กเกจและราคาไว้ นายจ้างสั่งได้เลยแล้วจ่ายผ่าน Safe Pay Edity หักค่าบริการ ${myFeePct(user)}% จากยอดที่คุณตั้งเมื่องานจบ`}
         action={
           items && items.length > 0 && items.length < MAX ? (
             <ButtonLink href="/hub/services/new">
@@ -166,6 +170,31 @@ export function ServiceList() {
         )}
         {items && items.length >= MAX && <p className="mt-4 text-[14px] text-ink-2">ลงบริการได้สูงสุด {MAX} รายการ ลบหรือรวมรายการที่ไม่ใช้ก่อนเพิ่มใหม่</p>}
       </div>
+      {profileOpen && items?.some((s) => s.status === "published") && <Boost />}
     </Page>
+  );
+}
+
+/** paid: the profile comes up first in search for a while. Shown only where this server sells it. */
+function Boost() {
+  const { data } = useApi<PaymentCatalog>("/v1/payments/catalog");
+  const openCheckout = useCheckout((s) => s.openCheckout);
+  const [bought, setBought] = useState(false);
+  const a = data && data.mode !== "closed" ? data.addons.find((x) => x.kind === "profile_boost") : undefined;
+  if (!a) return null;
+  return (
+    <section aria-labelledby="boost-h" className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[16px] border border-line px-5 py-5">
+      <div className="min-w-0 flex-1 basis-[300px]">
+        <h2 id="boost-h" className="text-[1.05rem] font-bold">
+          ให้นายจ้างเห็นโปรไฟล์ก่อน {a.days} วัน
+        </h2>
+        <p className="mt-1 max-w-[60ch] text-[14.5px] text-ink-2">
+          {bought ? `ดันโปรไฟล์แล้ว ขึ้นก่อนในหน้าหาครีเอเตอร์ไปอีก ${a.days} วัน` : "โปรไฟล์ขึ้นก่อนในหน้าหาครีเอเตอร์ พร้อมป้าย โปรโมต ซื้อซ้ำระหว่างนั้นจะต่อวันให้"}
+        </p>
+      </div>
+      <Button variant="line" onClick={() => openCheckout({ kind: "profile_boost", heading: `ดันโปรไฟล์ ${a.days} วัน`, onSuccess: () => setBought(true) })}>
+        ดันโปรไฟล์ {baht(a.priceThb)}
+      </Button>
+    </section>
   );
 }

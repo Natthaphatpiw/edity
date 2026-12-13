@@ -1,5 +1,5 @@
 import type { MarkKind } from "@/components/ui/Marks";
-import type { OrderAction, OrderStatus } from "@/lib/api/types";
+import type { CampaignGoal, OrderAction, OrderStatus } from "@/lib/api/types";
 
 export const ORDER_STATUS: Record<OrderStatus, { label: string; mark: MarkKind; hint: string }> = {
   awaiting_payment: { label: "รอชำระเงิน", mark: "wait", hint: "ชำระเข้า Safe Pay แล้วครีเอเตอร์จึงเริ่มงาน" },
@@ -26,6 +26,11 @@ export const ACTION_LABEL: Record<OrderAction, string> = {
   confirm_post: "ยืนยันโพสต์และปล่อยเงิน",
   cancel: "ยกเลิกออเดอร์",
   dispute: "แจ้งปัญหา",
+  set_tracking: "บันทึกเลขพัสดุ",
+  confirm_received: "ยืนยันรับสินค้าแล้ว",
+  submit_spark_code: "ส่งรหัส Spark Ads",
+  handoff_project: "ส่งไฟล์โปรเจกต์ Edity",
+  accept_terms: "ตกลงเงื่อนไขงาน",
 };
 
 export const LEVEL_LABEL = { new: "ครีเอเตอร์ใหม่", rising: "กำลังมาแรง", pro: "มือโปร" } as const;
@@ -69,3 +74,11 @@ export function fileSize(bytes: number) {
   if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
+
+/** the four kinds of work a brand can ask for, in the words a shop owner uses */
+export const JOB_GOAL: Record<CampaignGoal, { label: string; sub: string }> = {
+  organic: { label: "รีวิวลงช่องครีเอเตอร์", sub: "ครีเอเตอร์ลงคลิปในช่องของตัวเอง" },
+  ugc_ads: { label: "คลิปไว้ยิงแอด", sub: "แบรนด์ได้ไฟล์คลิปไปใช้เอง ครีเอเตอร์ไม่ต้องลงโพสต์" },
+  affiliate: { label: "ปักตะกร้า แบ่งค่าคอม", sub: "ครีเอเตอร์ได้ค่าคอมจากยอดขาย จะมีค่าจ้างเพิ่มด้วยหรือไม่ก็ได้" },
+  barter: { label: "ส่งสินค้าแลกรีวิว", sub: "ให้สินค้าแทนค่าจ้าง" },
+};

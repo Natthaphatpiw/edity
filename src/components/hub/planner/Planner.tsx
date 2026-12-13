@@ -5,7 +5,7 @@
  * due, kept as one list and looked at three ways (calendar, board, table).
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CalendarDays, Columns3, Download, Plus, Rows3, X } from "lucide-react";
+import { CalendarDays, Columns3, Download, Handshake, Plus, Rows3, X } from "lucide-react";
 import { DEAL_TYPES, PLANNER_STATUS, PLATFORMS, type PlannerItem, type PlannerKind } from "@/lib/api/types";
 import { ORDER_STATUS, PAY_STATUS, PLANNER_KIND } from "@/lib/market/labels";
 import { cn } from "@/lib/util/format";
@@ -13,17 +13,20 @@ import { Button } from "@/components/ui/Button";
 import { inputClass } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { BoardView } from "./BoardView";
+import { DealBoard } from "./DealBoard";
 import { CalendarView } from "./CalendarView";
 import { EditSheet, NewSheet, TEMPLATES } from "./ItemSheet";
 import { addDays, byDate, csvCell, hasMoney, monthKey, monthLabel, monthShort, summarise, useStored, ymd, type Filter } from "./shared";
 import { DrillList, MonthSummary } from "./Summary";
 import { TableView } from "./TableView";
 import { Upcoming } from "./Upcoming";
+import { ScriptStudio } from "./ScriptStudio";
 import { newId, usePlanner, type NewItem } from "./usePlanner";
 
 const VIEWS = [
   ["calendar", "ปฏิทิน", CalendarDays],
   ["board", "บอร์ด", Columns3],
+  ["deals", "ดีล", Handshake],
   ["table", "ตาราง", Rows3],
 ] as const;
 type View = (typeof VIEWS)[number][0];
@@ -55,6 +58,7 @@ export function Planner() {
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const [text, setText] = useState("");
   const [seeding, setSeeding] = useState(false);
+  const [scriptOpen, setScriptOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const quick = useRef<HTMLInputElement>(null);
 
@@ -160,12 +164,17 @@ export function Planner() {
         title="แพลนเนอร์"
         sub="คลิปที่จะทำ งานที่รับไว้ และเงินที่ต้องได้ อยู่ในที่เดียว"
         action={
-          !blank && items ? (
-            <Button variant="line" size="sm" onClick={downloadCsv} title={`ดาวน์โหลดรายการของ${name}เป็นไฟล์ CSV`}>
-              <Download className="h-4 w-4" aria-hidden />
-              ดาวน์โหลด CSV {monthShort(month)}
+          <div className="flex flex-wrap items-center gap-2">
+            {!blank && items && (
+              <Button variant="quiet" size="sm" onClick={downloadCsv} title={`ดาวน์โหลดรายการของ${name}เป็นไฟล์ CSV`}>
+                <Download className="h-4 w-4" aria-hidden />
+                CSV {monthShort(month)}
+              </Button>
+            )}
+            <Button variant="line" size="sm" disabled={!items} onClick={() => setScriptOpen(true)}>
+              เขียนสคริปต์ก่อนถ่าย
             </Button>
-          ) : undefined
+          </div>
         }
       />
 
@@ -266,6 +275,7 @@ export function Planner() {
               })}
             </div>
             {!filter && view === "board" && <p className="text-[13.5px] text-ink-2">งานของ{name} และที่ยังไม่ลงวัน</p>}
+            {!filter && view === "deals" && <p className="text-[13.5px] text-ink-2">งานจ้างทุกเดือนที่ยังไม่จบ และที่จบใน{name}</p>}
           </div>
 
           <div className="mt-4">
@@ -285,6 +295,8 @@ export function Planner() {
               />
             ) : view === "board" ? (
               <BoardView items={inMonth} today={today} onOpen={openItem} onStatus={(id, status) => void p.patch(id, { status })} />
+            ) : view === "deals" ? (
+              <DealBoard items={list} orders={orders} month={month} today={today} onOpen={openItem} onStage={(id, crmStage) => void p.patch(id, { crmStage })} />
             ) : (
               <TableView items={list} orders={orders} month={month} monthName={name} today={today} onOpen={openItem} onPatch={(id, patch) => void p.patch(id, patch)} />
             )}
@@ -297,7 +309,17 @@ export function Planner() {
       )}
 
       {sheet?.mode === "new" && <NewSheet key={sheet.key} kind={sheet.kind} date={sheet.date} today={today} planner={p} onClose={close} />}
-      {editing && <EditSheet key={editing.id} item={editing} today={today} planner={p} onClose={close} />}
+      {editing && <EditSheet key={editing.id} item={editing} items={list} today={today} planner={p} onClose={close} />}
+      {scriptOpen && (
+        <ScriptStudio
+          saveLabel="เก็บเป็นไอเดียในแพลนเนอร์"
+          onSave={async (script) => {
+            const r = await p.create({ kind: "content", title: script.product.slice(0, 120), status: "script", platforms: ["tiktok"], scriptData: script }, { quiet: true });
+            return r.ok ? undefined : r.error;
+          }}
+          onClose={() => setScriptOpen(false)}
+        />
+      )}
     </Page>
   );
 }

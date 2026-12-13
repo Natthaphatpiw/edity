@@ -134,7 +134,7 @@ export function UserDetail() {
             {data.creatorId && (
               <>
                 {" · "}
-                <Link href={`/creators/${data.creatorId}`} className="text-sky-deep hover:underline">
+                <Link href={`/hire/creators/${data.creatorId}`} className="text-sky-deep hover:underline">
                   ดูโปรไฟล์ครีเอเตอร์
                 </Link>
               </>

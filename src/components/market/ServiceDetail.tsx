@@ -9,13 +9,15 @@ import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type {
   CreatorProfile,
+  EmployerPlanId,
+  EmployerPlanInfo,
   Order,
   PackageTier,
   Review,
   Service,
   ServiceCard,
 } from "@/lib/api/types";
-import { FEES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
+import { AD_RIGHTS_DAYS, FEES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
 import { LEVEL_LABEL } from "@/lib/market/labels";
 import { baht, cn, count, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
@@ -23,16 +25,27 @@ import { Dash, SampleTag } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Initial } from "@/components/shell/AccountButton";
 import { DetailSkeleton } from "@/components/templates/TemplateDetail";
+import { Field, Switch, areaClass } from "@/components/workspace/form";
+import { Problem } from "@/components/workspace/Modal";
+import { AdRightsPicker } from "@/components/deals/shared";
 import { SampleCover } from "./SampleCover";
 import { ServiceCardView } from "./ServiceCard";
 
 type Data = {
   service: Service;
-  creator: CreatorProfile;
+  /** the API adds the Edity score once there are enough finished orders */
+  creator: CreatorProfile & { score?: number };
   reviews: Review[];
   more: ServiceCard[];
   similar: ServiceCard[];
 };
+
+/** the ad rights a package already talks about, as one of the lengths an order can hold */
+function packageRights(text: string): number {
+  if (/1\s*ปี|365/.test(text)) return 365;
+  const days = Number(/(\d+)\s*วัน/.exec(text)?.[1] ?? 0);
+  return AD_RIGHTS_DAYS.findLast((d) => d <= days) ?? 0;
+}
 
 export function ServiceDetail() {
   const { id } = useParams<{ id: string }>();
@@ -65,15 +78,25 @@ function View({ d }: { d: Data }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pkg = s.packages.find((p) => p.tier === tier) ?? s.packages[0];
-  const fee = Math.round((pkg.price * FEES.buyerPct) / 100);
-  const ownService = !!user && c.userId === user.id;
+  const [handoff, setHandoff] = useState(false);
+  // null = whatever the chosen package includes
+  const [adDays, setAdDays] = useState<number | null>(null);
+  const included = packageRights(pkg.usageRights);
+  const days = adDays ?? included;
+  // brands on a paid plan pay a smaller fee
+  const plan = useApi<{ plan: EmployerPlanId; plans: Record<EmployerPlanId, EmployerPlanInfo> }>(user ? "/v1/employer/plan" : null, [user?.id]).data;
+  const feePct = plan?.plans[plan.plan]?.buyerFeePct ?? FEES.buyerPct;
+  const work = pkg.price + (handoff ? FEES.editableHandoffThb : 0);
+  const fee = Math.round((work * feePct) / 100);
+  // the public profile leaves the owner's account id out, so compare profiles
+  const ownService = !!user?.creatorId && user.creatorId === c.id;
 
   const order = async () => {
     setBusy(true);
     setError(null);
     try {
       const r = await api<Order | { order: Order }>("/v1/market/orders", {
-        body: { serviceId: s.id, tier, note: note.trim() || undefined },
+        body: { serviceId: s.id, tier, note: note.trim() || undefined, editableHandoff: handoff, sparkAdsDays: days },
       });
       router.push(`/orders/${"order" in r ? r.order.id : r.id}`);
     } catch (e) {
@@ -306,30 +329,40 @@ function View({ d }: { d: Data }) {
                 </p>
               ) : (
                 <>
-                  <label className="mt-5 block text-[13px] font-medium text-ink-2">
-                    บอกครีเอเตอร์เพิ่ม (ไม่ใส่ก็ได้)
-                    <textarea
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      rows={2}
-                      placeholder="สินค้า จุดขาย วันที่อยากให้โพสต์"
-                      className="mt-1.5 w-full resize-none rounded-[12px] border border-line px-3 py-2 text-[14px] text-ink outline-none placeholder:text-muted focus:border-sky-deep"
+                  <div className="mt-5 grid gap-5 border-t border-line-2 pt-5">
+                    <AdRightsPicker
+                      value={days}
+                      onChange={setAdDays}
+                      hint={days > included ? "นานกว่าที่แพ็กเกจนี้รวมไว้ คุยกับครีเอเตอร์ในแชตของออเดอร์ก่อนชำระเงิน" : undefined}
                     />
-                  </label>
-                  <dl className="mt-4 space-y-1 text-[14px]">
+                    <Switch
+                      checked={handoff}
+                      onChange={setHandoff}
+                      label={`รับไฟล์โปรเจกต์ด้วย +${baht(FEES.editableHandoffThb)}`}
+                      sub="เปิดใน Edity แล้วแก้ข้อความ ราคา หรือช่วงเปิดคลิปเองได้ โดยไม่ต้องถ่ายใหม่"
+                    />
+                    <Field label="บอกครีเอเตอร์เพิ่ม" optional>
+                      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder="สินค้า จุดขาย คำที่ห้ามพูด วันที่อยากให้โพสต์" className={areaClass} />
+                    </Field>
+                  </div>
+                  <dl className="mt-5 space-y-1 text-[14px]">
                     <div className="flex justify-between">
                       <dt className="text-ink-2">ราคาแพ็กเกจ</dt>
                       <dd className="tnum">{baht(pkg.price)}</dd>
                     </div>
+                    {handoff && (
+                      <div className="flex justify-between">
+                        <dt className="text-ink-2">ไฟล์โปรเจกต์</dt>
+                        <dd className="tnum">{baht(FEES.editableHandoffThb)}</dd>
+                      </div>
+                    )}
                     <div className="flex justify-between">
-                      <dt className="text-ink-2">
-                        ค่าบริการ Safe Pay {FEES.buyerPct}%
-                      </dt>
+                      <dt className="text-ink-2">ค่าบริการ Safe Pay {feePct}%</dt>
                       <dd className="tnum">{baht(fee)}</dd>
                     </div>
-                    <div className="flex justify-between border-t border-line-2 pt-1.5 font-semibold">
+                    <div className="flex justify-between border-t border-line-2 pt-1.5 text-[16px] font-semibold">
                       <dt>รวมที่ต้องชำระ</dt>
-                      <dd className="tnum">{baht(pkg.price + fee)}</dd>
+                      <dd className="tnum">{baht(work + fee)}</dd>
                     </div>
                   </dl>
                   {user ? (
@@ -339,7 +372,7 @@ function View({ d }: { d: Data }) {
                       onClick={() => void order()}
                       disabled={busy}
                     >
-                      {busy ? "กำลังสร้างออเดอร์…" : "จ้างแพ็กเกจนี้"}
+                      {busy ? "กำลังสร้างออเดอร์…" : "จ้างแพ็กเกจนี้ ไปชำระเงิน"}
                     </Button>
                   ) : (
                     <Link
@@ -349,14 +382,9 @@ function View({ d }: { d: Data }) {
                       เข้าสู่ระบบเพื่อจ้าง
                     </Link>
                   )}
-                  {error && (
-                    <p role="alert" className="mt-2 text-[14px] text-bad">
-                      {error}
-                    </p>
-                  )}
-                  <p className="mt-3 text-[12px] leading-relaxed text-muted">
-                    สร้างออเดอร์แล้วยังไม่ตัดเงิน ชำระเข้า Safe Pay ในหน้าออเดอร์
-                    เงินจะถึงครีเอเตอร์หลังคุณยืนยันโพสต์จริง (ช่วงทดลองเป็นการจำลอง)
+                  <Problem className="mt-3">{error}</Problem>
+                  <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
+                    ยังไม่ตัดเงินตอนนี้ หน้าถัดไปมีข้อตกลงของงานให้อ่านก่อนชำระเข้า Safe Pay ครีเอเตอร์ได้รับเงินเมื่อคุณยืนยันงาน
                   </p>
                 </>
               )}
@@ -374,6 +402,11 @@ function View({ d }: { d: Data }) {
                 </p>
               </div>
             </div>
+            {c.score !== undefined && (
+              <p className="mt-3 text-ink-2">
+                <b className="tnum text-[17px] font-semibold text-ink">{c.score}</b>/100 Edity Score จากงานที่จบบน Edity
+              </p>
+            )}
             {c.demo || c.completedOrders > 0 ? (
               <dl className="mt-4 divide-y divide-line-2 border-y border-line-2">
                 {c.responseHours > 0 && <Stat label="ตอบกลับใน" value={`~${c.responseHours} ชม.`} />}

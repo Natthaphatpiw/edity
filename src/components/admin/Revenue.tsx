@@ -14,13 +14,25 @@ const LOW_MARGIN = 0.1;
 /** the planned steps of CREDITS_PER_USD between stage 1 and stage 3 */
 const STEPS = [60, 68, 76, 85, 98, 115];
 
+/** what a sale was, for the ids that are not credit packs (the server's own names, see lib/revenue.ts) */
+const ITEM_LABEL: Record<string, string> = {
+  "pro-plan": "แพ็กเกจ Pro",
+  custom: "เติมเครดิตจำนวนอื่น",
+  employer_pro: "Employer Pro",
+  agency_plan: "Agency",
+  job_featured: "ดันประกาศงาน",
+  profile_boost: "ดันโปรไฟล์",
+  "fee-order": "ส่วนของ Edity จากงานที่จบ",
+  "fee-style_pack": "ส่วนของ Edity จาก Style Pack",
+};
+
 export function Revenue() {
   const [days, setDays] = useDays();
   const { data, error, reload } = useApi<AdminRevenue>(`/v1/admin/revenue?days=${days}`);
   return (
     <AdminPage
       title="รายได้และราคา"
-      sub="เงินที่ผู้ดูแลบันทึกตอนเติมเครดิตหรือให้ Pro เทียบกับต้นทุน AI จริง และกำไรต่อแพ็กในแต่ละเฟสราคา"
+      sub="เงินที่จ่ายในแอปและที่ผู้ดูแลบันทึก เทียบกับต้นทุน AI จริง และกำไรต่อแพ็กในแต่ละเฟสราคา"
       action={<RangePicker days={days} onChange={setDays} />}
     >
       {error && <ErrorLine error={error} onRetry={reload} />}
@@ -35,6 +47,13 @@ function Body({ r }: { r: AdminRevenue }) {
   const costThb = r.cost.totalUsd * fx;
   const left = r.income.totalThb - costThb;
   const packName = (id: string) => p.packs.find((x) => x.id === id)?.name;
+  const listed = [
+    ...p.packs.map((x) => ({ id: x.id, name: `${x.name} · ${num(x.credits)} เครดิต`, price: baht(x.priceThb) })),
+    { id: "pro-plan", name: ITEM_LABEL["pro-plan"], price: `${baht(p.proPlan.priceThb)}/เดือน` },
+    { id: "custom", name: ITEM_LABEL.custom, price: "-" },
+  ];
+  // anything else that sold in this range (employer plans, promotions, fees) follows the fixed rows
+  const others = r.byPack.filter((b) => !listed.some((x) => x.id === b.id)).map((b) => ({ id: b.id, name: ITEM_LABEL[b.id] ?? b.id, price: "-" }));
 
   return (
     <div className="grid grid-cols-1 gap-5">
@@ -51,10 +70,25 @@ function Body({ r }: { r: AdminRevenue }) {
           value={num(r.credits.outstanding)}
           sub={`ถ้าใช้หมดเป็นต้นทุน AI ราว ${baht(r.credits.outstanding * creditCostThb(p, fx), true)}`}
         />
+        <Stat label="จากเครดิต" value={baht(r.income.packThb)} />
+        <Stat label="จากแพ็กเกจ" value={baht(r.income.planThb)} sub="Pro, Employer Pro และ Agency" />
+        <Stat label="จากตลาดงาน" value={baht(r.income.marketThb)} sub="ค่าบริการ ส่วนแบ่ง Style Pack และการดันประกาศ" />
+        <Stat
+          label="พักไว้ใน Safe Pay ตอนนี้"
+          value={baht(r.income.heldThb)}
+          sub={
+            <>
+              เงินของผู้จ้าง ไม่นับเป็นรายได้{" "}
+              <Link href="/admin/money" className="font-medium text-ink underline underline-offset-4">
+                จัดการเงิน
+              </Link>
+            </>
+          }
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Panel title="ขายอะไรไปบ้าง" sub="บันทึกยอดขายได้ที่หน้าบัญชีของผู้ใช้ ตอนเติมเครดิตหรือให้ Pro">
+        <Panel title="ขายอะไรไปบ้าง" sub="ยอดที่จ่ายในแอปขึ้นเอง ยอดที่รับนอกแอปบันทึกได้ที่หน้าบัญชีของผู้ใช้">
           <table className="w-full text-[14px]">
             <thead className="text-left text-[12.5px] text-ink-2">
               <tr>
@@ -65,11 +99,7 @@ function Body({ r }: { r: AdminRevenue }) {
               </tr>
             </thead>
             <tbody>
-              {[
-                ...p.packs.map((x) => ({ id: x.id, name: `${x.name} · ${num(x.credits)} เครดิต`, price: baht(x.priceThb) })),
-                { id: "pro-plan", name: "แพ็กเกจ Pro", price: `${baht(p.proPlan.priceThb)}/เดือน` },
-                { id: "custom", name: "เติมเครดิตจำนวนอื่น", price: "-" },
-              ].map((x) => {
+              {[...listed, ...others].map((x) => {
                 const s = r.byPack.find((b) => b.id === x.id);
                 return (
                   <tr key={x.id} className="border-t border-line-2">
@@ -179,11 +209,11 @@ function Body({ r }: { r: AdminRevenue }) {
                       )}
                     </td>
                     <td className="py-2 pr-3">
-                      {s.kind === "plan"
-                        ? "แพ็กเกจ Pro"
+                      {s.kind !== "credits"
+                        ? (ITEM_LABEL[s.pack ?? ""] ?? s.pack ?? (s.kind === "plan" ? "แพ็กเกจ" : "ตลาดงาน"))
                         : `${s.pack ? `แพ็ก ${packName(s.pack) ?? s.pack} · ` : ""}${(s.credits ?? 0) > 0 ? "+" : ""}${num(s.credits ?? 0)} เครดิต`}
                     </td>
-                    <td className="py-2 pr-3 text-ink-2">{s.admin ?? "บัญชีที่ถูกลบ"}</td>
+                    <td className="py-2 pr-3 text-ink-2">{s.admin ?? "ระบบ"}</td>
                     <td className={cn("tnum py-2 text-right font-semibold", s.thb < 0 && "text-bad")}>{baht(s.thb)}</td>
                   </tr>
                 ))}

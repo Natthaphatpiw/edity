@@ -1,0 +1,343 @@
+"use client";
+
+/**
+ * Editing styles made by other creators (/templates?tab=styles). A style taken here lands in the
+ * account's own styles, so the studio can cut with it. Authors put up one of their own styles with
+ * a sample clip from their library; a paid one always shows what it looks like.
+ */
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Check, Plus } from "lucide-react";
+import { api, signInHref } from "@/lib/api/client";
+import { useApi } from "@/lib/api/hooks";
+import { useSession } from "@/lib/api/session";
+import { FEES, STYLE_PACK_PRICE, type CreatorMemory, type CreatorVideo, type Paged, type StylePack } from "@/lib/api/types";
+import { useCheckout } from "@/lib/billing/checkout-store";
+import { baht, cn, count } from "@/lib/util/format";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { areaClass, Chips, Empty, Field, inputClass, NumberInput } from "@/components/workspace/form";
+import { Modal, Problem } from "@/components/workspace/Modal";
+
+export function StylePacks() {
+  const user = useSession((s) => s.user);
+  const { data, error, reload } = useApi<Paged<StylePack>>("/v1/style-packs", [user?.id]);
+  const mine = useApi<{ made: StylePack[]; bought: StylePack[]; earningsNetThb: number }>(user ? "/v1/style-packs/mine" : null, [user?.id]);
+  const [editing, setEditing] = useState<StylePack | "new" | null>(null);
+  const refresh = () => {
+    reload();
+    mine.reload();
+  };
+  const made = mine.data?.made ?? [];
+  const others = (data?.items ?? []).filter((p) => p.authorId !== user?.id);
+
+  return (
+    <div className="mt-7">
+      {error && !data ? (
+        <Problem>{error}</Problem>
+      ) : !data ? (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-busy>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="aspect-[9/16] animate-pulse rounded-[16px] bg-n-100" />
+          ))}
+        </div>
+      ) : others.length === 0 ? (
+        <Empty title="ยังไม่มีสไตล์ให้เลือก">สไตล์ที่ครีเอเตอร์คนอื่นแบ่งปันจะขึ้นที่นี่ ระหว่างนี้ให้ Edity เรียนสไตล์จากคลิปของคุณเองได้ในสตูดิโอ</Empty>
+      ) : (
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+          {others.map((p) => (
+            <Pack key={p.id} pack={p} onGot={refresh} />
+          ))}
+        </ul>
+      )}
+
+      {user && (
+        <section aria-labelledby="my-packs" className="mt-14 border-t border-line-2 pt-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 id="my-packs" className="text-[1.15rem] font-bold">
+              สไตล์ที่ฉันแบ่งปัน
+            </h2>
+            <Button size="sm" variant="line" className="ml-auto" onClick={() => setEditing("new")}>
+              <Plus size={16} /> แบ่งปันหรือขายสไตล์
+            </Button>
+          </div>
+          {made.length === 0 ? (
+            <p className="mt-2 text-[14.5px] text-ink-2">แจกฟรี หรือขาย {STYLE_PACK_PRICE.min} ถึง {STYLE_PACK_PRICE.max} บาท ได้รับ {100 - FEES.stylePackPct}% ของทุกยอดขาย</p>
+          ) : (
+            <>
+              {!!mine.data?.earningsNetThb && (
+                <p className="mt-1 text-[14.5px] text-ink-2">
+                  ได้รับจากการขายแล้ว <span className="tnum font-semibold text-ink">{baht(mine.data.earningsNetThb)}</span>
+                </p>
+              )}
+              <ul className="mt-3 divide-y divide-line-2 border-y border-line-2">
+                {made.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-medium">{p.title}</p>
+                      <p className="tnum text-[13.5px] text-ink-2">
+                        {p.price ? baht(p.price) : "ฟรี"} · มีคนใช้ {count(p.sales)} คน{p.status === "draft" ? " · ปิดการขายอยู่" : ""}
+                      </p>
+                    </div>
+                    <Button size="sm" variant="quiet" onClick={() => setEditing(p)}>
+                      แก้ไข
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+      {editing && (
+        <PackForm
+          pack={editing === "new" ? undefined : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            refresh();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const isClip = (url: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url);
+
+function Sample({ url, label }: { url: string; label?: string }) {
+  return (
+    <span className="relative block h-full w-full overflow-hidden bg-n-900">
+      {isClip(url) ? (
+        <video
+          src={`${url}#t=0.5`}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          className="h-full w-full object-cover"
+          onMouseEnter={(e) => void e.currentTarget.play().catch(() => undefined)}
+          onMouseLeave={(e) => e.currentTarget.pause()}
+        />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- a sample the author uploaded, served from the API
+        <img src={url} alt="" className="h-full w-full object-cover" />
+      )}
+      {label && <span className="absolute bottom-2 left-2 rounded-full bg-ink/70 px-2 py-0.5 text-[12px] text-white">{label}</span>}
+    </span>
+  );
+}
+
+function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
+  const user = useSession((s) => s.user);
+  const openCheckout = useCheckout((s) => s.openCheckout);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const claim = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api(`/v1/style-packs/${p.id}/claim`, { method: "POST" });
+      onGot();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="flex flex-col">
+      <div className={cn("grid aspect-[9/16] gap-0.5 overflow-hidden rounded-[16px] bg-n-50", p.sampleBefore && p.sampleAfter && "grid-cols-2")}>
+        {p.sampleBefore && p.sampleAfter && <Sample url={p.sampleBefore} label="ก่อน" />}
+        {p.sampleAfter ? <Sample url={p.sampleAfter} label={p.sampleBefore ? "หลัง" : undefined} /> : <p className="grid place-items-center p-5 text-center text-[14px] leading-relaxed text-ink-2">{p.summary || "ยังไม่มีคลิปตัวอย่าง"}</p>}
+      </div>
+      <p className="mt-2.5 truncate text-[15px] font-semibold">{p.title}</p>
+      <p className="truncate text-[13.5px] text-ink-2">
+        {p.authorHandle ? (
+          <Link href={`/hire/creators/${p.authorHandle}`} className="hover:underline">
+            @{p.authorHandle}
+          </Link>
+        ) : (
+          p.authorName
+        )}
+        {p.sales > 0 ? ` · ใช้แล้ว ${count(p.sales)} คน` : ""}
+      </p>
+      {p.description && <p className="mt-1 line-clamp-2 text-[13.5px] leading-relaxed text-ink-2">{p.description}</p>}
+      <div className="mt-auto pt-3">
+        {p.owned ? (
+          <ButtonLink href="/studio" variant="line" size="sm" className="w-full">
+            <Check size={15} className="text-good" /> ใช้ในสตูดิโอ
+          </ButtonLink>
+        ) : !user ? (
+          <ButtonLink href={signInHref("/templates?tab=styles")} variant="line" size="sm" className="w-full">
+            เข้าสู่ระบบเพื่อรับสไตล์
+          </ButtonLink>
+        ) : p.price === 0 ? (
+          <Button size="sm" variant="line" className="w-full" disabled={busy} onClick={() => void claim()}>
+            {busy ? "กำลังเก็บ…" : "เก็บฟรี"}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            className="w-full"
+            onClick={() => openCheckout({ kind: "style_pack", itemId: p.id, heading: `ซื้อสไตล์ ${p.title}`, sub: "จ่ายครั้งเดียว เก็บไว้ในบัญชีตลอด", onSuccess: onGot })}
+          >
+            ซื้อ {baht(p.price)}
+          </Button>
+        )}
+        <Problem className="mt-2">{err}</Problem>
+      </div>
+    </li>
+  );
+}
+
+function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () => void; onSaved: () => void }) {
+  const user = useSession((s) => s.user);
+  const mem = useApi<CreatorMemory>(pack ? null : "/v1/me/memory", [user?.id]);
+  const vids = useApi<{ items: CreatorVideo[] }>("/v1/hub/videos", [user?.id]);
+  const [styleId, setStyleId] = useState("");
+  const [title, setTitle] = useState(pack?.title ?? "");
+  const [description, setDescription] = useState(pack?.description ?? "");
+  const [priceText, setPrice] = useState(String(pack?.price ?? 0));
+  const price = Math.round(Number(priceText) || 0);
+  const [after, setAfter] = useState(pack?.sampleAfter ?? "");
+  const [before, setBefore] = useState(pack?.sampleBefore ?? "");
+  const [live, setLive] = useState(pack ? pack.status === "published" : true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const own = (mem.data?.styles ?? []).filter((s) => !s.packId);
+  const clips = vids.data?.items ?? [];
+  const badPrice = price > 0 && (price < STYLE_PACK_PRICE.min || price > STYLE_PACK_PRICE.max);
+  const ready = (pack || styleId) && title.trim().length >= 3 && !badPrice && (price === 0 || !!after);
+
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const body = { title: title.trim(), description: description.trim(), price, sampleAfter: after, sampleBefore: before, publish: live, ...(pack ? {} : { styleProfileId: styleId }) };
+      await api(pack ? `/v1/style-packs/${pack.id}` : "/v1/style-packs", { method: pack ? "PATCH" : "POST", body });
+      onSaved();
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (!pack) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await api(`/v1/style-packs/${pack.id}`, { method: "DELETE" });
+      onSaved();
+    } catch (x) {
+      setErr((x as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={pack ? "แก้ไขสไตล์ที่แบ่งปัน" : "แบ่งปันหรือขายสไตล์"}
+      busy={busy}
+      onClose={onClose}
+      footer={
+        <>
+          {pack && (
+            <Button variant="quiet" className="mr-auto" disabled={busy} onClick={() => void remove()}>
+              {pack.sales > 0 ? "หยุดแจกหรือขาย" : "ลบ"}
+            </Button>
+          )}
+          <Button type="submit" form="pack-form" disabled={busy || !ready}>
+            {busy ? "กำลังบันทึก…" : pack ? "บันทึก" : "เผยแพร่"}
+          </Button>
+        </>
+      }
+    >
+      <form id="pack-form" onSubmit={(e) => void send(e)} className="grid gap-5">
+        {!pack && (
+          <div>
+            <p className="text-[14px] font-semibold">สไตล์ไหน</p>
+            {mem.data && own.length === 0 ? (
+              <p className="mt-1.5 text-[14.5px] text-ink-2">
+                ยังไม่มีสไตล์ของตัวเอง{" "}
+                <Link href="/studio" className="font-medium text-sky-deep underline-offset-4 hover:underline">
+                  ให้ Edity เรียนจากคลิปของคุณก่อน
+                </Link>
+              </p>
+            ) : (
+              <div className="mt-2">
+                <Chips
+                  single
+                  label="สไตล์"
+                  options={own.map((s) => [s.id, s.name] as [string, string])}
+                  value={[styleId]}
+                  onChange={([v]) => {
+                    setStyleId(v);
+                    const s = own.find((x) => x.id === v);
+                    if (s && !title) setTitle(s.name);
+                    if (s && !description) setDescription(s.dna.summary);
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        )}
+        <Field label="ชื่อ">
+          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} className={inputClass} placeholder="เช่น รีวิวน้ำหอม ตัดช้า โทนอุ่น" />
+        </Field>
+        <Field label="คลิปที่ได้เป็นแบบไหน" optional>
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={400} className={areaClass} />
+        </Field>
+        <Field label="ราคา" hint={`0 คือแจกฟรี หรือ ${STYLE_PACK_PRICE.min} ถึง ${STYLE_PACK_PRICE.max} บาท คุณได้รับ ${100 - FEES.stylePackPct}%`} error={badPrice ? `ราคาต้องเป็น 0 หรือ ${STYLE_PACK_PRICE.min} ถึง ${STYLE_PACK_PRICE.max} บาท` : null}>
+          <NumberInput value={priceText} onChange={setPrice} suffix="บาท" />
+        </Field>
+        <Clips label="คลิปตัวอย่างที่ตัดด้วยสไตล์นี้" hint={price > 0 ? "จำเป็นเมื่อตั้งราคา คนซื้อดูจากคลิปนี้" : undefined} clips={clips} value={after} onChange={setAfter} />
+        {after && <Clips label="คลิปก่อนตัด" hint="ไม่บังคับ ใส่แล้วคนเห็นความต่างชัดขึ้น" clips={clips} value={before} onChange={setBefore} />}
+        {pack && (
+          <label className="flex min-h-10 items-center gap-2.5 text-[14.5px]">
+            <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} className="size-4 accent-[var(--ink)]" /> แสดงให้คนอื่นเห็น
+          </label>
+        )}
+        <Problem>{err}</Problem>
+      </form>
+    </Modal>
+  );
+}
+
+function Clips({ label, hint, clips, value, onChange }: { label: string; hint?: string; clips: CreatorVideo[]; value: string; onChange: (url: string) => void }) {
+  return (
+    <div>
+      <p className="text-[14px] font-semibold">{label}</p>
+      {hint && <p className="mt-0.5 text-[13px] text-ink-2">{hint}</p>}
+      {clips.length === 0 ? (
+        <p className="mt-1.5 text-[14px] text-ink-2">
+          ยังไม่มีคลิปใน{" "}
+          <Link href="/hub/videos" className="font-medium text-sky-deep underline-offset-4 hover:underline">
+            คลังวิดีโอ
+          </Link>
+        </p>
+      ) : (
+        <ul className="mt-2 flex gap-2 overflow-x-auto pb-2">
+          {clips.map((v) => (
+            <li key={v.id}>
+              <button
+                type="button"
+                aria-pressed={value === v.url}
+                aria-label={v.title}
+                title={v.title}
+                onClick={() => onChange(value === v.url ? "" : v.url)}
+                className={cn("block aspect-[9/16] w-16 overflow-hidden rounded-[10px] bg-n-900 ring-offset-2", value === v.url ? "ring-2 ring-ink" : "opacity-80 hover:opacity-100")}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- poster frame served from the API */}
+                {v.thumb ? <img src={v.thumb} alt="" className="h-full w-full object-cover" /> : <video src={`${v.url}#t=0.5`} muted preload="metadata" className="h-full w-full object-cover" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

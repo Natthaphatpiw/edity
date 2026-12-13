@@ -78,13 +78,14 @@ async function probe(file: Blob): Promise<{ hasAudio: boolean; duration: number 
   }
 }
 
-export async function importFile(file: File): Promise<MediaAsset> {
+/** `keep: false` for a file that is only rendered once: it stays in memory, not in this browser's storage */
+export async function importFile(file: File, opts: { keep?: boolean } = {}): Promise<MediaAsset> {
   const kind = kindOf(file);
   if (!kind) throw new Error(`ไม่รองรับไฟล์ ${file.name}`);
   const id = uid("ast");
   const url = URL.createObjectURL(file);
   blobCache.set(id, file);
-  void putBlob(id, file);
+  if (opts.keep !== false) void putBlob(id, file);
   if (kind === "video") {
     const [meta, info] = await Promise.all([loadVideoMeta(url), probe(file)]);
     // browser-recorded WebM often reports Infinity — fall back to the container scan
@@ -111,4 +112,15 @@ export function libraryAsset(item: LibraryItem): MediaAsset {
     source: "library",
     libraryId: item.id,
   };
+}
+
+/** the small pictures of assets that came back without one (stored projects leave them out), by asset id */
+export async function missingPictures(assets: MediaAsset[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const a of assets) {
+    if (a.thumbnail || a.source !== "upload" || a.kind === "audio") continue;
+    const made = await (a.kind === "video" ? loadVideoMeta(a.url) : loadImageMeta(a.url)).catch(() => null);
+    if (made?.thumbnail) out[a.id] = made.thumbnail;
+  }
+  return out;
 }

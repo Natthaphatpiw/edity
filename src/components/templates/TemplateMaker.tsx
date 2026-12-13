@@ -13,7 +13,7 @@ import { MUSIC_LIBRARY } from "@/lib/library/catalog";
 import { FILTER_PRESETS } from "@/lib/editor/presets";
 import { drawCover, drawPlaceholder } from "@/lib/templates/compile";
 import { openTemplateInEditor } from "@/lib/templates/open";
-import { cn, baht } from "@/lib/util/format";
+import { cn } from "@/lib/util/format";
 import { Note } from "@/components/ui/Note";
 import { Button } from "@/components/ui/Button";
 import { SampleTag } from "@/components/ui/Marks";
@@ -24,6 +24,9 @@ const IDEAS = [
   "ก่อน-หลังใช้สกินแคร์ 7 วัน เน้นผลลัพธ์",
   "แกะกล่องแกดเจ็ต โชว์ 3 ฟีเจอร์ ราคาตอนท้าย",
 ];
+
+/** any price above zero makes a template premium; what it costs in credits is set by the server */
+const PREMIUM = 1;
 
 export function TemplateMaker() {
   const router = useRouter();
@@ -40,7 +43,7 @@ export function TemplateMaker() {
   const [signIn, setSignIn] = useState(false);
   const [noCredits, setNoCredits] = useState(false);
   const here = usePathname();
-  const [price, setPrice] = useState("0");
+  const [premium, setPremium] = useState(false);
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
   const ideaId = useId();
@@ -84,7 +87,7 @@ export function TemplateMaker() {
     try {
       const s = named(spec);
       const t = await api<Template | { template: Template }>("/v1/templates", {
-        body: { spec: s, title: s.title, description: s.description, price: Math.max(0, Math.round(Number(price) || 0)), cover: drawCover(s), publish: publishIt, fromAI: true },
+        body: { spec: s, title: s.title, description: s.description, price: premium ? PREMIUM : 0, cover: drawCover(s), publish: publishIt, fromAI: true },
       });
       const id = "template" in t ? t.template.id : t.id;
       router.push(publishIt ? `/templates/${id}` : "/account#templates");
@@ -249,15 +252,27 @@ export function TemplateMaker() {
                   ชื่อเทมเพลต
                   <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} className="mt-1.5 h-11 w-full rounded-[12px] border border-line bg-white px-3.5 text-[15px] font-normal outline-none focus:border-sky-deep" />
                 </label>
-                <label className="block text-sm font-medium">
-                  ราคา (บาท, 0 = ฟรี)
-                  <input
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
-                    inputMode="numeric"
-                    className="tnum mt-1.5 h-11 w-full rounded-[12px] border border-line bg-white px-3.5 text-[15px] font-normal outline-none focus:border-sky-deep"
-                  />
-                </label>
+                <fieldset>
+                  <legend className="text-sm font-medium">ใครใช้ได้</legend>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-[12px] border border-line bg-white p-1">
+                    {(
+                      [
+                        [false, "ทุกคน ฟรี"],
+                        [true, "พรีเมียม"],
+                      ] as const
+                    ).map(([v, label]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-pressed={premium === v}
+                        onClick={() => setPremium(v)}
+                        className={cn("h-9 rounded-[9px] text-[14.5px] transition-colors", premium === v ? "bg-ink font-semibold text-white" : "text-ink-2 hover:bg-n-50")}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
                 <label className="block text-sm font-medium sm:col-span-2">
                   เหมาะกับคลิปแบบไหน
                   <input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={160} className="mt-1.5 h-11 w-full rounded-[12px] border border-line bg-white px-3.5 text-[15px] font-normal outline-none focus:border-sky-deep" />
@@ -271,7 +286,7 @@ export function TemplateMaker() {
                 {user ? (
                   <>
                     <Button variant="sky" onClick={() => void publish(true)} disabled={state !== "idle"}>
-                      {state === "publishing" ? "กำลังเผยแพร่…" : Number(price) > 0 ? `วางขาย ${baht(Number(price))}` : "เผยแพร่ให้ใช้ฟรี"}
+                      {state === "publishing" ? "กำลังเผยแพร่…" : premium ? "เผยแพร่แบบพรีเมียม" : "เผยแพร่ให้ใช้ฟรี"}
                     </Button>
                     <Button variant="quiet" onClick={() => void publish(false)} disabled={state !== "idle"}>
                       เก็บไว้ใช้เอง
@@ -279,12 +294,14 @@ export function TemplateMaker() {
                   </>
                 ) : (
                   <Link href={signInHref("/templates/new")} className="inline-flex h-11 items-center rounded-full px-4 text-[15px] font-medium text-sky-deep hover:underline">
-                    เข้าสู่ระบบเพื่อเผยแพร่หรือขาย
+                    เข้าสู่ระบบเพื่อเผยแพร่
                   </Link>
                 )}
               </div>
-              {Number(price) > 0 && (
-                <p className="mt-2.5 text-[13px] text-muted">ตอนนี้การซื้อขายเป็นการจำลอง ยังไม่มีการโอนเงินจริง</p>
+              {premium && (
+                <p className="mt-2.5 max-w-[60ch] text-[13.5px] text-ink-2">
+                  คนที่ใช้แพ็กเกจฟรีปลดล็อกด้วยเครดิต สมาชิก Pro ใช้ได้เลย คุณได้ส่วนแบ่งเป็นเงินตามจำนวนสมาชิก Pro ที่ใช้เทมเพลตนี้ตัดคลิปจนเสร็จในแต่ละเดือน
+                </p>
               )}
             </div>
           )}

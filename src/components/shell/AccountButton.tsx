@@ -57,18 +57,15 @@ export function AccountButton() {
         href="/account#credits"
         title={user.status === "trial" ? "บัญชีทดลองใช้: ใช้ AI ได้โดยไม่หักเครดิต" : "เครดิตสำหรับงานที่ให้ AI ทำ"}
         className={cn(
-          "tnum inline-flex h-9 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold",
+          "tnum inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold",
           out ? "bg-bad-tint text-bad hover:bg-bad-tint/70" : "bg-lime-tint text-lime-ink hover:bg-lime/50",
         )}
       >
         {user.status === "trial" ? "ทดลองใช้ฟรี" : user.status === "suspended" ? "พักการใช้ AI" : `${user.credits.toLocaleString("th-TH")} เครดิต`}
       </Link>
-      <Link href="/account" className="relative flex min-h-10 items-center gap-2 rounded-full py-1 pl-1 pr-1 text-sm font-medium hover:bg-n-100 xl:pr-3">
+      <Link href="/account" title={user.name} className="relative grid size-10 shrink-0 place-items-center rounded-full hover:bg-n-100">
         <Initial name={user.name} image={user.image} />
-        <span className="sr-only xl:not-sr-only xl:max-w-[9rem] xl:truncate">
-          <span className="xl:hidden">บัญชีของ </span>
-          {user.name}
-        </span>
+        <span className="sr-only">บัญชีของ {user.name}</span>
         {/* below 640px the header has no employer link: its count rides on the account picture */}
         <WaitingCount side="employer" className="absolute -right-0.5 -top-0.5 ring-2 ring-white sm:hidden" />
       </Link>

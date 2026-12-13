@@ -176,6 +176,12 @@ function View({ d }: { d: Data }) {
             ) : (
               <p className="text-[14px] text-ink-2">ยังไม่มีรีวิว</p>
             )}
+            {c.score !== undefined && (
+              <p className="mt-2 text-[14px]">
+                Edity Score <b className="tnum text-[17px] font-semibold">{c.score}</b>/100
+                <span className="block text-[13px] text-ink-2">คิดจากรีวิว การส่งตรงเวลา และจำนวนงานที่จบบน Edity</span>
+              </p>
+            )}
             {hasRecord ? (
               <dl className="mt-2 divide-y divide-line-2 border-t border-line-2">
                 {c.responseHours > 0 && <Stat label="ตอบกลับใน" value={`~${c.responseHours} ชม.`} />}

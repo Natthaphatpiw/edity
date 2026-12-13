@@ -1,0 +1,125 @@
+"use client";
+
+/**
+ * The video library: saving finished clips, opening them again, and reading their files back.
+ * A clip keeps its Edity project. The project's own footage never leaves the device it was cut
+ * on, so on another device (or after clearing the browser) the finished clip opens instead.
+ */
+import { api } from "@/lib/api/client";
+import { blobFileName, uploadStatus, uploadToBlob } from "@/lib/api/blob-upload";
+import { uploadVideo } from "@/lib/api/media";
+import type { CreatorVideo } from "@/lib/api/types";
+import { clearChat } from "@/lib/ai/chat-store";
+import { resetAIMemory } from "@/lib/ai/pipeline-client";
+import { importFile, missingPictures } from "@/lib/editor/media";
+import { reviveProject, saveProject } from "@/lib/editor/persist";
+import { useEditor } from "@/lib/editor/store";
+import type { Project } from "@/lib/editor/types";
+import { singleClipProject, watermarked } from "./render";
+
+/** the server keeps at most this much project text */
+const MAX_PROJECT = 1_000_000;
+
+/** the project as it is stored next to a clip: no object URLs, thumbnails or AI upload ids */
+export function snapshotProject(p: Project): Record<string, unknown> | undefined {
+  const assets = p.assets.map((a) => ({ ...a, thumbnail: undefined, gemini: undefined, url: a.source === "upload" ? "" : a.url }));
+  const snap = { ...p, assets };
+  return JSON.stringify(snap).length <= MAX_PROJECT ? (snap as unknown as Record<string, unknown>) : undefined;
+}
+
+const isProject = (v: unknown): v is Project =>
+  !!v && typeof v === "object" && Array.isArray((v as Project).assets) && Array.isArray((v as Project).clips) && Array.isArray((v as Project).tracks) && (v as Project).tracks.some((t) => t.kind === "video");
+
+export interface SaveClip {
+  blob: Blob;
+  /** file name, with its extension */
+  name: string;
+  title: string;
+  userId: string;
+  project?: Project;
+  aspectRatio?: string;
+  source?: CreatorVideo["source"];
+  parentVideoId?: string;
+  variantLabel?: string;
+  onProgress?: (pct: number) => void;
+  signal?: AbortSignal;
+}
+
+export async function saveClip(o: SaveClip): Promise<CreatorVideo> {
+  const up = await uploadVideo(o.blob, o.name, o.userId, o.onProgress, o.signal);
+  const r = await api<{ video: CreatorVideo }>("/v1/hub/videos", {
+    body: {
+      ...up,
+      title: o.title.trim().slice(0, 100) || "คลิปจาก Edity",
+      source: o.source ?? "edity",
+      aspectRatio: o.aspectRatio ?? o.project?.aspectRatio,
+      projectJson: o.project && snapshotProject(o.project),
+      parentVideoId: o.parentVideoId,
+      variantLabel: o.variantLabel,
+    },
+  });
+  return r.video;
+}
+
+/** the finished file of a clip in the library */
+export async function clipFile(v: Pick<CreatorVideo, "url" | "title">, signal?: AbortSignal): Promise<File> {
+  const r = await fetch(v.url, { signal }).catch((e) => {
+    if ((e as Error).name === "AbortError") throw e;
+    return null;
+  });
+  if (!r?.ok) throw new Error("โหลดไฟล์คลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
+  const blob = await r.blob();
+  const ext = blob.type === "video/webm" ? "webm" : blob.type === "video/quicktime" ? "mov" : "mp4";
+  return new File([blob], blobFileName(`${v.title}.${ext}`, "clip"), { type: blob.type || "video/mp4" });
+}
+
+/** the clip's project with every file it uses, or null when some of them are not on this device */
+export async function clipProject(id: string): Promise<Project | null> {
+  const { video } = await api<{ video: CreatorVideo }>(`/v1/hub/videos/${encodeURIComponent(id)}`);
+  if (!isProject(video.projectJson)) return null;
+  const r = await reviveProject(video.projectJson);
+  return r.missing ? null : r.project;
+}
+
+/** puts a project in the editor as the one being worked on */
+export function openProject(p: Project) {
+  resetAIMemory();
+  clearChat();
+  const ed = useEditor.getState();
+  ed.setPlaying(false);
+  ed.replaceProject(p);
+  saveProject(p);
+  // drawn afterwards: the editor opens at once and the pictures appear in the media bin and on the timeline
+  void missingPictures(p.assets).then((pics) => {
+    if (!Object.keys(pics).length) return;
+    useEditor.setState((s) => ({ project: { ...s.project, assets: s.project.assets.map((a) => (pics[a.id] ? { ...a, thumbnail: pics[a.id] } : a)) } }));
+  });
+}
+
+/**
+ * Opens a library clip in the editor: its project when the footage is on this device, otherwise
+ * the finished clip as one piece. Says which one it was.
+ */
+export async function editClip(v: CreatorVideo): Promise<"project" | "clip"> {
+  const project = v.hasProject ? await clipProject(v.id).catch(() => null) : null;
+  if (project) {
+    openProject(project);
+    return "project";
+  }
+  openProject(singleClipProject(await importFile(await clipFile(v)), v.title));
+  return "clip";
+}
+
+/** renders the copy a client sees (watermark in the picture) and uploads it; resolves to its address */
+export async function uploadReviewCopy(file: File, o: { title: string; userId: string; mark: string; onProgress?: (pct: number, step: "render" | "upload") => void; signal?: AbortSignal }): Promise<string> {
+  const status = await uploadStatus();
+  if (!status?.ready) throw new Error("ที่เก็บไฟล์ยังไม่พร้อม ลองใหม่อีกครั้งในอีกสักครู่");
+  const r = await watermarked(file, o.mark, { onProgress: (p) => o.onProgress?.(p, "render"), signal: o.signal });
+  return uploadToBlob(`${status.prefix}/previews/${o.userId}/${blobFileName(`${o.title}.${r.ext}`, "draft")}`, r.blob, {
+    status,
+    clientPayload: { kind: "preview" },
+    contentType: r.ext === "mp4" ? "video/mp4" : "video/webm",
+    onProgress: (p) => o.onProgress?.(p, "upload"),
+    signal: o.signal,
+  });
+}

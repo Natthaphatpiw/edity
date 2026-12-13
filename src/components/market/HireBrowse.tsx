@@ -250,7 +250,6 @@ function SafePayNote({ className }: { className?: string }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-muted">ช่วงทดลอง การชำระเงินเป็นการจำลอง</p>
     </div>
   );
 }

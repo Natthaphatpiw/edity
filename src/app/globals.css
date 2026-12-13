@@ -323,6 +323,22 @@ input[type="range"] {
   animation: attn 2.2s var(--ease-out-expo) infinite;
 }
 
+/* a flex summary loses the browser's own arrow, so it reads as a bare heading: draw one */
+summary:is(.flex, .inline-flex)::after {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  margin-left: 0.6em;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-0.12em) rotate(45deg);
+  transition: transform 0.18s var(--ease-out-expo);
+}
+details[open] > summary:is(.flex, .inline-flex)::after {
+  transform: translateY(0.12em) rotate(225deg);
+}
+
 /* kept for older components */
 .scan {
   animation: read-sweep 1.8s ease-in-out infinite;

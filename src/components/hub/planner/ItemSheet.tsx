@@ -6,14 +6,16 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Plus, Trash2, X } from "lucide-react";
-import { DEAL_TYPES, PLATFORMS, type DealType, type PayStatus, type PlannerCheck, type PlannerItem, type PlannerKind, type PlannerStatus, type Platform } from "@/lib/api/types";
+import { DEAL_TYPES, PLATFORMS, type CrmStage, type DealType, type PayStatus, type PlannerCheck, type PlannerItem, type PlannerKind, type PlannerStatus, type Platform } from "@/lib/api/types";
 import { PAY_STATUS, PLANNER_KIND } from "@/lib/market/labels";
-import { cn } from "@/lib/util/format";
+import { baht, cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Mark } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { areaClass, Chips, Field, inputClass, NumberInput, SaveNote } from "@/components/workspace/form";
 import { daysBetween, KIND_OPTIONS, STATUS_OPTIONS } from "./shared";
+import { stageOf, STAGE_OPTIONS } from "./DealBoard";
+import { ScriptStudio } from "./ScriptStudio";
 import { newId, type ItemPatch, type NewItem, type Planner } from "./usePlanner";
 
 /* ---------------- the form's own copy of an item: every field as the input holds it ---------------- */
@@ -33,6 +35,9 @@ type Draft = {
   draftUrl: string;
   postUrl: string;
   views: string;
+  gmv: string;
+  crmStage: CrmStage | "";
+  clientContact: string;
 };
 type Key = keyof Draft;
 
@@ -52,6 +57,9 @@ const draftOf = (it: PlannerItem): Draft => ({
   draftUrl: it.draftUrl ?? "",
   postUrl: it.postUrl ?? "",
   views: it.views === undefined ? "" : String(it.views),
+  gmv: it.gmv === undefined ? "" : String(it.gmv),
+  crmStage: it.kind === "job" ? stageOf(it) : "",
+  clientContact: it.clientContact ?? "",
 });
 
 const blankDraft = (kind: PlannerKind, today: string, date?: string): Draft => ({
@@ -70,6 +78,9 @@ const blankDraft = (kind: PlannerKind, today: string, date?: string): Draft => (
   draftUrl: "",
   postUrl: "",
   views: "",
+  gmv: "",
+  crmStage: kind === "job" ? "lead" : "",
+  clientContact: "",
 });
 
 /** the same two money rules the server applies, so the form never shows a state it will not keep */
@@ -102,18 +113,21 @@ function valueOf(d: Draft, k: Key): unknown {
     case "date":
     case "time":
     case "dealType":
+    case "crmStage":
       return d[k] || null;
     case "amount":
       return Number(d.amount || 0);
     case "views":
-      return d.views === "" ? null : Number(d.views);
+    case "gmv":
+      return d[k] === "" ? null : Number(d[k]);
     case "draftUrl":
     case "postUrl": {
       const u = cleanUrl(d[k]);
       return u === false ? SKIP : u;
     }
     case "brand":
-      return d.brand.trim();
+    case "clientContact":
+      return d[k].trim();
     case "checklist":
       return d.checklist.filter((c) => c.text.trim()).map((c) => ({ ...c, text: c.text.trim() }));
     default:
@@ -250,6 +264,7 @@ function Fields({
   isNew,
   template,
   onTemplate,
+  history,
 }: {
   d: Draft;
   /** change a field; `now` saves at once instead of waiting for a pause in typing */
@@ -260,6 +275,8 @@ function Fields({
   isNew: boolean;
   template?: string | null;
   onTemplate?: (key: string) => void;
+  /** what is known of this client from earlier jobs */
+  history?: ReactNode;
 }) {
   const [step, setStep] = useState("");
   const work = d.kind !== "income";
@@ -374,6 +391,23 @@ function Fields({
           <Field label={d.kind === "income" ? "ได้จากใคร" : "แบรนด์หรือนายจ้าง"} optional>
             <input value={d.brand} onChange={(e) => set("brand", e.target.value.slice(0, 60))} onBlur={commit} maxLength={60} className={inputClass} />
           </Field>
+          {d.kind === "job" && history}
+          {d.kind === "job" && (
+            <>
+              <Field label="ติดต่อทางไหน" optional>
+                <input value={d.clientContact} onChange={(e) => set("clientContact", e.target.value.slice(0, 120))} onBlur={commit} maxLength={120} placeholder="เช่น LINE หรือเบอร์ของคนที่คุยด้วย" className={inputClass} />
+              </Field>
+              <Field label="ดีลถึงขั้นไหน">
+                <select value={d.crmStage || "lead"} onChange={(e) => set("crmStage", e.target.value as CrmStage, true)} className={inputClass}>
+                  {STAGE_OPTIONS.map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </>
+          )}
           <Field label="รูปแบบค่าตอบแทน" optional>
             <select value={d.dealType} onChange={(e) => set("dealType", e.target.value as DealType | "", true)} className={inputClass}>
               <option value="">ไม่ระบุ</option>
@@ -475,12 +509,15 @@ function Fields({
           <Field label="ลิงก์โพสต์" optional error={badLink("postUrl")}>
             <input value={d.postUrl} onChange={(e) => set("postUrl", e.target.value)} onBlur={() => tidyLink("postUrl")} inputMode="url" placeholder="https://" className={inputClass} />
           </Field>
-          {(d.status === "posted" || d.views !== "") && (
-            <Field label="ยอดวิวหลังโพสต์" optional hint="จดไว้เทียบกับคลิปอื่น และใช้ตอบแบรนด์">
-              <span className="block" onBlur={commit}>
+          {(d.status === "posted" || d.views !== "" || d.gmv !== "") && (
+            <div className="grid grid-cols-2 gap-3" onBlur={commit}>
+              <Field label="ยอดวิว" optional hint="ใช้คิดค่าเฉลี่ยในมีเดียคิท">
                 <NumberInput value={d.views} onChange={(v) => set("views", v)} suffix="วิว" />
-              </span>
-            </Field>
+              </Field>
+              <Field label="ยอดขายจากตะกร้า" optional hint="จดไว้ตอบแบรนด์">
+                <NumberInput value={d.gmv} onChange={(v) => set("gmv", v)} suffix="บาท" />
+              </Field>
+            </div>
           )}
         </>
       )}
@@ -568,12 +605,31 @@ export function NewSheet({ kind, date, today, planner, onClose }: { kind: Planne
 }
 
 /* ---------------- an existing item: saves itself ---------------- */
-export function EditSheet({ item, today, planner, onClose }: { item: PlannerItem; today: string; planner: Pick<Planner, "patch" | "remove">; onClose: () => void }) {
+/** earlier work with the same client: how often, the last fee, and how fast they pay */
+function ClientHistory({ brand, id, items }: { brand: string; id: string; items: PlannerItem[] }) {
+  const name = brand.trim().toLowerCase();
+  const past = name ? items.filter((i) => i.id !== id && i.kind === "job" && i.brand.trim().toLowerCase() === name) : [];
+  if (!past.length) return null;
+  const last = past.filter((i) => i.amount > 0).sort((a, b) => (b.date ?? b.createdAt).localeCompare(a.date ?? a.createdAt))[0];
+  const waits = past.filter((i) => i.paidAt && i.postedAt).map((i) => Math.max(0, (Date.parse(i.paidAt!) - Date.parse(i.postedAt!)) / 86_400_000));
+  const contact = past.find((i) => i.clientContact)?.clientContact;
+  return (
+    <p className="-mt-2 rounded-[12px] bg-n-50 px-3.5 py-2.5 text-[13.5px] leading-relaxed">
+      เคยทำงานด้วยกัน {past.length} ครั้ง
+      {last ? ` ล่าสุด ${baht(last.amount)}` : ""}
+      {waits.length ? ` จ่ายเงินหลังโพสต์เฉลี่ย ${Math.round(waits.reduce((a, b) => a + b, 0) / waits.length)} วัน` : ""}
+      {contact ? ` ติดต่อทาง ${contact}` : ""}
+    </p>
+  );
+}
+
+export function EditSheet({ item, items, today, planner, onClose }: { item: PlannerItem; items: PlannerItem[]; today: string; planner: Pick<Planner, "patch" | "remove">; onClose: () => void }) {
   const [d, setD] = useState<Draft>(() => draftOf(item));
   const [busy, setBusy] = useState(0);
   const [saved, setSaved] = useState(false);
   const [fail, setFail] = useState<{ error: string; keys: Key[] } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [script, setScript] = useState(false);
 
   // the newest draft and the fields not yet sent, read when the save actually goes out
   const draft = useRef(d);
@@ -645,8 +701,38 @@ export function EditSheet({ item, today, planner, onClose }: { item: PlannerItem
           flush();
         }}
       >
-        <Fields d={d} set={set} commit={flush} today={today} isNew={false} />
+        {d.kind !== "income" && (
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-[14px] bg-n-50 px-4 py-3">
+            <p className="min-w-0 flex-1 text-[14.5px]">
+              <span className="font-semibold">สคริปต์</span>
+              <span className="block truncate text-[13.5px] text-ink-2">{item.scriptData?.hooks[0]?.text ?? "ยังไม่มีบทสำหรับคลิปนี้"}</span>
+            </p>
+            <Button variant="line" size="sm" onClick={() => (flush(), setScript(true))}>
+              {item.scriptData ? "เปิดบท" : "ให้ Edity เขียน"}
+            </Button>
+          </div>
+        )}
+        <Fields d={d} set={set} commit={flush} today={today} isNew={false} history={<ClientHistory brand={d.brand} id={id} items={items} />} />
       </form>
+      {script && (
+        <ScriptStudio
+          product={item.scriptData ? undefined : d.title}
+          brief={d.notes.slice(0, 600)}
+          script={item.scriptData}
+          plannerId={id}
+          saveLabel="เก็บบทไว้กับคลิปนี้"
+          onSave={async (scriptData) => {
+            // writing the words is a step of the clip: an idea moves on, a later step stays
+            const r = await patch(id, { scriptData, ...(d.status === "idea" ? { status: "script" as const } : {}) }, { quiet: true });
+            if (r.ok && d.status === "idea") {
+              draft.current = { ...draft.current, status: "script" };
+              setD(draft.current);
+            }
+            return r.ok ? undefined : r.error;
+          }}
+          onClose={() => setScript(false)}
+        />
+      )}
 
       <div className="mt-8 border-t border-line-2 pt-5">
         {asking ? (

@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/Button";
 import { ListSkeleton } from "@/components/home/Sections";
 import { Chips, Empty, Field, Group, PicturePicker, SaveNote, areaClass, inputClass } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
-import { CATEGORY_OPTIONS, KIND_OPTIONS } from "./controls";
+import { PRODUCT_OPTIONS, KIND_OPTIONS } from "./controls";
 
 const ABOUT_MAX = 600;
 type Mine = { employer?: EmployerProfile };
@@ -135,7 +135,7 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
             <span className="text-[12.5px] text-muted">ไม่บังคับ เลือกได้ไม่เกิน 4</span>
           </p>
           <div className="mt-1.5">
-            <Chips options={CATEGORY_OPTIONS} value={f.categories} onChange={(v) => set("categories", v)} max={4} label="หมวดสินค้า" />
+            <Chips options={PRODUCT_OPTIONS} value={f.categories} onChange={(v) => set("categories", v)} max={4} label="หมวดสินค้า" />
           </div>
         </div>
         <Field label="จังหวัด" optional className="max-w-[320px]">

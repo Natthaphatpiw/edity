@@ -1,0 +1,306 @@
+"use client";
+
+/**
+ * /hub/videos: every clip kept in Edity, and the links clients check drafts with. A clip opens in
+ * a window (?clip=<id>) with what can be done with it; ?order=<id> goes straight to sending a
+ * draft for that job.
+ */
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { MessageSquare, Trash2, Upload } from "lucide-react";
+import { api } from "@/lib/api/client";
+import { useApi } from "@/lib/api/hooks";
+import { VIDEO_TYPES } from "@/lib/api/media";
+import { useSession } from "@/lib/api/session";
+import type { CreatorVideo, HubProfile, PlanState, ReviewLink } from "@/lib/api/types";
+import { useCheckout } from "@/lib/billing/checkout-store";
+import { saveClip } from "@/lib/clips/library";
+import { fileSize } from "@/lib/market/labels";
+import { clock, cn, thDate } from "@/lib/util/format";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { ClipWindow, type ClipView } from "@/components/clips/ClipWindow";
+import { CopyButton, reviewUrl } from "@/components/clips/ReviewForm";
+import { JobStatus, useJob } from "@/components/clips/useJob";
+import { Empty } from "@/components/workspace/form";
+import { Modal, Problem } from "@/components/workspace/Modal";
+import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+
+export function VideoLibraryPage() {
+  const user = useSession((s) => s.user);
+  const router = useRouter();
+  const params = useSearchParams();
+  const openCheckout = useCheckout((s) => s.openCheckout);
+  const vids = useApi<{ items: CreatorVideo[] }>("/v1/hub/videos", [user?.id]);
+  const plan = useApi<PlanState>("/v1/hub/plan", [user?.id, user?.plan]);
+  const links = useApi<{ items: ReviewLink[] }>("/v1/reviews/mine", [user?.id]);
+  const profile = useApi<HubProfile>("/v1/hub/profile", [user?.id]);
+  const input = useRef<HTMLInputElement>(null);
+  const { job, error, run, cancel } = useJob();
+
+  const order = params.get("order") ?? undefined;
+  const tab = params.get("tab") === "links" ? "links" : "clips";
+  const videos = vids.data?.items ?? [];
+  const open = videos.find((v) => v.id === params.get("clip"));
+  const shown = new Set((profile.data?.creator?.portfolio ?? []).map((p) => p.videoUrl).filter(Boolean));
+
+  const go = (next: { clip?: string; tab?: string; order?: string | null }) => {
+    const q = new URLSearchParams();
+    if (next.tab === "links") q.set("tab", "links");
+    if (next.clip) q.set("clip", next.clip);
+    const o = next.order === undefined ? order : next.order;
+    if (o) q.set("order", o);
+    const s = q.toString();
+    router.replace(s ? `/hub/videos?${s}` : "/hub/videos", { scroll: false });
+  };
+  const add = (v: CreatorVideo) => {
+    vids.setData((now) => ({ items: [v, ...(now?.items ?? []).filter((x) => x.id !== v.id)] }));
+    plan.reload();
+  };
+
+  const upload = (file: File | undefined) => {
+    if (!file || !user) return;
+    const info = plan.data;
+    void run("กำลังอัปโหลด", async ({ signal, step }) => {
+      // say why before any byte is sent
+      if (!VIDEO_TYPES.includes(file.type)) throw new Error("ใช้ได้เฉพาะไฟล์ MP4 MOV หรือ WebM");
+      if (info) {
+        const max = info.plans[info.plan].maxVideoBytes;
+        if (file.size > max) throw new Error(`ไฟล์นี้ ${fileSize(file.size)} แพ็กเกจของคุณเก็บได้ไฟล์ละไม่เกิน ${fileSize(max)}`);
+        if (info.storage.usedBytes + file.size > info.storage.limitBytes) throw new Error(`พื้นที่เหลือ ${fileSize(Math.max(0, info.storage.limitBytes - info.storage.usedBytes))} ไม่พอสำหรับไฟล์นี้ ลบคลิปที่ไม่ใช้ก่อน`);
+      }
+      add(await saveClip({ blob: file, name: file.name, title: file.name.replace(/\.\w+$/, ""), userId: user.id, source: "upload", signal, onProgress: (pct) => step(`กำลังอัปโหลด ${file.name}`, pct) }));
+    });
+  };
+
+  if (!user) return null;
+  const st = plan.data?.storage;
+  const used = st ? Math.min(1, st.usedBytes / Math.max(1, st.limitBytes)) : 0;
+  const count = links.data?.items.length ?? 0;
+  const startView: ClipView = order ? "review" : "home";
+
+  return (
+    <Page>
+      <PageHead
+        title="คลังวิดีโอ"
+        sub={order ? "เลือกคลิปที่จะส่งให้ผู้จ้างตรวจ" : "คลิปทุกตัวที่ทำเสร็จอยู่ที่นี่ แตะคลิปเพื่อส่งตรวจหรือทำเวอร์ชันใหม่"}
+        action={
+          <Button variant="line" onClick={() => input.current?.click()} disabled={!!job}>
+            <Upload size={17} /> อัปโหลดคลิป
+          </Button>
+        }
+      />
+      <input
+        ref={input}
+        type="file"
+        accept={VIDEO_TYPES.join(",")}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          upload(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      {order && (
+        <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-sky-tint px-4 py-3 text-[14.5px]">
+          <span className="font-semibold">กำลังส่งร่างให้งานที่รับไว้</span>
+          <Link href={`/orders/${order}`} className="font-medium text-sky-deep underline-offset-4 hover:underline">
+            ดูรายละเอียดงาน
+          </Link>
+          <button type="button" onClick={() => go({ order: null })} className="ml-auto min-h-9 text-ink-2 hover:text-ink">
+            ยกเลิก
+          </button>
+        </p>
+      )}
+
+      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line-2">
+        <div className="flex gap-5" role="tablist" aria-label="คลังวิดีโอ">
+          {(
+            [
+              ["clips", `คลิป${videos.length ? ` ${videos.length}` : ""}`],
+              ["links", `ลิงก์ตรวจงาน${count ? ` ${count}` : ""}`],
+            ] as const
+          ).map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go({ tab: k })} className={cn("tnum -mb-px min-h-11 border-b-2 text-[15px]", tab === k ? "border-ink font-semibold" : "border-transparent text-ink-2 hover:text-ink")}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {st && (
+          <div className="ml-auto flex items-center gap-3 pb-2 text-[13.5px] text-ink-2">
+            <span className="tnum">
+              {fileSize(st.usedBytes)} จาก {fileSize(st.limitBytes)}
+              {st.maxVideos ? ` · ${st.videos}/${st.maxVideos} คลิป` : ""}
+            </span>
+            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-n-100" role="meter" aria-label="พื้นที่ที่ใช้ไป" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used * 100)}>
+              <span className={cn("block h-full origin-left rounded-full", used > 0.9 ? "bg-warn" : "bg-ink")} style={{ transform: `scaleX(${used})` }} />
+            </span>
+            {user.plan !== "pro" && (used > 0.7 || (st.maxVideos && st.videos >= st.maxVideos - 1)) && (
+              <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "คลังวิดีโอใหญ่ขึ้น" })} className="min-h-9 font-semibold text-ink underline underline-offset-4">
+                เพิ่มพื้นที่
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 empty:hidden">
+        <JobStatus job={job} error={error} cancel={cancel} />
+      </div>
+
+      {tab === "links" ? (
+        <Links data={links.data?.items} error={links.error} reload={links.reload} />
+      ) : vids.error && !vids.data ? (
+        <div className="mt-6 grid justify-items-start gap-3">
+          <Problem>{vids.error}</Problem>
+          <Button variant="line" size="sm" onClick={vids.reload}>
+            ลองอีกครั้ง
+          </Button>
+        </div>
+      ) : !vids.data ? (
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-5" aria-busy>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="aspect-[9/16] animate-pulse rounded-[14px] bg-n-50" />
+          ))}
+        </div>
+      ) : videos.length === 0 ? (
+        <div className="mt-6">
+          <Empty title="ยังไม่มีคลิปในคลัง" action={<ButtonLink href={order ? `/studio?order=${encodeURIComponent(order)}` : "/studio"}>ตัดคลิปแรก</ButtonLink>}>
+            ตัดคลิปเสร็จแล้วกด “เก็บเข้าคลังวิดีโอ” หรืออัปโหลดคลิปที่มีอยู่แล้ว
+          </Empty>
+        </div>
+      ) : (
+        <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-5">
+          {videos.map((v) => (
+            <li key={v.id}>
+              <button type="button" onClick={() => go({ clip: v.id })} className="group block w-full text-left">
+                <span className="relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-[14px] bg-n-900">
+                  {v.thumb ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a poster frame the browser made at upload, served from the API
+                    <img src={v.thumb} alt="" loading="lazy" className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
+                  ) : (
+                    <video src={`${v.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-contain" aria-hidden tabIndex={-1} />
+                  )}
+                  {v.duration > 0 && <span className="tnum absolute bottom-2 right-2 rounded-[6px] bg-ink/75 px-1.5 py-0.5 text-[12px] text-white">{clock(v.duration)}</span>}
+                </span>
+                <span className="mt-2 block truncate text-[14.5px] font-medium group-hover:underline">{v.title}</span>
+                <span className="block truncate text-[13px] text-ink-2">{v.variantLabel || thDate(v.createdAt)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {open && (
+        <ClipWindow
+          key={open.id}
+          video={open}
+          parent={videos.find((v) => v.id === open.parentVideoId)}
+          variants={videos.filter((v) => v.id !== open.id && (v.parentVideoId === open.id || (!!open.parentVideoId && v.parentVideoId === open.parentVideoId)))}
+          shown={shown.has(open.url)}
+          orderId={order}
+          initial={startView}
+          onClose={() => go({})}
+          onOpen={(v) => go({ clip: v.id })}
+          onAdded={add}
+          onRenamed={(v) => vids.setData((now) => ({ items: (now?.items ?? []).map((x) => (x.id === v.id ? v : x)) }))}
+          onRemoved={(v) => {
+            vids.setData((now) => ({ items: (now?.items ?? []).filter((x) => x.id !== v.id) }));
+            plan.reload();
+            go({});
+          }}
+          onLinked={links.reload}
+        />
+      )}
+    </Page>
+  );
+}
+
+const ACCESS: Record<ReviewLink["accessMode"], string> = { public: "ทุกคนที่มีลิงก์", password: "ต้องใส่รหัส", emails: "เฉพาะอีเมลที่เลือก" };
+
+function stateOf(r: ReviewLink): string {
+  if (r.released) return "ปล่อยไฟล์จริงแล้ว";
+  if (r.approvedAt) return `${r.approvedBy || "ลูกค้า"} อนุมัติแล้ว`;
+  if (r.expiresAt && Date.parse(r.expiresAt) < Date.now()) return "หมดอายุแล้ว";
+  if (r.changesRequestedAt) return "ลูกค้าขอแก้";
+  return r.openCount ? "เปิดดูแล้ว รอความเห็น" : "ยังไม่มีคนเปิด";
+}
+
+function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | null; reload: () => void }) {
+  const [asking, setAsking] = useState<ReviewLink | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (error && !data) return <Problem className="mt-6">{error}</Problem>;
+  if (!data) return <div className="mt-6 h-24 animate-pulse rounded-[16px] bg-n-50" aria-busy />;
+  if (!data.length)
+    return (
+      <div className="mt-6">
+        <Empty title="ยังไม่มีลิงก์ตรวจงาน">เปิดคลิปในคลังแล้วกด “ส่งลิงก์ให้ลูกค้าตรวจ”</Empty>
+      </div>
+    );
+  const remove = async () => {
+    if (!asking) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await api(`/v1/reviews/${asking.id}`, { method: "DELETE" });
+      setAsking(null);
+      reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <ul className="mt-4 divide-y divide-line-2">
+        {data.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+            <div className="min-w-0 flex-1 basis-60">
+              <Link href={`/review/${r.token}`} className="block truncate text-[15.5px] font-semibold hover:underline">
+                {r.title}
+              </Link>
+              <p className="mt-0.5 flex flex-wrap gap-x-3 text-[13.5px] text-ink-2">
+                <span className={cn(r.approvedAt && "text-good", r.changesRequestedAt && !r.approvedAt && "text-warn")}>{stateOf(r)}</span>
+                <span>รอบที่ {r.round}</span>
+                <span>{r.orderId ? "ผูกกับออเดอร์" : ACCESS[r.accessMode]}</span>
+                {r.expiresAt && <span>ถึง {thDate(r.expiresAt)}</span>}
+                {!!r.commentCount && (
+                  <span className="inline-flex items-center gap-1 font-medium text-ink">
+                    <MessageSquare size={13} /> {r.commentCount} จุดที่ยังไม่แก้
+                  </span>
+                )}
+              </p>
+            </div>
+            <CopyButton size="sm" text={reviewUrl(r.token)} />
+            <button type="button" onClick={() => (setErr(null), setAsking(r))} aria-label={`ลบลิงก์ ${r.title}`} className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-n-100 hover:text-bad">
+              <Trash2 size={17} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {asking && (
+        <Modal
+          title="ลบลิงก์ตรวจงานนี้"
+          onClose={() => setAsking(null)}
+          busy={busy}
+          footer={
+            <>
+              <Button variant="quiet" onClick={() => setAsking(null)} disabled={busy}>
+                ไม่ลบ
+              </Button>
+              <Button variant="danger" onClick={() => void remove()} disabled={busy}>
+                {busy ? "กำลังลบ…" : "ลบลิงก์"}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-[15px]">ลูกค้าจะเปิด “{asking.title}” ไม่ได้อีก และคอมเมนต์ในลิงก์นี้หายไปด้วย คลิปในคลังยังอยู่</p>
+          <Problem className="mt-3">{err}</Problem>
+        </Modal>
+      )}
+    </>
+  );
+}

@@ -2,7 +2,9 @@
 
 import { useApi } from "@/lib/api/hooks";
 import type { CreditEntry, CreditSummary, User } from "@/lib/api/types";
+import { useCheckout } from "@/lib/billing/checkout-store";
 import { cn, thDate } from "@/lib/util/format";
+import { Button } from "@/components/ui/Button";
 import { ListSkeleton } from "@/components/home/Sections";
 
 const WHAT: Record<string, string> = {
@@ -12,16 +14,21 @@ const WHAT: Record<string, string> = {
   image: "รูปประกอบ",
   style: "อ่านสไตล์จากคลิปตัวอย่าง",
   match: "ให้ AI หาครีเอเตอร์",
+  script: "เขียนบทและช่วงเปิดคลิป",
+  hooks: "ทำช่วงเปิด 3 แบบ",
+  lemon8: "แปลงเป็นโพสต์ Lemon8",
+  writing: "ช่วยร่างข้อความ",
   grant: "ได้รับเครดิต",
   other: "งาน AI",
 };
 
-/** where someone asks for more credits (a LINE or mail link); top-up inside the app is not built yet */
+/** a LINE or mail link for questions about an account */
 const SUPPORT_URL = process.env.NEXT_PUBLIC_SUPPORT_URL;
 
 export function CreditsSection({ user }: { user: User }) {
-  const { data: sum } = useApi<CreditSummary>("/v1/credits");
-  const { data: hist, loading, error } = useApi<{ entries: CreditEntry[] }>("/v1/credits/history");
+  const { data: sum, reload: reloadSum } = useApi<CreditSummary>("/v1/credits");
+  const openCheckout = useCheckout((s) => s.openCheckout);
+  const { data: hist, loading, error, reload: reloadHist } = useApi<{ entries: CreditEntry[] }>("/v1/credits/history");
   const rows = hist?.entries;
   const credits = sum?.credits ?? user.credits;
   const status = sum?.status ?? user.status;
@@ -34,7 +41,7 @@ export function CreditsSection({ user }: { user: User }) {
         เครดิต
       </h2>
       <p className="mt-1 max-w-[62ch] text-ink-2">
-        เครดิตใช้เฉพาะตอนให้ AI ทำงาน คิดตามงานที่ทำสำเร็จ งานที่ไม่สำเร็จไม่คิด ส่วนตัดต่อเองใน Editor และเทมเพลตใช้ได้โดยไม่เสียเครดิต
+        เครดิตใช้เฉพาะตอนให้ AI ทำงาน คิดตามงานที่ทำสำเร็จ งานที่ไม่สำเร็จไม่คิด ตัดต่อเองใน Editor และเทมเพลตฟรีไม่ใช้เครดิต
       </p>
 
       <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
@@ -60,6 +67,24 @@ export function CreditsSection({ user }: { user: User }) {
                       : "เหลือพอสำหรับงานเล็ก เช่น ขอแก้คลิปหรือทำรูปประกอบ"}
               </p>
             </>
+          )}
+
+          {status !== "trial" && status !== "suspended" && (
+            <Button
+              variant={credits <= 0 ? "ink" : "line"}
+              className="mt-5"
+              onClick={() =>
+                openCheckout({
+                  kind: "credits",
+                  onSuccess: () => {
+                    reloadSum();
+                    reloadHist();
+                  },
+                })
+              }
+            >
+              เติมเครดิต
+            </Button>
           )}
 
           {t && (
@@ -95,16 +120,11 @@ export function CreditsSection({ user }: { user: User }) {
           )}
           <p className="mt-3 max-w-[40ch] text-[13px] text-ink-2">ตัวเลขเป็นค่าโดยประมาณ คลิปยาวหรือคำสั่งละเอียดใช้มากกว่านี้ งานที่เริ่มแล้วจะทำจนจบแม้เครดิตจะหมดระหว่างทาง</p>
 
-          {status !== "trial" && (
-            <p className="mt-6 max-w-[40ch] text-[14px] text-ink-2">
-              ตอนนี้ยังเติมเครดิตเองในเว็บไม่ได้{" "}
-              {SUPPORT_URL ? (
-                <a href={SUPPORT_URL} target="_blank" rel="noreferrer" className="font-semibold text-ink underline underline-offset-4 hover:text-sky-deep">
-                  ติดต่อทีม Edity เพื่อเติมเครดิต
-                </a>
-              ) : (
-                "ติดต่อทีม Edity เพื่อเติมเครดิต"
-              )}
+          {status === "suspended" && SUPPORT_URL && (
+            <p className="mt-6 text-[14px]">
+              <a href={SUPPORT_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center font-semibold text-ink underline underline-offset-4 hover:text-sky-deep">
+                ติดต่อทีม Edity
+              </a>
             </p>
           )}
         </div>

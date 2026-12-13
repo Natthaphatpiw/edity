@@ -8,20 +8,24 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   Clapperboard,
+  Film,
   HardDrive,
+  Handshake,
   House,
   IdCard,
+  Layers,
+  LayoutTemplate,
   Megaphone,
+  Package,
   PackageOpen,
+  ReceiptText,
   Search,
   Star,
   Store,
   type LucideIcon,
 } from "lucide-react";
 import { useSession } from "@/lib/api/session";
-import { signInHref } from "@/lib/api/client";
 import { cn } from "@/lib/util/format";
-import { ButtonLink } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { Initial } from "@/components/shell/AccountButton";
 import { MAIN_TARGET, SkipLink } from "@/components/shell/SkipLink";
@@ -29,34 +33,77 @@ import { WaitingCount } from "@/components/shell/WaitingCount";
 import { useWaitingRefresh } from "@/lib/site/waiting";
 
 type Item = { href: string; label: string; short: string; icon: LucideIcon };
+type Section = { title?: string; items: Item[] };
 
-/** the two workspaces that sit beside the main site, each with its own menu */
+/** the two workspaces that sit beside the main site, each with its own menu, grouped by what it is for */
 export const AREAS = {
   hub: {
     name: "Creator Hub",
     home: "/hub",
     other: { href: "/employer", label: "ไปฝั่งนายจ้าง" },
-    items: [
-      { href: "/hub", label: "หน้าหลัก", short: "หน้าหลัก", icon: House },
-      { href: "/hub/profile", label: "โปรไฟล์ครีเอเตอร์", short: "โปรไฟล์", icon: IdCard },
-      { href: "/hub/services", label: "บริการที่ขาย", short: "บริการ", icon: Store },
-      { href: "/hub/portfolio", label: "ผลงานและคลังวิดีโอ", short: "ผลงาน", icon: Clapperboard },
-      { href: "/hub/planner", label: "แพลนเนอร์", short: "แพลนเนอร์", icon: CalendarDays },
-      { href: "/hub/plan", label: "แพ็กเกจ", short: "แพ็กเกจ", icon: HardDrive },
-    ] as Item[],
+    sections: [
+      { items: [{ href: "/hub", label: "หน้าหลัก", short: "หน้าหลัก", icon: House }] },
+      {
+        title: "งาน",
+        items: [
+          { href: "/hub/planner", label: "แพลนเนอร์", short: "แพลนเนอร์", icon: CalendarDays },
+          { href: "/hub/deals", label: "งานที่แบรนด์ส่งมา", short: "งานที่ส่งมา", icon: Handshake },
+        ],
+      },
+      {
+        title: "คลิป",
+        items: [
+          { href: "/hub/videos", label: "คลังวิดีโอ", short: "คลังวิดีโอ", icon: Film },
+          { href: "/hub/portfolio", label: "ผลงานที่โชว์", short: "ผลงาน", icon: Clapperboard },
+        ],
+      },
+      {
+        title: "หน้าร้าน",
+        items: [
+          { href: "/hub/profile", label: "โปรไฟล์ครีเอเตอร์", short: "โปรไฟล์", icon: IdCard },
+          { href: "/hub/services", label: "บริการที่ขาย", short: "บริการ", icon: Store },
+          { href: "/hub/mediakit", label: "มีเดียคิท", short: "มีเดียคิท", icon: LayoutTemplate },
+        ],
+      },
+      {
+        title: "เงิน",
+        items: [
+          { href: "/hub/finance", label: "การเงินและภาษี", short: "การเงิน", icon: ReceiptText },
+          { href: "/hub/plan", label: "แพ็กเกจ", short: "แพ็กเกจ", icon: HardDrive },
+        ],
+      },
+    ] as Section[],
   },
   employer: {
     name: "สำหรับนายจ้าง",
     home: "/employer",
     other: { href: "/hub", label: "ไป Creator Hub" },
-    items: [
-      { href: "/employer", label: "หน้าหลัก", short: "หน้าหลัก", icon: House },
-      { href: "/employer/find", label: "หาครีเอเตอร์", short: "หาครีเอเตอร์", icon: Search },
-      { href: "/employer/jobs", label: "ประกาศงาน", short: "ประกาศงาน", icon: Megaphone },
-      { href: "/employer/saved", label: "ครีเอเตอร์ที่เก็บไว้", short: "ที่เก็บไว้", icon: Star },
-      { href: "/employer/orders", label: "ออเดอร์", short: "ออเดอร์", icon: PackageOpen },
-      { href: "/employer/profile", label: "ข้อมูลนายจ้าง", short: "ข้อมูลร้าน", icon: BriefcaseBusiness },
-    ] as Item[],
+    sections: [
+      { items: [{ href: "/employer", label: "หน้าหลัก", short: "หน้าหลัก", icon: House }] },
+      {
+        title: "หาคนทำคลิป",
+        items: [
+          { href: "/employer/find", label: "หาครีเอเตอร์", short: "หาครีเอเตอร์", icon: Search },
+          { href: "/employer/jobs", label: "ประกาศงาน", short: "ประกาศงาน", icon: Megaphone },
+          { href: "/employer/packs", label: "แพ็กคลิปเหมา", short: "แพ็กคลิป", icon: Package },
+          { href: "/employer/saved", label: "ครีเอเตอร์ที่เก็บไว้", short: "ที่เก็บไว้", icon: Star },
+        ],
+      },
+      {
+        title: "ดูแลงาน",
+        items: [
+          { href: "/employer/campaigns", label: "แคมเปญ", short: "แคมเปญ", icon: Layers },
+          { href: "/employer/orders", label: "ออเดอร์", short: "ออเดอร์", icon: PackageOpen },
+        ],
+      },
+      {
+        title: "บัญชี",
+        items: [
+          { href: "/employer/plan", label: "แพ็กเกจ", short: "แพ็กเกจ", icon: HardDrive },
+          { href: "/employer/profile", label: "ข้อมูลนายจ้าง", short: "ข้อมูลร้าน", icon: BriefcaseBusiness },
+        ],
+      },
+    ] as Section[],
   },
 } as const;
 
@@ -104,14 +151,6 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
         </header>
         <main {...MAIN_TARGET} className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 sm:px-6">
           {intro}
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <ButtonLink href={signInHref(path)} size="lg">
-              เข้าสู่ระบบเพื่อเริ่มใช้
-            </ButtonLink>
-            <ButtonLink href="/auth/sign-up" variant="line" size="lg">
-              สมัครสมาชิกฟรี
-            </ButtonLink>
-          </div>
         </main>
       </div>
     );
@@ -125,27 +164,32 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
           <Logo />
         </div>
         <div className="mt-3">{back}</div>
-        <p className="mt-6 px-3 text-[15px] font-bold">{a.name}</p>
-        <nav aria-label={a.name} className="mt-2 grid gap-0.5">
-          {a.items.map((n) => {
-            const on = active(path, n.href, a.home);
-            const Icon = n.icon;
-            return (
-              <Link
-                key={n.href}
-                href={n.href}
-                aria-current={on ? "page" : undefined}
-                className={cn(
-                  "flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-[14.5px] transition-colors",
-                  on ? "bg-n-100 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-n-50 hover:text-ink",
-                )}
-              >
-                <Icon size={17} strokeWidth={on ? 2.1 : 1.8} className="shrink-0" />
-                <span className="min-w-0 truncate">{n.label}</span>
-                {on && <span aria-hidden className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-lime ring-1 ring-lime-deep/40" />}
-              </Link>
-            );
-          })}
+        <p className="mt-5 px-3 text-[15px] font-bold">{a.name}</p>
+        <nav aria-label={a.name} className="mt-2 grid min-h-0 gap-3 overflow-y-auto pb-3 [scrollbar-width:thin]">
+          {a.sections.map((s, i) => (
+            <div key={s.title ?? i} className="grid gap-0.5">
+              {s.title && <p className="px-3 pb-0.5 text-[12.5px] text-muted">{s.title}</p>}
+              {s.items.map((n) => {
+                const on = active(path, n.href, a.home);
+                const Icon = n.icon;
+                return (
+                  <Link
+                    key={n.href}
+                    href={n.href}
+                    aria-current={on ? "page" : undefined}
+                    className={cn(
+                      "flex h-9 items-center gap-2.5 rounded-[10px] px-3 text-[14.5px] transition-colors",
+                      on ? "bg-n-100 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-n-50 hover:text-ink",
+                    )}
+                  >
+                    <Icon size={17} strokeWidth={on ? 2.1 : 1.8} className="shrink-0" />
+                    <span className="min-w-0 truncate">{n.label}</span>
+                    {on && <span aria-hidden className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-lime ring-1 ring-lime-deep/40" />}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
         <div className="mt-auto grid gap-1 border-t border-line-2 pt-3">
           <Link href={a.other.href} className="flex min-h-10 items-center gap-2 rounded-[10px] px-3 py-2 text-[13.5px] font-medium text-ink-2 hover:bg-n-50 hover:text-ink">
@@ -179,7 +223,7 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
           )}
         </div>
         <nav ref={row} aria-label={a.name} className="relative flex gap-1 overflow-x-auto px-3 pb-2 [scrollbar-width:none]">
-          {a.items.map((n) => {
+          {a.sections.flatMap((s) => s.items).map((n) => {
             const on = active(path, n.href, a.home);
             return (
               <Link

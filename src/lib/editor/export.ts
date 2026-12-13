@@ -36,6 +36,10 @@ export interface ExportSettings {
   height: number;
   fps: number;
   quality: "medium" | "high";
+  /** stop after this many seconds (the free preview shows only the opening) */
+  maxDurationSec?: number;
+  /** burned into every frame, over the whole picture: drafts sent out for review, the free preview */
+  watermarkText?: string;
 }
 
 export interface ExportResult {
@@ -153,6 +157,34 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
   return ctx.startRendering();
 }
 
+/**
+ * Rows of slanted text across the whole frame that drift as the clip plays, so it cannot be
+ * cropped off or painted over once, and the picture under it can still be checked.
+ */
+function drawWatermark(ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, text: string, W: number, H: number, t: number) {
+  const size = Math.max(14, Math.round(Math.min(W, H) * 0.04));
+  ctx.save();
+  ctx.globalAlpha = 0.26;
+  ctx.font = `700 ${size}px "IBM Plex Sans Thai", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "rgba(0,0,0,0.6)";
+  ctx.lineWidth = Math.max(1.5, size * 0.09);
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(-0.42);
+  const stepX = ctx.measureText(text).width + size * 3.2;
+  const stepY = size * 5.6;
+  const far = Math.hypot(W, H) / 2 + stepX;
+  const drift = (t * size * 0.7) % stepX;
+  for (let y = -Math.ceil(far / stepY) * stepY, row = 0; y <= far; y += stepY, row++)
+    for (let x = -Math.ceil(far / stepX) * stepX - drift + (row % 2 ? stepX / 2 : 0); x <= far; x += stepX) {
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+    }
+  ctx.restore();
+}
+
 export async function exportProject(
   project: Project,
   settings: ExportSettings,
@@ -161,7 +193,8 @@ export async function exportProject(
   signal?: AbortSignal,
 ): Promise<ExportResult> {
   const { width: W, height: H, fps } = settings;
-  const duration = projectDuration(project);
+  const fullDuration = projectDuration(project);
+  const duration = settings.maxDurationSec && settings.maxDurationSec > 0 ? Math.min(fullDuration, settings.maxDurationSec) : fullDuration;
   if (duration <= 0) throw new Error("ไทม์ไลน์ว่าง ยังไม่มีอะไรให้ export");
   const frames = Math.ceil(duration * fps);
 
@@ -274,6 +307,7 @@ export async function exportProject(
           image: (id) => images.get(id) ?? null,
         },
       });
+      if (settings.watermarkText) drawWatermark(ctx, settings.watermarkText, W, H, t);
       if (staged && !stageSupported()) throw new Error("การ์ดจอหยุดทำงานระหว่างส่งออก บางเฟรมจะไม่มีเส้นโค้งสี กรีนสกรีน หรือมาสก์ ลองส่งออกอีกครั้ง");
       await videoSource.add(t, 1 / fps);
       if (i % 5 === 0) onProgress(i / frames, `กำลังเรนเดอร์ ${i}/${frames} เฟรม`);

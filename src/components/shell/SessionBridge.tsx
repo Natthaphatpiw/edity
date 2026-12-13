@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { api, ApiError } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import { authClient } from "@/lib/auth-client";
 
@@ -30,6 +31,47 @@ export function SessionBridge() {
     if (seen.current && seen.current !== stamp) void useSession.getState().hydrate();
     seen.current = stamp;
   }, [stamp]);
+
+  // ?ref=EDxxxxxx on an invite link: kept until the visitor has an account, then claimed once
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const ref = new URLSearchParams(window.location.search).get("ref")?.trim();
+    if (ref && /^ED[0-9A-F]{6}$/i.test(ref)) {
+      try {
+        localStorage.setItem("edity:ref", ref.toUpperCase());
+      } catch {
+        /* ignore */
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    let code: string | null = null;
+    try {
+      code = localStorage.getItem("edity:ref");
+    } catch {
+      return;
+    }
+    if (!code) return;
+    const done = () => {
+      try {
+        localStorage.removeItem("edity:ref");
+      } catch {
+        /* claimed all the same; a second claim changes nothing */
+      }
+    };
+    api("/v1/referrals/claim", { method: "POST", body: { code } }).then(
+      () => {
+        done();
+        void useSession.getState().refreshCredits();
+      },
+      // refused for good (used, too old, wrong code); anything else is tried again next visit
+      (e: unknown) => {
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) done();
+      },
+    );
+  }, [token]);
 
   return <WelcomeCredits />;
 }

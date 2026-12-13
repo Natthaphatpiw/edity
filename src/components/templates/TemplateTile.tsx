@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useRef } from "react";
 import type { Template } from "@/lib/api/types";
 import { TEMPLATE_CATEGORIES } from "@/lib/ai/template-spec";
-import { baht, cn } from "@/lib/util/format";
+import { cn } from "@/lib/util/format";
 import { SampleTag } from "@/components/ui/Marks";
 
-type Tile = Pick<Template, "id" | "title" | "cover" | "previewVideo" | "price" | "duration" | "slotCount" | "uses" | "category" | "author" | "aspectRatio" | "source">;
+type Tile = Pick<Template, "id" | "title" | "cover" | "previewVideo" | "price" | "duration" | "slotCount" | "uses" | "category" | "author" | "aspectRatio" | "source" | "creditPrice"> & { owned?: boolean };
 
 export function TemplateTile({ t, className, priority }: { t: Tile; className?: string; priority?: boolean }) {
   const vid = useRef<HTMLVideoElement>(null);
@@ -56,7 +56,7 @@ export function TemplateTile({ t, className, priority }: { t: Tile; className?: 
             "bg-white text-ink",
           )}
         >
-          {t.price > 0 ? baht(t.price) : "ฟรี"}
+          {t.price > 0 ? (t.owned ? "ปลดล็อกแล้ว" : `${t.creditPrice ?? 12} เครดิต`) : "ฟรี"}
         </span>
         <span className="tnum absolute bottom-2 left-2 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
           {t.slotCount} ช่อง · {Math.round(t.duration)} วิ

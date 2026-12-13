@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { BadgeCheck, ChevronDown, Loader2 } from "lucide-react";
-import { api } from "@/lib/api/client";
+import { api, needsPlan } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { CreatorCard, DealType, MarketCategory, MatchRequest, MatchResponse, MatchResult, Platform } from "@/lib/api/types";
@@ -21,6 +21,9 @@ import { Initial } from "@/components/shell/AccountButton";
 import { Empty, Field, NumberInput } from "@/components/workspace/form";
 import { CreatorAvailability, CreatorRating, SaveToggle, topPlatform } from "@/components/market/CreatorCard";
 import { CATEGORY_OPTIONS, DEAL_OPTIONS, Dropdown, FOLLOWER_STEPS, PLATFORM_OPTIONS } from "./controls";
+import { checksOf, CreatorFacts, FactsHelp } from "./CreatorFacts";
+import { InviteBar } from "./InviteBar";
+import { PlanLimit, useEmployerPlan } from "./plan-state";
 
 const BRIEF_MIN = 20;
 const BRIEF_MAX = 1500;
@@ -80,6 +83,11 @@ function useKept(uid: string | undefined) {
   return v && v.uid === uid ? v : null;
 }
 
+/** the last AI Match of this account, for picking people from it elsewhere */
+export function useLastMatch() {
+  return useKept(useSession((s) => s.user?.id));
+}
+
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------------- the brief ---------------- */
@@ -105,6 +113,9 @@ export function BriefBox({ compact }: { compact?: boolean }) {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [limit, setLimit] = useState<string | null>(null);
+  const plan = useEmployerPlan();
+  const perMonth = plan.data ? plan.data.plans[plan.data.plan].aiMatchesPerMonth : -1;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,10 +140,12 @@ export function BriefBox({ compact }: { compact?: boolean }) {
     };
     setBusy(true);
     setError(null);
+    setLimit(null);
     try {
       const res = await api<MatchResponse>("/v1/employer/match", { body: req });
       keep({ uid: user.id, req, res });
       void refreshCredits();
+      plan.reload();
       if (compact) router.push(`/employer/find#${MATCH_RESULT_ID}`);
       else
         requestAnimationFrame(() => {
@@ -141,7 +154,8 @@ export function BriefBox({ compact }: { compact?: boolean }) {
           el?.querySelector<HTMLElement>("[data-result-heading]")?.focus({ preventScroll: true });
         });
     } catch (er) {
-      setError((er as Error).message);
+      if (needsPlan(er)) setLimit((er as Error).message);
+      else setError((er as Error).message);
     } finally {
       setBusy(false);
     }
@@ -217,6 +231,17 @@ export function BriefBox({ compact }: { compact?: boolean }) {
           {error}
         </p>
       )}
+      {limit && (
+        <div className="mb-3">
+          <PlanLimit
+            message={limit}
+            onUpgraded={() => {
+              setLimit(null);
+              plan.reload();
+            }}
+          />
+        </div>
+      )}
 
       {!busy && (
         <>
@@ -238,6 +263,15 @@ export function BriefBox({ compact }: { compact?: boolean }) {
             ))}
           </p>
           <p id={`${id}-cost`} className="mt-1 max-w-[70ch] text-[13.5px] leading-relaxed text-ink-2">
+            {plan.data && perMonth >= 0 && (
+              <>
+                เดือนนี้ใช้ไป{" "}
+                <span className="tnum">
+                  {Math.min(plan.data.matchesThisMonth, perMonth)} จาก {perMonth}
+                </span>{" "}
+                ครั้ง{" "}
+              </>
+            )}
             {user?.status === "trial" ? (
               "บัญชีทดลองใช้ฟรี หาครีเอเตอร์ด้วย AI ได้โดยไม่ตัดเครดิต"
             ) : (
@@ -325,9 +359,13 @@ export function MatchResults() {
 
           <ol className="mt-4 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
             {res.results.map((r, i) => (
-              <ResultRow key={r.creator.id} r={r} rank={i + 1} saved={savedIds ? savedIds.has(r.creator.id) : !!r.creator.saved} onSaved={(v) => markSaved(r.creator.id, v)} />
+              <ResultRow key={r.creator.id} r={r} rank={i + 1} budgetMax={k.req.budgetMax} saved={savedIds ? savedIds.has(r.creator.id) : !!r.creator.saved} onSaved={(v) => markSaved(r.creator.id, v)} />
             ))}
           </ol>
+          <div className="mt-2">
+            <FactsHelp />
+          </div>
+          <InviteBar key={res.results.map((r) => r.creator.id).join()} creators={res.results.map((r) => r.creator)} />
           <p className="mt-3 text-[13.5px] text-ink-2">ยังไม่ใช่คนที่มองหา แก้บรีฟด้านบนแล้วกดหาอีกครั้ง หรือเลือกดูเองจากรายชื่อด้านล่าง</p>
         </>
       )}
@@ -335,11 +373,12 @@ export function MatchResults() {
   );
 }
 
-function ResultRow({ r, rank, saved, onSaved }: { r: MatchResult; rank: number; saved: boolean; onSaved: (saved: boolean) => void }) {
+function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; rank: number; budgetMax?: number; saved: boolean; onSaved: (saved: boolean) => void }) {
   const c = r.creator;
   const top = topPlatform(c);
   const score = Math.max(0, Math.min(100, Math.round(r.score)));
   const [saveError, setSaveError] = useState<string | null>(null);
+  const checks = [...(r.caution ? [r.caution] : []), ...checksOf(c, budgetMax)].slice(0, 3);
 
   return (
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 p-4 sm:p-5 md:grid-cols-[2.25rem_minmax(0,1fr)_10.5rem] md:gap-x-5">
@@ -357,6 +396,9 @@ function ResultRow({ r, rank, saved, onSaved }: { r: MatchResult; rank: number; 
             {c.demo && <SampleTag className="shrink-0" />}
           </p>
           <p className="line-clamp-2 text-[14px] text-ink-2">{c.tagline || `@${c.handle}`}</p>
+          <div className="mt-1.5">
+            <CreatorFacts c={c} />
+          </div>
         </div>
       </div>
 
@@ -381,10 +423,18 @@ function ResultRow({ r, rank, saved, onSaved }: { r: MatchResult; rank: number; 
             ))}
           </ul>
         )}
-        {r.caution && (
-          <p className="mt-3 border-t border-dashed border-line pt-3 text-[15px] leading-snug">
-            <span className="font-semibold">ควรเช็ก:</span> {r.caution}
-          </p>
+        {checks.length > 0 && (
+          <div className="mt-3 border-t border-dashed border-line pt-3 text-[14.5px] leading-snug">
+            <p className="font-semibold">ควรเช็กก่อนจ้าง</p>
+            <ul className="mt-1 grid gap-1 text-ink-2">
+              {checks.map((t) => (
+                <li key={t} className="flex gap-2.5">
+                  <Dash />
+                  <span className="min-w-0">{t}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         <p className="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13.5px] text-ink-2">

@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Download, PencilLine, RotateCcw, Send, TriangleAlert } from "lucide-react";
+import { Download, PencilLine, RotateCcw, Send, TriangleAlert, X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { createProject } from "@/lib/editor/ops";
 import { ASPECT_SIZES } from "@/lib/editor/types";
@@ -16,8 +16,9 @@ import { clearChat, sendToAI, skipClarifyWithDefaults, stopAI, submitClarify, us
 import { resetAIMemory, type AIRunResult, type StepId, type StepState, type StyleReference } from "@/lib/ai/pipeline-client";
 import { DEFAULT_AI_TIER, STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { styleHighlights, type StyleDNA } from "@/lib/ai/reference";
-import { ensureSignedIn, loadMemory, rememberStyle, useSession } from "@/lib/api/session";
-import { aiBlocked, api, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
+import { ensureSignedIn, loadMemory, useSession } from "@/lib/api/session";
+import { aiBlocked, api, needsPlan, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
+import { useCheckout } from "@/lib/billing/checkout-store";
 import { Switch } from "@/components/workspace/form";
 import { clearParked, saveParked, takeParked } from "@/lib/studio/park";
 import { aiStatus } from "@/lib/api/ai";
@@ -29,9 +30,14 @@ import { cn } from "@/lib/util/format";
 import { ClarifyCards } from "@/components/ai/ClarifyCards";
 import { Note } from "@/components/ui/Note";
 import { Mark } from "@/components/ui/Marks";
-import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { SaveClip } from "@/components/clips/SaveClip";
 import { Mascot } from "@/components/mascot/Mascot";
 import { WaitBar, WaitingStory, WaitingTips, useEasedProgress } from "@/components/mascot/Waiting";
+import { previewFootage, renderProject } from "@/lib/clips/render";
+import { orderDesk, takeDesk, type DeskBrief } from "@/lib/studio/handoff";
+import { countExport } from "@/lib/templates/open";
+import { OutOfCredits } from "./OutOfCredits";
 import { StyleDesk } from "./StyleDesk";
 
 type Phase = "compose" | "signin" | "credits" | "working" | "rendering" | "done" | "revising" | "error";
@@ -57,7 +63,12 @@ export function Studio() {
   const [style, setStyle] = useState<StyleDNA | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [render, setRender] = useState({ p: 0, label: "" });
-  const [video, setVideo] = useState<{ url: string; ext: string; size: number; name: string } | null>(null);
+  const [video, setVideo] = useState<{ url: string; blob: Blob; ext: string; size: number; name: string } | null>(null);
+  const openCheckout = useCheckout((s) => s.openCheckout);
+  /** this cut is the free look at the first seconds, not the clip itself */
+  const [previewing, setPreviewing] = useState(false);
+  /** words brought from another page: a script from the planner, a client's brief */
+  const [desk, setDesk] = useState<DeskBrief | null>(null);
   const [result, setResult] = useState<AIRunResult | null>(null);
   const [lastReply, setLastReply] = useState<string | null>(null);
   const [fix, setFix] = useState("");
@@ -131,6 +142,21 @@ export function Studio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // a script from the planner, or the brief of the job this clip is for (/studio?order=…)
+  useEffect(() => {
+    const given = takeDesk();
+    const orderId = new URLSearchParams(window.location.search).get("order");
+    let live = true;
+    void (async () => {
+      // the order can only be read once the session is known
+      const d = given ?? (orderId && (await ensureSignedIn()) ? await orderDesk(orderId).catch(() => null) : null);
+      if (live && d) setDesk(d);
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
   useEffect(() => {
     const busy = phase === "working" || phase === "rendering" || phase === "revising";
     if (!busy) return;
@@ -154,22 +180,30 @@ export function Studio() {
     return lines.join("\n");
   };
 
-  const renderVideo = async () => {
+  const renderVideo = async (preview = false) => {
     setPhase("rendering");
     setRender({ p: 0, label: "เตรียมเรนเดอร์" });
-    const [{ exportProject }, { FONT_FAMILIES, ensureVideoFonts }] = await Promise.all([import("@/lib/editor/export"), import("@/components/editor/fonts-client")]);
-    await ensureVideoFonts();
     const p = useEditor.getState().project;
-    const size = ASPECT_SIZES[p.aspectRatio];
     const ac = new AbortController();
     renderAbort.current = ac;
-    const r = await exportProject(p, { width: size.w, height: size.h, fps: 30, quality: "high" }, FONT_FAMILIES, (x, label) => setRender({ p: x, label }), ac.signal);
+    const r = await renderProject(p, {
+      fps: 30,
+      onProgress: (pct) => setRender({ p: pct / 100, label: "" }),
+      signal: ac.signal,
+      ...(preview ? { maxSeconds: 15, scale: 2 / 3, quality: "medium", watermark: "ตัวอย่างจาก Edity" } : {}),
+    });
     renderAbort.current = null;
     setVideo((prev) => {
       if (prev) URL.revokeObjectURL(prev.url);
-      return { url: URL.createObjectURL(r.blob), ext: r.ext, size: r.blob.size, name: `edity-${Date.now().toString(36)}.${r.ext}` };
+      return { url: URL.createObjectURL(r.blob), blob: r.blob, ext: r.ext, size: r.blob.size, name: `edity-${Date.now().toString(36)}.${r.ext}` };
     });
-    saveProject(p);
+    setPreviewing(preview);
+    // a preview is only for watching: it does not become the project in the editor
+    if (preview) useEditor.getState().replaceProject(createProject("คลิปใหม่"));
+    else {
+      saveProject(p);
+      countExport(p);
+    }
     setPhase("done");
   };
 
@@ -188,7 +222,7 @@ export function Studio() {
     }
     // out of credits (or the account is paused): its own screen, with what still works
     if (outOfCredits(e) || aiBlocked(e)) {
-      setError(err.message);
+      setError(null);
       setPhase("credits");
       window.scrollTo({ top: 0 });
       return;
@@ -199,17 +233,17 @@ export function Studio() {
 
   /** one cut at a time: a second call while one is starting or running is dropped */
   const starting = useRef(false);
-  async function start(i: Intake) {
+  async function start(i: Intake, preview = false) {
     if (starting.current) return;
     starting.current = true;
     try {
-      await begin(i);
+      await begin(i, preview);
     } finally {
       starting.current = false;
     }
   }
 
-  async function begin(i: Intake) {
+  async function begin(i: Intake, preview = false) {
     setIntake(i);
     setLeaving(false);
     // the AI needs an account: ask before the slow part, the chosen files stay in this page
@@ -241,11 +275,12 @@ export function Studio() {
       resetAIMemory();
       clearChat();
       const { importFiles } = await import("@/components/editor/actions");
-      const errs = await importFiles(i.footage, { addToTimeline: true });
+      const footage = preview ? [await previewFootage(i.footage[0])] : i.footage;
+      const errs = await importFiles(footage, { addToTimeline: true });
       if (!useEditor.getState().project.assets.some((a) => a.kind === "video")) throw new Error(errs[0] ?? "อ่านไฟล์วิดีโอไม่ได้");
       // the user's own pictures & secondary overlay videos go into the media bin only; the plan places them
-      if (i.pictures?.length) await importFiles(i.pictures, { addToTimeline: false });
-      if (i.overlays?.length) await importFiles(i.overlays, { addToTimeline: false });
+      if (i.pictures?.length && !preview) await importFiles(i.pictures, { addToTimeline: false });
+      if (i.overlays?.length && !preview) await importFiles(i.overlays, { addToTimeline: false });
 
       let reference: StyleReference | undefined;
       if (i.mode === "reference") {
@@ -256,14 +291,14 @@ export function Studio() {
       const display = i.brief || (reference ? "ตัดตามคลิปต้นแบบของฉัน" : vibeLabel ? `ตัดแนว${vibeLabel}` : "ตัดต่อคลิปนี้ให้พร้อมโพสต์");
       // reference with no brief: no questions, straight to editing in that style (length still counts)
       const prompt = reference ? (i.brief ? briefPrompt(i.brief, i) : i.length ? `ความยาวเป้าหมาย: ประมาณ ${i.length} วินาที` : "") : briefPrompt(i.brief, i);
-      const res = await sendToAI(display, { prompt, reference, tier: i.tier ?? DEFAULT_AI_TIER, onStyle: setStyle });
+      const res = await sendToAI(display, { prompt, reference, tier: preview ? "balanced" : (i.tier ?? DEFAULT_AI_TIER), onStyle: setStyle, freePreview: preview, skipClarify: preview || undefined });
       if (!res) {
         setPhase("compose");
         return;
       }
       setResult(res);
       if (res.kind === "edit" && res.style) setStyle(res.style);
-      await renderVideo();
+      await renderVideo(preview);
     } catch (e) {
       fail(e);
     }
@@ -305,6 +340,7 @@ export function Studio() {
     setResult(null);
     setError(null);
     setStyle(null);
+    setPreviewing(false);
   };
 
   /* ---------------- progress ---------------- */
@@ -336,8 +372,21 @@ export function Studio() {
         <p className="mt-2 max-w-[62ch] text-ink-2">
           ส่งคลิปต้นแบบให้ Edity ตัดตาม หรือให้ Edity คิดแนวและตัดให้เอง ผลลัพธ์เปิดแก้ต่อใน Editor ได้ทุกชิ้น อยากตัดเองก็เปิด Editor ได้เลย
         </p>
+        {desk && (
+          <div className="mt-5 flex max-w-[720px] items-start gap-3 rounded-[14px] bg-sky-tint px-4 py-3 text-[14px]">
+            <p className="min-w-0 flex-1">
+              <span className="font-semibold">{desk.from}</span> ใส่ไว้ในช่องคำสั่งแล้ว เลือกคลิปที่ถ่ายได้เลย
+            </p>
+            <button type="button" onClick={() => setDesk(null)} aria-label="ไม่ใช้" className="-my-1 grid size-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-white">
+              <X size={16} />
+            </button>
+          </div>
+        )}
         <div className="mt-7">
           <StyleDesk
+            key={desk ? desk.text : "blank"}
+            initialMode={desk ? "brief" : undefined}
+            initialBrief={desk?.text}
             compact
             onSubmit={(i) => void start(i)}
             onManual={(i) => openEditorWith(i, router)}
@@ -405,25 +454,17 @@ export function Studio() {
   /* ---------------- out of credits ---------------- */
   if (phase === "credits")
     return (
-      <div className="mx-auto max-w-[520px] px-4 py-16">
-        <h1 className="text-[1.6rem] font-bold leading-snug">{user?.status === "suspended" ? "บัญชีนี้ถูกพักการใช้ AI" : "เครดิตหมดแล้ว"}</h1>
-        <p className="mt-2 max-w-[48ch] text-ink-2">
-          {user?.status === "suspended"
-            ? "ติดต่อทีม Edity เพื่อเปิดใช้อีกครั้ง ระหว่างนี้ตัดต่อเองและใช้เทมเพลตได้ตามปกติ"
-            : `ให้ AI ตัดคลิปหนึ่งคลิปใช้ราว ${typical ?? 35} เครดิต เติมเครดิตแล้วกลับมาตัดต่อได้เลย ขั้นตอนที่ยังไม่ได้ทำไม่ถูกคิดเครดิต`}
-        </p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <ButtonLink href="/account#credits">ดูเครดิตและวิธีเติม</ButtonLink>
-          {intake && !video && (
-            <Button variant="line" onClick={() => openEditorWith(intake, router)}>
-              ตัดต่อเองใน Editor
-            </Button>
-          )}
-        </div>
-        <button type="button" onClick={() => (video ? setPhase("done") : reset())} className="mt-6 text-sm text-ink-2 underline-offset-4 hover:underline">
-          {video ? "กลับไปที่คลิป" : "กลับไปเลือกไฟล์"}
-        </button>
-      </div>
+      <OutOfCredits
+        user={user}
+        message={error}
+        typical={typical}
+        canPreview={!!intake && !video}
+        onPaid={() => (intake && !video ? void start(intake) : setPhase(video ? "done" : "compose"))}
+        onPreview={() => intake && void start(intake, true)}
+        onManual={intake && !video ? () => openEditorWith(intake, router) : undefined}
+        onBack={() => (video ? setPhase("done") : reset())}
+        backLabel={video ? "กลับไปที่คลิป" : "กลับไปเลือกไฟล์"}
+      />
     );
 
   /* ---------------- error ---------------- */
@@ -497,28 +538,56 @@ export function Studio() {
 
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="text-[1.8rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.2rem]">คลิปพร้อมโพสต์แล้ว</h1>
+          <h1 className="text-[1.8rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.2rem]">{previewing ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว"}</h1>
           <button type="button" onClick={reset} className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-n-100 hover:text-ink">
             <RotateCcw size={14} /> คลิปใหม่
           </button>
         </div>
         <p className="mt-3 max-w-[62ch] text-[16px] leading-relaxed text-ink-2">{plain(lastReply ?? (result?.kind === "edit" ? result.script.summary : ""))}</p>
 
-        {result?.kind === "edit" && <Facts r={result} />}
+        {previewing && (
+          <div className="mt-6 max-w-[520px] rounded-[16px] border border-line px-4 py-4">
+            <p className="text-[15px] font-semibold">ชอบแนวนี้ไหม ตัดทั้งคลิปต่อได้เลย</p>
+            <p className="mt-1 text-[14px] leading-relaxed text-ink-2">คลิปเต็มไม่มีลายน้ำ แก้ต่อได้ทุกชิ้น {typical ? `ใช้ราว ${typical} เครดิต ` : ""}คลิปที่เลือกไว้ยังอยู่ครบ</p>
+            <Button
+              className="mt-4"
+              onClick={() =>
+                (user?.credits ?? 0) > 0
+                  ? intake && void start(intake)
+                  : openCheckout({ kind: "credits", sub: "จ่ายแล้ว Edity ตัดทั้งคลิปให้ทันที", onSuccess: () => intake && void start(intake) })
+              }
+            >
+              ตัดทั้งคลิป
+            </Button>
+          </div>
+        )}
 
-        <div className="mt-6 flex flex-wrap gap-2.5">
-          <a href={video.url} download={video.name} aria-disabled={busy} className={cn(buttonClass("ink", "md"), busy && "pointer-events-none opacity-40")}>
-            <Download size={17} /> ดาวน์โหลดวิดีโอ
-          </a>
-          <Button variant="line" disabled={busy} onClick={() => router.push("/editor")}>
-            <PencilLine size={17} /> แก้ละเอียดใน Editor
-          </Button>
-        </div>
+        {!previewing && result?.kind === "edit" && <Facts r={result} />}
+
+        {!previewing && (
+          <div className="mt-6 flex flex-wrap items-start gap-2.5">
+            <a href={video.url} download={video.name} aria-disabled={busy} className={cn(buttonClass("ink", "md"), busy && "pointer-events-none opacity-40")}>
+              <Download size={17} /> ดาวน์โหลดวิดีโอ
+            </a>
+            <SaveClip
+              key={video.url}
+              blob={video.blob}
+              name={video.name}
+              title={useEditor.getState().project.name || intake?.brief.slice(0, 60) || "คลิปจาก Edity"}
+              project={() => useEditor.getState().project}
+              orderId={desk?.orderId}
+              disabled={busy}
+            />
+            <Button variant="quiet" disabled={busy} onClick={() => router.push("/editor")}>
+              <PencilLine size={17} /> แก้ละเอียดใน Editor
+            </Button>
+          </div>
+        )}
         <p className="tnum mt-2 text-[12px] text-muted">
           {(video.size / 1024 / 1024).toFixed(1)} MB · {video.ext.toUpperCase()} · {ASPECT_SIZES[aspect].w}×{ASPECT_SIZES[aspect].h}
         </p>
 
-        {result?.kind === "edit" && result.fallbacks.length > 0 && (
+        {!previewing && result?.kind === "edit" && result.fallbacks.length > 0 && (
           <div className="mt-5 rounded-[14px] bg-sky-tint px-4 py-3 text-[14px] text-sky-ink">
             <p className="font-semibold">
               {result.fallbackReasons.some((x) => /หนาแน่น|high demand|503|429/i.test(x)) ? "ตอนนี้คนใช้เยอะ Edity เลยตัดแบบด่วนให้ก่อน" : "บางขั้นตอนไม่สำเร็จ Edity เลยตัดแบบด่วนให้ก่อน"}
@@ -528,7 +597,7 @@ export function Studio() {
             </button>
           </div>
         )}
-        {result?.kind === "edit" && result.warnings.length > 0 && (
+        {!previewing && result?.kind === "edit" && result.warnings.length > 0 && (
           <ul className="mt-4 space-y-1 text-[14px] text-ink-2">
             {result.warnings.slice(0, 4).map((w, i) => (
               <li key={i} className="flex gap-2">
@@ -538,10 +607,11 @@ export function Studio() {
           </ul>
         )}
 
-        {result?.kind === "edit" && result.credits.length > 0 && <Credits credits={result.credits} />}
+        {!previewing && result?.kind === "edit" && result.credits.length > 0 && <Credits credits={result.credits} />}
 
         {style && <RememberStyle dna={style} sourceName={intake?.reference?.name ?? "คลิปตัวอย่าง"} alreadySaved={!!intake?.savedStyleId} />}
 
+        {!previewing && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -580,6 +650,7 @@ export function Studio() {
             ))}
           </div>
         </form>
+        )}
       </div>
     </div>
   );
@@ -659,12 +730,17 @@ function Facts({ r }: { r: Extract<AIRunResult, { kind: "edit" }> }) {
 /** keep the style that was just read, so next time no reference clip is needed */
 function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourceName: string; alreadySaved: boolean }) {
   const user = useSession((s) => s.user);
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">(alreadySaved ? "saved" : "idle");
+  const openCheckout = useCheckout((s) => s.openCheckout);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "failed" | "plan">(alreadySaved ? "saved" : "idle");
   const [asDefault, setAsDefault] = useState(true);
   const save = async () => {
     setState("saving");
-    const m = await rememberStyle(dna, sourceName, asDefault);
-    setState(m ? "saved" : "failed");
+    try {
+      await api("/v1/me/memory/styles", { method: "POST", body: { dna, sourceName, makeDefault: asDefault } });
+      setState("saved");
+    } catch (e) {
+      setState(needsPlan(e) ? "plan" : "failed");
+    }
   };
   const notes = styleHighlights(dna);
   return (
@@ -698,6 +774,18 @@ function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourc
               ใช้เป็นสไตล์หลักเวลาไม่ได้ส่งคลิปตัวอย่าง
             </label>
             {state === "failed" && <p className="w-full text-sm text-bad">บันทึกไม่สำเร็จ ลองอีกครั้ง</p>}
+            {state === "plan" && (
+              <p className="w-full max-w-[56ch] text-[14px] text-ink-2">
+                แผนฟรีจำได้ 1 สไตล์ และใช้ไปแล้ว{" "}
+                <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "เก็บสไตล์แยกตามแบรนด์ได้หลายแบบ", onSuccess: () => void save() })} className="font-semibold text-ink underline underline-offset-4">
+                  ดูแพ็กเกจ Pro
+                </button>{" "}
+                หรือ{" "}
+                <Link href="/account#memory" className="font-semibold text-ink underline underline-offset-4">
+                  ลบสไตล์เดิม
+                </Link>
+              </p>
+            )}
           </div>
         ) : (
           <p className="max-w-[56ch] text-[15px]">

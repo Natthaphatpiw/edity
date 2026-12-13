@@ -42,7 +42,9 @@ export class ApiError extends Error {
 /** the AI needs a signed-in user: this error means "send them to sign in" */
 export const needsSignIn = (e: unknown) => e instanceof ApiError && (e.code === "signin" || e.status === 401);
 /** no credits left for AI work: retrying or falling back won't help, topping up will */
-export const outOfCredits = (e: unknown) => e instanceof ApiError && (e.code === "credits" || e.status === 402);
+export const outOfCredits = (e: unknown) => e instanceof ApiError && (e.code === "credits" || (e.status === 402 && e.code !== "plan"));
+/** the account's plan does not include this, or its limit is reached */
+export const needsPlan = (e: unknown) => e instanceof ApiError && e.code === "plan";
 /** the account may not use the AI (suspended) */
 export const aiBlocked = (e: unknown) => e instanceof ApiError && e.code === "suspended";
 
@@ -59,11 +61,11 @@ export const setRun = (id: string | null) => {
   run = id;
 };
 
-type Opts = { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal };
+type Opts = { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal; headers?: Record<string, string> };
 
 export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   const token = getToken();
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...opts.headers };
   if (token) headers.authorization = `Bearer ${token}`;
   if (opts.body !== undefined) headers["content-type"] = "application/json";
   if (run && path.startsWith("/v1/ai/")) headers["x-edity-run"] = run;

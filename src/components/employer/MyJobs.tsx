@@ -7,13 +7,16 @@ import { ChevronDown } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import type { JobPost } from "@/lib/api/types";
-import { DEAL_TYPES, MARKET_CATEGORIES } from "@/lib/api/types";
+import { MARKET_CATEGORIES } from "@/lib/api/types";
+import { JOB_GOAL } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Mark } from "@/components/ui/Marks";
 import { ListSkeleton } from "@/components/home/Sections";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+import { FeatureJob, useFeatureAddon } from "@/components/deals/FeatureJob";
+import { Confirm, Promoted, Rush } from "@/components/deals/shared";
 
 const budget = (j: Pick<JobPost, "budgetMin" | "budgetMax">) =>
   j.budgetMax <= 0 ? "ไม่ได้ระบุงบ" : j.budgetMin === j.budgetMax || j.budgetMin <= 0 ? baht(j.budgetMax) : `${baht(j.budgetMin)} – ${baht(j.budgetMax)}`;
@@ -24,6 +27,7 @@ export function EmployerJobs() {
   const posted = data?.posted ?? null;
   const open = posted?.filter((j) => j.status === "open") ?? [];
   const closed = posted?.filter((j) => j.status !== "open") ?? [];
+  const addon = useFeatureAddon(open.length > 0);
   const closedOne = (j: JobPost) => data && setData({ ...data, posted: data.posted.map((x) => (x.id === j.id ? j : x)) });
 
   return (
@@ -64,7 +68,7 @@ export function EmployerJobs() {
               ) : (
                 <ul className="mt-3 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
                   {open.map((j) => (
-                    <OpenRow key={j.id} j={j} onClosed={closedOne} />
+                    <OpenRow key={j.id} j={j} addon={addon} onClosed={closedOne} onFeatured={reload} />
                   ))}
                 </ul>
               )}
@@ -111,7 +115,7 @@ export function EmployerJobs() {
   );
 }
 
-function OpenRow({ j, onClosed }: { j: JobPost; onClosed: (j: JobPost) => void }) {
+function OpenRow({ j, addon, onClosed, onFeatured }: { j: JobPost; addon: ReturnType<typeof useFeatureAddon>; onClosed: (j: JobPost) => void; onFeatured: () => void }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +127,7 @@ function OpenRow({ j, onClosed }: { j: JobPost; onClosed: (j: JobPost) => void }
       const r = await api<{ job: JobPost } | JobPost>(`/v1/market/jobs/${j.id}/close`, { method: "POST" });
       onClosed("job" in r ? r.job : r);
     } catch (e) {
-      setError(`ปิดรับไม่สำเร็จ ${(e as Error).message}`);
+      setError((e as Error).message);
       setBusy(false);
     }
   };
@@ -132,9 +136,13 @@ function OpenRow({ j, onClosed }: { j: JobPost; onClosed: (j: JobPost) => void }
     <li className="p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <div className="min-w-0 flex-1 basis-[260px]">
-          <p className="text-[13px] text-ink-2">
-            {MARKET_CATEGORIES[j.category]}
-            {j.dealType && DEAL_TYPES[j.dealType] ? ` · ${DEAL_TYPES[j.dealType]}` : ""}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
+            <span>
+              {MARKET_CATEGORIES[j.category]}
+              {j.goal ? ` · ${JOB_GOAL[j.goal].label}` : ""}
+            </span>
+            {j.featured && <Promoted />}
+            <Rush job={j} />
           </p>
           <h3 className="mt-0.5 text-[16.5px] font-semibold leading-snug">
             <Link href={`/jobs/${j.id}`} className="hover:underline">
@@ -158,38 +166,24 @@ function OpenRow({ j, onClosed }: { j: JobPost; onClosed: (j: JobPost) => void }
             <span>ส่งงานภายใน {thDate(j.due)}</span>
           </p>
         </div>
-        {!asking && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <ButtonLink href={`/jobs/${j.id}`} variant={j.proposalCount > 0 ? "ink" : "line"} size="sm" className="h-10 px-4">
-              {j.proposalCount > 0 ? "ดูข้อเสนอ" : "ดูประกาศ"}
-            </ButtonLink>
-            <Button variant="quiet" size="sm" className="h-10" onClick={() => setAsking(true)}>
-              ปิดรับ
-            </Button>
-          </div>
-        )}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <ButtonLink href={`/jobs/${j.id}`} variant={j.proposalCount > 0 ? "ink" : "line"} size="sm" className="h-10 px-4">
+            {j.proposalCount > 0 ? "ดูข้อเสนอ" : "ดูประกาศ"}
+          </ButtonLink>
+          <Button variant="quiet" size="sm" className="h-10" onClick={() => setAsking(true)}>
+            ปิดรับ
+          </Button>
+        </div>
+      </div>
+      <div className="mt-3 empty:hidden">
+        <FeatureJob job={j} addon={addon} onDone={onFeatured} />
       </div>
       {asking && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-dashed border-line pt-3">
-          <p className="min-w-0 flex-1 basis-[240px] text-[14.5px]">
-            {j.proposalCount > 0
-              ? "ปิดรับข้อเสนอของประกาศนี้ใช่ไหม ครีเอเตอร์จะยื่นเพิ่มไม่ได้ และเปิดกลับมาใหม่ไม่ได้ ข้อเสนอที่ได้มาแล้วยังเลือกรับได้เหมือนเดิม"
-              : "ปิดรับข้อเสนอของประกาศนี้ใช่ไหม หลังปิดแล้วเปิดกลับมาใหม่ไม่ได้ ถ้ายังอยากหาครีเอเตอร์ต้องลงประกาศใหม่"}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="danger" size="sm" className="h-10" onClick={() => void close()} disabled={busy}>
-              {busy ? "กำลังปิด" : "ปิดรับข้อเสนอ"}
-            </Button>
-            <Button variant="quiet" size="sm" className="h-10" onClick={() => setAsking(false)} disabled={busy}>
-              ยังไม่ปิด
-            </Button>
-          </div>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="mt-2 text-[14px] text-bad">
-          {error}
-        </p>
+        <Confirm title="ปิดรับข้อเสนอ" yes="ปิดรับข้อเสนอ" danger busy={busy} error={error} onYes={() => void close()} onClose={() => setAsking(false)}>
+          {j.proposalCount > 0
+            ? "ครีเอเตอร์จะยื่นเพิ่มไม่ได้ และเปิดกลับมาใหม่ไม่ได้ ข้อเสนอที่ได้มาแล้วยังเลือกรับได้เหมือนเดิม"
+            : "หลังปิดแล้วเปิดกลับมาใหม่ไม่ได้ ถ้ายังอยากหาครีเอเตอร์ต้องลงประกาศใหม่"}
+        </Confirm>
       )}
     </li>
   );
