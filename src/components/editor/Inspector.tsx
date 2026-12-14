@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Copy, Flag, FlipHorizontal2, FlipVertical2, Layers, Plus, RotateCw, Sparkles, Trash2 } from "lucide-react";
+import { Copy, Flag, FlipHorizontal2, FlipVertical2, Layers, Plus, RotateCw, Trash2 } from "lucide-react";
 import { useEditor, type InspectorTab } from "@/lib/editor/store";
 import {
   ASPECT_SIZES,
@@ -96,7 +96,7 @@ export function Inspector() {
 
 function PanelHead({ title, note }: { title: string; note?: string }) {
   return (
-    <div className="hidden shrink-0 items-baseline justify-between gap-2 px-4 pb-1 pt-3 lg:flex">
+    <div className="hidden shrink-0 items-baseline justify-between gap-2 px-4 pb-1 pt-3 mouse:flex">
       <h2 className="text-sm font-semibold text-ed-text">{title}</h2>
       {note && <span className="truncate text-xs text-ed-muted">{note}</span>}
     </div>
@@ -161,7 +161,7 @@ function ProjectDetails() {
         <Section
           title="หมุดบนไทม์ไลน์"
           right={
-            <button type="button" onClick={addMarkerAtPlayhead} className={cx(btn.line, "h-8 px-2.5 text-xs max-lg:h-10")}>
+            <button type="button" onClick={addMarkerAtPlayhead} className={cx(btn.line, "h-8 px-2.5 text-xs pointer-coarse:h-11")}>
               <Plus size={13} aria-hidden /> ปักที่หัวอ่าน
             </button>
           }
@@ -176,7 +176,7 @@ function ProjectDetails() {
                     type="button"
                     onClick={() => setTime(m.t)}
                     title="ไปที่หมุดนี้"
-                    className="flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs tabular-nums text-sky-deep hover:bg-sky-tint max-lg:h-10"
+                    className="flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs tabular-nums text-sky-deep hover:bg-sky-tint pointer-coarse:h-11"
                   >
                     <Flag size={12} fill="currentColor" aria-hidden /> {fmtTime(m.t, true)}
                   </button>
@@ -186,7 +186,7 @@ function ProjectDetails() {
                     placeholder={`หมุด ${i + 1}`}
                     maxLength={40}
                     onChange={(e) => commit((p) => updateMarker(p, m.id, { label: e.target.value || undefined }))}
-                    className="h-8 min-w-0 flex-1 rounded-md bg-ed-panel px-2 text-xs text-ed-text outline-none ring-1 ring-ed-line placeholder:text-n-500 focus:ring-ed-accent max-lg:h-10"
+                    className="h-8 min-w-0 flex-1 rounded-md bg-ed-panel px-2 text-xs text-ed-text outline-none ring-1 ring-ed-line placeholder:text-n-500 focus:ring-ed-accent pointer-coarse:h-11"
                   />
                   <IconButton label={`ลบหมุดที่ ${fmtTime(m.t, true)}`} onClick={() => commit((p) => removeMarker(p, m.id))}>
                     <Trash2 size={14} />
@@ -210,13 +210,13 @@ function ManySelected({ count }: { count: number }) {
       <div className="space-y-3 p-4">
         <p className="text-xs leading-relaxed text-ed-muted">ลากชิ้นใดชิ้นหนึ่งเพื่อย้ายทั้งหมดไปด้วยกัน จะแก้คุณสมบัติให้เลือกทีละชิ้น</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={duplicateSelection} className={cx(btn.line, "h-9 max-lg:h-10")}>
+          <button type="button" onClick={duplicateSelection} className={cx(btn.line, "h-9 pointer-coarse:h-11")}>
             <Layers size={14} aria-hidden /> ทำสำเนา
           </button>
-          <button type="button" onClick={copySelection} className={cx(btn.line, "h-9 max-lg:h-10")}>
+          <button type="button" onClick={copySelection} className={cx(btn.line, "h-9 pointer-coarse:h-11")}>
             <Copy size={14} aria-hidden /> คัดลอก
           </button>
-          <button type="button" onClick={deleteSelection} className={cx(btn.line, "h-9 border-bad/30 text-bad hover:border-bad/60 hover:bg-bad-tint max-lg:h-10")}>
+          <button type="button" onClick={deleteSelection} className={cx(btn.line, "h-9 border-bad/30 text-bad hover:border-bad/60 hover:bg-bad-tint pointer-coarse:h-11")}>
             <Trash2 size={14} aria-hidden /> ลบ
           </button>
         </div>
@@ -339,10 +339,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
       <div className="ed-scroll min-h-0 flex-1 overflow-y-auto pb-10">
         {clip.type === "image" && <SlotFiller clip={clip} />}
         {clip.aiNote && (
-          <div className="m-3 flex gap-2 rounded-lg bg-sky-tint p-2.5 text-xs leading-relaxed text-sky-ink">
-            <Sparkles size={14} className="mt-0.5 shrink-0" aria-hidden />
-            <span>AI ใส่ให้: {clip.aiNote}</span>
-          </div>
+          <p className="m-3 rounded-lg bg-sky-tint p-2.5 text-xs leading-relaxed text-sky-ink">น้อง Edity ใส่ให้: {clip.aiNote}</p>
         )}
 
         {tab === "basic" && (
@@ -354,7 +351,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
                     value={clip.emoji}
                     aria-label="อีโมจิของสติกเกอร์"
                     onChange={(e) => patch({ emoji: e.target.value } as Partial<Clip>)}
-                    className="w-20 rounded-md bg-ed-panel px-2 py-1 text-lg outline-none ring-1 ring-ed-line focus:ring-ed-accent max-lg:min-h-10"
+                    className="w-20 rounded-md bg-ed-panel px-2 py-1 text-lg outline-none ring-1 ring-ed-line focus:ring-ed-accent pointer-coarse:min-h-11"
                   />
                 </Row>
                 <Row label="ขนาด">
@@ -587,7 +584,7 @@ function ZoomKeys({ clip, patch }: { clip: VideoClip | ImageClip; patch: (p: Par
     <Section
       title="ซูมตามจังหวะ (คีย์เฟรม)"
       right={
-        <button type="button" onClick={add} className={cx(btn.line, "h-8 px-2.5 text-xs max-lg:h-10")}>
+        <button type="button" onClick={add} className={cx(btn.line, "h-8 px-2.5 text-xs pointer-coarse:h-11")}>
           <Plus size={13} aria-hidden /> คีย์ที่หัวอ่าน
         </button>
       }
@@ -596,7 +593,7 @@ function ZoomKeys({ clip, patch }: { clip: VideoClip | ImageClip; patch: (p: Par
         <p className="text-xs leading-relaxed text-ed-muted">วางหัวอ่านตรงจุดเริ่มซูมแล้วเพิ่มคีย์ จากนั้นเลื่อนไปจุดที่อยากให้ซูมสุดแล้วเพิ่มอีกคีย์ ภาพจะค่อย ๆ ขยายจากคีย์แรกไปคีย์ที่สอง</p>
       ) : (
         <>
-          <div className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] items-center gap-1.5 text-[11px] text-ed-muted">
+          <div className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] items-center gap-1.5 text-xs text-ed-muted">
             <span>วินาทีที่</span>
             <span>ซูม (เท่า)</span>
             <span>จุดเน้น X%</span>
@@ -665,7 +662,7 @@ function AnimRow({ label, value, showGroups, onChange }: { label: string; value?
         <div className="space-y-2 rounded-lg border border-ed-line bg-ed-panel/50 p-2">
           {ANIMATION_GROUPS.map((grp) => (
             <div key={grp.id}>
-              <p className="mb-1 text-[10px] font-medium text-ed-muted">{grp.label}</p>
+              <p className="mb-1 text-xs font-medium text-ed-muted">{grp.label}</p>
               <div className="flex flex-wrap gap-1">
                 {grp.items.map((id) => (
                   <Chip key={id} active={active === id} onClick={() => pick(id as AnimationType)}>
@@ -795,7 +792,7 @@ function TextSection({
             value={(clip.highlights ?? []).join(", ")}
             placeholder="คั่นด้วย , เช่น ติดทน, 290.-"
             onChange={(e) => patch({ highlights: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) } as Partial<Clip>)}
-            className={cx(input, "py-1.5 text-xs max-lg:min-h-10")}
+            className={cx(input, "py-1.5 text-xs pointer-coarse:min-h-11")}
           />
         </Row>
         <Row label="สไตล์">

@@ -25,10 +25,10 @@ export function Intro({
 }) {
   const path = usePathname();
   return (
-    <div className="grid gap-10 pt-2 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14 lg:pt-12">
+    <div className="grid gap-10 pt-2 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14 lg:pt-10">
       <div>
-        <h1 className="max-w-[18ch] text-balance text-[2.1rem] font-bold leading-[1.15] md:text-[2.7rem]">{title}</h1>
-        <p className="mt-4 max-w-[52ch] text-[17px] leading-relaxed text-ink-2">{lead}</p>
+        <h1 className="max-w-[20ch] text-3xl font-bold md:text-4xl short:text-3xl">{title}</h1>
+        <p className="mt-4 max-w-[52ch] text-lg text-ink-2">{lead}</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <ButtonLink href={signInHref(path)} size="lg">
             เข้าสู่ระบบเพื่อเริ่มใช้
@@ -39,13 +39,13 @@ export function Intro({
         </div>
         <dl className="mt-9 divide-y divide-line-2 border-y border-line-2">
           {rows.map(([name, what]) => (
-            <div key={name} className="grid gap-x-6 gap-y-0.5 py-3.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
-              <dt className="text-[15px] font-semibold">{name}</dt>
-              <dd className="text-[15px] text-ink-2">{what}</dd>
+            <div key={name} className="grid grid-cols-1 gap-x-6 gap-y-0.5 py-3.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
+              <dt className="text-base font-semibold">{name}</dt>
+              <dd className="text-base text-ink-2">{what}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-[14.5px]">
+        <p className="mt-4 text-sm">
           <Link href={more.href} className="inline-flex min-h-10 items-center font-medium text-ink underline decoration-n-300 underline-offset-4 hover:decoration-ink">
             {more.label}
           </Link>

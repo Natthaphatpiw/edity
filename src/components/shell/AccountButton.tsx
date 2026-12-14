@@ -57,7 +57,7 @@ export function AccountButton() {
         href="/account#credits"
         title={user.status === "trial" ? "บัญชีทดลองใช้: ใช้ AI ได้โดยไม่หักเครดิต" : "เครดิตสำหรับงานที่ให้ AI ทำ"}
         className={cn(
-          "tnum inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold",
+          "tnum inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold",
           out ? "bg-bad-tint text-bad hover:bg-bad-tint/70" : "bg-lime-tint text-lime-ink hover:bg-lime/50",
         )}
       >

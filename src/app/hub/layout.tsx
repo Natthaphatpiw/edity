@@ -4,7 +4,7 @@ import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { HubIntro } from "@/components/hub/HubIntro";
 
 export const metadata: Metadata = {
-  title: { default: "Creator Hub", template: "%s · Creator Hub" },
+  title: { default: "Creator Hub", template: "%s | Creator Hub" },
   description: "ที่ทำงานของครีเอเตอร์บน Edity: โปรไฟล์ที่นายจ้างเห็น บริการที่ขาย ผลงาน คลังวิดีโอ และแพลนเนอร์งานกับรายรับ",
 };
 

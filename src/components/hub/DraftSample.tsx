@@ -14,7 +14,7 @@ export function DraftSample({ className }: { className?: string }) {
   return (
     <div className={cn("grid w-full max-w-[460px] grid-cols-2 items-center gap-5", className)}>
       <div>
-        <div className="aspect-[9/16] overflow-hidden rounded-[18px] bg-n-900 shadow-object">
+        <div className="aspect-[9/16] overflow-hidden rounded-2xl bg-n-900 ring-1 ring-ink/10">
           <video src="/brand/tpl/perfume-notes.mp4" poster="/brand/tpl/perfume-notes.jpg" autoPlay muted loop playsInline aria-label="คลิปตัวอย่างที่ส่งให้ลูกค้าตรวจ" className="h-full w-full object-cover" />
         </div>
         <div aria-hidden className="relative mt-3 h-4">
@@ -25,9 +25,9 @@ export function DraftSample({ className }: { className?: string }) {
         </div>
       </div>
       <div>
-        <ul className="grid gap-4">
+        <ul className="grid grid-cols-1 gap-4">
           {PINS.map(([time, , text], i) => (
-            <Note key={time} as="li" tone={i === 2 ? "lime" : "sky"} tilt={i % 2 ? 1.2 : -1.2} className="text-[15px]">
+            <Note key={time} as="li" tone={i === 2 ? "lime" : "sky"} tilt={i % 2 ? 1.2 : -1.2} className="text-base">
               <span className="tnum mr-1.5 font-semibold">{time}</span>
               {text}
             </Note>

@@ -55,7 +55,7 @@ export function PlanPage() {
         </Button>
       </Page>
     );
-  if (!plan) return <Page narrow><div className="h-[50vh] animate-pulse rounded-[16px] bg-n-50" role="status" aria-label="กำลังโหลดแพ็กเกจ" /></Page>;
+  if (!plan) return <Page narrow><div className="h-[50vh] animate-pulse rounded-2xl bg-n-50" role="status" aria-label="กำลังโหลดแพ็กเกจ" /></Page>;
 
   const { pro, free } = plan.plans;
   const isPro = plan.plan === "pro";
@@ -71,13 +71,13 @@ export function PlanPage() {
     <Page narrow>
       <PageHead title="แพ็กเกจ" sub={`Pro ${baht(pro.priceThb)} ต่อเดือน ค่าบริการรับงานลดจาก ${free.creatorFeePct}% เหลือ ${pro.creatorFeePct}% และได้เครื่องมือส่งงานลูกค้าครบชุด`} />
 
-      <section aria-labelledby="now-h" className="mt-7 flex flex-wrap items-start justify-between gap-x-8 gap-y-5 rounded-[16px] border border-line px-5 py-5 sm:px-6">
+      <section aria-labelledby="now-h" className="mt-7 flex flex-wrap items-start justify-between gap-x-8 gap-y-5 rounded-2xl border border-line px-5 py-5 sm:px-6">
         <div className="min-w-0 flex-1 basis-[280px]">
-          <h2 id="now-h" className="text-[14px] font-semibold text-ink-2">
+          <h2 id="now-h" className="text-sm font-semibold text-ink-2">
             ตอนนี้คุณใช้
           </h2>
-          <p className="mt-0.5 text-[1.6rem] font-bold leading-tight">{isPro ? "Edity Pro" : "แพ็กเกจฟรี"}</p>
-          <ul className="tnum mt-2.5 grid gap-1 text-[14.5px] text-ink-2">
+          <p className="mt-0.5 text-2xl font-bold leading-tight">{isPro ? "Edity Pro" : "แพ็กเกจฟรี"}</p>
+          <ul className="tnum mt-2.5 grid gap-1 text-sm text-ink-2">
             {isPro && <li>{plan.until ? `ใช้ได้ถึง ${thDate(plan.until)}` : "ไม่มีวันหมดอายุ"}</li>}
             {isPro && plan.nextCreditsAt && (
               <li>
@@ -90,7 +90,7 @@ export function PlanPage() {
             </li>
           </ul>
         </div>
-        <div className="grid gap-2 max-sm:w-full">
+        <div className="grid grid-cols-1 gap-2 max-sm:w-full">
           {/* an account with no end date has nothing to renew */}
           {(!isPro || plan.until) && (
             <Button variant={isPro ? "line" : "ink"} onClick={buyPro}>
@@ -106,10 +106,10 @@ export function PlanPage() {
       {!isPro && free.creatorFeePct !== undefined && pro.creatorFeePct !== undefined && <Savings real={plan.feeMath?.monthlyOrderVolume ?? 0} price={pro.priceThb} freePct={free.creatorFeePct} proPct={pro.creatorFeePct} credits={pro.monthlyCredits} />}
 
       <section aria-labelledby="cmp-h" className="mt-10">
-        <h2 id="cmp-h" className="text-[1.15rem] font-bold">
+        <h2 id="cmp-h" className="text-lg font-bold">
           ฟรีกับ Pro ต่างกันตรงไหน
         </h2>
-        <table className="mt-3 w-full border-collapse text-[14.5px]">
+        <table className="mt-3 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-line">
               <th scope="col" className="py-2.5 pr-3 text-left font-medium text-ink-2">
@@ -118,7 +118,7 @@ export function PlanPage() {
               <th scope="col" className="w-[26%] px-2 py-2.5 text-center font-semibold">
                 ฟรี
               </th>
-              <th scope="col" className="w-[30%] rounded-t-[12px] bg-n-50 px-2 py-2.5 text-center font-semibold">
+              <th scope="col" className="w-[30%] rounded-t-xl bg-n-50 px-2 py-2.5 text-center font-semibold">
                 Pro
               </th>
             </tr>
@@ -144,7 +144,7 @@ export function PlanPage() {
       <Referral />
       {plan.selfServe && <TestSwitch isPro={isPro} onDone={setData} />}
 
-      <p className="mt-8 text-[14px] text-ink-2">
+      <p className="mt-8 text-sm text-ink-2">
         ดูเครดิตคงเหลือและประวัติการใช้ได้ที่{" "}
         <Link href="/account#credits" className="font-semibold text-ink underline underline-offset-4">
           หน้าบัญชี
@@ -176,15 +176,15 @@ function Savings({ real, price, freePct, proPct, credits }: { real: number; pric
   if (gap <= 0) return null;
   const even = Math.ceil((price * 100) / gap);
   return (
-    <section aria-labelledby="fee-h" className="mt-8 rounded-[16px] bg-n-50 px-5 py-5 sm:px-6">
-      <h2 id="fee-h" className="text-[1.15rem] font-bold">
+    <section aria-labelledby="fee-h" className="mt-8 rounded-2xl bg-n-50 px-5 py-5 sm:px-6">
+      <h2 id="fee-h" className="text-lg font-bold">
         รับงานผ่าน Edity เดือนละ {baht(even)} ขึ้นไป ค่าบริการที่ลดลงคุ้มค่าแพ็กเกจ
       </h2>
       <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-[240px_minmax(0,1fr)] sm:items-end">
         <Field label="ค่าจ้างที่คุณรับผ่าน Edity ต่อเดือน" hint={real > 0 && typed === null ? "จากงานจริงของคุณใน 30 วันล่าสุด" : "ใส่ตัวเลขของคุณเอง"}>
           <NumberInput value={value} onChange={setTyped} suffix="บาท" placeholder="0" />
         </Field>
-        <p aria-live="polite" className="tnum text-[15px] sm:pb-2.5">
+        <p aria-live="polite" className="tnum text-base sm:pb-2.5">
           {volume <= 0 ? (
             <span className="text-ink-2">ใส่ยอดเพื่อดูว่าค่าบริการต่างกันเท่าไร</span>
           ) : (
@@ -199,7 +199,7 @@ function Savings({ real, price, freePct, proPct, credits }: { real: number; pric
               ) : (
                 `ยังน้อยกว่าค่าแพ็กเกจ ${baht(price - saved)}`
               )}
-              {credits > 0 && <span className="block text-[13.5px] text-ink-2">ยังไม่นับ {credits} เครดิต AI ที่ได้ทุกเดือน</span>}
+              {credits > 0 && <span className="block text-sm text-ink-2">ยังไม่นับ {credits} เครดิต AI ที่ได้ทุกเดือน</span>}
             </>
           )}
         </p>
@@ -222,32 +222,32 @@ function Referral() {
   };
   return (
     <section aria-labelledby="ref-h" className="mt-10 border-t border-line pt-8">
-      <h2 id="ref-h" className="text-[1.15rem] font-bold">
+      <h2 id="ref-h" className="text-lg font-bold">
         ชวนเพื่อนมาใช้ Edity
       </h2>
       {error ? (
-        <p className="mt-2 text-[14.5px] text-ink-2">
+        <p className="mt-2 text-sm text-ink-2">
           เปิดลิงก์ชวนเพื่อนไม่ได้: {error}{" "}
           <button type="button" onClick={reload} className="font-semibold text-ink underline underline-offset-4">
             ลองอีกครั้ง
           </button>
         </p>
       ) : !r ? (
-        <div className="mt-3 h-[84px] animate-pulse rounded-[12px] bg-n-50" role="status" aria-label="กำลังโหลดลิงก์ชวนเพื่อน" />
+        <div className="mt-3 h-[84px] animate-pulse rounded-xl bg-n-50" role="status" aria-label="กำลังโหลดลิงก์ชวนเพื่อน" />
       ) : (
         <>
-          <p className="mt-1 max-w-[62ch] text-[14.5px] text-ink-2">
+          <p className="mt-1 max-w-[62ch] text-sm text-ink-2">
             เพื่อนสมัครผ่านลิงก์นี้และยืนยันอีเมล คุณกับเพื่อนได้คนละ {r.bonusCredits} เครดิต รับได้สูงสุด {r.maxReferrals} คน
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <input id="ref-link" readOnly aria-label="ลิงก์ชวนเพื่อน" value={r.link} onFocus={(e) => e.target.select()} className="h-11 min-w-0 flex-1 basis-[240px] rounded-[12px] border border-line bg-n-50 px-3.5 text-[14.5px]" />
+            <input id="ref-link" readOnly aria-label="ลิงก์ชวนเพื่อน" value={r.link} onFocus={(e) => e.target.select()} className="h-11 min-w-0 flex-1 basis-[240px] rounded-xl border border-line bg-n-50 px-3.5 text-sm" />
             <Button variant="line" onClick={() => void copy(r.link)}>
               {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
             </Button>
           </div>
-          <p className="tnum mt-2 text-[14px] text-ink-2">
+          <p className="tnum mt-2 text-sm text-ink-2">
             {r.rewardedCount > 0 ? `ชวนสำเร็จ ${r.rewardedCount} คน ได้แล้ว ${r.totalCreditsEarned} เครดิต` : "ยังไม่มีเพื่อนที่สมัครครบขั้นตอน"}
-            {r.pendingCount > 0 && ` · รอยืนยันอีเมล ${r.pendingCount} คน`}
+            {r.pendingCount > 0 && ` รอยืนยันอีเมล ${r.pendingCount} คน`}
           </p>
         </>
       )}
@@ -274,7 +274,7 @@ function TestSwitch({ isPro, onDone }: { isPro: boolean; onDone: (p: PlanState) 
     }
   };
   return (
-    <section className="mt-8 flex flex-wrap items-center gap-3 rounded-[12px] border border-dashed border-n-300 px-4 py-3 text-[14px]">
+    <section className="mt-8 flex flex-wrap items-center gap-3 rounded-xl bg-desk-2 px-4 py-3 text-sm">
       <span className="min-w-0 flex-1">เซิร์ฟเวอร์นี้อยู่ในโหมดทดสอบ สลับแพ็กเกจได้โดยไม่จ่ายเงิน</span>
       <Button size="sm" variant="line" disabled={busy} className={cn(busy && "opacity-60")} onClick={() => void change(isPro ? "free" : "pro")}>
         {isPro ? "กลับเป็นฟรี" : "เปิด Pro"}

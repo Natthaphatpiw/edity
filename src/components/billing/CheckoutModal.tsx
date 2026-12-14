@@ -156,7 +156,7 @@ function Checkout({ target, close }: { target: CheckoutTarget; close: () => void
   if (payment?.status === "paid")
     return (
       <Modal title="รับเงินแล้ว" onClose={close}>
-        <p className="flex items-start gap-2.5 text-[15px]">
+        <p className="flex items-start gap-2.5 text-base">
           <Check size={20} className="mt-0.5 shrink-0 text-good" />
           <span>
             {payment.label} {baht(payment.amountThb)}
@@ -171,7 +171,7 @@ function Checkout({ target, close }: { target: CheckoutTarget; close: () => void
   if (payment?.status === "review")
     return (
       <Modal title="ได้รับสลิปแล้ว รอทีมงานตรวจ" onClose={close}>
-        <p className="flex items-start gap-2.5 text-[15px] leading-relaxed">
+        <p className="flex items-start gap-2.5 text-base leading-relaxed">
           <Clock3 size={20} className="mt-0.5 shrink-0 text-warn" />
           <span>
             {payment.label} {baht(payment.amountThb)} ปิดหน้าต่างนี้ได้เลย ตรวจแล้วระบบเพิ่มให้เอง ดูสถานะได้ที่หน้า
@@ -193,16 +193,16 @@ function Checkout({ target, close }: { target: CheckoutTarget; close: () => void
       ) : catalog.error ? (
         <Problem>{catalog.error}</Problem>
       ) : !catalog.data ? (
-        <p className="py-8 text-center text-[14px] text-ink-2" role="status">
+        <p className="py-8 text-center text-sm text-ink-2" role="status">
           กำลังเปิดรายการ…
         </p>
       ) : mode === "closed" ? (
-        <p className="text-[15px] leading-relaxed">ตอนนี้ Edity ยังไม่เปิดรับชำระเงิน เปิดเมื่อไรปุ่มนี้จะใช้ได้ทันที งานที่ทำค้างไว้ยังอยู่ครบ</p>
+        <p className="text-base leading-relaxed">ตอนนี้ Edity ยังไม่เปิดรับชำระเงิน เปิดเมื่อไรปุ่มนี้จะใช้ได้ทันที งานที่ทำค้างไว้ยังอยู่ครบ</p>
       ) : (
         <>
           {choosing && <Choices catalog={catalog.data} picked={payment} disabled={busy !== null} onPick={(k, i) => void start(k, i)} plan={user?.plan} />}
           {busy === "open" && !payment && (
-            <p className="flex items-center justify-center gap-2 py-8 text-[14px] text-ink-2" role="status">
+            <p className="flex items-center justify-center gap-2 py-8 text-sm text-ink-2" role="status">
               <Loader2 size={16} className="animate-spin" /> กำลังสร้าง QR…
             </p>
           )}
@@ -216,24 +216,24 @@ function Checkout({ target, close }: { target: CheckoutTarget; close: () => void
 
 function Choices({ catalog, picked, disabled, onPick, plan }: { catalog: PaymentCatalog; picked: PaymentOrder | null; disabled: boolean; onPick: (kind: PaymentKind, itemId: string) => void; plan?: string }) {
   const row = (on: boolean) =>
-    cn("flex w-full items-center gap-3 rounded-[12px] border px-3.5 py-2.5 text-left transition-colors disabled:opacity-60", on ? "border-ink ring-1 ring-ink" : "border-line hover:border-n-400");
+    cn("flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:opacity-60", on ? "border-ink ring-1 ring-ink" : "border-line hover:border-n-400");
   const pro = catalog.proPlan;
   return (
     <div className="mb-5 grid gap-2" role="group" aria-label="เลือกจำนวนเครดิต">
       {catalog.creditPacks.map((p) => (
         <button key={p.id} type="button" disabled={disabled} aria-pressed={picked?.kind === "credits" && picked.itemId === p.id} onClick={() => onPick("credits", p.id)} className={row(picked?.kind === "credits" && picked.itemId === p.id)}>
-          <span className="tnum min-w-0 flex-1 text-[15px] font-semibold">{p.credits.toLocaleString("th-TH")} เครดิต</span>
-          {p.bonus > 0 && <span className="tnum text-[13px] text-good">รวมแถม {p.bonus}</span>}
-          <span className="tnum text-[15px]">{baht(p.priceThb)}</span>
+          <span className="tnum min-w-0 flex-1 text-base font-semibold">{p.credits.toLocaleString("th-TH")} เครดิต</span>
+          {p.bonus > 0 && <span className="tnum text-sm text-good">รวมแถม {p.bonus}</span>}
+          <span className="tnum text-base">{baht(p.priceThb)}</span>
         </button>
       ))}
       {plan !== "pro" && (
         <button type="button" disabled={disabled} aria-pressed={picked?.kind === "pro_plan"} onClick={() => onPick("pro_plan", "")} className={row(picked?.kind === "pro_plan")}>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold">Edity Pro 30 วัน</span>
-            <span className="block text-[13px] text-ink-2">ได้ {pro.monthlyCredits} เครดิต คลังวิดีโอใหญ่ขึ้น และค่าบริการรับงานเหลือครึ่งเดียว</span>
+            <span className="block text-base font-semibold">Edity Pro 30 วัน</span>
+            <span className="block text-sm text-ink-2">ได้ {pro.monthlyCredits} เครดิต คลังวิดีโอใหญ่ขึ้น และค่าบริการรับงานเหลือครึ่งเดียว</span>
           </span>
-          <span className="tnum text-[15px]">{baht(pro.priceThb)}</span>
+          <span className="tnum text-base">{baht(pro.priceThb)}</span>
         </button>
       )}
     </div>
@@ -244,9 +244,9 @@ function Pay({ payment: p, busy, onSlip, onTest, taxInvoice }: { payment: Paymen
   const file = useRef<HTMLInputElement>(null);
   if (p.mode === "test")
     return (
-      <div className="rounded-[14px] bg-warn-tint px-4 py-4">
-        <p className="text-[15px] font-semibold">โหมดทดสอบ ไม่มีการเก็บเงินจริง</p>
-        <p className="mt-1 text-[14px] text-ink-2">
+      <div className="rounded-xl bg-warn-tint px-4 py-4">
+        <p className="text-base font-semibold">โหมดทดสอบ ไม่มีการเก็บเงินจริง</p>
+        <p className="mt-1 text-sm text-ink-2">
           {p.label} {baht(p.amountThb)}
         </p>
         <Button className="mt-3" onClick={onTest} disabled={busy !== null}>
@@ -255,19 +255,19 @@ function Pay({ payment: p, busy, onSlip, onTest, taxInvoice }: { payment: Paymen
       </div>
     );
   return (
-    <div className="grid gap-5 sm:grid-cols-[216px_minmax(0,1fr)] sm:items-start">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-[216px_minmax(0,1fr)] sm:items-start short:grid-cols-[184px_minmax(0,1fr)] short:items-start">
       <div className="mx-auto w-full max-w-[216px]">
-        <div className="rounded-[14px] border border-line p-2">
+        <div className="rounded-xl border border-line p-2">
           <PromptPayQr payload={p.qrPayload} className="w-full" />
         </div>
-        <button type="button" onClick={() => void saveQr(p)} className="mx-auto mt-1 flex min-h-10 items-center gap-1.5 text-[13.5px] font-medium text-ink-2 hover:text-ink">
+        <button type="button" onClick={() => void saveQr(p)} className="mx-auto mt-1 flex min-h-10 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink">
           <Download size={15} /> บันทึกรูป QR
         </button>
       </div>
       <div className="min-w-0">
-        <p className="text-[14px] text-ink-2">{p.label}</p>
-        <p className="tnum text-[1.6rem] font-bold leading-tight">{baht(p.amountThb)}</p>
-        <ol className="mt-3 grid list-decimal gap-1.5 pl-5 text-[14.5px] leading-relaxed">
+        <p className="text-sm text-ink-2">{p.label}</p>
+        <p className="tnum text-2xl font-bold leading-tight">{baht(p.amountThb)}</p>
+        <ol className="mt-3 grid list-decimal gap-1.5 pl-5 text-sm leading-relaxed">
           <li>สแกน QR ด้วยแอปธนาคาร ยอดเงินขึ้นให้เอง</li>
           <li>
             เช็กชื่อผู้รับให้ตรงกับ <span className="font-semibold">{p.accountName}</span>
@@ -280,7 +280,7 @@ function Pay({ payment: p, busy, onSlip, onTest, taxInvoice }: { payment: Paymen
           {busy === "slip" ? "กำลังตรวจสลิป…" : "แนบสลิป"}
         </Button>
         {p.status === "rejected" && p.note && <Problem className="mt-3">สลิปก่อนหน้านี้ใช้ไม่ได้: {p.note}</Problem>}
-        <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
+        <p className="mt-3 text-sm leading-relaxed text-ink-2">
           {p.mode === "auto" ? "ตรวจกับธนาคารอัตโนมัติ ได้รับทันทีที่สลิปถูกต้อง" : "ทีมงานตรวจสลิปก่อน แล้วระบบเพิ่มให้เอง"} จ่ายครั้งเดียว ไม่ตัดเงินอัตโนมัติ
           {taxInvoice && " ขอใบกำกับภาษีได้หลังชำระเงิน"}
         </p>

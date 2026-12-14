@@ -18,7 +18,7 @@ const PAY_OPTIONS = [
   ["paid", PAY_STATUS.paid],
 ] as const satisfies readonly (readonly [PayStatus, string])[];
 
-const none = <span className="text-muted">–</span>;
+const none = <span className="text-muted">-</span>;
 
 export function TableView({
   items,
@@ -66,7 +66,7 @@ export function TableView({
     e.date ? (
       <span className={cn("tnum whitespace-nowrap", lateText(e, today) && "text-bad")}>
         {dayLabel(e.date, today)}
-        {lateText(e, today) && <span className={stacked ? "block text-[12px]" : undefined}> เลย {lateDays(e, today)} วัน</span>}
+        {lateText(e, today) && <span className={stacked ? "block text-xs" : undefined}> เลย {lateDays(e, today)} วัน</span>}
       </span>
     ) : (
       <span className="text-ink-2">ยังไม่ลงวัน</span>
@@ -95,32 +95,32 @@ export function TableView({
               [true, "ทุกเดือน"],
             ] as const
           ).map(([v, label]) => (
-            <button key={label} type="button" aria-pressed={all === v} onClick={() => setAll(v)} className={cn("h-8 rounded-full px-3 text-[13.5px] transition-colors", all === v ? "bg-ink font-medium text-white" : "text-ink-2 hover:text-ink")}>
+            <button key={label} type="button" aria-pressed={all === v} onClick={() => setAll(v)} className={cn("h-8 rounded-full px-3 text-sm transition-colors", all === v ? "bg-ink font-medium text-white" : "text-ink-2 hover:text-ink")}>
               {label}
             </button>
           ))}
         </div>
-        <p className="tnum text-[13.5px] text-ink-2">{rows.length} รายการ</p>
-        <button type="button" onClick={() => setDesc(!desc)} className="ml-auto inline-flex h-8 items-center gap-1 rounded-full px-2 text-[13.5px] text-ink-2 hover:bg-n-100 hover:text-ink md:hidden">
+        <p className="tnum text-sm text-ink-2">{rows.length} รายการ</p>
+        <button type="button" onClick={() => setDesc(!desc)} className="ml-auto inline-flex h-8 items-center gap-1 rounded-full px-2 text-sm text-ink-2 hover:bg-n-100 hover:text-ink md:hidden">
           วันที่ {desc ? "ใหม่ไปเก่า" : "เก่าไปใหม่"}
           {desc ? <ArrowDown className="h-3.5 w-3.5" aria-hidden /> : <ArrowUp className="h-3.5 w-3.5" aria-hidden />}
         </button>
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-[14px] border border-dashed border-n-300 px-4 py-6 text-center text-[14px] text-ink-2">ยังไม่มีรายการใน{all ? "แพลนเนอร์" : monthName}</p>
+        <p className="border-y border-line-2 py-6 text-sm text-ink-2">ยังไม่มีรายการใน{all ? "แพลนเนอร์" : monthName}</p>
       ) : (
         <>
           {/* wide screens */}
-          <div className="hidden overflow-x-auto rounded-[14px] border border-line md:block">
-            <table className="w-full min-w-[880px] border-collapse text-[14px]">
+          <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
+            <table className="w-full min-w-[880px] border-collapse text-sm">
               <thead>
-                <tr className="bg-n-50 text-left text-[12.5px] text-ink-2 [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
+                <tr className="bg-n-50 text-left text-xs text-ink-2 [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
                   <th scope="col">ชื่อ</th>
                   <th scope="col">ประเภท</th>
                   <th scope="col">สถานะ</th>
                   <th scope="col" aria-sort={desc ? "descending" : "ascending"}>
-                    <button type="button" onClick={() => setDesc(!desc)} className="-mx-1 inline-flex items-center gap-1 rounded-[6px] px-1 font-medium hover:text-ink" title="สลับลำดับวันที่">
+                    <button type="button" onClick={() => setDesc(!desc)} className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 font-medium hover:text-ink" title="สลับลำดับวันที่">
                       วันที่
                       {desc ? <ArrowDown className="h-3.5 w-3.5" aria-hidden /> : <ArrowUp className="h-3.5 w-3.5" aria-hidden />}
                     </button>
@@ -157,16 +157,16 @@ export function TableView({
             {rows.map((e) => (
               <li key={e.key} className="py-3">
                 <div className="flex items-start justify-between gap-3">
-                  {title(e, "flex min-h-10 min-w-0 items-center text-[15px] font-medium leading-snug")}
-                  {amount(e) > 0 && <span className="tnum shrink-0 text-[14.5px] font-semibold">{baht(amount(e))}</span>}
+                  {title(e, "flex min-h-10 min-w-0 items-center text-base font-medium leading-snug")}
+                  {amount(e) > 0 && <span className="tnum shrink-0 text-sm font-semibold">{baht(amount(e))}</span>}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
                   <span>{kindOf(e)}</span>
                   {brandOf(e) && <span>{brandOf(e)}</span>}
                   {dateCell(e, false)}
                   {e.item && <Platforms list={e.item.platforms} size={13} />}
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-[13.5px]">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                   {e.item?.kind === "income" ? null : statusCell(e)}
                   {(e.order || (e.item && hasMoney(e.item))) && payCell(e)}
                 </div>

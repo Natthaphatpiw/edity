@@ -21,6 +21,7 @@ import { CampaignForm } from "./campaigns/CampaignForm";
 import { CampaignView } from "./campaigns/CampaignView";
 import type { CampaignDetail } from "./campaigns/model";
 import { useEmployerPlan } from "./plan-state";
+import { Facts } from "@/components/ui/Facts";
 
 type Packs = { packs: UgcPackDef[]; orders: UgcPackOrder[] };
 const HOME = "/employer/campaigns";
@@ -178,19 +179,20 @@ function List() {
 function Rows({ title, items }: { title: ReactNode; items: Campaign[] }) {
   return (
     <section className="mt-8">
-      <h2 className="text-[1.15rem] font-bold">{title}</h2>
-      <ul className="mt-3 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+      <h2 className="text-lg font-bold">{title}</h2>
+      <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line bg-white">
         {items.map((c) => (
           <li key={c.id}>
             <Link href={`${HOME}?id=${c.id}`} className="grid min-h-16 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition-colors hover:bg-n-50 sm:px-5">
               <Mark kind={c.status === "completed" ? "tick" : c.status === "active" ? "now" : "wait"} className={c.status === "active" ? undefined : "text-n-500"} />
               <span className="min-w-0">
-                <span className="block text-[15.5px] font-semibold leading-snug">{c.title}</span>
-                <span className="mt-0.5 block text-[13.5px] text-ink-2">
-                  {CAMPAIGN_GOALS[c.goal]} · <span className="tnum">{c.budgetPerCreator > 0 ? `${baht(c.budgetPerCreator)} ต่อคน` : "แลกสินค้า"}</span>
-                </span>
+                <span className="block text-base font-semibold leading-snug">{c.title}</span>
+                <Facts as="span" className="tnum mt-0.5 text-sm text-ink-2">
+                  {CAMPAIGN_GOALS[c.goal]}
+                  {c.budgetPerCreator > 0 ? `${baht(c.budgetPerCreator)} ต่อคน` : "แลกสินค้า"}
+                </Facts>
               </span>
-              <span className="inline-flex items-center gap-1 text-right text-[13.5px] text-ink-2">
+              <span className="inline-flex items-center gap-1 text-right text-sm text-ink-2">
                 <span>
                   <span className="block whitespace-nowrap">
                     จ้างแล้ว{" "}

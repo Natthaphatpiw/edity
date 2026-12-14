@@ -6,7 +6,8 @@ import type { CreatorCard } from "@/lib/api/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
-import { CreatorCardSkeleton, CreatorCardView } from "@/components/market/CreatorCard";
+import { CreatorRows } from "@/components/market/CreatorCard";
+import { RowsSkeleton } from "@/components/market/ServiceCard";
 
 export function EmployerSaved() {
   const { data, error, reload } = useApi<{ items: CreatorCard[]; total: number }>("/v1/employer/saved");
@@ -46,19 +47,13 @@ export function EmployerSaved() {
             {error}
           </Empty>
         ) : !data ? (
-          <CreatorCardSkeleton cards={3} />
+          <RowsSkeleton rows={3} />
         ) : n === 0 ? (
           <Empty title="ยังไม่ได้เก็บครีเอเตอร์คนไหน" action={<ButtonLink href="/employer/find">ไปหาครีเอเตอร์</ButtonLink>}>
-            กดรูปดาวบนการ์ดครีเอเตอร์ หรือปุ่มเก็บไว้ก่อนในผลที่ AI หาให้
+            กดรูปดาวท้ายแถวของครีเอเตอร์ หรือปุ่มเก็บไว้ก่อนในผลที่ AI หาให้
           </Empty>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {data.items.map((c) => (
-              <li key={c.id}>
-                <CreatorCardView c={{ ...c, saved: true }} />
-              </li>
-            ))}
-          </ul>
+          <CreatorRows items={data.items.map((c) => ({ ...c, saved: true }))} />
         )}
       </div>
     </Page>

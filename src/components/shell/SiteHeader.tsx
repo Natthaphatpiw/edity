@@ -11,8 +11,8 @@ export function SiteHeader() {
   return (
     <>
       <SkipLink />
-      <header className="sticky top-0 z-40 border-b border-line-2 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-4 px-4 sm:px-6 lg:gap-6">
+      <header className="sticky top-0 z-40 border-b border-line bg-white short:static">
+        <div className="mx-auto flex h-16 short:h-13 max-w-[1240px] items-center gap-4 px-4 sm:px-6 xl:gap-6">
           <Logo />
           <Suspense fallback={<NavLinksStatic />}>
             <NavLinks />
@@ -25,7 +25,7 @@ export function SiteHeader() {
               <PencilLine size={15} />
               ตัดต่อเอง
             </Link>
-            <Link href="/employer" className="hidden items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:text-ink sm:inline-flex">
+            <Link href="/employer" className="hidden items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium text-ink-2 hover:text-ink sm:inline-flex xl:px-3">
               สำหรับนายจ้าง
               <WaitingCount side="employer" />
             </Link>

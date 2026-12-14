@@ -22,6 +22,7 @@ import { Modal, Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { DealForm, dealMessage, dealUrl } from "./DealForm";
 import { adRights, BriefFacts, Confirm, CopyButton, needsSpark, THREE_HOOKS_LABEL } from "./shared";
+import { Facts } from "@/components/ui/Facts";
 
 export function HubDeals() {
   const userId = useSession((s) => s.user?.id);
@@ -51,7 +52,7 @@ export function HubDeals() {
       <div className="mt-8 grid gap-10">
         <Section id="asks" title="คำชวนจากแบรนด์" count={asks?.filter((i) => i.status === "invited").length} slot={invites} rows={2}>
           {asks && asks.length > 0 ? (
-            <ul className="grid gap-3">
+            <ul className="grid grid-cols-1 gap-3">
               {asks.map((i) => (
                 <Invite
                   key={i.id}
@@ -69,18 +70,18 @@ export function HubDeals() {
 
         <Section id="active" title="งานที่กำลังทำ" count={active?.length} slot={orders} rows={2}>
           {active && active.length > 0 ? (
-            <ul className="divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+            <ul className="divide-y divide-line-2 rounded-2xl border border-line bg-white">
               {active.map((o) => (
                 <OrderRow key={o.id} o={o} />
               ))}
             </ul>
           ) : (
-            <p className="text-[15px] text-ink-2">ตอนนี้ไม่มีงานค้าง</p>
+            <p className="text-base text-ink-2">ตอนนี้ไม่มีงานค้าง</p>
           )}
           {finished.length > 0 && (
             <details className="mt-3">
-              <summary className="inline-flex min-h-11 cursor-pointer items-center text-[15px] font-semibold text-ink-2 hover:text-ink">งานที่จบแล้ว {finished.length}</summary>
-              <ul className="mt-1 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+              <summary className="inline-flex min-h-11 cursor-pointer items-center text-base font-semibold text-ink-2 hover:text-ink">งานที่จบแล้ว {finished.length}</summary>
+              <ul className="mt-1 divide-y divide-line-2 rounded-2xl border border-line bg-white">
                 {finished.map((o) => (
                   <OrderRow key={o.id} o={o} />
                 ))}
@@ -90,11 +91,11 @@ export function HubDeals() {
         </Section>
 
         <Section id="links" title="ลิงก์งานของลูกค้าที่คุณหามาเอง" slot={deals} rows={2}>
-          <p className="-mt-1 mb-3 max-w-[62ch] text-[14.5px] text-ink-2">
+          <p className="-mt-1 mb-3 max-w-[62ch] text-sm text-ink-2">
             ลูกค้าจ่ายเข้า Safe Pay ก่อนคุณเริ่มงาน หักค่าบริการ {FEES.byocPct}% ลูกค้าไม่เสียค่าบริการเพิ่ม ถ้าเคยจ้างกันบน Edity มาก่อน คิดค่าบริการตามปกติ
           </p>
           {deals.data && deals.data.items.length > 0 ? (
-            <ul className="divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+            <ul className="divide-y divide-line-2 rounded-2xl border border-line bg-white">
               {deals.data.items.map((d) => (
                 <DealRow key={d.id} d={d} onChange={(x) => deals.data && deals.setData({ items: deals.data.items.map((y) => (y.id === x.id ? x : y)) })} />
               ))}
@@ -116,7 +117,7 @@ export function HubDeals() {
 function Section({ id, title, count, slot, rows, children }: { id: string; title: string; count?: number; slot: { data: unknown; error: string | null; reload: () => void }; rows: number; children: ReactNode }) {
   return (
     <section aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`} className="text-[1.15rem] font-bold leading-tight">
+      <h2 id={`${id}-h`} className="text-lg font-bold leading-tight">
         {title} {!!count && <span className="tnum font-normal text-ink-2">{count}</span>}
       </h2>
       <div className="mt-3">
@@ -157,26 +158,26 @@ function Invite({ i, onAnswered }: { i: CampaignInvite; onAnswered: (status: Cam
     c.editableHandoff && "ขอไฟล์โปรเจกต์",
   ].filter(Boolean) as string[];
   return (
-    <li className="rounded-[16px] border border-line bg-white p-4 sm:p-5">
+    <li className="rounded-2xl border border-line bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
         <div className="min-w-0 flex-1 basis-[260px]">
-          <p className="text-[13.5px] text-ink-2">
+          <p className="text-sm text-ink-2">
             {c.brandName} ชวนเมื่อ {thDate(i.createdAt)}
           </p>
-          <h3 className="mt-0.5 break-words text-[16.5px] font-semibold leading-snug">{c.title}</h3>
-          {c.productName && <p className="mt-0.5 text-[14.5px]">สินค้า: {c.productName}</p>}
+          <h3 className="mt-0.5 break-words text-base font-semibold leading-snug">{c.title}</h3>
+          {c.productName && <p className="mt-0.5 text-sm">สินค้า: {c.productName}</p>}
         </div>
         {(i.price ?? c.budgetPerCreator) > 0 && (
           <p className="sm:text-right">
-            <span className="tnum block text-[1.15rem] font-bold leading-tight">{baht(i.price ?? c.budgetPerCreator)}</span>
-            <span className="text-[13px] text-ink-2">{i.fixedPrice ? "แบรนด์จ่ายไว้แล้ว" : i.price ? "ราคาที่คุณเสนอ" : "งบต่อคน"}</span>
+            <span className="tnum block text-lg font-bold leading-tight">{baht(i.price ?? c.budgetPerCreator)}</span>
+            <span className="text-sm text-ink-2">{i.fixedPrice ? "แบรนด์จ่ายไว้แล้ว" : i.price ? "ราคาที่คุณเสนอ" : "งบต่อคน"}</span>
           </p>
         )}
       </div>
-      {i.note && <p className="mt-3 whitespace-pre-line rounded-[12px] bg-n-50 px-3.5 py-2.5 text-[14.5px]">{i.note}</p>}
-      <p className="mt-3 text-[14px] text-ink-2">{facts.join(" · ")}</p>
+      {i.note && <p className="mt-3 whitespace-pre-line rounded-xl bg-n-50 px-3.5 py-2.5 text-sm">{i.note}</p>}
+      <Facts className="mt-3 text-sm text-ink-2">{facts}</Facts>
       {(c.details || c.evergreen || c.threeHooks || c.agreementText) && (
-        <details className="mt-1 text-[14.5px]">
+        <details className="mt-1 text-sm">
           <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-sky-deep">อ่านรายละเอียดงาน</summary>
           <BriefFacts details={c.brief} evergreen={c.evergreen} threeHooks={c.threeHooks} className="mt-1" />
           {c.agreementText && (
@@ -197,7 +198,7 @@ function Invite({ i, onAnswered }: { i: CampaignInvite; onAnswered: (status: Cam
           </>
         ) : (
           <>
-            <p className="flex items-center gap-2 text-[14.5px]">
+            <p className="flex items-center gap-2 text-sm">
               <Mark kind={i.status === "declined" ? "strike" : "wait"} className={cn("h-4 w-4", i.status === "declined" && "text-n-500")} />
               {i.status === "applied" ? "ตอบรับแล้ว รอแบรนด์ตกลงจ้าง" : CAMPAIGN_MEMBER_STATUS[i.status]}
             </p>
@@ -268,11 +269,11 @@ function Answer({ i, accept, onClose, onDone }: { i: CampaignInvite; accept: boo
         </>
       }
     >
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {accept && (
           <div>
             {i.fixedPrice ? (
-              <p className="text-[15px]">
+              <p className="text-base">
                 ค่าจ้าง <b className="tnum font-semibold">{baht(c.budgetPerCreator)}</b> แบรนด์จ่ายไว้ล่วงหน้าแล้ว
               </p>
             ) : (
@@ -281,7 +282,7 @@ function Answer({ i, accept, onClose, onDone }: { i: CampaignInvite; accept: boo
             </Field>
             )}
             {p >= 100 && (
-              <p className="mt-2 text-[14px] text-ink-2">
+              <p className="mt-2 text-sm text-ink-2">
                 คุณจะได้รับ <b className="tnum font-semibold text-ink">{baht(net)}</b> หลังหักค่าบริการ {pct}%
                 {c.editableHandoff && ` รวมค่าไฟล์โปรเจกต์ ${baht(FEES.editableHandoffCreatorThb)}`}
               </p>
@@ -291,7 +292,7 @@ function Answer({ i, accept, onClose, onDone }: { i: CampaignInvite; accept: boo
         <Field label="ข้อความถึงแบรนด์" optional>
           <textarea value={message} onChange={(e) => setMessage(e.target.value.slice(0, 1000))} rows={4} placeholder={accept ? "จะเปิดคลิปแบบไหน ถ่ายได้ช่วงไหน" : ""} className={areaClass} />
         </Field>
-        {accept && <p className="text-[14px] text-ink-2">ยังไม่ใช่การเริ่มงาน แบรนด์ตกลงจ้างและเงินเข้า Safe Pay แล้วงานจะขึ้นใน “งานที่กำลังทำ”</p>}
+        {accept && <p className="text-sm text-ink-2">ยังไม่ใช่การเริ่มงาน แบรนด์ตกลงจ้างและเงินเข้า Safe Pay แล้วงานจะขึ้นใน “งานที่กำลังทำ”</p>}
         <Problem>{err}</Problem>
       </div>
     </Modal>
@@ -335,14 +336,15 @@ function OrderRow({ o }: { o: Order }) {
       <Link href={`/orders/${o.id}`} className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-4 transition-colors hover:bg-n-50 sm:grid-cols-[20px_minmax(0,1fr)_auto] sm:px-5">
         <Mark kind={next.mine ? "now" : st.mark === "now" ? "wait" : st.mark} className={cn("mt-0.5", st.mark === "tick" && !next.mine && "text-good")} />
         <span className="min-w-0">
-          <span className="block break-words text-[15.5px] font-semibold leading-snug">{o.title}</span>
-          <span className="mt-0.5 block text-[13.5px] text-ink-2">
-            {o.buyerName} · {st.label}
-          </span>
-          <span className={cn("mt-1 block text-[14.5px]", next.mine ? "font-medium text-ink" : "text-ink-2")}>{next.text}</span>
+          <span className="block break-words text-base font-semibold leading-snug">{o.title}</span>
+          <Facts as="span" className="mt-0.5 text-sm text-ink-2">
+            {o.buyerName}
+            {st.label}
+          </Facts>
+          <span className={cn("mt-1 block text-sm", next.mine ? "font-medium text-ink" : "text-ink-2")}>{next.text}</span>
         </span>
-        <span className="col-start-2 text-[13.5px] text-ink-2 sm:col-start-3 sm:text-right">
-          <span className="tnum text-[15.5px] font-semibold text-ink">{baht(net)}</span>
+        <span className="col-start-2 text-sm text-ink-2 sm:col-start-3 sm:text-right">
+          <span className="tnum text-base font-semibold text-ink">{baht(net)}</span>
           <span className="sm:block"> คุณได้รับ</span>
         </span>
       </Link>
@@ -380,12 +382,12 @@ function DealRow({ d, onChange }: { d: DealInvite; onChange: (d: DealInvite) => 
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-4 sm:px-5">
       <div className="min-w-0 flex-1 basis-[240px]">
-        <p className={cn("break-words text-[15.5px] font-semibold leading-snug", d.status === "cancelled" && "text-ink-2")}>{d.title}</p>
-        <p className="mt-0.5 text-[13.5px] text-ink-2">
-          {d.clientName && `${d.clientName} · `}
-          <span className="tnum">{baht(d.price)}</span>
-        </p>
-        <p className="mt-1 flex items-center gap-2 text-[14px]">
+        <p className={cn("break-words text-base font-semibold leading-snug", d.status === "cancelled" && "text-ink-2")}>{d.title}</p>
+        <Facts className="tnum mt-0.5 text-sm text-ink-2">
+          {d.clientName}
+          {baht(d.price)}
+        </Facts>
+        <p className="mt-1 flex items-center gap-2 text-sm">
           <Mark kind={state.kind} className={cn("h-4 w-4", state.kind === "tick" && "text-good", state.kind === "strike" && "text-n-500")} />
           {state.text}
         </p>

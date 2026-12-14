@@ -7,7 +7,7 @@ import type { AdminPricing, AdminRevenue, PricingRates } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { AdminPage } from "./AdminShell";
 import { creditCostThb, creditsFor, margin } from "./economics";
-import { ErrorLine, Panel, RangePicker, Skeleton, Stat, TIER_LABEL, baht, dateTime, num, pct, thb, useDays } from "./ui";
+import { ErrorLine, Panel, RangePicker, Skeleton, Stat, Stats, TIER_LABEL, baht, dateTime, num, pct, thb, useDays } from "./ui";
 
 /** margins under this are printed in red */
 const LOW_MARGIN = 0.1;
@@ -48,7 +48,7 @@ function Body({ r }: { r: AdminRevenue }) {
   const left = r.income.totalThb - costThb;
   const packName = (id: string) => p.packs.find((x) => x.id === id)?.name;
   const listed = [
-    ...p.packs.map((x) => ({ id: x.id, name: `${x.name} · ${num(x.credits)} เครดิต`, price: baht(x.priceThb) })),
+    ...p.packs.map((x) => ({ id: x.id, name: `${x.name} (${num(x.credits)} เครดิต)`, price: baht(x.priceThb) })),
     { id: "pro-plan", name: ITEM_LABEL["pro-plan"], price: `${baht(p.proPlan.priceThb)}/เดือน` },
     { id: "custom", name: ITEM_LABEL.custom, price: "-" },
   ];
@@ -56,9 +56,9 @@ function Body({ r }: { r: AdminRevenue }) {
   const others = r.byPack.filter((b) => !listed.some((x) => x.id === b.id)).map((b) => ({ id: b.id, name: ITEM_LABEL[b.id] ?? b.id, price: "-" }));
 
   return (
-    <div className="grid grid-cols-1 gap-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="รายได้ที่บันทึก" value={baht(r.income.totalThb)} sub={`${num(r.income.sales)} รายการ จาก ${num(r.income.payers)} บัญชี · ทั้งหมด ${baht(r.income.allTimeThb)}`} />
+    <div className="grid grid-cols-1 gap-10">
+      <Stats>
+        <Stat label="รายได้ที่บันทึก" value={baht(r.income.totalThb)} sub={`${num(r.income.sales)} รายการ จาก ${num(r.income.payers)} บัญชี, ทั้งหมด ${baht(r.income.allTimeThb)}`} />
         <Stat label="ต้นทุน AI" value={baht(costThb, true)} sub={`ในนี้ทดลองใช้ฟรี ${thb(r.cost.freeUsd, fx)}`} />
         <Stat
           label="เหลือหลังหักต้นทุน AI"
@@ -85,12 +85,12 @@ function Body({ r }: { r: AdminRevenue }) {
             </>
           }
         />
-      </div>
+      </Stats>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
         <Panel title="ขายอะไรไปบ้าง" sub="ยอดที่จ่ายในแอปขึ้นเอง ยอดที่รับนอกแอปบันทึกได้ที่หน้าบัญชีของผู้ใช้">
-          <table className="w-full text-[14px]">
-            <thead className="text-left text-[12.5px] text-ink-2">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-ink-2">
               <tr>
                 <th className="pb-2 font-medium">รายการ</th>
                 <th className="pb-2 text-right font-medium">ราคา</th>
@@ -114,7 +114,7 @@ function Body({ r }: { r: AdminRevenue }) {
           </table>
         </Panel>
         <Panel title="เครดิตเข้าและออก" sub="นับเป็นเครดิตในช่วงนี้">
-          <dl className="divide-y divide-line-2 text-[14px]">
+          <dl className="divide-y divide-line-2 text-sm">
             {(
               [
                 ["ขายไป (หักที่คืนเงินแล้ว)", r.credits.sold],
@@ -139,8 +139,8 @@ function Body({ r }: { r: AdminRevenue }) {
         sub="กำไรต่อแพ็กด้านล่างตั้งอยู่บนค่าประเมิน ถ้าของจริงสูงกว่า เครดิตที่หักต่อคลิปจะสูงกว่าที่เว็บบอกผู้ใช้"
       >
         <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[680px] text-[14px]">
-            <thead className="text-left text-[12.5px] text-ink-2">
+          <table className="w-full min-w-[680px] text-sm">
+            <thead className="text-left text-xs text-ink-2">
               <tr>
                 <th className="pb-2 font-medium">โหมด</th>
                 <th className="pb-2 text-right font-medium">คลิปที่ตัด</th>
@@ -172,18 +172,18 @@ function Body({ r }: { r: AdminRevenue }) {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-[13px] text-ink-2">นับเฉพาะคลิปที่วางแผนตัดต่อเสร็จ ไม่รวมค่าวาดภาพและการแก้ในแชต คลิปยังน้อยตัวเลขเฉลี่ยจะแกว่งมาก</p>
+        <p className="mt-3 text-sm text-ink-2">นับเฉพาะคลิปที่วางแผนตัดต่อเสร็จ ไม่รวมค่าวาดภาพและการแก้ในแชต คลิปยังน้อยตัวเลขเฉลี่ยจะแกว่งมาก</p>
       </Panel>
 
       <Stages p={p} />
 
       <Panel title="รายการรับเงินล่าสุด" sub="50 รายการล่าสุดในช่วงนี้ รวมการคืนเงิน">
         {r.sales.length === 0 ? (
-          <p className="text-[14px] text-ink-2">ยังไม่มีการบันทึกรับเงินในช่วงนี้</p>
+          <p className="text-sm text-ink-2">ยังไม่มีการบันทึกรับเงินในช่วงนี้</p>
         ) : (
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[640px] text-[14px]">
-              <thead className="text-left text-[12.5px] text-ink-2">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="text-left text-xs text-ink-2">
                 <tr>
                   <th className="pb-2 font-medium">เวลา</th>
                   <th className="pb-2 font-medium">บัญชี</th>
@@ -202,7 +202,7 @@ function Body({ r }: { r: AdminRevenue }) {
                           <Link href={`/admin/users/${s.target.id}`} className="font-medium hover:underline">
                             {s.target.name}
                           </Link>
-                          <span className="block text-[12.5px] text-ink-2">{s.target.email}</span>
+                          <span className="block text-xs text-ink-2">{s.target.email}</span>
                         </>
                       ) : (
                         <span className="text-ink-2">บัญชีที่ถูกลบ</span>
@@ -211,7 +211,7 @@ function Body({ r }: { r: AdminRevenue }) {
                     <td className="py-2 pr-3">
                       {s.kind !== "credits"
                         ? (ITEM_LABEL[s.pack ?? ""] ?? s.pack ?? (s.kind === "plan" ? "แพ็กเกจ" : "ตลาดงาน"))
-                        : `${s.pack ? `แพ็ก ${packName(s.pack) ?? s.pack} · ` : ""}${(s.credits ?? 0) > 0 ? "+" : ""}${num(s.credits ?? 0)} เครดิต`}
+                        : `${s.pack ? `แพ็ก ${packName(s.pack) ?? s.pack} ` : ""}${(s.credits ?? 0) > 0 ? "+" : ""}${num(s.credits ?? 0)} เครดิต`}
                     </td>
                     <td className="py-2 pr-3 text-ink-2">{s.admin ?? "ระบบ"}</td>
                     <td className={cn("tnum py-2 text-right font-semibold", s.thb < 0 && "text-bad")}>{baht(s.thb)}</td>
@@ -228,7 +228,7 @@ function Body({ r }: { r: AdminRevenue }) {
 
 type Column = PricingRates & { key: string; title: string; note?: string; now?: boolean };
 
-const field = "tnum h-10 w-24 rounded-[10px] border border-line bg-white px-3 text-[14px] hover:border-n-400";
+const field = "tnum h-10 w-24 rounded-lg border border-line bg-white px-3 text-sm hover:border-n-400";
 
 /** the three price stages side by side, with a column to try other numbers in. Nothing here changes the server. */
 function Stages({ p }: { p: AdminPricing }) {
@@ -278,7 +278,7 @@ function Stages({ p }: { p: AdminPricing }) {
     row("ต่อ 1 เครดิต เมื่อสมาชิก Pro ใช้โหมดโปร", (c) => baht(creditCostThb(c, fx, "pro", true), true)),
     row(`เครดิตต้อนรับ ${num(p.signupBonus)} ต่อบัญชีใหม่`, (c) => baht(p.signupBonus * creditCostThb(c, fx), true)),
     row(`เครดิตต้อนรับ รวมที่ติดลบได้อีก ${num(p.overdraft)}`, (c) => baht((p.signupBonus + p.overdraft) * creditCostThb(c, fx), true)),
-    group("กำไรขั้นต้นต่อแพ็ก", "ตัวแรก: ผู้ใช้ทั่วไป · ตัวหลัง: สมาชิก Pro ที่ใช้โหมดโปรทั้งหมด"),
+    group("กำไรขั้นต้นต่อแพ็ก", "ตัวแรกคือผู้ใช้ทั่วไป ตัวหลังคือสมาชิก Pro ที่ใช้โหมดโปรทั้งหมด"),
     ...p.packs.map((k) =>
       row(
         `${k.name} ${baht(k.priceThb)}`,
@@ -304,10 +304,10 @@ function Stages({ p }: { p: AdminPricing }) {
           : `ใช้เฟส ${p.stage} อยู่ เปลี่ยนด้วย PRICING_STAGE ของโปรเจกต์ backend บน Vercel แล้ว deploy ใหม่`
       }
     >
-      <div className="rounded-[12px] bg-n-50 p-3 sm:p-4">
-        <p className="text-[14px] font-medium">ลองค่าอื่นก่อนเปลี่ยนจริง</p>
+      <div className="rounded-xl bg-n-50 p-3 sm:p-4">
+        <p className="text-sm font-medium">ลองค่าอื่นก่อนเปลี่ยนจริง</p>
         <div className="mt-2 flex flex-wrap items-end gap-x-5 gap-y-3">
-          <div className="grid gap-1 text-[13px] text-ink-2">
+          <div className="grid grid-cols-1 gap-1 text-sm text-ink-2">
             <label htmlFor="try-cpu">เครดิตต่อต้นทุน $1</label>
             <div className="flex flex-wrap items-center gap-1.5">
               <input id="try-cpu" inputMode="decimal" value={cpu} placeholder={String(p.creditsPerUsd)} onChange={(e) => setCpu(e.target.value.replace(/[^\d.]/g, ""))} className={field} />
@@ -317,28 +317,28 @@ function Stages({ p }: { p: AdminPricing }) {
                   type="button"
                   aria-pressed={cpu === String(s)}
                   onClick={() => setCpu(cpu === String(s) ? "" : String(s))}
-                  className={cn("tnum min-h-10 rounded-full border px-3 text-[13.5px]", cpu === String(s) ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink")}
+                  className={cn("tnum min-h-10 rounded-full border px-3 text-sm", cpu === String(s) ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink")}
                 >
                   {s}
                 </button>
               ))}
             </div>
           </div>
-          <label className="grid gap-1 text-[13px] text-ink-2">
+          <label className="grid grid-cols-1 gap-1 text-sm text-ink-2">
             ตัวคูณโหมดโปร
             <input inputMode="decimal" value={mult} placeholder={String(p.tierMultipliers.pro)} onChange={(e) => setMult(e.target.value.replace(/[^\d.]/g, ""))} className={field} />
           </label>
-          <label className="grid gap-1 text-[13px] text-ink-2">
+          <label className="grid grid-cols-1 gap-1 text-sm text-ink-2">
             ส่วนลดสมาชิก Pro (%)
             <input inputMode="numeric" value={off} placeholder={String(p.proDiscountPct)} onChange={(e) => setOff(e.target.value.replace(/[^\d]/g, ""))} className={field} />
           </label>
           {trying && (
-            <button type="button" onClick={() => (setCpu(""), setMult(""), setOff(""))} className="min-h-10 rounded-full px-3 text-[14px] font-medium text-ink-2 hover:bg-n-100 hover:text-ink">
+            <button type="button" onClick={() => (setCpu(""), setMult(""), setOff(""))} className="min-h-10 rounded-full px-3 text-sm font-medium text-ink-2 hover:bg-n-100 hover:text-ink">
               ล้างค่าที่ลอง
             </button>
           )}
         </div>
-        <p className="mt-2 text-[13px] text-ink-2">
+        <p className="mt-2 text-sm text-ink-2">
           {env.length ? (
             <>
               ถ้าจะใช้ค่านี้จริง ตั้งที่ backend บน Vercel แล้ว deploy ใหม่: <code className="select-all font-mono text-ink">{env.join(" ")}</code>
@@ -350,16 +350,16 @@ function Stages({ p }: { p: AdminPricing }) {
       </div>
 
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-[14px]">
+        <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr>
-              <th className="pb-2 text-left text-[12.5px] font-medium text-ink-2">
+              <th className="pb-2 text-left text-xs font-medium text-ink-2">
                 <span className="sr-only">รายการ</span>
               </th>
               {cols.map((c) => (
-                <th key={c.key} scope="col" className={cn("rounded-t-[10px] px-3 pb-2 pt-2 text-right align-top font-semibold", c.now && "bg-sky-tint", c.key === "try" && "bg-n-50")}>
+                <th key={c.key} scope="col" className={cn("rounded-t-lg px-3 pb-2 pt-2 text-right align-top font-semibold", c.now && "bg-sky-tint", c.key === "try" && "bg-n-50")}>
                   {c.title}
-                  <span className="block text-[12px] font-normal text-ink-2">{c.now ? (c.key === "now" ? c.note : `${c.note} · ใช้อยู่`) : c.note}</span>
+                  <span className="block text-xs font-normal text-ink-2">{c.now ? (c.key === "now" ? c.note : `${c.note}, ใช้อยู่`) : c.note}</span>
                 </th>
               ))}
             </tr>
@@ -368,16 +368,16 @@ function Stages({ p }: { p: AdminPricing }) {
             {rows.map((x) =>
               "title" in x ? (
                 <tr key={x.title} className="border-t border-line-2">
-                  <th colSpan={cols.length + 1} scope="colgroup" className="pb-1 pt-4 text-left text-[13.5px] font-semibold">
+                  <th colSpan={cols.length + 1} scope="colgroup" className="pb-1 pt-4 text-left text-sm font-semibold">
                     {x.title}
-                    {x.sub && <span className="block text-[12.5px] font-normal text-ink-2">{x.sub}</span>}
+                    {x.sub && <span className="block text-xs font-normal text-ink-2">{x.sub}</span>}
                   </th>
                 </tr>
               ) : (
                 <tr key={x.label} className="border-t border-line-2">
                   <th scope="row" className="py-2 pr-3 text-left font-normal">
                     {x.label}
-                    {x.sub && <span className="block text-[12px] text-ink-2">{x.sub}</span>}
+                    {x.sub && <span className="block text-xs text-ink-2">{x.sub}</span>}
                   </th>
                   {cols.map((c) => (
                     <td key={c.key} className={cn("tnum whitespace-nowrap px-3 py-2 text-right", c.now && "bg-sky-tint", c.key === "try" && "bg-n-50")}>
@@ -390,7 +390,7 @@ function Stages({ p }: { p: AdminPricing }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-[13px] text-ink-2">
+      <p className="mt-3 text-sm text-ink-2">
         คิดที่ 1 USD = {fx} บาท กำไรยังไม่หักค่าธรรมเนียมรับเงิน VAT และค่าเก็บวิดีโอของสมาชิก Pro ตัวแดงคือต่ำกว่า {pct(LOW_MARGIN)} เมื่อขึ้นอัตรา เครดิตที่ขายไปแล้วจะตัดคลิปได้น้อยลง
       </p>
     </Panel>

@@ -13,7 +13,7 @@ export function WaitingCount({ side, className, invert }: { side: "hub" | "emplo
   return (
     <span
       className={cn(
-        "tnum inline-grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-[5px] text-[11px] font-semibold leading-none",
+        "tnum inline-grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-[5px] text-xs font-semibold leading-none",
         invert ? "bg-white text-ink" : "bg-ink text-white",
         className,
       )}

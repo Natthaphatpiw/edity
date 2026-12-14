@@ -31,8 +31,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!kit) return { title: "มีเดียคิท", robots: { index: false } };
   const { creator: cr } = kit;
   const name = `${cr.name} รับงานรีวิวและ UGC`;
-  const facts = [kit.totalFollowers > 0 && `ผู้ติดตาม ${count(kit.totalFollowers)}`, kit.avgViewsComputed > 0 && `ยอดดูเฉลี่ย ${count(kit.avgViewsComputed)}`].filter(Boolean).join(" · ");
-  const description = [cr.mediaKit?.headline || cr.tagline, facts, "ดูผลงาน เรตการ์ด และขอใบเสนอราคาได้ในหน้าเดียว"].filter(Boolean).join(" · ");
+  const facts = [kit.totalFollowers > 0 && `ผู้ติดตาม ${count(kit.totalFollowers)}`, kit.avgViewsComputed > 0 && `ยอดดูเฉลี่ย ${count(kit.avgViewsComputed)}`].filter(Boolean).join(" ");
+  const description = [cr.mediaKit?.headline || cr.tagline, facts, "ดูผลงาน เรตการ์ด และขอใบเสนอราคาได้ในหน้าเดียว"].filter(Boolean).join(" ");
   const picture = [cr.avatar, ...kit.topClips.map((c) => c.thumb)].find((x) => x && URL.canParse(x));
   return {
     // a Pro page carries no Edity name, in the tab either

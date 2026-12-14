@@ -117,7 +117,7 @@ function clipLabel(c: Clip, p: Project) {
   if (c.type === "sticker") return c.emoji;
   if (c.type === "effect") return EFFECT_LABELS[c.effect] ?? c.effect;
   const a = p.assets.find((x) => "assetId" in c && x.id === c.assetId);
-  const speed = (c.type === "video" || c.type === "audio") && c.speed !== 1 ? ` · ${c.speed}x` : "";
+  const speed = (c.type === "video" || c.type === "audio") && c.speed !== 1 ? ` ${c.speed}x` : "";
   return (a?.name ?? c.name ?? "") + speed;
 }
 
@@ -134,8 +134,8 @@ function CutSideIcon({ side, size = 16 }: { side: "left" | "right"; size?: numbe
   );
 }
 
-/** from 1024px the editor is laid out for a pointer; below it every target is finger-sized */
-const DESKTOP = "(min-width: 1024px)";
+/** the same condition as the `mouse:` styles: without a mouse every target is finger-sized */
+const DESKTOP = "(min-width: 56rem) and (pointer: fine)";
 const subscribeDesktop = (cb: () => void) => {
   const m = window.matchMedia(DESKTOP);
   m.addEventListener("change", cb);
@@ -180,7 +180,7 @@ export function Timeline() {
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setCompactHeader(el.clientWidth < 640));
+    const ro = new ResizeObserver(() => setCompactHeader(el.clientWidth < 640 || !window.matchMedia(DESKTOP).matches));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -410,13 +410,13 @@ export function Timeline() {
       const st = useEditor.getState();
       const dur = projectDuration(st.project);
       if (!el || dur <= 0) return;
-      st.setPxPerSec((el.clientWidth - (el.clientWidth < 640 ? HEADER_COMPACT : HEADER_DESKTOP) - 24) / dur);
+      st.setPxPerSec((el.clientWidth - headerW - 24) / dur);
       el.scrollLeft = 0;
     };
     return () => {
       editorApi.fitTimeline = undefined;
     };
-  }, []);
+  }, [headerW]);
 
   const runFreeze = () => {
     if (freezing) return;
@@ -452,7 +452,7 @@ export function Timeline() {
   return (
     <div className="flex h-full min-h-0 flex-col border-t border-ed-line bg-ed-panel">
       {/* tools */}
-      <div className="ed-scroll flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-ed-line px-1.5 sm:px-2 lg:h-10" role="toolbar" aria-label="เครื่องมือไทม์ไลน์">
+      <div className="ed-scroll flex h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-ed-line px-1.5 sm:px-2 pointer-coarse:h-11" role="toolbar" aria-label="เครื่องมือไทม์ไลน์">
         <IconButton label="เลือกและย้ายคลิป" keys="a" active={tool === "select"} onClick={() => s().setTool("select")}>
           <MousePointer2 size={16} />
         </IconButton>
@@ -499,8 +499,8 @@ export function Timeline() {
           <Flag size={16} />
         </IconButton>
 
-        <p className="ml-2 hidden min-w-0 flex-1 truncate text-xs text-ed-muted lg:block" role="status" aria-live="polite">
-          {notice ? <span className="text-ed-text">{notice.text}</span> : `${project.clips.length} ชิ้น · ยาว ${fmtTime(duration, true)}`}
+        <p className="ml-2 hidden min-w-0 flex-1 truncate text-xs text-ed-muted mouse:block" role="status" aria-live="polite">
+          {notice ? <span className="text-ed-text">{notice.text}</span> : `${project.clips.length} ชิ้น ยาว ${fmtTime(duration, true)}`}
         </p>
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-1">
@@ -532,14 +532,14 @@ export function Timeline() {
             type="button"
             title="ให้ทั้งคลิปพอดีความกว้างจอ (Shift Z)"
             onClick={() => editorApi.fitTimeline?.()}
-            className="h-10 whitespace-nowrap rounded-lg px-2 text-xs text-n-700 transition-colors hover:bg-n-100 hover:text-ed-text lg:h-8"
+            className="h-8 whitespace-nowrap rounded-lg px-2 text-xs text-n-700 transition-colors hover:bg-n-100 hover:text-ed-text pointer-coarse:h-11"
           >
             พอดีจอ
           </button>
         </div>
       </div>
       {notice && (
-        <p className="shrink-0 truncate border-b border-ed-line bg-ed-panel-2 px-3 py-1.5 text-xs text-ed-text lg:hidden" role="status" aria-live="polite">
+        <p className="shrink-0 truncate border-b border-ed-line bg-ed-panel-2 px-3 py-1.5 text-xs text-ed-text mouse:hidden" role="status" aria-live="polite">
           {notice.text}
         </p>
       )}
@@ -559,7 +559,7 @@ export function Timeline() {
       >
         <div style={{ width: contentW + headerW }} className="relative min-h-full">
           {/* ruler */}
-          <div className="sticky top-0 z-20 flex h-10 bg-ed-panel-2 lg:h-6">
+          <div className="sticky top-0 z-20 flex h-6 bg-ed-panel-2 pointer-coarse:h-11">
             <div className="sticky left-0 z-10 shrink-0 border-b border-r border-ed-line bg-ed-panel-2" style={{ width: headerW }}>
               <button
                 ref={rowButtonRef}
@@ -581,7 +581,7 @@ export function Timeline() {
           </div>
           {project.tracks.map((track) => {
             const Icon = TRACK_ICON[track.kind];
-            const tb = "h-full min-w-10 rounded-none lg:h-6 lg:min-w-6 lg:rounded-md";
+            const tb = "h-full min-w-10 rounded-none mouse:h-6 mouse:min-w-6 mouse:rounded-md";
             const empty = track.kind !== "video" && !project.clips.some((c) => c.trackId === track.id);
             const showMute = !empty && (track.kind === "video" || track.kind === "audio" || (track.kind === "overlay" && !compactHeader));
             const showHide = !empty && (track.kind === "text" || track.kind === "effect" || track.kind === "overlay" || (track.kind === "video" && !compactHeader));
@@ -616,7 +616,7 @@ export function Timeline() {
                 )}
                 <div className="flex border-b border-ed-line" style={{ height: laneH(track) }}>
                   <div
-                    className="sticky left-0 z-10 flex shrink-0 items-center gap-0.5 border-r border-ed-line bg-ed-panel pl-2 text-xs text-n-700 lg:pr-1.5"
+                    className="sticky left-0 z-10 flex shrink-0 items-center gap-0.5 border-r border-ed-line bg-ed-panel pl-2 text-xs text-n-700 mouse:pr-1.5"
                     style={{ width: headerW }}
                   >
                     <Icon size={14} className="shrink-0 text-ed-muted" aria-hidden />
@@ -677,7 +677,7 @@ export function Timeline() {
                     )}
                     {empty && (
                       <span className="pointer-events-none sticky top-0 flex h-full w-max items-center whitespace-nowrap px-2 text-xs text-ed-muted" style={{ left: headerW }}>
-                        {track.kind === "overlay" ? "แถวว่าง · ลากรูปหรือวิดีโอมาวาง" : track.kind === "audio" ? "แถวว่าง · ลากเสียงมาวาง" : "แถวว่าง · ลากคลิปมาวาง"}
+                        {track.kind === "overlay" ? "แถวว่าง ลากรูปหรือวิดีโอมาวาง" : track.kind === "audio" ? "แถวว่าง ลากเสียงมาวาง" : "แถวว่าง ลากคลิปมาวาง"}
                       </span>
                     )}
                   </div>
@@ -686,7 +686,7 @@ export function Timeline() {
             );
           })}
           <Playhead scrollRef={scrollRef} headerW={headerW} />
-          <div ref={bladeRef} aria-hidden className={cx("pointer-events-none absolute bottom-0 left-0 top-10 z-30 w-px bg-ed-select opacity-0 lg:top-6", tool !== "blade" && "hidden")} />
+          <div ref={bladeRef} aria-hidden className={cx("pointer-events-none absolute bottom-0 left-0 top-10 z-30 w-px bg-ed-select opacity-0 mouse:top-6", tool !== "blade" && "hidden")} />
         </div>
       </div>
 
@@ -703,7 +703,7 @@ function Ruler({ width, pps, markers, onPointerDown }: { width: number; pps: num
   return (
     <div className="relative cursor-text touch-none border-b border-ed-line" style={{ width }} onPointerDown={onPointerDown}>
       {ticks.map((t) => (
-        <div key={t} className="absolute top-0 h-full border-l border-n-300 pl-1 text-[11px] leading-10 tabular-nums text-ed-muted lg:leading-6" style={{ left: t * pps }}>
+        <div key={t} className="absolute top-0 h-full border-l border-n-300 pl-1 text-xs leading-10 tabular-nums text-ed-muted mouse:leading-6" style={{ left: t * pps }}>
           {fmtTime(t)}
         </div>
       ))}
@@ -712,8 +712,8 @@ function Ruler({ width, pps, markers, onPointerDown }: { width: number; pps: num
           key={m.id}
           type="button"
           aria-label={`หมุด ${m.label || i + 1} ที่ ${fmtTime(m.t, true)}`}
-          title={`${m.label || `หมุด ${i + 1}`} · ${fmtTime(m.t, true)} · ดับเบิลคลิกเพื่อลบ`}
-          className="absolute top-0 grid h-10 w-10 -translate-x-1/2 place-items-center text-sky-deep hover:text-sky-ink lg:h-6 lg:w-5"
+          title={`${m.label || `หมุด ${i + 1}`} ที่ ${fmtTime(m.t, true)} ดับเบิลคลิกเพื่อลบ`}
+          className="absolute top-0 grid h-6 w-10 -translate-x-1/2 place-items-center text-sky-deep hover:text-sky-ink pointer-coarse:h-11 mouse:w-5"
           style={{ left: m.t * pps }}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => useEditor.getState().setTime(m.t)}
@@ -780,7 +780,7 @@ const ClipView = memo(function ClipView({
       "absolute inset-y-0 flex touch-none items-center justify-center transition-colors",
       edge === "left" ? "left-0" : "right-0",
       blade || locked ? "pointer-events-none" : "cursor-ew-resize",
-      selected ? "w-3 bg-ed-select lg:w-2" : cx("w-1.5", !blade && !locked && (dark ? "group-hover:bg-white/50" : "group-hover:bg-n-900/20")),
+      selected ? "w-3 bg-ed-select mouse:w-2" : cx("w-1.5", !blade && !locked && (dark ? "group-hover:bg-white/50" : "group-hover:bg-n-900/20")),
     );
   return (
     <>
@@ -801,7 +801,7 @@ const ClipView = memo(function ClipView({
         {signals && signals !== "pending" && (clip.type === "video" || clip.type === "audio") && (
           <Waveform signals={signals} from={clip.trimStart} len={clip.duration * clip.speed} width={width} className={look.wave} />
         )}
-        <div className={cx("relative m-0.5 inline-flex max-w-[calc(100%-4px)] items-center gap-1 rounded px-1 py-px text-[11px] font-medium leading-4", look.label)}>
+        <div className={cx("relative m-0.5 inline-flex max-w-[calc(100%-4px)] items-center gap-1 rounded px-1 py-px text-xs font-medium leading-4", look.label)}>
           <Icon size={11} className="shrink-0" aria-hidden />
           {clip.aiNote && <Sparkles size={10} className={cx("shrink-0", dark ? "text-sky" : "text-sky-deep")} aria-label="AI ใส่ให้" />}
           <span className="truncate">{clipLabel(clip, project)}</span>
@@ -941,7 +941,7 @@ function KeyDiamond({
       onKeyUp={(e) => (e.key === "ArrowLeft" || e.key === "ArrowRight") && endNudge()}
       onBlur={endNudge}
       className={cx(
-        "group/key absolute bottom-0 z-20 h-8 touch-none max-lg:h-10",
+        "group/key absolute bottom-0 z-20 h-8 touch-none pointer-coarse:h-11",
         !desktop && !selected && "pointer-events-none",
         locked ? "cursor-not-allowed" : "cursor-ew-resize",
       )}
@@ -950,7 +950,7 @@ function KeyDiamond({
       <span
         aria-hidden
         className={cx(
-          "absolute bottom-2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 rounded-[2px] ring-1 transition-transform group-hover/key:scale-125",
+          "absolute bottom-2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 rounded-sm ring-1 transition-transform group-hover/key:scale-125",
           dark ? "bg-white ring-n-900/70" : "bg-ed-text ring-white",
         )}
         style={{ left: mark - (centre - hit / 2) }}
@@ -975,7 +975,7 @@ function Waveform({ signals, from, len, width, className }: { signals: AssetSign
     return { d, w };
   }, [signals, from, len, width]);
   return (
-    <svg className={cx("pointer-events-none absolute bottom-0 left-0", className)} width={path.w} height={40} viewBox={`0 0 ${path.w} 40`} preserveAspectRatio="none" style={{ width }}>
+    <svg aria-hidden className={cx("pointer-events-none absolute bottom-0 left-0", className)} width={path.w} height={40} viewBox={`0 0 ${path.w} 40`} preserveAspectRatio="none" style={{ width }}>
       <path d={path.d} stroke="currentColor" strokeWidth={1} />
     </svg>
   );
@@ -1082,7 +1082,7 @@ function PopMenu({
       ref={ref}
       role="menu"
       aria-label={label}
-      className="fixed z-[60] w-60 rounded-xl border border-ed-line bg-ed-panel p-1 text-[13px] text-ed-text shadow-lift"
+      className="fixed z-[60] w-60 rounded-xl border border-ed-line bg-ed-panel p-1 text-sm text-ed-text shadow-lift"
       style={{ left: pos.x, top: pos.y }}
       onContextMenu={(e) => e.preventDefault()}
     >

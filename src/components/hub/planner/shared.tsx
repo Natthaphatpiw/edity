@@ -19,6 +19,7 @@ import { ORDER_STATUS, PAY_STATUS, PLANNER_KIND } from "@/lib/market/labels";
 import { baht, cn } from "@/lib/util/format";
 import { Mark, type MarkKind } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
+import { Facts } from "@/components/ui/Facts";
 
 /* ---------------- dates ---------------- */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -198,8 +199,8 @@ export function Platforms({ list, size = 14 }: { list: Platform[]; size?: number
 export function Money({ amount, paid, late, className }: { amount: number; paid: boolean; late?: boolean; className?: string }) {
   return (
     <span className={cn("shrink-0 text-right leading-tight", className)}>
-      <span className="tnum block text-[14px] font-semibold">{baht(amount)}</span>
-      <span className={cn("block text-[12px]", paid ? "text-good" : late ? "text-bad" : "text-ink-2")}>{paid ? PAY_STATUS.paid : PAY_STATUS.waiting}</span>
+      <span className="tnum block text-sm font-semibold">{baht(amount)}</span>
+      <span className={cn("block text-xs", paid ? "text-good" : late ? "text-bad" : "text-ink-2")}>{paid ? PAY_STATUS.paid : PAY_STATUS.waiting}</span>
     </span>
   );
 }
@@ -214,14 +215,14 @@ export function EntryRow({ e, today, onOpen, extra, showDate }: { e: Entry; toda
     <>
       <Mark kind={st.mark} className={cn("mt-[3px] h-[17px] w-[17px]", st.tone)} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14.5px] font-medium">{title}</span>
-        <span className="block truncate text-[12.5px] text-ink-2">{facts.filter(Boolean).join(" · ")}</span>
+        <span className="block truncate text-sm font-medium">{title}</span>
+        <Facts as="span" className="text-xs text-ink-2">{facts}</Facts>
         {extra}
       </span>
       {money}
     </>
   );
-  const row = "flex w-full items-start gap-2.5 rounded-[10px] px-2 py-2 text-left transition-colors hover:bg-n-50";
+  const row = "flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-n-50";
   if (e.order) {
     const o = e.order;
     return (
@@ -250,7 +251,7 @@ export function MiniSelect<T extends string>({ value, onChange, options, label, 
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
       className={cn(
-        "h-8 max-w-full appearance-none rounded-[9px] border border-line bg-white bg-[length:12px] bg-[right_8px_center] bg-no-repeat pl-2.5 pr-7 text-[13px] text-ink outline-none transition-colors hover:border-n-400 focus:border-sky-deep",
+        "h-8 max-w-full appearance-none rounded-lg border border-line bg-white bg-[length:12px] bg-[right_8px_center] bg-no-repeat pl-2.5 pr-7 text-sm text-ink outline-none transition-colors hover:border-n-400 focus:border-sky-deep",
         className,
       )}
       style={{

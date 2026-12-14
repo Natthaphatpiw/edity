@@ -82,8 +82,8 @@ export function FinanceSuite() {
         </div>
       ) : !f ? (
         <div className="mt-7 grid gap-6" role="status" aria-label={`กำลังโหลดปี ${be(year)}`}>
-          <div className="h-[92px] animate-pulse rounded-[16px] bg-n-50" />
-          <div className="h-[260px] animate-pulse rounded-[16px] bg-n-50" />
+          <div className="h-[92px] animate-pulse rounded-2xl bg-n-50" />
+          <div className="h-[260px] animate-pulse rounded-2xl bg-n-50" />
         </div>
       ) : (
         <>
@@ -97,18 +97,18 @@ export function FinanceSuite() {
               ] as const
             ).map(([label, n, note]) => (
               <div key={label} className="min-w-0">
-                <dt className="text-[14px] text-ink-2">{label}</dt>
-                <dd className="tnum mt-0.5 text-[1.45rem] font-bold leading-tight sm:text-[1.6rem]">{baht(n)}</dd>
-                <dd className="tnum mt-1 text-[13px] text-ink-2">{note}</dd>
+                <dt className="text-sm text-ink-2">{label}</dt>
+                <dd className="tnum mt-0.5 text-xl font-bold leading-tight sm:text-2xl">{baht(n)}</dd>
+                <dd className="tnum mt-1 text-sm text-ink-2">{note}</dd>
               </div>
             ))}
           </dl>
-          {fromEdity > 0 && <p className="tnum mt-3 text-[14px] text-ink-2">ยังไม่รวมเงินจาก Edity {baht(fromEdity)} ที่โอนในปีนี้ ดูรายการด้านล่าง ไฟล์ Excel รวมให้แล้ว</p>}
+          {fromEdity > 0 && <p className="tnum mt-3 text-sm text-ink-2">ยังไม่รวมเงินจาก Edity {baht(fromEdity)} ที่โอนในปีนี้ ดูรายการด้านล่าง ไฟล์ Excel รวมให้แล้ว</p>}
 
           {info && <LatePayments items={[...f.overdue30, ...f.overdue15]} tax={info} onOpen={money} />}
 
           <section aria-labelledby="jobs-h" className="mt-10">
-            <h2 id="jobs-h" className="text-[1.15rem] font-bold">
+            <h2 id="jobs-h" className="text-lg font-bold">
               งานปี {be(f.year)}
             </h2>
             {f.items.length === 0 ? (
@@ -122,15 +122,15 @@ export function FinanceSuite() {
                 {f.items.map((it) => {
                   const wht = whtOf(it.amount, it.whtPct);
                   return (
-                    <li key={it.id} className="grid gap-x-5 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+                    <li key={it.id} className="grid grid-cols-1 gap-x-5 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
                       <div className="min-w-0">
-                        <p className="truncate text-[15.5px] font-medium">{it.title}</p>
-                        <p className="tnum text-[13.5px] text-ink-2">
-                          {it.brand && `${it.brand} · `}
+                        <p className="truncate text-base font-medium">{it.title}</p>
+                        <p className="tnum text-sm text-ink-2">
+                          {it.brand && `${it.brand} `}
                           {it.pay === "paid" ? `ได้รับเงิน ${thDate(dayOf(it))}` : it.pay === "waiting" ? "รอโอน" : "ยังไม่ตกลงกัน ไม่นับในยอดรวม"}
                           {(it.whtPct ?? 0) > 0 && (
                             <>
-                              {" · "}หัก {it.whtPct}%{" "}
+                               หัก {it.whtPct}%{" "}
                               {it.taxDocUrl ? (
                                 <a href={it.taxDocUrl} target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-4">
                                   เปิดใบ 50 ทวิ
@@ -142,9 +142,9 @@ export function FinanceSuite() {
                           )}
                         </p>
                       </div>
-                      <p className="tnum text-[15.5px] font-semibold sm:text-right">
+                      <p className="tnum text-base font-semibold sm:text-right">
                         {baht(it.amount - wht)}
-                        {wht > 0 && <span className="block text-[13px] font-normal text-ink-2">จาก {baht(it.amount)}</span>}
+                        {wht > 0 && <span className="block text-sm font-normal text-ink-2">จาก {baht(it.amount)}</span>}
                       </p>
                       <div className="flex gap-2">
                         <Button size="sm" variant="line" onClick={() => papers(it)}>
@@ -163,7 +163,7 @@ export function FinanceSuite() {
 
           <YearTables f={f} onPro={() => pro()} />
           {info && <Payouts f={f} hasAccount={!!info.promptPayId || !!info.bankAccount} />}
-          <p className="mt-8 max-w-[70ch] text-[13.5px] text-ink-2">ตัวเลขทั้งหมดมาจากรายการที่คุณบันทึก นับตามวันที่ได้รับเงิน ใช้ประกอบการยื่นภาษีได้ แต่ควรตรวจกับนักบัญชีหรือกรมสรรพากรก่อนยื่นจริง</p>
+          <p className="mt-8 max-w-[70ch] text-sm text-ink-2">ตัวเลขทั้งหมดมาจากรายการที่คุณบันทึก นับตามวันที่ได้รับเงิน ใช้ประกอบการยื่นภาษีได้ แต่ควรตรวจกับนักบัญชีหรือกรมสรรพากรก่อนยื่นจริง</p>
         </>
       )}
 

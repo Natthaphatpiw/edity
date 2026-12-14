@@ -85,7 +85,7 @@ export function Teleprompter({ text, onClose }: { text: string; onClose: () => v
         e.preventDefault();
         toggle();
       }}
-      className="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-[#0d1014] p-0 text-white open:flex"
+      className="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-n-900 p-0 text-white open:flex"
     >
       <div ref={box} onClick={toggle} className={cn("min-h-0 flex-1 cursor-pointer overflow-y-auto", mirror && "-scale-x-100")}>
         <p style={{ fontSize: size }} className="mx-auto w-full max-w-[860px] whitespace-pre-wrap px-6 pb-[70dvh] pt-[28dvh] text-center font-semibold leading-[1.6]">
@@ -93,7 +93,7 @@ export function Teleprompter({ text, onClose }: { text: string; onClose: () => v
         </p>
       </div>
       {count > 0 && <p className="tnum pointer-events-none absolute inset-0 grid place-items-center bg-black/55 text-[7rem] font-bold">{count}</p>}
-      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-white/15 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-[14px]">
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-white/15 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-sm">
         <button type="button" onClick={toggle} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 font-semibold text-ink">
           {running ? <Pause size={17} /> : <Play size={17} />} {running ? "หยุด" : "เริ่ม"}
         </button>

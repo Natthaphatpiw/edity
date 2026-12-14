@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRef } from "react";
 import type { Template } from "@/lib/api/types";
-import { TEMPLATE_CATEGORIES } from "@/lib/ai/template-spec";
 import { cn } from "@/lib/util/format";
 import { SampleTag } from "@/components/ui/Marks";
 
@@ -27,17 +26,10 @@ export function TemplateTile({ t, className, priority }: { t: Tile; className?: 
       onBlur={stop}
       className={cn("group relative block focus-visible:outline-offset-4", className)}
     >
-      <div
-        className="relative overflow-hidden rounded-[16px] bg-n-900 shadow-object ring-1 ring-ink/10 transition-transform duration-200 group-hover:-translate-y-1"
-        style={{ aspectRatio: t.aspectRatio === "3:4" ? "3/4" : t.aspectRatio === "1:1" ? "1/1" : "9/16" }}
-      >
-        {t.cover.startsWith("data:") ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={t.cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={t.cover} alt="" loading={priority ? "eager" : "lazy"} className="absolute inset-0 h-full w-full object-cover" />
-        )}
+      {/* one frame for every ratio, so a row of tiles keeps one edge; a 3:4 cover is cropped to it */}
+      <div className="relative aspect-[9/16] overflow-hidden rounded-xl bg-n-900 ring-1 ring-ink/10 transition-[translate,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-lift">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a cover can be a data: URL drawn in the editor */}
+        <img src={t.cover} alt="" loading={priority ? "eager" : "lazy"} className="absolute inset-0 h-full w-full object-cover" />
         {t.previewVideo && (
           <video
             ref={vid}
@@ -50,25 +42,21 @@ export function TemplateTile({ t, className, priority }: { t: Tile; className?: 
             className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
           />
         )}
-        <span
-          className={cn(
-            "absolute right-2 top-2 rounded-full px-2 py-0.5 text-[12px] font-semibold",
-            "bg-white text-ink",
-          )}
-        >
-          {t.price > 0 ? (t.owned ? "ปลดล็อกแล้ว" : `${t.creditPrice ?? 12} เครดิต`) : "ฟรี"}
-        </span>
-        <span className="tnum absolute bottom-2 left-2 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
-          {t.slotCount} ช่อง · {Math.round(t.duration)} วิ
-        </span>
       </div>
-      <p className="mt-2 line-clamp-1 text-[14px] font-semibold leading-snug">{t.title}</p>
-      <p className="flex items-center gap-1.5 text-[12px] text-muted">
-        <span className="truncate">{t.author.handle === "edity" ? "ทีม Edity" : `@${t.author.handle}`}</span>
-        <span aria-hidden>·</span>
-        <span className="shrink-0">{TEMPLATE_CATEGORIES[t.category] ?? t.category}</span>
-        {t.source === "community" && <SampleTag className="ml-auto shrink-0" />}
+      {/* the covers carry words of their own, so nothing is printed over them */}
+      <p className="mt-2.5 line-clamp-1 text-sm font-semibold leading-snug">{t.title}</p>
+      <p className="tnum mt-0.5 flex items-baseline justify-between gap-2 text-xs text-ink-2">
+        <span className="truncate">
+          {t.slotCount} ช่อง {Math.round(t.duration)} วินาที
+        </span>
+        <span className={cn("shrink-0", t.price > 0 && "font-semibold text-ink")}>{t.price > 0 ? (t.owned ? "ปลดล็อกแล้ว" : `${t.creditPrice ?? 12} เครดิต`) : "ฟรี"}</span>
       </p>
+      {t.source === "community" && (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-2">
+          <span className="truncate">@{t.author.handle}</span>
+          <SampleTag className="shrink-0" />
+        </p>
+      )}
     </Link>
   );
 }

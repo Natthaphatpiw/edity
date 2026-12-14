@@ -71,9 +71,9 @@ function progressOf(steps: StepState[]): number {
   return done / total;
 }
 
-const chip = "rounded-full border px-3 py-1.5 text-left text-[12.5px] leading-snug transition-colors max-sm:min-h-10 max-sm:px-3.5";
-const tool = "grid h-10 w-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-n-200/70 hover:text-ink disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:w-9";
-const mini = "inline-flex min-h-9 max-sm:min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12.5px] font-medium text-ink transition-colors hover:border-n-400 disabled:opacity-40";
+const chip = "rounded-full border px-3 py-1.5 text-left text-xs leading-snug transition-colors pointer-coarse:min-h-11 max-sm:px-3.5";
+const tool = "grid h-9 w-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-n-200/70 hover:text-ink disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11 sm:w-9";
+const mini = "inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-medium text-ink transition-colors hover:border-n-400 disabled:opacity-40";
 
 export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement | null> }) {
   const msgs = useAIChat((s) => s.msgs);
@@ -125,22 +125,22 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
     <div className="flex h-full min-h-0 flex-col">
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
         {msgs.length === 0 && (
-          <div className="mr-6 rounded-[18px] rounded-tl-[6px] bg-n-50 px-3.5 py-3 text-[14px] leading-[1.65] text-ink">
+          <div className="mr-6 rounded-2xl rounded-tl-md bg-n-50 px-3.5 py-3 text-sm leading-[1.65] text-ink">
             <p className="font-semibold">{edited ? "อยากแก้ตรงไหน บอกได้เลย" : "อยากได้คลิปแบบไหน บอกได้เลย"}</p>
-            <p className="mt-1 text-[13px] text-ink-2">
+            <p className="mt-1 text-sm text-ink-2">
               {edited
                 ? "พิมพ์เหมือนบอกคนตัดต่อ เช่น “ตัวหนังสือคำว่า … ให้เล็กลงแล้วขยับมาตรงกลาง” หรือคลิกเลือกชิ้นบนจอก่อนแล้วค่อยพิมพ์สั่ง"
                 : "พิมพ์เป็นภาษาธรรมดา น้อง Edity จะตัดต่อลงไทม์ไลน์ให้ แก้ต่อเองได้ทุกชิ้น และกดย้อนกลับได้ตลอด"}
             </p>
-            {!hasVideo && <p className="mt-2 rounded-[10px] bg-warn-tint px-2.5 py-1.5 text-[13px] text-warn">อัปโหลดวิดีโอที่แท็บ “สื่อ” ด้านซ้ายก่อนนะ</p>}
+            {!hasVideo && <p className="mt-2 rounded-lg bg-warn-tint px-2.5 py-1.5 text-sm text-warn">อัปโหลดวิดีโอที่แท็บ “สื่อ” ก่อนนะ</p>}
           </div>
         )}
 
         {msgs.map((m) =>
           m.role === "user" ? (
             <div key={m.id} className="ml-8 space-y-1">
-              {m.context && <p className="text-right text-[12px] text-ink-2">อ้างถึง: {m.context}</p>}
-              <div className="ml-auto w-fit max-w-full break-words rounded-[18px] rounded-tr-[6px] bg-sky-tint px-3.5 py-2 text-[14px] leading-[1.6] text-sky-ink">{m.text}</div>
+              {m.context && <p className="text-right text-xs text-ink-2">อ้างถึง: {m.context}</p>}
+              <div className="ml-auto w-fit max-w-full break-words rounded-2xl rounded-tr-md bg-sky-tint px-3.5 py-2 text-sm leading-[1.6] text-sky-ink">{m.text}</div>
             </div>
           ) : (
             <AssistantMessage key={m.id} m={m} waiting={!!pendingClarify} />
@@ -190,7 +190,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
           </div>
         )}
         {selected && (
-          <div className="mb-2 flex items-center gap-1.5 rounded-[12px] bg-sky-tint py-1 pl-3 pr-1 text-[12.5px] text-sky-ink">
+          <div className="mb-2 flex items-center gap-1.5 rounded-xl bg-sky-tint py-1 pl-3 pr-1 text-xs text-sky-ink">
             <MousePointerClick size={14} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">กำลังเลือก: {clipLabel(selected)}</span>
             <button type="button" aria-label="ยกเลิกการเลือก" onClick={() => useEditor.getState().select([])} className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/70">
@@ -204,7 +204,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
             e.preventDefault();
             void send(input);
           }}
-          className="rounded-[22px] bg-n-50 p-1.5 has-[textarea:focus-visible]:shadow-[0_0_0_5px_var(--lime)] has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ink"
+          className="rounded-3xl bg-n-50 p-1.5 has-[textarea:focus-visible]:shadow-[0_0_0_5px_var(--lime)] has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ink"
         >
           <textarea
             ref={inputRef}
@@ -219,7 +219,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
             rows={2}
             placeholder={edited ? "อยากแก้อะไร พิมพ์บอกได้เลย" : "พิมพ์สิ่งที่อยากได้ เช่น ตัดคลิปรีวิวน้ำหอมให้น่าสนใจสำหรับวัยรุ่น"}
             aria-label="ข้อความถึงน้อง Edity"
-            className="block max-h-40 min-h-[52px] w-full resize-none bg-transparent px-2.5 pb-1 pt-2 text-[14px] leading-[1.55] text-ink shadow-none outline-none placeholder:text-muted focus-visible:shadow-none! focus-visible:outline-none!"
+            className="block max-h-40 min-h-[52px] w-full resize-none bg-transparent px-2.5 pb-1 pt-2 text-sm leading-[1.55] text-ink shadow-none outline-none placeholder:text-muted focus-visible:shadow-none! focus-visible:outline-none!"
           />
           <div className="flex items-center gap-0.5 pl-0.5">
             {!edited && (
@@ -243,7 +243,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
             >
               <SquarePen size={17} />
             </button>
-            <div className="ml-1 flex rounded-full border border-line bg-white p-0.5 text-[11.5px]" role="radiogroup" aria-label="โหมดตัดต่อ">
+            <div className="ml-1 flex rounded-full border border-line bg-white p-0.5 text-xs" role="radiogroup" aria-label="โหมดตัดต่อ">
               {(
                 [
                   ["pro", "โปร", "ละเอียดระดับโปร — ดูคลิปและตรวจงานครบทุกขั้น"],
@@ -267,7 +267,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
                 </button>
               ))}
             </div>
-            <span className="ml-1 hidden min-w-0 flex-1 truncate text-[11.5px] text-muted sm:block">Enter ส่ง</span>
+            <span className="ml-1 hidden min-w-0 flex-1 truncate text-xs text-muted sm:block">Enter ส่ง</span>
             {busy ? (
               <button type="button" onClick={stopAI} aria-label="หยุด" title="หยุด" className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink text-white transition-colors hover:bg-n-700">
                 <Square size={14} fill="currentColor" />
@@ -286,7 +286,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
           </div>
         </form>
         {tipsOff && (
-          <button type="button" onClick={() => useAssistant.getState().setTipsOff(false)} className="mt-2 inline-flex items-center text-[12px] text-ink-2 underline underline-offset-2 hover:text-ink max-sm:min-h-10">
+          <button type="button" onClick={() => useAssistant.getState().setTipsOff(false)} className="mt-2 inline-flex items-center text-xs text-ink-2 underline underline-offset-2 hover:text-ink pointer-coarse:min-h-11">
             เปิดเกร็ดจากน้อง Edity อีกครั้ง
           </button>
         )}
@@ -304,14 +304,14 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
   const pct = Math.min(99, Math.round(shown * 100));
 
   return (
-    <div className="mr-6 rounded-[18px] rounded-tl-[6px] bg-n-50 px-3.5 py-3 text-[14px] leading-[1.65] text-ink">
+    <div className="mr-6 rounded-2xl rounded-tl-md bg-n-50 px-3.5 py-3 text-sm leading-[1.65] text-ink">
       {!m.done && (
         <div className="flex items-center gap-3">
           <Mascot size={44} action={waiting ? "idle" : "think"} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className="font-medium">{waiting ? "ขอถามก่อนสักนิด ตอบด้านล่างได้เลย" : "กำลังทำตามที่ขอ"}</span>
-              {!waiting && <span className="tnum text-[12.5px] text-ink-2">{pct}%</span>}
+              {!waiting && <span className="tnum text-xs text-ink-2">{pct}%</span>}
             </div>
             {!waiting && (
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-n-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="ความคืบหน้า">
@@ -323,7 +323,7 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
       )}
 
       {m.error && (
-        <p className="mt-2 flex gap-2 rounded-[12px] bg-bad-tint px-3 py-2 text-[13px] text-bad first:mt-0">
+        <p className="mt-2 flex gap-2 rounded-xl bg-bad-tint px-3 py-2 text-sm text-bad first:mt-0">
           <TriangleAlert size={15} className="mt-1 shrink-0" />
           <span className="min-w-0 break-words">{m.error}</span>
         </p>
@@ -345,12 +345,12 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
         <div className="space-y-2.5">
           <p>{r.script.summary}</p>
           {r.preferences && (
-            <p className="rounded-[12px] bg-white px-3 py-2 text-[13px] text-ink-2">
+            <p className="rounded-xl bg-white px-3 py-2 text-sm text-ink-2">
               <span className="font-semibold text-ink">ตามที่คุณเลือก:</span> {r.preferences.summaryForUser}
             </p>
           )}
           {r.fallbacks.length > 0 && (
-            <div className="rounded-[12px] bg-sky-tint px-3 py-2 text-[13px] text-sky-ink">
+            <div className="rounded-xl bg-sky-tint px-3 py-2 text-sm text-sky-ink">
               <p className="font-semibold">ตอนนี้คนใช้เยอะ น้อง Edity เลยตัดแบบด่วนให้ก่อน</p>
               <button type="button" disabled={busy} onClick={() => void sendToAI("ลองตัดใหม่อีกครั้ง", { prompt: r.prompt, full: true })} className="mt-1 font-semibold underline underline-offset-2 disabled:opacity-40">
                 ลองตัดใหม่อีกครั้ง
@@ -366,11 +366,11 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
           <button type="button" onClick={undo} className={mini}>
             <Undo2 size={14} /> ย้อนกลับ
           </button>
-          <p className="text-[12.5px] text-ink-2">แก้ต่อได้ทุกชิ้นบนไทม์ไลน์ หรือพิมพ์สั่งแก้ตรงนี้ได้เลย เช่น “ซับใหญ่ขึ้น” “ขอสั้นลงเหลือ 30 วิ”</p>
+          <p className="text-xs text-ink-2">แก้ต่อได้ทุกชิ้นบนไทม์ไลน์ หรือพิมพ์สั่งแก้ตรงนี้ได้เลย เช่น “ซับใหญ่ขึ้น” “ขอสั้นลงเหลือ 30 วิ”</p>
         </div>
       )}
       {m.done && m.credits && (
-        <p className="tnum mt-2.5 border-t border-line pt-2 text-[12.5px] text-ink-2">
+        <p className="tnum mt-2.5 border-t border-line pt-2 text-xs text-ink-2">
           {m.credits.free ? `บัญชีทดลองใช้: ไม่หักเครดิต (ปกติราว ${m.credits.spent})` : `ใช้ไป ${m.credits.spent} เครดิต เหลือ ${m.credits.left.toLocaleString("th-TH")}`}
         </p>
       )}
@@ -381,7 +381,7 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
 function Warnings({ items }: { items: string[] }) {
   if (!items.length) return null;
   return (
-    <ul className="space-y-1 rounded-[12px] bg-warn-tint px-3 py-2 text-[13px] text-warn">
+    <ul className="space-y-1 rounded-xl bg-warn-tint px-3 py-2 text-sm text-warn">
       {items.slice(0, 6).map((w, i) => (
         <li key={i} className="flex gap-1.5">
           <TriangleAlert size={14} className="mt-1 shrink-0" />
@@ -394,9 +394,9 @@ function Warnings({ items }: { items: string[] }) {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-[12px] bg-white px-1.5 py-1.5">
+    <div className="rounded-xl bg-white px-1.5 py-1.5">
       <dd className="tnum font-semibold text-ink">{value}</dd>
-      <dt className="text-[11.5px] text-ink-2">{label}</dt>
+      <dt className="text-xs text-ink-2">{label}</dt>
     </div>
   );
 }

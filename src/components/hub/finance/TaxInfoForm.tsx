@@ -35,13 +35,13 @@ export function TaxInfoForm({ first, onSaved }: { first: CreatorTaxInfo; onSaved
   };
   return (
     <form
-      className="grid gap-5"
+      className="grid grid-cols-1 gap-5"
       onSubmit={(e) => {
         e.preventDefault();
         if (!badTax && !badPay) void save();
       }}
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label="ชื่อ นามสกุล หรือชื่อบริษัท" hint="ตรงกับบัตรประชาชนหรือทะเบียนบริษัท">
           <input value={f.fullName} onChange={(e) => set({ fullName: e.target.value })} maxLength={120} className={inputClass} autoComplete="name" />
         </Field>
@@ -52,7 +52,7 @@ export function TaxInfoForm({ first, onSaved }: { first: CreatorTaxInfo; onSaved
       <Field label="ที่อยู่" optional>
         <textarea value={f.address} onChange={(e) => set({ address: e.target.value })} maxLength={300} rows={2} className={areaClass} autoComplete="street-address" />
       </Field>
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <Field label="พร้อมเพย์" hint="ใช้ทำ QR ในใบแจ้งหนี้" error={badPay ? "ใส่เบอร์มือถือ 10 หลัก หรือเลข 13 หลัก" : null} optional>
           <input value={f.promptPayId} onChange={(e) => set({ promptPayId: e.target.value.replace(/[^\d -]/g, "") })} maxLength={20} inputMode="numeric" className={cn(inputClass, "tnum")} autoComplete="off" />
         </Field>

@@ -57,10 +57,10 @@ export function ShortcutsSheet() {
         <div className="ed-scroll grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 sm:grid-cols-2">
           {GROUPS.map((g) => (
             <section key={g}>
-              <h3 className="mb-1.5 text-[13px] font-semibold">{g}</h3>
+              <h3 className="mb-1.5 text-sm font-semibold">{g}</h3>
               <ul>
                 {SHORTCUTS.filter((sc) => sc.group === g).map((sc) => (
-                  <li key={sc.label} className="flex items-center justify-between gap-3 border-b border-ed-line py-1.5 text-[13px] last:border-b-0">
+                  <li key={sc.label} className="flex items-center justify-between gap-3 border-b border-ed-line py-1.5 text-sm last:border-b-0">
                     <span className="text-n-700">{sc.label}</span>
                     <span className="flex shrink-0 items-center gap-1.5">
                       {sc.keys.map((k, i) => (

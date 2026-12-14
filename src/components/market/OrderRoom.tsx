@@ -23,6 +23,7 @@ import { Problem } from "@/components/workspace/Modal";
 import { Panel, ParcelPanel, ProjectPanel, SparkPanel, TermsPanel } from "@/components/deals/OrderPanels";
 import { Dispute, NextStep } from "@/components/deals/OrderSteps";
 import { BriefFacts, type RoomData } from "@/components/deals/shared";
+import { Facts } from "@/components/ui/Facts";
 
 /** where an off-path status sits on the drawn path */
 const STAGE: Partial<Record<OrderStatus, OrderStatus>> = { revision_requested: "draft_submitted" };
@@ -51,7 +52,7 @@ export function OrderRoom() {
   if (ready && !user)
     return (
       <div className="mx-auto max-w-[640px] px-4 py-14 sm:px-6">
-        <h1 className="text-[1.8rem] font-bold">ออเดอร์</h1>
+        <h1 className="text-2xl font-bold">ออเดอร์</h1>
         <p className="mt-2 text-ink-2">เข้าสู่ระบบด้วยบัญชีที่เกี่ยวข้องกับออเดอร์นี้</p>
         <ButtonLink href={signInHref(`/orders/${id}`)} className="mt-6">
           เข้าสู่ระบบ
@@ -67,7 +68,7 @@ export function OrderRoom() {
   if (error)
     return (
       <div className="mx-auto max-w-[640px] px-4 py-14 sm:px-6">
-        <h1 className="text-[1.6rem] font-bold">เปิดออเดอร์นี้ไม่ได้</h1>
+        <h1 className="text-2xl font-bold">เปิดออเดอร์นี้ไม่ได้</h1>
         <p className="mt-2 text-ink-2">{error}</p>
         <Button variant="line" className="mt-5" onClick={reload}>
           ลองอีกครั้ง
@@ -95,17 +96,17 @@ function Room({ d, stale, onChange }: { d: RoomData; stale: string | null; onCha
   const hasBrief = !!d.brief && (!!d.brief.body || Object.keys(d.brief.details).length > 0 || d.brief.threeHooks || d.brief.evergreen);
 
   return (
-    <div className="mx-auto max-w-[1160px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
-      <nav aria-label="ตำแหน่ง" className="text-[13px] text-ink-2 print:hidden">
-        <Link href={isBuyer ? "/employer/orders" : "/hub/deals"} className="inline-flex min-h-11 items-center hover:text-ink hover:underline md:min-h-8">
+    <div className="mx-auto max-w-[1160px] px-4 pb-10 pt-8 sm:px-6 md:pt-10 short:pt-5">
+      <nav aria-label="ตำแหน่ง" className="text-sm text-ink-2 print:hidden">
+        <Link href={isBuyer ? "/employer/orders" : "/hub/deals"} className="inline-flex min-h-8 items-center hover:text-ink hover:underline pointer-coarse:min-h-11">
           {isBuyer ? "ออเดอร์ของฉัน" : "งานที่แบรนด์ส่งมา"}
         </Link>{" "}
         / {o.id.slice(-6).toUpperCase()}
       </nav>
       <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-[320px]">
-          <h1 className="break-words text-[1.6rem] font-bold leading-snug md:text-[2rem]">{o.title}</h1>
-          <p className="mt-1 text-[14px] text-ink-2">
+          <h1 className="break-words text-2xl font-bold leading-snug md:text-3xl">{o.title}</h1>
+          <Facts className="tnum mt-1 text-sm text-ink-2">
             {isBuyer ? (
               <>
                 ครีเอเตอร์{" "}
@@ -119,22 +120,23 @@ function Room({ d, stale, onChange }: { d: RoomData; stale: string | null; onCha
               </>
             ) : (
               <>แบรนด์ {o.buyerName}</>
-            )}{" "}
-            · {o.packageName} · สร้างเมื่อ {thDate(o.createdAt)}
-          </p>
+            )}
+            {o.packageName}
+            {`สร้างเมื่อ ${thDate(o.createdAt)}`}
+          </Facts>
         </div>
-        <p className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[14px] font-medium">
+        <p className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-sm font-medium">
           <Mark kind={st.mark} className={cn("h-4 w-4", st.mark === "tick" && "text-good")} /> {st.label}
         </p>
       </div>
 
       {actingAsDemoCreator && (
-        <p className="mt-5 rounded-[14px] border border-dashed border-n-400 px-4 py-3 text-[14px] text-ink-2">
+        <p className="mt-5 rounded-xl bg-desk-2 px-4 py-3 text-sm text-ink-2">
           ครีเอเตอร์คนนี้เป็นโปรไฟล์ตัวอย่าง คุณกดแทนครีเอเตอร์ได้เพื่อลองดูทั้งเส้นทางของงาน ไม่มีการเก็บเงินจริง
         </p>
       )}
 
-      <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_290px] xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {at >= 0 && (
             <ol className="grid auto-cols-fr grid-flow-col gap-1" aria-label="ขั้นตอนของออเดอร์">
@@ -144,7 +146,7 @@ function Room({ d, stale, onChange }: { d: RoomData; stale: string | null; onCha
                 return (
                   <li key={s} className="min-w-0" aria-current={here ? "step" : undefined}>
                     <span className={cn("block h-1 rounded-full", done ? "bg-ink" : here ? "bg-lime" : "bg-n-200")} />
-                    <span className={cn("mt-2 hidden items-start gap-1 text-[12.5px] leading-snug sm:flex", done || here ? "text-ink" : "text-ink-2", here && "font-semibold")}>
+                    <span className={cn("mt-2 hidden items-start gap-1 text-xs leading-snug sm:flex", done || here ? "text-ink" : "text-ink-2", here && "font-semibold")}>
                       <Mark kind={done ? "tick" : here ? "now" : "wait"} className={cn("h-4 w-4", done && "text-good")} />
                       {ORDER_STATUS[s].label}
                     </span>
@@ -156,7 +158,7 @@ function Room({ d, stale, onChange }: { d: RoomData; stale: string | null; onCha
             </ol>
           )}
 
-          <section aria-labelledby="next-h" className="mt-6 rounded-[18px] bg-note-sky/55 px-5 py-5 sm:px-6 sm:py-6">
+          <section aria-labelledby="next-h" className="mt-6 rounded-2xl bg-note-sky/55 px-5 py-5 sm:px-6 sm:py-6">
             {/* a new status is a new form: nothing typed for the last step carries over */}
             <NextStep key={o.status} d={d} isBuyer={isBuyer} canCreator={canCreator} now={now} onChange={onChange} />
           </section>
@@ -191,7 +193,7 @@ function Room({ d, stale, onChange }: { d: RoomData; stale: string | null; onCha
           </div>
         </div>
 
-        <aside className="space-y-6 text-[14.5px] lg:sticky lg:top-24 lg:self-start">
+        <aside className="space-y-6 text-sm lg:sticky lg:top-24 lg:self-start low:static">
           <Money d={d} isBuyer={isBuyer} />
           <div>
             <h2 className="font-semibold">ขอบเขตงาน</h2>
@@ -203,7 +205,7 @@ function Room({ d, stale, onChange }: { d: RoomData; stale: string | null; onCha
               ))}
             </ul>
             <p className="mt-2.5 text-ink-2">
-              ส่งร่างใน {o.days} วัน · ขอแก้ได้ {o.revisionsAllowed} ครั้ง ใช้ไป {o.revisionsUsed}
+              ส่งร่างใน {o.days} วัน ขอแก้ได้ {o.revisionsAllowed} ครั้ง ใช้ไป {o.revisionsUsed}
             </p>
           </div>
           <Contact d={d} isBuyer={isBuyer} />
@@ -228,18 +230,18 @@ function Money({ d, isBuyer }: { d: RoomData; isBuyer: boolean }) {
     </div>
   );
   return (
-    <div className="rounded-[18px] border border-line bg-white p-5">
+    <div className="rounded-2xl border border-line bg-white p-5">
       <h2 className="font-semibold">{isBuyer ? "ยอดที่คุณจ่าย" : "ยอดที่คุณจะได้รับ"}</h2>
       <dl className="mt-3 space-y-1.5">
         {row("ราคางาน", baht(o.price))}
         {o.editableHandoff && row("ไฟล์โปรเจกต์ Edity", `+${baht(isBuyer ? FEES.editableHandoffThb : FEES.editableHandoffCreatorThb)}`)}
         {isBuyer ? (o.buyerFee > 0 ? row("ค่าบริการ Safe Pay", `+${baht(o.buyerFee)}`) : row("ค่าบริการ Safe Pay", "ไม่มี")) : row(o.isByoc ? "ค่าบริการ ลูกค้าที่คุณพามา" : "ค่าบริการ Edity", `−${baht(o.creatorFee)}`)}
-        <div className="flex justify-between gap-4 border-t border-line-2 pt-2 text-[16px] font-semibold">
+        <div className="flex justify-between gap-4 border-t border-line-2 pt-2 text-base font-semibold">
           <dt>{isBuyer ? "รวม" : "รับสุทธิ"}</dt>
           <dd className="tnum">{baht(isBuyer ? d.payable : d.creatorNet)}</dd>
         </div>
       </dl>
-      <p className="mt-3 flex items-start gap-2 text-[13.5px] leading-relaxed text-ink-2">
+      <p className="mt-3 flex items-start gap-2 text-sm leading-relaxed text-ink-2">
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-good" aria-hidden />
         <span>
           {d.freePay ? "รายการนี้ไม่มีการเก็บเงินจริง" : o.status === "completed" ? "ปล่อยเงินให้ครีเอเตอร์แล้ว" : "Safe Pay พักเงินไว้จนงานเสร็จตามข้อตกลง"}
@@ -287,10 +289,10 @@ function Delivery({ x }: { x: OrderDelivery }) {
   const [src, setSrc] = useState(x.link);
   const review = x.link.startsWith("/review/");
   return (
-    <li className="rounded-[14px] border border-line bg-white px-4 py-3">
+    <li className="rounded-xl border border-line bg-white px-4 py-3">
       <p className="flex flex-wrap items-baseline gap-x-2">
         <b className="font-semibold">{x.kind === "draft" ? "ร่างคลิป" : "โพสต์จริง"}</b>
-        <span className="text-[13.5px] text-ink-2">{thDate(x.at, true)}</span>
+        <span className="text-sm text-ink-2">{thDate(x.at, true)}</span>
       </p>
       {isStoredVideo(src) && (
         <video
@@ -300,7 +302,7 @@ function Delivery({ x }: { x: OrderDelivery }) {
           preload="metadata"
           // the address runs out after a while: pick up the newest one
           onError={() => src !== x.link && setSrc(x.link)}
-          className="mt-2 aspect-[9/16] max-h-[420px] rounded-[12px] bg-ink print:hidden"
+          className="mt-2 aspect-[9/16] max-h-[420px] rounded-xl bg-ink print:hidden"
         />
       )}
       {review ? (
@@ -321,17 +323,16 @@ function History({ d }: { d: RoomData }) {
   const BY: Record<OrderParty, string> = { buyer: "แบรนด์", creator: "ครีเอเตอร์", system: "ระบบ" };
   return (
     <details className="border-t border-line-2 py-4 print:hidden">
-      <summary className="flex min-h-11 cursor-pointer items-center text-[16px] font-semibold">ประวัติ</summary>
+      <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">ประวัติ</summary>
       <ol className="mt-2 space-y-2.5">
         {[...d.order.events].reverse().map((e, i) => (
-          <li key={i} className="grid gap-x-3 text-[14px] sm:grid-cols-[120px_minmax(0,1fr)]">
+          <li key={i} className="grid grid-cols-1 gap-x-3 text-sm sm:grid-cols-[120px_minmax(0,1fr)]">
             <span className="tnum text-ink-2">{thDate(e.at, true)}</span>
             <span className="min-w-0 break-words">
               <span className="font-medium">{ORDER_STATUS[e.status].label}</span>
               <span className="text-ink-2">
                 {" "}
-                · {BY[e.by]}
-                {e.note ? ` · ${e.note}` : ""}
+                โดย{BY[e.by]} {e.note}
               </span>
             </span>
           </li>
@@ -373,22 +374,22 @@ function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; o
   };
   return (
     <section aria-labelledby="chat-h" className="border-t border-line-2 py-6 print:hidden">
-      <h2 id="chat-h" className="text-[16px] font-semibold">
+      <h2 id="chat-h" className="text-base font-semibold">
         แชต
       </h2>
-      <div className="mt-3 rounded-[18px] border border-line bg-white">
+      <div className="mt-3 rounded-2xl border border-line bg-white">
         <div ref={box} role="log" aria-label="ข้อความในออเดอร์" tabIndex={0} className="max-h-[360px] space-y-2.5 overflow-y-auto p-4">
-          {o.messages.length === 0 && <p className="text-center text-[14px] text-ink-2">ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย</p>}
+          {o.messages.length === 0 && <p className="text-center text-sm text-ink-2">ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย</p>}
           {o.messages.map((m) =>
             m.from === "system" ? (
-              <p key={m.id} className="mx-auto max-w-[90%] text-center text-[13px] text-ink-2">
-                {m.text}
+              <p key={m.id} className="mx-auto max-w-[90%] text-center text-sm text-ink-2">
+                {m.text.replaceAll(" · ", ", ")}
               </p>
             ) : (
               <div key={m.id} className={cn("flex", m.from === me ? "justify-end" : "justify-start")}>
-                <p className={cn("max-w-[80%] whitespace-pre-line break-words rounded-[16px] px-3.5 py-2 text-[14.5px] leading-relaxed", m.from === me ? "bg-ink text-white" : "bg-n-100 text-ink")}>
-                  <span className={cn("mb-0.5 block text-[12px]", m.from === me ? "text-white/75" : "text-ink-2")}>
-                    {m.from === "buyer" ? o.buyerName : o.creatorName} · {thDate(m.at, true)}
+                <p className={cn("max-w-[80%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed", m.from === me ? "bg-ink text-white" : "bg-n-100 text-ink")}>
+                  <span className={cn("mb-0.5 block text-xs", m.from === me ? "text-white/75" : "text-ink-2")}>
+                    {m.from === "buyer" ? o.buyerName : o.creatorName} <span className="tnum ml-1.5">{thDate(m.at, true)}</span>
                   </span>
                   {m.text}
                 </p>
@@ -402,7 +403,7 @@ function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; o
             onChange={(e) => setText(e.target.value)}
             maxLength={1000}
             placeholder={o.contactUnlocked ? "พิมพ์ข้อความ" : "พิมพ์ข้อความ เบอร์และ LINE แลกได้หลังชำระเงิน"}
-            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted"
+            className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
             aria-label="ข้อความ"
           />
           <button type="submit" disabled={busy || !text.trim()} aria-label="ส่งข้อความ" className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white disabled:opacity-30">
@@ -412,7 +413,7 @@ function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; o
       </div>
       <Problem className="mt-2">{err}</Problem>
       {d.actingAsDemoCreator && canCreator && (
-        <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px] text-ink-2">
+        <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink-2">
           <input type="checkbox" checked={asCreator} onChange={(e) => setAsCreator(e.target.checked)} className="size-[18px] shrink-0 accent-[var(--ink)]" />
           ตอบในนามครีเอเตอร์ตัวอย่าง
         </label>

@@ -86,7 +86,7 @@ export function ExportDialog() {
       <div className="ed-scroll max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-ed-line bg-ed-panel p-4 text-ed-text shadow-lift sm:p-5">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold">ส่งออกวิดีโอ</h2>
-          <button type="button" aria-label="ปิด" onClick={close} className="grid h-10 w-10 place-items-center rounded-lg text-n-700 hover:bg-n-100 hover:text-ed-text lg:h-8 lg:w-8">
+          <button type="button" aria-label="ปิด" onClick={close} className="grid h-8 w-10 place-items-center rounded-lg text-n-700 hover:bg-n-100 hover:text-ed-text pointer-coarse:h-11 mouse:w-8">
             <X size={16} />
           </button>
         </div>
@@ -115,7 +115,7 @@ export function ExportDialog() {
             </Pill>
           </Field>
           <p className="text-xs text-ed-muted">
-            {W}×{H} · {project.aspectRatio} · ยาว {fmtTime(dur)} · เรนเดอร์ในเบราว์เซอร์ของคุณ (ไม่อัปโหลดไฟล์)
+            {W}×{H} ({project.aspectRatio}) ยาว {fmtTime(dur)} เรนเดอร์ในเบราว์เซอร์ของคุณ ไม่อัปโหลดไฟล์
           </p>
         </div>
 
@@ -126,7 +126,7 @@ export function ExportDialog() {
               <span>{Math.round(state.p * 100)}%</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-n-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(state.p * 100)}>
-              <div className="h-full bg-ed-accent transition-[width]" style={{ width: `${state.p * 100}%` }} />
+              <div className="h-full w-full origin-left bg-ed-accent transition-transform" style={{ transform: `scaleX(${state.p})` }} />
             </div>
           </div>
         )}
@@ -135,7 +135,7 @@ export function ExportDialog() {
           <div className="mt-4 rounded-xl border border-ed-line p-2">
             <video src={out.url} controls className="mx-auto max-h-64 rounded-lg bg-n-900" />
             <p className="mt-2 text-center text-xs text-ed-muted">
-              {(out.r.blob.size / 1024 / 1024).toFixed(1)} MB · {out.r.ext.toUpperCase()}
+              {(out.r.blob.size / 1024 / 1024).toFixed(1)} MB {out.r.ext.toUpperCase()}
             </p>
           </div>
         )}
@@ -186,7 +186,7 @@ function Pill({ on, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonEl
     <button
       type="button"
       aria-pressed={on}
-      className={cx("min-h-9 rounded-lg border px-2.5 py-1 text-xs transition-colors disabled:opacity-40 max-lg:min-h-10", on ? "border-sky-deep/40 bg-sky-tint font-medium text-sky-ink" : "border-ed-line text-n-700 hover:border-n-400")}
+      className={cx("min-h-9 rounded-lg border px-2.5 py-1 text-xs transition-colors disabled:opacity-40 pointer-coarse:min-h-11", on ? "border-sky-deep/40 bg-sky-tint font-medium text-sky-ink" : "border-ed-line text-n-700 hover:border-n-400")}
       {...rest}
     >
       {children}

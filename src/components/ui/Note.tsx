@@ -34,7 +34,7 @@ export function Note({
     <As
       data-tone={tone}
       data-tape={tape ? "" : undefined}
-      className={cn("note px-3.5 pb-3 pt-3.5 text-[15px] leading-snug", stick && "note-stick", className)}
+      className={cn("note px-3.5 pb-3 pt-3.5 text-base leading-snug", stick && "note-stick", className)}
       style={
         {
           rotate: stick ? undefined : `${tilt}deg`,

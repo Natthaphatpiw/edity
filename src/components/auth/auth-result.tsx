@@ -98,7 +98,7 @@ function AuthResultView({ className, fallbackIntent }: AuthResultProps) {
                 : "text-destructive"
           )}
         />
-        <CardTitle className="text-[1.5rem] font-bold leading-tight">{message.title}</CardTitle>
+        <CardTitle className="text-2xl font-bold leading-tight">{message.title}</CardTitle>
         <CardDescription>{message.description}</CardDescription>
       </CardHeader>
       <CardContent>

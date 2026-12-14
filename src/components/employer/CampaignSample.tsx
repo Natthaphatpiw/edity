@@ -17,11 +17,11 @@ export function CampaignSample({ className }: { className?: string }) {
       <Note tone="sky" tilt={-1.8} className="absolute left-0 top-0 z-10 max-w-[240px]">
         สบู่สมุนไพร ผิวแพ้ง่าย รีวิวใช้จริง 7 วัน ห้ามพูดว่ารักษาสิว
       </Note>
-      <div className="rounded-[16px] border border-line bg-white p-4 pt-10 shadow-object sm:p-5 sm:pt-12">
-        <p className="flex items-center justify-between gap-3 text-[15px] font-semibold">
+      <div className="rounded-2xl bg-desk-2 p-4 pt-10 sm:p-5 sm:pt-12">
+        <p className="flex items-center justify-between gap-3 text-base font-semibold">
           แคมเปญสบู่สมุนไพร <SampleTag />
         </p>
-        <ul className="mt-3 divide-y divide-line-2 text-[14.5px]">
+        <ul className="mt-3 divide-y divide-line text-sm">
           {ROWS.map(([name, state, mark]) => (
             <li key={name} className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-3 py-2.5 sm:grid-cols-[20px_7.5rem_minmax(0,1fr)]">
               <Mark kind={mark} className={mark === "tick" ? "text-good" : mark === "wait" ? "text-n-500" : undefined} />

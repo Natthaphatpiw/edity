@@ -172,7 +172,7 @@ export function ToneCurve({ filter, onChange, g }: { filter: FilterSettings; onC
             aria-label={`จุดที่ ${i + 1} ของเส้นโค้ง: ความสว่างเดิม ${Math.round(p.x * 100)} กลายเป็น ${Math.round(p.y * 100)}`}
             title={isEnd(i) ? "ลากขึ้นลง หรือใช้ลูกศร" : "ลาก หรือใช้ลูกศร กด Delete เพื่อลบจุด"}
             onKeyDown={(e) => onKey(e, i)}
-            className="absolute grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-full active:cursor-grabbing lg:h-7 lg:w-7"
+            className="absolute grid h-7 w-10 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-full active:cursor-grabbing pointer-coarse:h-11 mouse:w-7"
             style={{ left: `${p.x * 100}%`, top: `${(1 - p.y) * 100}%` }}
           >
             <span className="h-3 w-3 rounded-full border-2 border-ed-text bg-white" />
@@ -181,7 +181,7 @@ export function ToneCurve({ filter, onChange, g }: { filter: FilterSettings; onC
       </div>
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs leading-relaxed text-ed-muted">ซ้ายคือส่วนมืด ขวาคือส่วนสว่าง ดึงเส้นขึ้นให้สว่าง ดึงลงให้มืด</p>
-        <button type="button" onClick={addPoint} disabled={pts.length >= 8} className={cx(btn.line, "h-8 shrink-0 px-2.5 text-xs max-lg:h-10")}>
+        <button type="button" onClick={addPoint} disabled={pts.length >= 8} className={cx(btn.line, "h-8 shrink-0 px-2.5 text-xs pointer-coarse:h-11")}>
           <Plus size={13} aria-hidden /> เพิ่มจุด
         </button>
       </div>
@@ -278,7 +278,7 @@ export function GreenScreen({ clip, patch, livePatch, g }: { clip: Media; patch:
           <Row label="สีที่ลบ">
             <ColorField value={key.color} onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && set({ color: v }, false)} />
           </Row>
-          <button type="button" aria-pressed={picking} onClick={() => pick(!picking)} className={cx(picking ? btn.sky : btn.line, "h-9 w-full max-lg:h-10")}>
+          <button type="button" aria-pressed={picking} onClick={() => pick(!picking)} className={cx(picking ? btn.sky : btn.line, "h-9 w-full pointer-coarse:h-11")}>
             <Pipette size={14} aria-hidden /> {picking ? "คลิกบนภาพตรงสีที่จะลบ (กดอีกครั้งเพื่อยกเลิก)" : "ดูดสีจากภาพ"}
           </button>
           <Row label="ช่วงสีที่ลบ">

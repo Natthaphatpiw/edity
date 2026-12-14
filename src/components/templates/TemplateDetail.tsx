@@ -14,12 +14,17 @@ import { MUSIC_LIBRARY } from "@/lib/library/catalog";
 import { FILTER_PRESETS, TRANSITION_LABELS } from "@/lib/editor/presets";
 import { openTemplateInEditor } from "@/lib/templates/open";
 import { isVideo } from "@/lib/studio/intake";
+import { onePerKind } from "@/lib/templates/mix";
 import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Facts } from "@/components/ui/Facts";
 import { SampleTag } from "@/components/ui/Marks";
 import { TemplateTile } from "./TemplateTile";
 
 type View = Template & { saved?: boolean; owned?: boolean };
+
+/** where a shot starts in the clip, "0:06" */
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 export function TemplateDetail() {
   const { id } = useParams<{ id: string }>();
@@ -32,7 +37,7 @@ export function TemplateDetail() {
 export function DetailSkeleton() {
   return (
     <div className="mx-auto grid max-w-[1100px] gap-10 px-4 py-10 sm:px-6 md:grid-cols-[320px_1fr]">
-      <div className="aspect-[9/16] animate-pulse rounded-[22px] bg-n-100" />
+      <div className="aspect-[9/16] animate-pulse rounded-3xl bg-n-100" />
       <div className="space-y-3">
         <div className="h-9 w-2/3 animate-pulse rounded bg-n-100" />
         <div className="h-5 w-1/2 animate-pulse rounded bg-n-100" />
@@ -92,17 +97,17 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
   const starts = spec.slots.map((_, i) => spec.slots.slice(0, i).reduce((a, x) => a + x.duration, 0));
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
-      <nav aria-label="ตำแหน่ง" className="text-[13px] text-ink-2">
-        <Link href="/templates" className="inline-flex min-h-11 items-center hover:text-ink hover:underline md:min-h-8">
+    <div className="mx-auto max-w-[1100px] px-4 pb-10 pt-8 sm:px-6 md:pt-10 short:pt-5">
+      <nav aria-label="ตำแหน่ง" className="text-sm text-ink-2">
+        <Link href="/templates" className="inline-flex min-h-8 items-center hover:text-ink hover:underline pointer-coarse:min-h-11">
           เทมเพลต
         </Link>{" "}
         / {TEMPLATE_CATEGORIES[t.category]}
       </nav>
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-12">
-        <div className="mx-auto w-full max-w-[320px]">
-          <div className="relative overflow-hidden rounded-[22px] bg-n-900 shadow-object ring-1 ring-ink/80" style={{ aspectRatio: t.aspectRatio === "3:4" ? "3/4" : "9/16" }}>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-7 short:grid-cols-[170px_minmax(0,1fr)] md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-12">
+        <div className="w-full max-w-[210px] md:sticky md:top-24 md:max-w-[300px] md:self-start low:static">
+          <div className="relative overflow-hidden rounded-2xl bg-n-900 ring-1 ring-ink/10" style={{ aspectRatio: t.aspectRatio === "3:4" ? "3/4" : "9/16" }}>
             {t.previewVideo ? (
               <video src={t.previewVideo} poster={t.cover} autoPlay muted loop playsInline className="h-full w-full object-cover" />
             ) : (
@@ -113,20 +118,21 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
         </div>
 
         <div className="min-w-0">
-          <h1 className="text-[1.9rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.3rem]">{t.title}</h1>
-          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-ink-2">
-            โดย {t.author.handle === "edity" ? "ทีม Edity" : `@${t.author.handle}`}
-            {t.source === "community" && <SampleTag />}
-            <span aria-hidden>·</span> {t.slotCount} ช่อง {Math.round(t.duration)} วิ
-            <span aria-hidden>·</span> {t.aspectRatio}
-          </p>
-          {t.description && <p className="mt-4 max-w-[60ch] text-[16px] leading-relaxed">{t.description}</p>}
+          <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
+          <Facts className="tnum mt-2 text-sm text-ink-2">
+            <>
+              โดย {t.author.handle === "edity" ? "ทีม Edity" : `@${t.author.handle}`} {t.source === "community" && <SampleTag />}
+            </>
+            {`${t.slotCount} ช่อง ${Math.round(t.duration)} วินาที`}
+            {t.aspectRatio === "3:4" ? "แนวตั้ง 3:4" : "แนวตั้ง 9:16"}
+          </Facts>
+          {t.description && <p className="mt-4 max-w-[60ch] text-base leading-relaxed">{t.description}</p>}
 
           {/* action */}
-          <div className="mt-6 rounded-[18px] border border-line bg-white p-5">
+          <div className="mt-6 border-y border-line py-5">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="tnum text-[1.6rem] font-bold">{t.price > 0 && !t.owned ? `${creditCost} เครดิต` : t.price > 0 ? "ปลดล็อกแล้ว" : "ฟรี"}</span>
-              {t.price > 0 && <span className="text-[13.5px] text-ink-2">{t.owned ? "ใช้ได้ไม่จำกัด" : "ปลดล็อกครั้งเดียว ใช้ได้ตลอด"}</span>}
+              <span className="tnum text-2xl font-bold">{t.price > 0 && !t.owned ? `${creditCost} เครดิต` : t.price > 0 ? "ปลดล็อกแล้ว" : "ฟรี"}</span>
+              {t.price > 0 && <span className="text-sm text-ink-2">{t.owned ? "ใช้ได้ไม่จำกัด" : "ปลดล็อกครั้งเดียว ใช้ได้ตลอด"}</span>}
             </div>
             <input
               ref={files}
@@ -150,7 +156,7 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
                   <Button onClick={() => void unlockWithCredits()} disabled={busy === "credits"}>
                     {busy === "credits" ? "กำลังปลดล็อก…" : `ปลดล็อกด้วย ${creditCost} เครดิต`}
                   </Button>
-                  <p className="mt-3 text-[14px] text-ink-2">
+                  <p className="mt-3 text-sm text-ink-2">
                     หรือ{" "}
                     <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "ใช้เทมเพลตได้ทุกชิ้น", onSuccess: () => onChange({ ...t, owned: true }) })} className="min-h-9 font-semibold text-ink underline underline-offset-4">
                       สมัคร Pro
@@ -169,14 +175,14 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
                 </Button>
               </div>
             )}
-            {!locked && <p className="mt-2.5 text-[13px] text-muted">เลือกหลายไฟล์ได้ คลิปจะเรียงลงช่องตามลำดับ ช่องที่เหลือใส่ต่อใน Editor</p>}
+            {!locked && <p className="mt-2.5 text-sm text-muted">เลือกหลายไฟล์ได้ คลิปจะเรียงลงช่องตามลำดับ ช่องที่เหลือใส่ต่อใน Editor</p>}
             {error && (
-              <p role="alert" className="mt-3 text-[14px] text-bad">
+              <p role="alert" className="mt-3 text-sm text-bad">
                 {error}
               </p>
             )}
             {user && (
-              <button type="button" onClick={() => void save()} disabled={busy === "save"} className="mt-2 flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-ink-2 hover:text-ink">
+              <button type="button" onClick={() => void save()} disabled={busy === "save"} className="mt-2 flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink">
                 {t.saved ? <BookmarkCheck size={16} className="text-sky-deep" /> : <Bookmark size={16} />}
                 {t.saved ? "บันทึกไว้แล้ว" : "บันทึกไว้ดูทีหลัง"}
               </button>
@@ -184,36 +190,36 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
           </div>
 
           {/* storyboard */}
-          <h2 className="mt-10 text-[17px] font-semibold">ช่องที่ต้องถ่าย</h2>
+          <h2 className="mt-10 text-lg font-semibold">ช่องที่ต้องถ่าย</h2>
           <ol className="mt-4 divide-y divide-line-2 border-y border-line-2">
             {spec.slots.map((s, i) => {
               const from = starts[i];
               const texts = spec.texts.filter((x) => x.slot === i);
               return (
-                <li key={i} className="grid grid-cols-[2.2rem_minmax(0,1fr)_auto] gap-3 py-3.5">
-                  <span className="tnum text-[1.4rem] font-bold leading-none text-n-400">{i + 1}</span>
+                <li key={i} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-3 py-3.5">
+                  <span className="tnum pt-0.5 text-sm text-ink-2">{clock(from)}</span>
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-medium">{s.label}</span>
-                    <span className="block text-[13px] text-ink-2">{s.hint}</span>
+                    <span className="block text-base font-medium">{s.label}</span>
+                    <span className="block text-sm text-ink-2">{s.hint}</span>
                     {texts.length > 0 && (
                       <span className="mt-1.5 flex flex-wrap gap-1.5">
                         {texts.map((x, j) => (
-                          <span key={j} className="rounded-[6px] bg-n-50 px-2 py-0.5 text-[12px] ring-1 ring-line">
+                          <span key={j} className="rounded bg-n-50 px-1.5 py-0.5 text-xs">
                             “{x.text}”
                           </span>
                         ))}
                       </span>
                     )}
                   </span>
-                  <span className="tnum text-right text-[13px] text-muted">
-                    {from.toFixed(1)}–{(from + s.duration).toFixed(1)} วิ
+                  <span className="tnum text-right text-sm text-muted">
+                    {s.duration.toFixed(1)} วิ
                     {i > 0 && s.transition !== "none" && <span className="block">{TRANSITION_LABELS[s.transition] ?? s.transition}</span>}
                   </span>
                 </li>
               );
             })}
           </ol>
-          <dl className="mt-5 grid grid-cols-2 gap-4 text-[14px] sm:grid-cols-3">
+          <dl className="mt-5 grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-muted">เพลง</dt>
               <dd className="mt-0.5 flex items-center gap-1.5">
@@ -229,15 +235,15 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
               <dd className="mt-0.5">{spec.sfx.length} จุด</dd>
             </div>
           </dl>
-          {t.tags.length > 0 && <p className="mt-5 text-[13px] text-ink-2">{t.tags.map((x) => `#${x}`).join("  ")}</p>}
+          {t.tags.length > 0 && <p className="mt-5 text-sm text-ink-2">{t.tags.map((x) => `#${x}`).join("  ")}</p>}
         </div>
       </div>
 
       {related.length > 0 && (
         <section className="mt-16 border-t border-line-2 pt-10">
           <h2 className="text-xl font-semibold">เทมเพลตใกล้เคียง</h2>
-          <div className={cn("mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-6")}>
-            {related.slice(0, 6).map((r) => (
+          <div className={cn("mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-6")}>
+            {onePerKind(related, 6).map((r) => (
               <TemplateTile key={r.id} t={r} />
             ))}
           </div>

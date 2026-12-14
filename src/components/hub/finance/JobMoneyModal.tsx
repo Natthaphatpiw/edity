@@ -80,7 +80,7 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
   return (
     <Modal
       title={item.title}
-      sub={`${item.brand ? `${item.brand} · ` : ""}ค่าจ้าง ${baht(item.amount)}`}
+      sub={`${item.brand ? `${item.brand} ` : ""}ค่าจ้าง ${baht(item.amount)}`}
       onClose={onClose}
       busy={busy !== null}
       footer={
@@ -94,9 +94,9 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
         </>
       }
     >
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <div>
-          <p className="text-[14px] font-semibold">เงินเข้าหรือยัง</p>
+          <p className="text-sm font-semibold">เงินเข้าหรือยัง</p>
           <div className="mt-2">
             <Chips
               single
@@ -119,25 +119,25 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
         </div>
 
         <div>
-          <p className="text-[14px] font-semibold">ลูกค้าหักภาษี ณ ที่จ่ายกี่เปอร์เซ็นต์</p>
-          <p className="mt-0.5 text-[13px] text-ink-2">ดูจากยอดที่โอนมาจริงหรือใบ 50 ทวิ ลูกค้าบุคคลธรรมดามักไม่หัก</p>
+          <p className="text-sm font-semibold">ลูกค้าหักภาษี ณ ที่จ่ายกี่เปอร์เซ็นต์</p>
+          <p className="mt-0.5 text-sm text-ink-2">ดูจากยอดที่โอนมาจริงหรือใบ 50 ทวิ ลูกค้าบุคคลธรรมดามักไม่หัก</p>
           <div className="mt-2">
             <Chips single label="ภาษีหัก ณ ที่จ่าย" options={RATES.map((r) => [String(r), r ? `${r}%` : "ไม่หัก"] as const)} value={[String(pct)]} onChange={(v) => setPct(Number(v[0]))} />
           </div>
           {pct > 0 && (
-            <p className="tnum mt-2 text-[14px]">
+            <p className="tnum mt-2 text-sm">
               ถูกหัก {baht(wht)} รับสุทธิ {baht(item.amount - wht)}
             </p>
           )}
         </div>
 
         <div>
-          <p className="text-[14px] font-semibold">ใบ 50 ทวิ</p>
-          <p className="mt-0.5 text-[13px] text-ink-2">หนังสือรับรองที่ลูกค้าออกให้เมื่อหักภาษี ใช้ตอนยื่นภาษีเพื่อขอเครดิตหรือขอคืน</p>
+          <p className="text-sm font-semibold">ใบ 50 ทวิ</p>
+          <p className="mt-0.5 text-sm text-ink-2">หนังสือรับรองที่ลูกค้าออกให้เมื่อหักภาษี ใช้ตอนยื่นภาษีเพื่อขอเครดิตหรือขอคืน</p>
           <input ref={file} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => (void attach(e.target.files?.[0]), (e.target.value = ""))} />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {doc && (
-              <a href={doc} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-[14px] font-semibold underline underline-offset-4">
+              <a href={doc} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold underline underline-offset-4">
                 <FileText size={16} /> เปิดใบ 50 ทวิ
               </a>
             )}
@@ -151,7 +151,7 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
               </Button>
             )}
           </div>
-          {!isPro && !doc && <p className="mt-2 text-[13px] text-ink-2">การเก็บใบ 50 ทวิ เป็นส่วนหนึ่งของแพ็กเกจ Pro</p>}
+          {!isPro && !doc && <p className="mt-2 text-sm text-ink-2">การเก็บใบ 50 ทวิ เป็นส่วนหนึ่งของแพ็กเกจ Pro</p>}
         </div>
 
         <Field label="นับเข้าปีภาษี" hint="ปกติใช้ปีที่ได้รับเงิน เปลี่ยนเฉพาะเมื่อใบ 50 ทวิ ระบุปีอื่น" className="max-w-[280px]">

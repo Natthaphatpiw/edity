@@ -57,6 +57,12 @@
   --sh-object: 0 1px 1px rgb(22 25 29 / 0.06), 0 10px 24px -14px rgb(22 25 29 / 0.32);
   --sh-note: 0 1px 0 rgb(22 25 29 / 0.05), 0 7px 14px -9px rgb(22 25 29 / 0.38);
   --sh-lift: 0 2px 3px rgb(22 25 29 / 0.08), 0 22px 40px -18px rgb(22 25 29 / 0.38);
+  --sh-tape: 0 0 0 1px rgb(22 25 29 / 0.05);
+  --sh-pet: 0 6px 10px rgb(22 25 29 / 0.18);
+
+  /* admin charts: two series, told apart without relying on hue alone */
+  --viz-1: #257de0;
+  --viz-2: #f47230;
 
   /* editor (bright workspace: white panels on a desk-shade ground; sky marks what is selected or switched on) */
   --ed-bg: var(--n-100);
@@ -75,6 +81,47 @@
   --pink: #ffe1ea;
   --lilac: #ebe6ff;
 }
+
+/*
+ * One scale for the whole app. Nothing is set below 12px, and no component writes its own size or
+ * corner: Thai stacks vowels and tone marks above the letters, so the small steps keep tall lines.
+ */
+@theme {
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 1rem;
+  --text-base--line-height: 1.65;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 2.125rem;
+  --text-3xl--line-height: 1.26;
+  --text-4xl: 2.875rem;
+  --text-4xl--line-height: 1.22;
+
+  /* 896px, not Tailwind's 1024: an opened iPhone Duo held sideways is 951px wide and has room for
+     the header menu, the side rail and two columns */
+  --breakpoint-lg: 56rem;
+}
+
+/* an opened iPhone Duo held sideways (620px tall): the side rail drops its group titles to fit */
+@custom-variant low (@media (max-height: 44rem));
+/* a screen too short to spend on fixed bars: any phone held sideways, an iPhone Duo's outer display.
+   Declared after `low`, so it wins where both match */
+@custom-variant short (@media (max-height: 30rem));
+/* a screen bent down the middle (Viewport Segments): each side keeps its own column */
+@custom-variant fold (@media (horizontal-viewport-segments: 2));
+/* wide enough to put a clip and its notes side by side: a desk, or any phone held sideways */
+@custom-variant beside (@media (min-width: 56rem) or ((min-width: 36rem) and (max-height: 30rem)));
+@custom-variant stacked (@media not ((min-width: 56rem) or ((min-width: 36rem) and (max-height: 30rem))));
+/* the editor: room for its side panels beside the player, and handles sized for a mouse */
+@custom-variant dock (@media (min-width: 56rem) and (min-height: 30.01rem));
+@custom-variant mouse (@media (min-width: 56rem) and (pointer: fine));
 
 @theme inline {
   --font-sans: var(--font-plex-thai), ui-sans-serif, system-ui, sans-serif;
@@ -143,11 +190,17 @@
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+html,
+body {
+  overflow-x: clip;
+}
 html {
   -webkit-text-size-adjust: 100%;
   text-rendering: optimizeLegibility;
 }
 body {
+  /* the page draws edge to edge (viewport-fit=cover): keep its text clear of a notch or a rounded side */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   background: var(--desk);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -161,6 +214,14 @@ body {
 input,
 textarea {
   caret-color: var(--sky-deep);
+}
+/* iOS zooms the page when a field smaller than 16px takes focus */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
 }
 :focus-visible {
   /* ink keeps 3:1 on white; the lime halo is the one place lime means "you are here" */
@@ -186,6 +247,24 @@ a {
 }
 .tnum {
   font-variant-numeric: tabular-nums;
+}
+
+/* short facts on one line, parted by a hairline. A fact that starts a new line loses its hairline:
+   the first item's edge always falls outside the clipped box. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 0.15em;
+  margin-left: -0.65em;
+  overflow-x: clip;
+}
+.facts > * {
+  margin-left: -1px;
+  margin-right: 0.65em;
+  border-left: 1px solid var(--n-300);
+  padding-left: 0.65em;
+  line-height: 1.35;
 }
 
 /* scrollbars, light surfaces */
@@ -253,7 +332,7 @@ input[type="range"] {
   translate: -50% 0;
   rotate: var(--tape-tilt, -3deg);
   background: var(--tape);
-  box-shadow: 0 0 0 1px rgb(22 25 29 / 0.05);
+  box-shadow: var(--sh-tape);
   backdrop-filter: saturate(0.9);
 }
 
@@ -310,13 +389,13 @@ input[type="range"] {
 /* "start here": a soft ring that breathes around the next thing to tap */
 @keyframes attn {
   0% {
-    box-shadow: 0 0 0 0 rgb(46 182 255 / 0.55);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--sky) 55%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 14px rgb(46 182 255 / 0);
+    box-shadow: 0 0 0 14px transparent;
   }
   100% {
-    box-shadow: 0 0 0 0 rgb(46 182 255 / 0);
+    box-shadow: 0 0 0 0 transparent;
   }
 }
 .attn {

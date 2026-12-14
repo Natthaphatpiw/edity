@@ -99,7 +99,7 @@ export function SmartBrief({ draft, fixedPrice, onUse, onClose }: { draft: Campa
       }
     >
       {out ? (
-        <div className="grid gap-5 text-[15px] leading-relaxed">
+        <div className="grid grid-cols-1 gap-5 text-base leading-relaxed">
           <div>
             <p className="font-semibold">{out.title}</p>
             <p className="mt-1.5 whitespace-pre-line">{out.body}</p>
@@ -113,12 +113,12 @@ export function SmartBrief({ draft, fixedPrice, onUse, onClose }: { draft: Campa
                 {baht(out.recommendedBudgetMin)} ถึง {baht(out.recommendedBudgetMax)}
               </span>{" "}
               ต่อคน
-              <span className="block text-[13.5px] text-ink-2">เป็นตัวเลขไว้เริ่มคุย ไม่ใช่ราคากลางของตลาด</span>
+              <span className="block text-sm text-ink-2">เป็นตัวเลขไว้เริ่มคุย ไม่ใช่ราคากลางของตลาด</span>
             </p>
           )}
         </div>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <Field label="สินค้า">
             <input value={product} onChange={(e) => setProduct(e.target.value)} maxLength={120} readOnly={busy} placeholder="เช่น สบู่สมุนไพรทำมือ ก้อนละ 89 บาท" className={inputClass} />
           </Field>
@@ -129,7 +129,7 @@ export function SmartBrief({ draft, fixedPrice, onUse, onClose }: { draft: Campa
             <input value={audience} onChange={(e) => setAudience(e.target.value)} maxLength={200} readOnly={busy} placeholder="เช่น คนผิวแพ้ง่าย อายุ 25 ถึง 40" className={inputClass} />
           </Field>
           {error && (
-            <div className="grid justify-items-start gap-2">
+            <div className="grid grid-cols-1 justify-items-start gap-2">
               <Problem className="w-full">{error}</Problem>
               {noCredits && (
                 <Button

@@ -103,7 +103,7 @@ export function VideoLibraryPage() {
         }}
       />
       {order && (
-        <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-sky-tint px-4 py-3 text-[14.5px]">
+        <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-sky-tint px-4 py-3 text-sm">
           <span className="font-semibold">กำลังส่งร่างให้งานที่รับไว้</span>
           <Link href={`/orders/${order}`} className="font-medium text-sky-deep underline-offset-4 hover:underline">
             ดูรายละเอียดงาน
@@ -122,16 +122,16 @@ export function VideoLibraryPage() {
               ["links", `ลิงก์ตรวจงาน${count ? ` ${count}` : ""}`],
             ] as const
           ).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go({ tab: k })} className={cn("tnum -mb-px min-h-11 border-b-2 text-[15px]", tab === k ? "border-ink font-semibold" : "border-transparent text-ink-2 hover:text-ink")}>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go({ tab: k })} className={cn("tnum -mb-px min-h-11 border-b-2 text-base", tab === k ? "border-ink font-semibold" : "border-transparent text-ink-2 hover:text-ink")}>
               {label}
             </button>
           ))}
         </div>
         {st && (
-          <div className="ml-auto flex items-center gap-3 pb-2 text-[13.5px] text-ink-2">
+          <div className="ml-auto flex items-center gap-3 pb-2 text-sm text-ink-2">
             <span className="tnum">
               {fileSize(st.usedBytes)} จาก {fileSize(st.limitBytes)}
-              {st.maxVideos ? ` · ${st.videos}/${st.maxVideos} คลิป` : ""}
+              {st.maxVideos ? ` เก็บแล้ว ${st.videos} จาก ${st.maxVideos} คลิป` : ""}
             </span>
             <span className="h-1.5 w-20 overflow-hidden rounded-full bg-n-100" role="meter" aria-label="พื้นที่ที่ใช้ไป" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used * 100)}>
               <span className={cn("block h-full origin-left rounded-full", used > 0.9 ? "bg-warn" : "bg-ink")} style={{ transform: `scaleX(${used})` }} />
@@ -159,9 +159,9 @@ export function VideoLibraryPage() {
           </Button>
         </div>
       ) : !vids.data ? (
-        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-5" aria-busy>
+        <div className="mt-6 grid grid-cols-2 gap-4 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5" aria-busy>
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="aspect-[9/16] animate-pulse rounded-[14px] bg-n-50" />
+            <div key={i} className="aspect-[9/16] animate-pulse rounded-xl bg-n-50" />
           ))}
         </div>
       ) : videos.length === 0 ? (
@@ -171,21 +171,21 @@ export function VideoLibraryPage() {
           </Empty>
         </div>
       ) : (
-        <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-5">
+        <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5">
           {videos.map((v) => (
             <li key={v.id}>
               <button type="button" onClick={() => go({ clip: v.id })} className="group block w-full text-left">
-                <span className="relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-[14px] bg-n-900">
+                <span className="relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-xl bg-n-900">
                   {v.thumb ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a poster frame the browser made at upload, served from the API
-                    <img src={v.thumb} alt="" loading="lazy" className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
+                    <img src={v.thumb} alt="" loading="lazy" className="h-full w-full object-contain" />
                   ) : (
                     <video src={`${v.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-contain" aria-hidden tabIndex={-1} />
                   )}
-                  {v.duration > 0 && <span className="tnum absolute bottom-2 right-2 rounded-[6px] bg-ink/75 px-1.5 py-0.5 text-[12px] text-white">{clock(v.duration)}</span>}
+                  {v.duration > 0 && <span className="tnum absolute bottom-2 right-2 rounded-md bg-ink/75 px-1.5 py-0.5 text-xs text-white">{clock(v.duration)}</span>}
                 </span>
-                <span className="mt-2 block truncate text-[14.5px] font-medium group-hover:underline">{v.title}</span>
-                <span className="block truncate text-[13px] text-ink-2">{v.variantLabel || thDate(v.createdAt)}</span>
+                <span className="mt-2 block truncate text-sm font-medium group-hover:underline">{v.title}</span>
+                <span className="block truncate text-sm text-ink-2">{v.variantLabel || thDate(v.createdAt)}</span>
               </button>
             </li>
           ))}
@@ -232,7 +232,7 @@ function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | n
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (error && !data) return <Problem className="mt-6">{error}</Problem>;
-  if (!data) return <div className="mt-6 h-24 animate-pulse rounded-[16px] bg-n-50" aria-busy />;
+  if (!data) return <div className="mt-6 h-24 animate-pulse rounded-2xl bg-n-50" aria-busy />;
   if (!data.length)
     return (
       <div className="mt-6">
@@ -259,10 +259,10 @@ function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | n
         {data.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
             <div className="min-w-0 flex-1 basis-60">
-              <Link href={`/review/${r.token}`} className="block truncate text-[15.5px] font-semibold hover:underline">
+              <Link href={`/review/${r.token}`} className="block truncate text-base font-semibold hover:underline">
                 {r.title}
               </Link>
-              <p className="mt-0.5 flex flex-wrap gap-x-3 text-[13.5px] text-ink-2">
+              <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-ink-2">
                 <span className={cn(r.approvedAt && "text-good", r.changesRequestedAt && !r.approvedAt && "text-warn")}>{stateOf(r)}</span>
                 <span>รอบที่ {r.round}</span>
                 <span>{r.orderId ? "ผูกกับออเดอร์" : ACCESS[r.accessMode]}</span>
@@ -297,7 +297,7 @@ function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | n
             </>
           }
         >
-          <p className="text-[15px]">ลูกค้าจะเปิด “{asking.title}” ไม่ได้อีก และคอมเมนต์ในลิงก์นี้หายไปด้วย คลิปในคลังยังอยู่</p>
+          <p className="text-base">ลูกค้าจะเปิด “{asking.title}” ไม่ได้อีก และคอมเมนต์ในลิงก์นี้หายไปด้วย คลิปในคลังยังอยู่</p>
           <Problem className="mt-3">{err}</Problem>
         </Modal>
       )}

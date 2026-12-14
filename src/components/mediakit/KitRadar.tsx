@@ -11,6 +11,7 @@ import { baht, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Chips, Empty } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
+import { Facts } from "@/components/ui/Facts";
 
 const DID: Record<string, string> = { view: "เปิดหน้า", ratecard: "ดูเรตการ์ด", clip: "ดูคลิป", inquiry: "ส่งข้อความ" };
 
@@ -18,9 +19,9 @@ export function KitRadar({ radar, onChange }: { radar: BrandViewRadar; onChange:
   const openCheckout = useCheckout((s) => s.openCheckout);
   const clip = (id?: string) => radar.topTargets?.find((t) => t.targetId === id)?.label;
   return (
-    <div className="grid gap-10">
+    <div className="grid grid-cols-1 gap-10">
       <section aria-labelledby="asks-h">
-        <h2 id="asks-h" className="text-[1.15rem] font-bold">
+        <h2 id="asks-h" className="text-lg font-bold">
           ข้อความจากแบรนด์
         </h2>
         {radar.inquiries.length === 0 ? (
@@ -37,7 +38,7 @@ export function KitRadar({ radar, onChange }: { radar: BrandViewRadar; onChange:
       </section>
 
       <section aria-labelledby="seen-h">
-        <h2 id="seen-h" className="text-[1.15rem] font-bold">
+        <h2 id="seen-h" className="text-lg font-bold">
           คนที่เข้ามาดู 30 วันล่าสุด
         </h2>
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-line py-5 sm:grid-cols-4">
@@ -50,42 +51,42 @@ export function KitRadar({ radar, onChange }: { radar: BrandViewRadar; onChange:
             ] as const
           ).map(([label, n, note]) => (
             <div key={label}>
-              <dt className="text-[14px] text-ink-2">{label}</dt>
-              <dd className="tnum text-[1.6rem] font-bold leading-tight">{n.toLocaleString("th-TH")}</dd>
-              {note && <dd className="tnum text-[13px] text-ink-2">{note}</dd>}
+              <dt className="text-sm text-ink-2">{label}</dt>
+              <dd className="tnum text-2xl font-bold leading-tight">{n.toLocaleString("th-TH")}</dd>
+              {note && <dd className="tnum text-sm text-ink-2">{note}</dd>}
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-[13.5px] text-ink-2">หนึ่งคนนับวันละครั้งต่อหนึ่งอย่าง ไม่นับตอนคุณเปิดดูหน้าตัวเอง</p>
+        <p className="mt-2 text-sm text-ink-2">หนึ่งคนนับวันละครั้งต่อหนึ่งอย่าง ไม่นับตอนคุณเปิดดูหน้าตัวเอง</p>
       </section>
 
       {radar.isPro ? (
-        <div className="grid gap-10 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-10 @3xl:grid-cols-2">
           <section aria-labelledby="top-h" className="min-w-0">
-            <h2 id="top-h" className="text-[1.15rem] font-bold">
+            <h2 id="top-h" className="text-lg font-bold">
               คลิปที่ถูกกดดูมากที่สุด
             </h2>
             {radar.topTargets?.length ? (
               <ol className="mt-2 divide-y divide-line-2 border-y border-line-2">
                 {radar.topTargets.map((t) => (
-                  <li key={t.targetId} className="flex items-baseline justify-between gap-4 py-2.5 text-[15px]">
+                  <li key={t.targetId} className="flex items-baseline justify-between gap-4 py-2.5 text-base">
                     <span className="min-w-0 truncate">{t.label}</span>
                     <span className="tnum shrink-0 text-ink-2">{t.clicks} ครั้ง</span>
                   </li>
                 ))}
               </ol>
             ) : (
-              <p className="mt-2 text-[14.5px] text-ink-2">ยังไม่มีคนกดดูคลิปใน 30 วันนี้</p>
+              <p className="mt-2 text-sm text-ink-2">ยังไม่มีคนกดดูคลิปใน 30 วันนี้</p>
             )}
           </section>
           <section aria-labelledby="log-h" className="min-w-0">
-            <h2 id="log-h" className="text-[1.15rem] font-bold">
+            <h2 id="log-h" className="text-lg font-bold">
               ล่าสุด
             </h2>
             {radar.recentEvents?.length ? (
               <ul className="mt-2 divide-y divide-line-2 border-y border-line-2">
                 {radar.recentEvents.map((e) => (
-                  <li key={e.id} className="flex items-baseline justify-between gap-4 py-2.5 text-[14.5px]">
+                  <li key={e.id} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
                     <span className="min-w-0">
                       <span className="font-medium">{e.company || "ไม่ทราบชื่อ"}</span>
                       {e.company && e.category && <span className="text-ink-2"> {e.category}</span>}{" "}
@@ -94,21 +95,21 @@ export function KitRadar({ radar, onChange }: { radar: BrandViewRadar; onChange:
                         {e.action === "clip" && clip(e.targetId) && ` ${clip(e.targetId)}`}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[13.5px] text-ink-2">{thDate(e.at)}</span>
+                    <span className="shrink-0 text-sm text-ink-2">{thDate(e.at)}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-[14.5px] text-ink-2">ยังไม่มีคนเข้ามาใน 30 วันนี้</p>
+              <p className="mt-2 text-sm text-ink-2">ยังไม่มีคนเข้ามาใน 30 วันนี้</p>
             )}
-            <p className="mt-2 text-[13.5px] text-ink-2">ชื่อร้านขึ้นเฉพาะคนที่เข้าสู่ระบบด้วยบัญชีนายจ้างของ Edity</p>
+            <p className="mt-2 text-sm text-ink-2">ชื่อร้านขึ้นเฉพาะคนที่เข้าสู่ระบบด้วยบัญชีนายจ้างของ Edity</p>
           </section>
         </div>
       ) : (
-        <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[16px] border border-line px-5 py-5">
+        <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line px-5 py-5">
           <div className="min-w-0 flex-1 basis-[300px]">
-            <h2 className="text-[1.05rem] font-bold">ดูว่าร้านไหนเข้ามา และคลิปไหนดึงคนได้</h2>
-            <p className="mt-1 max-w-[58ch] text-[14.5px] text-ink-2">แพ็กเกจ Pro เห็นชื่อร้านที่เข้าสู่ระบบไว้ คลิปที่ถูกกดมากที่สุด และหน้าของคุณจะไม่มีชื่อ Edity ด้านล่าง</p>
+            <h2 className="text-lg font-bold">ดูว่าร้านไหนเข้ามา และคลิปไหนดึงคนได้</h2>
+            <p className="mt-1 max-w-[58ch] text-sm text-ink-2">แพ็กเกจ Pro เห็นชื่อร้านที่เข้าสู่ระบบไว้ คลิปที่ถูกกดมากที่สุด และหน้าของคุณจะไม่มีชื่อ Edity ด้านล่าง</p>
           </div>
           <Button onClick={() => openCheckout({ kind: "pro_plan", heading: "ดูว่าร้านไหนสนใจ ด้วย Edity Pro", onSuccess: onChange })}>ดูแพ็กเกจ Pro</Button>
         </section>
@@ -139,23 +140,23 @@ function Inquiry({ q, onChange }: { q: MediaInquiry; onChange: () => void }) {
     }
   };
   return (
-    <li className="grid gap-x-6 gap-y-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+    <li className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0">
-        <p className="text-[16px] font-semibold">{q.brandName}</p>
-        <p className="tnum text-[14px] text-ink-2">
+        <p className="text-base font-semibold">{q.brandName}</p>
+        <Facts className="tnum text-sm text-ink-2">
           {thDate(q.createdAt)}
-          {q.budget > 0 && ` · งบ ${baht(q.budget)}`}
-        </p>
-        <p className="mt-1.5 text-[15px]">
+          {q.budget > 0 && `งบ ${baht(q.budget)}`}
+        </Facts>
+        <p className="mt-1.5 text-base">
           ติดต่อกลับ <span className="select-all font-medium">{q.contact}</span>
         </p>
-        {q.message && <p className="mt-1 max-w-[68ch] whitespace-pre-line text-[14.5px] text-ink-2">{q.message}</p>}
+        {q.message && <p className="mt-1 max-w-[68ch] whitespace-pre-line text-sm text-ink-2">{q.message}</p>}
         {err && <Problem className="mt-2">{err}</Problem>}
       </div>
-      <div className="grid content-start gap-2 sm:justify-items-end">
+      <div className="grid grid-cols-1 content-start gap-2 sm:justify-items-end">
         <Chips single label={`สถานะของ ${q.brandName}`} options={STATUS} value={[status]} onChange={(v) => void move(v[0])} />
         {q.plannerItemId && (
-          <Link href="/hub/planner" className="inline-flex min-h-10 items-center gap-1 text-[14px] font-medium underline underline-offset-4">
+          <Link href="/hub/planner" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium underline underline-offset-4">
             อยู่ในแพลนเนอร์แล้ว <ArrowUpRight size={14} />
           </Link>
         )}

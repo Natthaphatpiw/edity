@@ -10,6 +10,7 @@ import { useSession } from "@/lib/api/session";
 import { FEES, MARKET_CATEGORIES, PLATFORMS, type HubProfile, type MarketCategory, type Platform, type Service } from "@/lib/api/types";
 import { baht, cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { SaveBar } from "@/components/ui/SaveBar";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { Problem } from "@/components/workspace/Modal";
@@ -82,7 +83,7 @@ async function threePacks(f: Form, profile: HubProfile): Promise<Pack[]> {
 
 const Loading = () => (
   <Page narrow>
-    <div className="h-[60vh] animate-pulse rounded-[16px] bg-n-50" aria-busy />
+    <div className="h-[60vh] animate-pulse rounded-2xl bg-n-50" aria-busy />
   </Page>
 );
 
@@ -104,7 +105,7 @@ export function ServiceEdit() {
   if (!s)
     return (
       <Page narrow>
-        <p className="text-[15px]">
+        <p className="text-base">
           ไม่พบบริการนี้ในบัญชีของคุณ{" "}
           <Link href="/hub/services" className="font-semibold underline underline-offset-4">
             กลับไปรายการบริการ
@@ -191,7 +192,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
 
   return (
     <Page narrow>
-      <Link href="/hub/services" className="inline-flex min-h-10 items-center gap-1.5 text-[14px] font-medium text-ink-2 hover:text-ink">
+      <Link href="/hub/services" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink">
         <ArrowLeft size={15} /> บริการที่ขาย
       </Link>
       <div className="mt-3">
@@ -211,13 +212,13 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
             <input value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={100} aria-invalid={titleBad || undefined} className={inputClass} />
           </Field>
           <div>
-            <p className="text-[14px] font-semibold">หมวด</p>
+            <p className="text-sm font-semibold">หมวด</p>
             <div className="mt-2">
               <Chips single label="หมวด" options={entries(MARKET_CATEGORIES)} value={[f.category]} onChange={(v) => set("category", v[0])} />
             </div>
           </div>
           <div>
-            <p className="text-[14px] font-semibold">ลงงานที่ช่องไหน</p>
+            <p className="text-sm font-semibold">ลงงานที่ช่องไหน</p>
             <div className="mt-2">
               <Chips
                 label="ช่องทางที่ลงงาน"
@@ -237,10 +238,10 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
             <textarea value={f.description} onChange={(e) => set("description", e.target.value)} maxLength={3000} rows={7} aria-invalid={descBad || undefined} className={areaClass} />
           </Field>
           <div>
-            <p className="text-[14px] font-semibold">
-              รูปปก <span className="ml-1 text-[12.5px] font-normal text-muted">ไม่บังคับ</span>
+            <p className="text-sm font-semibold">
+              รูปปก <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
             </p>
-            <p className="mt-0.5 text-[13px] text-ink-2">ภาพจากคลิปที่เคยทำ ช่วยให้นายจ้างเห็นงานก่อนกดเข้ามา</p>
+            <p className="mt-0.5 text-sm text-ink-2">ภาพจากคลิปที่เคยทำ ช่วยให้นายจ้างเห็นงานก่อนกดเข้ามา</p>
             <PicturePicker className="mt-2" value={f.cover} onChange={(v) => set("cover", v)} userId={user.id} label="ใส่รูปปก" />
           </div>
         </Group>
@@ -249,9 +250,9 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
           title="แพ็กเกจและราคา"
           sub={`ใส่ได้ 1 ถึง 3 แบบ ราคาที่ตั้งคือราคาที่นายจ้างเห็น คุณได้รับหลังหักค่าบริการ ${fee}% เมื่องานจบ`}
         >
-          <div className="rounded-[12px] bg-n-50 px-4 py-3.5">
+          <div className="rounded-xl bg-n-50 px-4 py-3.5">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p className="min-w-0 flex-1 basis-[260px] text-[14.5px]">
+              <p className="min-w-0 flex-1 basis-[260px] text-sm">
                 {pricing.before ? "ใส่ให้แล้ว 3 แพ็กเกจ แก้ราคาและรายละเอียดได้ทุกช่อง" : "ยังไม่แน่ใจเรื่องราคา ให้ Edity เสนอ 3 แพ็กเกจจากผู้ติดตามและยอดดูในโปรไฟล์ของคุณ"}
               </p>
               {pricing.before ? (
@@ -272,26 +273,26 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                 </Button>
               )}
             </div>
-            <p className="mt-1.5 text-[13px] text-ink-2">{RATES_NOTE}</p>
+            <p className="mt-1.5 text-sm text-ink-2">{RATES_NOTE}</p>
             {pricing.err && <Problem className="mt-2">{pricing.err}</Problem>}
           </div>
           {f.packages.map((p, i) => {
             const price = Number(p.price) || 0;
             return (
-              <fieldset key={i} className={cn("grid gap-4", i > 0 && "border-t border-line-2 pt-6")}>
-                <legend className="flex w-full items-center gap-3 text-[15px] font-semibold">
+              <fieldset key={i} className={cn("grid grid-cols-1 gap-4", i > 0 && "border-t border-line-2 pt-6")}>
+                <legend className="flex w-full items-center gap-3 text-base font-semibold">
                   แพ็กเกจ {i + 1}
                   {f.packages.length > 1 && (
                     <button
                       type="button"
                       onClick={() => set("packages", f.packages.filter((_, j) => j !== i))}
-                      className="ml-auto inline-flex items-center gap-1 text-[13.5px] font-normal text-ink-2 hover:text-bad"
+                      className="ml-auto inline-flex items-center gap-1 text-sm font-normal text-ink-2 hover:text-bad"
                     >
                       <Trash2 size={14} /> เอาแพ็กเกจนี้ออก
                     </button>
                   )}
                 </legend>
-                <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_170px]">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_170px]">
                   <Field label="ชื่อแพ็กเกจ">
                     <input value={p.name} onChange={(e) => setPack(i, { name: e.target.value })} maxLength={40} className={inputClass} />
                   </Field>
@@ -300,14 +301,14 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                   </Field>
                 </div>
                 {price >= 100 && (
-                  <p className="tnum -mt-2 text-[13.5px] text-ink-2">
-                    คุณได้รับ {baht(Math.round(price * (1 - fee / 100)))} · นายจ้างจ่าย {baht(Math.round(price * (1 + FEES.buyerPct / 100)))} (รวมค่าบริการฝั่งนายจ้าง {FEES.buyerPct}%)
+                  <p className="tnum -mt-2 text-sm text-ink-2">
+                    คุณได้รับ {baht(Math.round(price * (1 - fee / 100)))} นายจ้างจ่าย {baht(Math.round(price * (1 + FEES.buyerPct / 100)))} (รวมค่าบริการฝั่งนายจ้าง {FEES.buyerPct}%)
                   </p>
                 )}
                 <Field label="ลูกค้าได้อะไร" hint="บรรทัดละหนึ่งข้อ เช่น คลิปแนวตั้ง 30-45 วินาที 1 คลิป" error={tried && !p.deliverables.trim() ? "ใส่อย่างน้อยหนึ่งข้อ" : null}>
                   <textarea value={p.deliverables} onChange={(e) => setPack(i, { deliverables: e.target.value })} rows={3} aria-invalid={(tried && !p.deliverables.trim()) || undefined} className={areaClass} />
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <Field label="ส่งงานภายใน">
                     <NumberInput value={p.days} onChange={(v) => setPack(i, { days: v === "" ? "" : String(Math.min(90, Number(v))) })} suffix="วัน" />
                   </Field>
@@ -318,7 +319,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                     <input value={p.usageRights} onChange={(e) => setPack(i, { usageRights: e.target.value })} maxLength={120} className={inputClass} placeholder="เช่น 30 วัน หรือ ไม่รวม" />
                   </Field>
                 </div>
-                <p className="-mt-2 text-[13px] text-ink-2">สิทธิ์ยิงโฆษณาคือ แบรนด์นำคลิปของคุณไปใช้เป็นโฆษณาได้นานแค่ไหน ถ้าไม่รวมในราคา ให้เขียนว่า ไม่รวม</p>
+                <p className="-mt-2 text-sm text-ink-2">สิทธิ์ยิงโฆษณาคือ แบรนด์นำคลิปของคุณไปใช้เป็นโฆษณาได้นานแค่ไหน ถ้าไม่รวมในราคา ให้เขียนว่า ไม่รวม</p>
                 <Field label="คำอธิบายสั้น" optional count={`${p.description.length}/200`}>
                   <input value={p.description} onChange={(e) => setPack(i, { description: e.target.value })} maxLength={200} className={inputClass} placeholder="แพ็กเกจนี้เหมาะกับใคร" />
                 </Field>
@@ -336,7 +337,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
 
         <Group title="คำถามที่ลูกค้าถามบ่อย" sub="ไม่บังคับ ตอบไว้ก่อนช่วยลดการถามซ้ำ เช่น ต้องส่งสินค้าไปที่ไหน รับสินค้ากลุ่มไหนบ้าง">
           {f.faq.map((x, i) => (
-            <div key={i} className="grid gap-2">
+            <div key={i} className="grid grid-cols-1 gap-2">
               <div className="flex items-center gap-2">
                 <input
                   value={x.q}
@@ -346,7 +347,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                   placeholder="คำถาม"
                   aria-label={`คำถามที่ ${i + 1}`}
                 />
-                <button type="button" onClick={() => set("faq", f.faq.filter((_, j) => j !== i))} aria-label={`ลบคำถามที่ ${i + 1}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] text-ink-2 hover:bg-n-100 hover:text-bad">
+                <button type="button" onClick={() => set("faq", f.faq.filter((_, j) => j !== i))} aria-label={`ลบคำถามที่ ${i + 1}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-n-100 hover:text-bad">
                   <Trash2 size={16} />
                 </button>
               </div>
@@ -371,14 +372,14 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
         </Group>
 
         {tried && bad.length > 0 && (
-          <ul role="alert" className="mb-4 grid gap-1 rounded-[14px] bg-bad-tint px-4 py-3 text-[14px] text-bad">
+          <ul role="alert" className="mb-4 grid gap-1 rounded-xl bg-bad-tint px-4 py-3 text-sm text-bad">
             {bad.map((b) => (
               <li key={b}>{b}</li>
             ))}
           </ul>
         )}
 
-        <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+        <SaveBar>
           {live ? (
             <Button type="submit" disabled={state === "saving"}>
               บันทึก
@@ -395,7 +396,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
           )}
           <SaveNote state={state} error={err} />
           {!live && !profileOpen && (
-            <span className="text-[13.5px] text-ink-2">
+            <span className="text-sm text-ink-2">
               เปิดขายได้เมื่อ{" "}
               <Link href="/hub/profile" className="font-medium text-ink underline underline-offset-4">
                 เปิดโปรไฟล์
@@ -403,7 +404,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
               แล้ว
             </span>
           )}
-        </div>
+        </SaveBar>
       </form>
     </Page>
   );

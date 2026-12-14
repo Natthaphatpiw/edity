@@ -7,6 +7,7 @@ import { api } from "@/lib/api/client";
 import type { MediaKitConfig, PublicMediaKit, Service } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { SaveBar } from "@/components/ui/SaveBar";
 import { Chips, Field, Group, inputClass, SaveNote, Switch } from "@/components/workspace/form";
 import { KIT_DEFAULT, KitPage, THEMES } from "./KitPage";
 
@@ -62,7 +63,7 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
   };
 
   return (
-    <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_390px]">
+    <div className="grid grid-cols-1 gap-x-12 gap-y-8 @4xl:grid-cols-[minmax(0,1fr)_390px]">
       <form
         className="min-w-0"
         onSubmit={(e) => {
@@ -77,7 +78,7 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
           <Switch checked={cfg.showStats} onChange={(v) => set({ showStats: v })} label="ผู้ติดตามและยอดดูเฉลี่ย" sub="เมื่อโพสต์จากแพลนเนอร์มียอดดูครบ 3 คลิป ยอดดูเฉลี่ยจะคิดจากโพสต์จริงแทนตัวเลขในโปรไฟล์" />
           <Switch checked={cfg.showRateCard} onChange={(v) => set({ showRateCard: v })} label="เรตการ์ด" sub="ดึงจากบริการที่เปิดขายอยู่" />
           {cfg.showRateCard && !shown.services.length && (
-            <p className="-mt-3 text-[14px] text-ink-2">
+            <p className="-mt-3 text-sm text-ink-2">
               ยังไม่มีบริการที่เปิดขาย{" "}
               <ButtonLink href="/hub/services" variant="quiet" size="sm">
                 ไปตั้งราคา
@@ -89,7 +90,7 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
 
         <Group title="คลิปที่อยากให้เห็นก่อน" sub={`เลือกได้ ${MAX_CLIPS} คลิป ตามลำดับที่กด ถ้าไม่เลือก จะใช้คลิปที่ยอดดูสูงสุด`}>
           {clips.length === 0 ? (
-            <p className="text-[14.5px] text-ink-2">
+            <p className="text-sm text-ink-2">
               ยังไม่มีผลงาน{" "}
               <ButtonLink href="/hub/portfolio" variant="line" size="sm">
                 เพิ่มผลงาน
@@ -103,16 +104,16 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
                 return (
                   <li key={c.id}>
                     <button type="button" aria-pressed={n > 0} disabled={full} onClick={() => toggle(c.id!)} className="block w-full text-left disabled:opacity-45">
-                      <span className={cn("relative block aspect-[9/16] overflow-hidden rounded-[12px] bg-n-900 outline-2 outline-offset-2", n > 0 ? "outline outline-ink" : "outline-transparent")}>
+                      <span className={cn("relative block aspect-[9/16] overflow-hidden rounded-xl bg-n-900 outline-2 outline-offset-2", n > 0 ? "outline outline-ink" : "outline-transparent")}>
                         {c.thumb ? (
                           // eslint-disable-next-line @next/next/no-img-element -- a picture the creator uploaded, served from the API
                           <img src={c.thumb} alt="" loading="lazy" className="size-full object-cover" />
                         ) : (
-                          <span className="absolute inset-x-2 top-1/2 line-clamp-4 -translate-y-1/2 text-center text-[12.5px] text-white">{c.title}</span>
+                          <span className="absolute inset-x-2 top-1/2 line-clamp-4 -translate-y-1/2 text-center text-xs text-white">{c.title}</span>
                         )}
-                        {n > 0 && <span className="tnum absolute left-2 top-2 grid size-6 place-items-center rounded-full bg-lime text-[13px] font-bold text-ink">{n}</span>}
+                        {n > 0 && <span className="tnum absolute left-2 top-2 grid size-6 place-items-center rounded-full bg-lime text-sm font-bold text-ink">{n}</span>}
                       </span>
-                      <span className="mt-1.5 line-clamp-2 block text-[13px] leading-snug">{c.title}</span>
+                      <span className="mt-1.5 line-clamp-2 block text-sm leading-snug">{c.title}</span>
                     </button>
                   </li>
                 );
@@ -120,7 +121,7 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
             </ul>
           )}
           <div>
-            <p className="text-[14px] font-semibold">การวางคลิป</p>
+            <p className="text-sm font-semibold">การวางคลิป</p>
             <div className="mt-2">
               <Chips
                 single
@@ -142,8 +143,8 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
               const on = cfg.theme === k;
               const v = THEMES[k].vars;
               return (
-                <button key={k} type="button" role="radio" aria-checked={on} onClick={() => set({ theme: k })} className={cn("rounded-[12px] border p-2 text-left text-[14px]", on ? "border-ink" : "border-line hover:border-n-400")}>
-                  <span aria-hidden className="block h-12 rounded-[8px] border p-2" style={{ background: v["--k-bg"], borderColor: v["--k-line"] }}>
+                <button key={k} type="button" role="radio" aria-checked={on} onClick={() => set({ theme: k })} className={cn("rounded-xl border p-2 text-left text-sm", on ? "border-ink" : "border-line hover:border-n-400")}>
+                  <span aria-hidden className="block h-12 rounded-lg border p-2" style={{ background: v["--k-bg"], borderColor: v["--k-line"] }}>
                     <span className="block h-1.5 w-2/3 rounded-full" style={{ background: v["--k-ink"] }} />
                     <span className="mt-1.5 block h-3 w-1/2 rounded-full" style={{ background: cfg.accent }} />
                   </span>
@@ -155,7 +156,7 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
             })}
           </div>
           <div>
-            <p className="text-[14px] font-semibold">สีปุ่ม</p>
+            <p className="text-sm font-semibold">สีปุ่ม</p>
             <div className="mt-2 flex flex-wrap items-center gap-2.5">
               {ACCENTS.map((a) => (
                 <button
@@ -168,7 +169,7 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
                   style={{ background: a }}
                 />
               ))}
-              <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-line px-3 text-[14px]">
+              <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-line px-3 text-sm">
                 <input type="color" value={cfg.accent} onChange={(e) => set({ accent: e.target.value })} className="size-6 cursor-pointer rounded-full border-0 bg-transparent p-0" />
                 เลือกเอง
               </label>
@@ -176,19 +177,19 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
           </div>
         </Group>
 
-        <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
+        <SaveBar stick={dirty}>
           <Button type="submit" disabled={state === "saving" || !dirty}>
             บันทึก
           </Button>
           <SaveNote state={dirty && state === "saved" ? "idle" : state} error={err} />
-          {dirty && state === "idle" && <span className="text-[14px] text-ink-2">หน้าจริงยังไม่เปลี่ยนจนกว่าจะบันทึก</span>}
-        </div>
+          {dirty && state === "idle" && <span className="text-sm text-ink-2">หน้าจริงยังไม่เปลี่ยนจนกว่าจะบันทึก</span>}
+        </SaveBar>
       </form>
 
       <aside aria-label="ตัวอย่างหน้า" className="min-w-0">
-        <div className="lg:sticky lg:top-6">
-          <p className="text-[14px] font-semibold">ตัวอย่างบนมือถือ</p>
-          <div className="mt-2 h-[min(720px,78vh)] overflow-y-auto overscroll-contain rounded-[24px] border border-n-300 shadow-object" tabIndex={0} role="group" aria-label="เลื่อนดูตัวอย่าง">
+        <div className="@4xl:sticky @4xl:top-6">
+          <p className="text-sm font-semibold">ตัวอย่างบนมือถือ</p>
+          <div className="mt-2 h-[min(720px,78vh)] overflow-y-auto overscroll-contain rounded-3xl border border-n-300 shadow-object" tabIndex={0} role="group" aria-label="เลื่อนดูตัวอย่าง">
             <KitPage kit={shown} preview />
           </div>
         </div>

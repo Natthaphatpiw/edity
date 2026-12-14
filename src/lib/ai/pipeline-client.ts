@@ -543,7 +543,7 @@ export async function runAIEdit(
     "signals",
     "done",
     audioProblemNames.length
-      ? `เตือน: พบปัญหาเสียงในไฟล์ต้นฉบับ (${audioProblemNames.length} ไฟล์) · ข้ามการตัดเงียบอัตโนมัติ`
+      ? `เตือน: พบปัญหาเสียงในไฟล์ต้นฉบับ (${audioProblemNames.length} ไฟล์) ข้ามการตัดเงียบอัตโนมัติ`
       : `เจอช่วงเงียบ ${silenceCount} ช่วง ใน ${assets.length} ไฟล์`,
   );
   abortCheck();
@@ -592,7 +592,7 @@ export async function runAIEdit(
   if (mode === "local") {
     step("refine", "running");
     brief = localBrief(effectivePrompt);
-    step("refine", "done", `สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio}`);
+    step("refine", "done", `สไตล์ ${brief.stylePreset}, ${brief.platform} ${brief.aspectRatio}`);
     step("analyze", "skipped", "โหมดจำลองไม่ได้ดูภาพ ใช้ช่วงเงียบจากการฟังเสียงแทน");
     step("clarify", "skipped", "โหมดจำลองข้ามขั้นถามคำถาม");
     step("plan", "running");
@@ -608,12 +608,12 @@ export async function runAIEdit(
     };
     try {
       brief = (await post<{ brief: CreativeBrief }>("refine", { prompt: effectivePrompt, context: ctx, styleReference, tier }, signal)).brief;
-      step("refine", "done", `สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio} · ${brief.audience}`);
+      step("refine", "done", `สไตล์ ${brief.stylePreset}, ${brief.platform} ${brief.aspectRatio}, ${brief.audience}`);
     } catch (e) {
       degrade("refine", e, "AI อ่านคำขอไม่สำเร็จ");
       brief = followUp ? memory!.brief : localBrief(effectivePrompt);
       brief = { ...brief, refinedPrompt: brief.refinedPrompt.replace("(โหมดจำลอง)", "(ระบบสำรอง)") };
-      step("refine", "done", `ระบบสำรอง · สไตล์ ${brief.stylePreset} · ${brief.platform} ${brief.aspectRatio}`);
+      step("refine", "done", `ระบบสำรอง, สไตล์ ${brief.stylePreset}, ${brief.platform} ${brief.aspectRatio}`);
     }
     abortCheck();
 
@@ -690,7 +690,7 @@ export async function runAIEdit(
           fallbackReasons.push(`วิเคราะห์วิดีโอไม่สำเร็จทุกช่วง (${chunkErrors[0] ?? "ไม่ทราบสาเหตุ"})`);
         } else {
           const lines = understanding.reduce((s, u) => s + u.transcript.length, 0);
-          step("analyze", "done", `${jobs.length} ช่วง · ถอดเสียง ${lines} ประโยค · ไฮไลต์ ${understanding.reduce((s, u) => s + u.highlights.length, 0)} จุด`);
+          step("analyze", "done", `${jobs.length} ช่วง, ถอดเสียง ${lines} ประโยค, ไฮไลต์ ${understanding.reduce((s, u) => s + u.highlights.length, 0)} จุด`);
         }
       }
       if (fallbacks.includes("analyze")) step("analyze", "skipped", "Gemini ไม่ว่าง — ใช้การฟังเสียง/ช่วงเงียบแทนการดูภาพ");
@@ -787,7 +787,7 @@ export async function runAIEdit(
               sfxPct <= 0 ? "none" : sfxPct <= 25 ? "key-headers" : sfxPct <= 60 ? "important-texts" : "almost-all-texts";
             const pacingStyle: UserPreferences["pacingStyle"] = pacingPct <= 30 ? "natural" : pacingPct <= 70 ? "tight-kol" : "ultra-fast";
             preferences = {
-              summaryForUser: picked.join(" · ") || "ใช้ค่าแนะนำ",
+              summaryForUser: picked.join(", ") || "ใช้ค่าแนะนำ",
               summaryForPlanner: `${picked.join(" | ")}${ans.extraNote ? ` | เพิ่มเติม: ${ans.extraNote}` : ""}`,
               captionMode: brief.captions.mode,
               textEnergy: "balanced-kol",
@@ -841,7 +841,7 @@ export async function runAIEdit(
             signal,
           )
         ).script;
-        step("plan", "done", `${draft.segments?.length ?? 0} ช่วงที่เก็บ · ${draft.ops?.length ?? 0} คำสั่งเครื่องมือ`);
+        step("plan", "done", `${draft.segments?.length ?? 0} ช่วงที่เก็บ, ${draft.ops?.length ?? 0} คำสั่งเครื่องมือ`);
       } catch (e) {
         degrade("plan", e, "AI วางแผนไม่สำเร็จ");
       }
@@ -851,7 +851,7 @@ export async function runAIEdit(
       const lp = localPlan(brief, ensureOnMain(project, assets), signals);
       // same planner as the no-key mode, but here it is a stand-in for a busy/failed Gemini stage
       script = { ...lp, summary: lp.summary.replace("(โหมดจำลอง) ", ""), review: { issues: [], fixes: [], warnings: [] } };
-      step("plan", "done", `ระบบสำรอง · ${script.summary}`);
+      step("plan", "done", `ระบบสำรอง, ${script.summary}`);
     }
     abortCheck();
 
@@ -934,7 +934,7 @@ export async function runAIEdit(
       "done",
       fallbacks.includes("review") || !draft || !reviewed
         ? "ตรวจด้วยกฎของระบบ (validator)"
-        : `${script.review?.fixes?.length ?? 0} จุดที่แก้ · ${v.errors.length} ข้อผิดพลาดที่ข้ามไป`,
+        : `${script.review?.fixes?.length ?? 0} จุดที่แก้, ${v.errors.length} ข้อผิดพลาดที่ข้ามไป`,
     );
   }
   abortCheck();
@@ -973,7 +973,7 @@ export async function runAIEdit(
     step(
       "images",
       r.assets.length ? "done" : "error",
-      r.assets.length ? [r.found ? `${r.found} ภาพจากคลังภาพฟรี` : "", r.generated ? `AI วาด ${r.generated} ภาพ` : ""].filter(Boolean).join(" · ") : "หาภาพไม่ได้ ตัดต่อโดยไม่มีภาพประกอบ",
+      r.assets.length ? [r.found ? `${r.found} ภาพจากคลังภาพฟรี` : "", r.generated ? `AI วาด ${r.generated} ภาพ` : ""].filter(Boolean).join(", ") : "หาภาพไม่ได้ ตัดต่อโดยไม่มีภาพประกอบ",
     );
   }
   abortCheck();

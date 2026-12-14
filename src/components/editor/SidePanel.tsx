@@ -18,7 +18,6 @@ import {
   TriangleAlert,
   Type,
   Upload,
-  Wand2,
   Loader2,
 } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
@@ -63,7 +62,7 @@ export function SidePanel() {
   const [textKind, setTextKind] = useState<"text" | "captions">("text");
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <nav className="ed-scroll flex shrink-0 items-stretch overflow-x-auto border-b border-ed-line bg-ed-panel px-1 lg:grid lg:grid-cols-4 lg:overflow-visible xl:grid-cols-8" role="tablist" aria-label="หมวดของคลัง">
+      <nav className="ed-scroll flex shrink-0 items-stretch overflow-x-auto border-b border-ed-line bg-ed-panel px-1 dock:grid dock:grid-cols-4 dock:overflow-visible dock:xl:grid-cols-8" role="tablist" aria-label="หมวดของคลัง">
         {TABS.map((t) => {
           const on = tab === t.id;
           return (
@@ -74,7 +73,7 @@ export function SidePanel() {
               aria-selected={on}
               onClick={() => setTab(t.id)}
               className={cx(
-                "relative flex min-w-[58px] flex-1 shrink-0 flex-col items-center gap-0.5 rounded-lg px-0.5 pb-2.5 pt-2 text-[11px] transition-colors lg:min-w-0",
+                "relative flex min-w-[58px] flex-1 shrink-0 flex-col items-center gap-0.5 rounded-lg px-0.5 pb-2.5 pt-2 text-xs transition-colors dock:min-w-0",
                 on ? "font-semibold text-ed-text" : "text-ed-muted hover:bg-n-100 hover:text-ed-text",
               )}
             >
@@ -168,7 +167,7 @@ function MediaTab() {
 
   return (
     <div>
-      <PanelTitle hint="วิดีโอ เสียง หรือรูป · แนะนำแนวตั้ง 9:16 · ไฟล์อยู่ในเครื่องคุณ">คลังสื่อ</PanelTitle>
+      <PanelTitle hint="วิดีโอ เสียง หรือรูป แนะนำแนวตั้ง 9:16 ไฟล์อยู่ในเครื่องคุณ">คลังสื่อ</PanelTitle>
       <div className="px-4">
         <button
           type="button"
@@ -241,12 +240,12 @@ function MediaTab() {
                   <ImageIcon size={22} className="text-ed-muted" />
                 )}
               </div>
-              <div className="flex items-center justify-between gap-1 px-1.5 py-1 text-[11px] text-ed-muted">
+              <div className="flex items-center justify-between gap-1 px-1.5 py-1 text-xs text-ed-muted">
                 <span className="truncate">{a.name}</span>
                 {a.duration > 0 && <span className="shrink-0 tabular-nums">{fmtTime(a.duration)}</span>}
               </div>
               {sig === "pending" && (
-                <span className="absolute left-1 top-1 rounded bg-n-900/75 px-1 text-[10px] text-white">วิเคราะห์เสียง…</span>
+                <span className="absolute left-1 top-1 rounded bg-n-900/75 px-1 text-xs text-white">วิเคราะห์เสียง…</span>
               )}
               {audioIssue && (
                 <span
@@ -255,7 +254,7 @@ function MediaTab() {
                       ? "ไฟล์ต้นฉบับนี้ไม่มีเสียงหรือเสียงเงียบสนิท กรุณาตรวจสอบไฟล์"
                       : `เสียงต้นฉบับเบาผิดปกติ (พีค ${peakDb ?? "?"} dBFS) แนะนำให้ตรวจสอบไฟล์ต้นฉบับ`
                   }
-                  className="absolute left-1 top-1 flex items-center gap-0.5 rounded bg-warn-tint px-1.5 py-0.5 text-[10px] font-semibold text-warn ring-1 ring-warn/30"
+                  className="absolute left-1 top-1 flex items-center gap-0.5 rounded bg-warn-tint px-1.5 py-0.5 text-xs font-semibold text-warn ring-1 ring-warn/30"
                 >
                   <TriangleAlert size={10} />
                   {audioIssue === "no-audio" ? "ไม่มีเสียง" : "เสียงเบามาก"}
@@ -265,7 +264,7 @@ function MediaTab() {
                 type="button"
                 aria-label={`เพิ่ม ${a.name} ลงไทม์ไลน์`}
                 onClick={() => addAssetToTimeline(a)}
-                className="absolute right-1 top-1 grid h-10 w-10 place-items-center rounded-full bg-ed-text text-white opacity-100 shadow-object transition hover:bg-n-700 lg:h-7 lg:w-7 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover:opacity-100"
+                className="absolute right-1 top-1 grid h-7 w-10 place-items-center rounded-full bg-ed-text text-white opacity-100 shadow-object transition hover:bg-n-700 pointer-coarse:h-11 mouse:w-7 mouse:opacity-0 mouse:focus-visible:opacity-100 mouse:group-hover:opacity-100"
               >
                 <Plus size={14} />
               </button>
@@ -280,7 +279,7 @@ function MediaTab() {
 function TextTab() {
   const groups: { title: string; roles: string[] }[] = [
     { title: "เฮดไลน์ / ฮุก", roles: ["title"] },
-    { title: "ป้ายราคา · CTA · ป้ายเล็ก", roles: ["price", "cta", "label"] },
+    { title: "ป้ายราคา ชวนกด ป้ายเล็ก", roles: ["price", "cta", "label"] },
   ];
   return (
     <div>
@@ -288,7 +287,7 @@ function TextTab() {
       {groups.map((g) => (
         <div key={g.title} className="px-4 pb-3">
           <h3 className="mb-2 text-xs font-medium text-n-700">{g.title}</h3>
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {Object.entries(TEXT_PRESETS)
               .filter(([, p]) => g.roles.includes(p.role))
               .map(([id, p]) => (
@@ -334,14 +333,14 @@ function CaptionsTab() {
   };
   return (
     <div>
-      <PanelTitle hint="ซับไทยตัดบรรทัดตามคำ (ไม่ตัดกลางคำ) · เน้นคำสำคัญเป็นสีได้">ซับไตเติล</PanelTitle>
+      <PanelTitle hint="ซับไทยตัดบรรทัดตามคำ ไม่ตัดกลางคำ เน้นคำสำคัญเป็นสีได้">ซับไตเติล</PanelTitle>
       <div className="space-y-2 px-4">
         <button
           type="button"
           onClick={() => useAssistant.getState().setOpen(true)}
           className={cx(btn.sky, "h-10 w-full")}
         >
-          <Wand2 size={14} aria-hidden /> ให้น้อง Edity ถอดเสียงทำซับ
+          ให้น้อง Edity ถอดเสียงทำซับ
         </button>
         <p className="text-xs leading-relaxed text-ed-muted">พิมพ์บอกน้อง Edity ได้เลย เช่น “ทำซับให้หน่อย ขาวขอบดำ เน้นคำว่า ติดทน”</p>
         <button
@@ -354,7 +353,7 @@ function CaptionsTab() {
       </div>
       <div className="px-4 pb-4 pt-4">
         <h3 className="mb-2 text-xs font-medium text-n-700">สไตล์ซับ {captions > 0 && `(ใช้กับซับทั้งหมด ${captions} บรรทัด)`}</h3>
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           {Object.entries(TEXT_PRESETS)
             .filter(([, p]) => p.role === "caption")
             .map(([id, p]) => (
@@ -426,14 +425,14 @@ function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: Librar
   const rows = useMemo<SoundRow[]>(() => {
     const own = builtIn.map((item): SoundRow => {
       const cat = BUILT_IN_CATEGORY[item.meta?.category ?? item.id] ?? "";
-      return { item, category: cat, note: item.use, haystack: `${item.label} ${item.use} ${item.tags.join(" ")}`.toLowerCase() };
+      return { item, category: cat, note: item.use.replace(" · ", ", "), haystack: `${item.label} ${item.use} ${item.tags.join(" ")}`.toLowerCase() };
     });
     const online = (sounds ?? []).map((s): SoundRow => {
-      const credit = [s.author, s.sourceName].filter(Boolean).join(" · ");
+      const credit = [s.author, s.sourceName].filter(Boolean).join(", ");
       return {
         item: soundToItem(s),
         category: s.category,
-        note: [labels[s.category], credit, s.licence].filter(Boolean).join(" · "),
+        note: [labels[s.category], credit, s.licence].filter(Boolean).join(", "),
         haystack: `${s.label} ${s.title} ${s.tags.join(" ")} ${labels[s.category] ?? ""} ${s.author}`.toLowerCase(),
       };
     });
@@ -451,9 +450,9 @@ function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: Librar
 
   return (
     <div>
-      <PanelTitle hint="ใช้ในคลิปขายของได้ ไม่ต้องให้เครดิต · ลากลงไทม์ไลน์หรือกด +">{title}</PanelTitle>
+      <PanelTitle hint="ใช้ในคลิปขายของได้ ไม่ต้องให้เครดิต ลากลงไทม์ไลน์หรือกด +">{title}</PanelTitle>
       <div className="px-3">
-        <label className="flex h-10 items-center gap-2 rounded-lg bg-ed-panel px-2.5 ring-1 ring-ed-line focus-within:ring-ed-accent lg:h-9">
+        <label className="flex h-9 items-center gap-2 rounded-lg bg-ed-panel px-2.5 ring-1 ring-ed-line focus-within:ring-ed-accent pointer-coarse:h-11">
           <Search size={14} className="shrink-0 text-ed-muted" aria-hidden />
           <input
             type="search"
@@ -491,7 +490,7 @@ function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: Librar
               aria-pressed={playing === it.id}
               onClick={() => toggle(it)}
               className={cx(
-                "grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors lg:h-8 lg:w-8",
+                "grid h-8 w-10 shrink-0 place-items-center rounded-full transition-colors pointer-coarse:h-11 mouse:w-8",
                 playing === it.id ? "bg-sky-tint text-sky-ink" : "bg-n-100 text-n-700 hover:bg-n-200",
               )}
             >
@@ -500,15 +499,15 @@ function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: Librar
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-xs font-medium text-ed-text">
                 <span className="truncate">{it.label}</span>
-                <span className="tnum shrink-0 text-[11px] font-normal text-ed-muted">{it.bpm ? `${it.bpm} BPM` : soundLength(it)}</span>
+                <span className="tnum shrink-0 text-xs font-normal text-ed-muted">{it.bpm ? `${it.bpm} BPM` : soundLength(it)}</span>
               </div>
-              <p className="truncate text-[11px] text-ed-muted">{note}</p>
+              <p className="truncate text-xs text-ed-muted">{note}</p>
             </div>
             <button
               type="button"
               aria-label={`เพิ่ม ${it.label}`}
               onClick={() => addLibraryItem(it)}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ed-text text-white transition-colors hover:bg-n-700 lg:h-7 lg:w-7"
+              className="grid h-7 w-10 shrink-0 place-items-center rounded-full bg-ed-text text-white transition-colors hover:bg-n-700 pointer-coarse:h-11 mouse:w-7"
             >
               <Plus size={14} />
             </button>
@@ -601,7 +600,7 @@ function FiltersTab() {
             className="rounded-lg bg-ed-panel px-3 py-2.5 text-left ring-1 ring-ed-line transition hover:ring-n-400"
           >
             <div className="text-xs font-medium text-ed-text">{f.label}</div>
-            <div className="mt-0.5 text-[11px] leading-snug text-ed-muted">{f.desc}</div>
+            <div className="mt-0.5 text-xs leading-snug text-ed-muted">{f.desc}</div>
           </button>
         ))}
       </div>

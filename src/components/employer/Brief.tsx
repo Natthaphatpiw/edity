@@ -163,10 +163,10 @@ export function BriefBox({ compact }: { compact?: boolean }) {
 
   return (
     <form onSubmit={submit} noValidate aria-busy={busy}>
-      <label htmlFor={id} className="block text-[14px] font-semibold">
+      <label htmlFor={id} className="block text-sm font-semibold">
         เล่าว่าขายอะไร ขายให้ใคร และอยากได้คลิปแบบไหน
       </label>
-      <div className="mt-2 rounded-[16px] border border-line bg-white transition-colors focus-within:border-sky-deep">
+      <div className="mt-2 rounded-2xl border border-line bg-white transition-colors focus-within:border-sky-deep">
         <textarea
           id={id}
           ref={area}
@@ -181,11 +181,11 @@ export function BriefBox({ compact }: { compact?: boolean }) {
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-err` : `${id}-cost`}
           placeholder="เช่น ขายสบู่สมุนไพรทำมือ ลูกค้าเป็นคนผิวแพ้ง่ายอายุ 25-40 อยากได้คลิปรีวิวใช้จริง พูดตรง ๆ ลง TikTok งบคนละไม่เกิน 3,000 บาท"
-          className="block w-full resize-none rounded-t-[16px] bg-transparent px-4 pb-2 pt-3.5 text-[16px] leading-relaxed text-ink outline-none placeholder:text-muted"
+          className="block w-full resize-none rounded-t-2xl bg-transparent px-4 pb-2 pt-3.5 text-base leading-relaxed text-ink outline-none placeholder:text-muted"
         />
 
         {more && (
-          <div id={`${id}-more`} className="grid gap-x-3 gap-y-4 border-t border-line-2 px-4 py-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div id={`${id}-more`} className="grid grid-cols-1 gap-x-3 gap-y-4 border-t border-line-2 px-4 py-4 @md:grid-cols-2 @2xl:grid-cols-3">
             <Field label="หมวดสินค้า">
               <Dropdown value={category} onChange={setCategory} options={[["", "ไม่กำหนด"], ...CATEGORY_OPTIONS]} />
             </Field>
@@ -210,7 +210,7 @@ export function BriefBox({ compact }: { compact?: boolean }) {
             aria-expanded={more}
             aria-controls={`${id}-more`}
             onClick={() => setMore((v) => !v)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-ink-2 transition-colors hover:bg-n-100 hover:text-ink"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-n-100 hover:text-ink"
           >
             ตั้งเงื่อนไขเพิ่ม
             {set > 0 && <span className="tnum">({set})</span>}
@@ -223,11 +223,11 @@ export function BriefBox({ compact }: { compact?: boolean }) {
         </div>
       </div>
 
-      <div role="status" className="mt-2.5 text-[14px]">
+      <div role="status" className="mt-2.5 text-sm">
         {busy && <p className="font-medium">กำลังอ่านบรีฟและโปรไฟล์ครีเอเตอร์ ใช้เวลาราว 10 วินาที</p>}
       </div>
       {error && (
-        <p id={`${id}-err`} role="alert" className="text-[14px] text-bad">
+        <p id={`${id}-err`} role="alert" className="text-sm text-bad">
           {error}
         </p>
       )}
@@ -245,7 +245,7 @@ export function BriefBox({ compact }: { compact?: boolean }) {
 
       {!busy && (
         <>
-          <p className="flex flex-wrap items-center gap-x-3 text-[14px] text-ink-2">
+          <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
             <span>ลองจากตัวอย่าง</span>
             {EXAMPLES.map(([label, text]) => (
               <button
@@ -262,7 +262,7 @@ export function BriefBox({ compact }: { compact?: boolean }) {
               </button>
             ))}
           </p>
-          <p id={`${id}-cost`} className="mt-1 max-w-[70ch] text-[13.5px] leading-relaxed text-ink-2">
+          <p id={`${id}-cost`} className="mt-1 max-w-[70ch] text-sm leading-relaxed text-ink-2">
             {plan.data && perMonth >= 0 && (
               <>
                 เดือนนี้ใช้ไป{" "}
@@ -301,7 +301,7 @@ export function MatchResults() {
   return (
     <section id={MATCH_RESULT_ID} aria-labelledby={`${MATCH_RESULT_ID}-h`} className="mt-8 scroll-mt-28 lg:scroll-mt-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 id={`${MATCH_RESULT_ID}-h`} data-result-heading tabIndex={-1} className="text-[1.15rem] font-bold leading-tight outline-none">
+        <h3 id={`${MATCH_RESULT_ID}-h`} data-result-heading tabIndex={-1} className="text-lg font-bold leading-tight outline-none">
           {n > 0 ? (
             <>
               ครีเอเตอร์ที่เข้ากับบรีฟนี้ <span className="tnum">{n}</span> คน
@@ -310,7 +310,7 @@ export function MatchResults() {
             "ผลการหาจากบรีฟ"
           )}
         </h3>
-        <button type="button" onClick={() => keep(null)} className="inline-flex min-h-10 items-center text-[13.5px] text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink hover:decoration-ink">
+        <button type="button" onClick={() => keep(null)} className="inline-flex min-h-10 items-center text-sm text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink hover:decoration-ink">
           ล้างผลนี้
         </button>
       </div>
@@ -330,12 +330,12 @@ export function MatchResults() {
       ) : (
         <>
           {res.summary && (
-            <p className="mt-2 max-w-[72ch] text-[15.5px] leading-relaxed">
+            <p className="mt-2 max-w-[72ch] text-base leading-relaxed">
               <span className="font-semibold">Edity เข้าใจว่า</span> {res.summary.replace(/^Edity\s*เข้าใจว่า\s*/, "")}
             </p>
           )}
           {res.by === "rules" && (
-            <p className="mt-3 max-w-[72ch] rounded-[12px] bg-n-50 px-4 py-3 text-[14.5px] leading-relaxed">
+            <p className="mt-3 max-w-[72ch] rounded-xl bg-n-50 px-4 py-3 text-sm leading-relaxed">
               {res.fallback === "credits" ? (
                 <>
                   เครดิตไม่พอให้ AI อ่านบรีฟ อันดับนี้จึงเรียงจากข้อมูลในโปรไฟล์เท่านั้น คือหมวด ช่องทาง ผู้ติดตาม และราคา{" "}
@@ -353,11 +353,11 @@ export function MatchResults() {
               {!k.req.category && " ถ้าอยากได้อันดับที่ตรงขึ้นตอนนี้ เลือกหมวดสินค้าใน “ตั้งเงื่อนไขเพิ่ม” แล้วกดหาอีกครั้ง"}
             </p>
           )}
-          <p className="mt-2 text-[13.5px] text-ink-2">
+          <p className="mt-2 text-sm text-ink-2">
             เทียบจากครีเอเตอร์ที่เปิดโปรไฟล์อยู่ <span className="tnum">{res.considered}</span> คน คะแนนบอกว่าเข้ากับบรีฟนี้แค่ไหน ไม่ได้บอกว่าใครเก่งกว่า
           </p>
 
-          <ol className="mt-4 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+          <ol className="mt-4 divide-y divide-line-2 rounded-2xl border border-line bg-white">
             {res.results.map((r, i) => (
               <ResultRow key={r.creator.id} r={r} rank={i + 1} budgetMax={k.req.budgetMax} saved={savedIds ? savedIds.has(r.creator.id) : !!r.creator.saved} onSaved={(v) => markSaved(r.creator.id, v)} />
             ))}
@@ -366,7 +366,7 @@ export function MatchResults() {
             <FactsHelp />
           </div>
           <InviteBar key={res.results.map((r) => r.creator.id).join()} creators={res.results.map((r) => r.creator)} />
-          <p className="mt-3 text-[13.5px] text-ink-2">ยังไม่ใช่คนที่มองหา แก้บรีฟด้านบนแล้วกดหาอีกครั้ง หรือเลือกดูเองจากรายชื่อด้านล่าง</p>
+          <p className="mt-3 text-sm text-ink-2">ยังไม่ใช่คนที่มองหา แก้บรีฟด้านบนแล้วกดหาอีกครั้ง หรือเลือกดูเองจากรายชื่อด้านล่าง</p>
         </>
       )}
     </section>
@@ -382,7 +382,7 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
 
   return (
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 p-4 sm:p-5 md:grid-cols-[2.25rem_minmax(0,1fr)_10.5rem] md:gap-x-5">
-      <p className="tnum pt-1.5 text-[1.5rem] font-bold leading-none">
+      <p className="tnum pt-1.5 text-2xl font-bold leading-none">
         <span className="sr-only">อันดับ </span>
         {rank}
       </p>
@@ -390,12 +390,12 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
       <div className="flex min-w-0 items-start gap-3">
         <Initial name={c.name} size={44} image={c.avatar} />
         <div className="min-w-0 pt-0.5">
-          <p className="flex flex-wrap items-center gap-x-1.5 text-[16px] font-semibold leading-snug">
+          <p className="flex flex-wrap items-center gap-x-1.5 text-base font-semibold leading-snug">
             <span className="min-w-0 break-words">{c.name}</span>
             {c.verified && <BadgeCheck size={16} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
             {c.demo && <SampleTag className="shrink-0" />}
           </p>
-          <p className="line-clamp-2 text-[14px] text-ink-2">{c.tagline || `@${c.handle}`}</p>
+          <p className="line-clamp-2 text-sm text-ink-2">{c.tagline || `@${c.handle}`}</p>
           <div className="mt-1.5">
             <CreatorFacts c={c} />
           </div>
@@ -404,8 +404,8 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
 
       <div className="col-span-2 mt-3.5 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0.5">
         <p className="flex items-baseline gap-1.5">
-          <span className="tnum text-[1.5rem] font-bold leading-none">{score}</span>
-          <span className="tnum text-[13px] text-ink-2">/ 100 เข้ากับบรีฟ</span>
+          <span className="tnum text-2xl font-bold leading-none">{score}</span>
+          <span className="tnum text-sm text-ink-2">/ 100 เข้ากับบรีฟ</span>
         </p>
         <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-n-100">
           <div className="h-full rounded-full bg-ink" style={{ width: `${score}%` }} />
@@ -414,7 +414,7 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
 
       <div className="col-span-2 mt-3.5 min-w-0 md:col-span-1 md:col-start-2">
         {r.reasons.length > 0 && (
-          <ul className="grid gap-1.5 text-[15px] leading-snug">
+          <ul className="grid grid-cols-1 gap-1.5 text-base leading-snug">
             {r.reasons.map((t) => (
               <li key={t} className="flex gap-2.5">
                 <Dash />
@@ -424,7 +424,7 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
           </ul>
         )}
         {checks.length > 0 && (
-          <div className="mt-3 border-t border-dashed border-line pt-3 text-[14.5px] leading-snug">
+          <div className="mt-3 border-t border-dashed border-line pt-3 text-sm leading-snug">
             <p className="font-semibold">ควรเช็กก่อนจ้าง</p>
             <ul className="mt-1 grid gap-1 text-ink-2">
               {checks.map((t) => (
@@ -437,7 +437,7 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
           </div>
         )}
 
-        <p className="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13.5px] text-ink-2">
+        <p className="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-ink-2">
           {top && (
             <span className="inline-flex items-center gap-1.5">
               <PlatformIcon p={top.platform} size={15} />
@@ -471,7 +471,7 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
           <SaveToggle creatorId={c.id} name={c.name} saved={saved} withText onChange={onSaved} onError={setSaveError} />
         </div>
         {saveError && (
-          <p role="alert" className="mt-2 text-[13px] text-bad">
+          <p role="alert" className="mt-2 text-sm text-bad">
             {saveError}
           </p>
         )}

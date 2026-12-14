@@ -162,7 +162,7 @@ export function EmailOtp({
     <Card className={cn("w-full max-w-sm", className)}>
       <ReauthenticationNotice />
       <CardHeader>
-        <CardTitle className="text-[1.5rem] font-bold leading-tight">{localization.auth.signIn}</CardTitle>
+        <CardTitle className="text-2xl font-bold leading-tight">{localization.auth.signIn}</CardTitle>
 
         {codeSent && (
           <CardDescription>

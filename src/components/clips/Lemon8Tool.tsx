@@ -65,11 +65,11 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
 
   if (made && copy && !job)
     return (
-      <div className="grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           {cover && (
             // eslint-disable-next-line @next/next/no-img-element -- drawn in this browser
-            <img src={cover} alt={`รูปปก ${title}`} className="aspect-[3/4] w-full rounded-[14px] border border-line bg-n-50 object-cover" />
+            <img src={cover} alt={`รูปปก ${title}`} className="aspect-[3/4] w-full rounded-xl border border-line bg-n-50 object-cover" />
           )}
           {cover && (
             <a href={cover} download={`${video.title}-cover.jpg`} className={buttonClass("line", "sm", "mt-2 w-full")}>
@@ -77,7 +77,7 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
             </a>
           )}
         </div>
-        <div className="grid content-start gap-4">
+        <div className="grid grid-cols-1 content-start gap-4">
           <Field label="ข้อความบนปก">
             <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => void draw(title, at)} maxLength={40} className={inputClass} />
           </Field>
@@ -85,8 +85,8 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
             <input type="range" min={0} max={Math.max(0.5, video.duration - 0.2)} step={0.1} value={at} onChange={(e) => setAt(Number(e.target.value))} onPointerUp={() => void draw(title, at)} onKeyUp={() => void draw(title, at)} className="w-full accent-[var(--ink)]" />
           </Field>
           <div>
-            <p className="text-[14px] font-semibold">แคปชัน</p>
-            <p className="mt-1.5 whitespace-pre-line rounded-[12px] bg-n-50 px-3.5 py-3 text-[14.5px] leading-relaxed">
+            <p className="text-sm font-semibold">แคปชัน</p>
+            <p className="mt-1.5 whitespace-pre-line rounded-xl bg-n-50 px-3.5 py-3 text-sm leading-relaxed">
               {copy.caption}
               {"\n\n"}
               {copy.tags.map((x) => `#${x.replace(/\s+/g, "")}`).join(" ")}
@@ -103,8 +103,8 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
     );
 
   return (
-    <div className="grid gap-5">
-      <p className="max-w-[60ch] text-[14.5px] leading-relaxed">ได้คลิป 3:4 ที่ข้อความไม่หลุดกรอบ รูปปกพร้อมหัวเรื่อง และแคปชันสำหรับ Lemon8 เก็บแยกเป็นคลิปใหม่ ของเดิมไม่เปลี่ยน</p>
+    <div className="grid grid-cols-1 gap-5">
+      <p className="max-w-[60ch] text-sm leading-relaxed">ได้คลิป 3:4 ที่ข้อความไม่หลุดกรอบ รูปปกพร้อมหัวเรื่อง และแคปชันสำหรับ Lemon8 เก็บแยกเป็นคลิปใหม่ ของเดิมไม่เปลี่ยน</p>
       <Field label="สินค้าหรือเรื่องในคลิป" optional>
         <input value={product} onChange={(e) => setProduct(e.target.value)} maxLength={160} disabled={!!job} placeholder="เช่น เซรั่มวิตามินซี" className={inputClass} />
       </Field>

@@ -6,10 +6,10 @@ import type { AdminDay, AdminOverview, AiProvider } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { AdminPage } from "./AdminShell";
 import { DailyChart } from "./DailyChart";
-import { ErrorLine, PROVIDER_LABEL, Panel, RangePicker, ShareBar, Skeleton, Stat, StatusBadge, TIER_LABEL, compact, kindLabel, num, thb, usd, useDays } from "./ui";
+import { ErrorLine, PROVIDER_LABEL, Panel, RangePicker, ShareBar, Skeleton, Stat, Stats, StatusBadge, TIER_LABEL, compact, kindLabel, num, thb, usd, useDays } from "./ui";
 
-const PAID = "#257de0";
-const TRIAL = "#f47230";
+const PAID = "var(--viz-1)";
+const TRIAL = "var(--viz-2)";
 
 export function Costs() {
   const [days, setDays] = useDays();
@@ -41,17 +41,17 @@ function Body({ o }: { o: AdminOverview }) {
   const share = (v: number) => (c.totalUsd > 0 ? `${Math.round((v / c.totalUsd) * 100)}%` : "0%");
 
   return (
-    <div className="grid grid-cols-1 gap-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="ต้นทุนรวม" value={thb(c.totalUsd, r)} sub={`${usd(c.totalUsd)} · 1 USD = ${r} บาท`} />
+    <div className="grid grid-cols-1 gap-10">
+      <Stats>
+        <Stat label="ต้นทุนรวม" value={thb(c.totalUsd, r)} sub={`${usd(c.totalUsd)}, 1 USD = ${r} บาท`} />
         <Stat label="จากบัญชีที่หักเครดิต" value={thb(paid, r)} sub={`หักไป ${num(c.creditsCharged)} เครดิต`} />
         <Stat label="จากบัญชีทดลองใช้ฟรี" value={thb(c.freeUsd, r)} sub={`${share(c.freeUsd)} ของต้นทุนรวม`} />
         <Stat
           label="ต้นทุนเฉลี่ยต่องาน"
           value={o.traffic.aiRuns > 0 ? thb(c.totalUsd / o.traffic.aiRuns, r) : "-"}
-          sub={`${num(o.traffic.aiRuns)} งาน · โทเคน ${compact(tokensIn)} เข้า / ${compact(tokensOut)} ออก`}
+          sub={`${num(o.traffic.aiRuns)} งาน, โทเคน ${compact(tokensIn)} เข้า / ${compact(tokensOut)} ออก`}
         />
-      </div>
+      </Stats>
 
       <Panel title="ต้นทุนรายวัน" sub="แยกบัญชีที่หักเครดิตกับบัญชีทดลองใช้ฟรี">
         <DailyChart<AdminDay>
@@ -67,13 +67,13 @@ function Body({ o }: { o: AdminOverview }) {
         />
       </Panel>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
         <Panel title="แยกตามโหมดตัดต่อ" sub="โหมดที่ผู้ใช้เลือกก่อนให้ AI ตัด">
           {c.byTier.length === 0 ? (
-            <p className="text-[14px] text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+            <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
           ) : (
-            <table className="w-full text-[14px]">
-              <thead className="text-left text-[12.5px] text-ink-2">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-ink-2">
                 <tr>
                   <th className="pb-2 font-medium">โหมด</th>
                   <th className="pb-2 text-right font-medium">งาน</th>
@@ -86,13 +86,13 @@ function Body({ o }: { o: AdminOverview }) {
                   <tr key={t.tier} className="border-t border-line-2">
                     <td className="py-2 pr-2">
                       {TIER_LABEL[t.tier]}
-                      {t.tier === "none" && <span className="block text-[12px] text-ink-2">วาดภาพ ค้นภาพ จับคู่ครีเอเตอร์ และงานก่อนมีโหมด</span>}
+                      {t.tier === "none" && <span className="block text-xs text-ink-2">วาดภาพ ค้นภาพ จับคู่ครีเอเตอร์ และงานก่อนมีโหมด</span>}
                     </td>
                     <td className="tnum py-2 text-right">{num(t.runs)}</td>
                     <td className="tnum py-2 text-right">{num(t.credits)}</td>
                     <td className="tnum py-2 text-right font-semibold">
                       {thb(t.costUsd, r)}
-                      <span className="block text-[12px] font-normal text-ink-2">{share(t.costUsd)}</span>
+                      <span className="block text-xs font-normal text-ink-2">{share(t.costUsd)}</span>
                     </td>
                   </tr>
                 ))}
@@ -101,7 +101,7 @@ function Body({ o }: { o: AdminOverview }) {
           )}
         </Panel>
         <Panel title="แยกตามผู้ให้บริการ" sub="เทียบกับหน้า Billing ของแต่ละเจ้าได้">
-          <ul className="grid gap-4 text-[14px]">
+          <ul className="grid grid-cols-1 gap-4 text-sm">
             {providers.map((p) => (
               <li key={p.id}>
                 <div className="flex items-baseline justify-between gap-3">
@@ -123,11 +123,11 @@ function Body({ o }: { o: AdminOverview }) {
 
       <Panel title="แยกตามประเภทงาน" sub="แต่ละขั้นที่ AI ทำ ตั้งแต่ดูคลิปจนถึงสร้างภาพ">
         {c.byKind.length === 0 ? (
-          <p className="text-[14px] text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+          <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
         ) : (
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[760px] text-[14px]">
-              <thead className="text-left text-[12.5px] text-ink-2">
+            <table className="w-full min-w-[760px] text-sm">
+              <thead className="text-left text-xs text-ink-2">
                 <tr>
                   <th className="pb-2 font-medium">งาน</th>
                   <th className="pb-2 text-right font-medium">ครั้ง</th>
@@ -146,7 +146,7 @@ function Body({ o }: { o: AdminOverview }) {
                   <tr key={k.kind} className="border-t border-line-2">
                     <td className="py-2 pr-2">
                       {kindLabel(k.kind)}
-                      <span className="block font-mono text-[11.5px] text-ink-2">{k.kind}</span>
+                      <span className="block font-mono text-xs text-ink-2">{k.kind}</span>
                     </td>
                     <td className="tnum py-2 text-right">{num(k.calls)}</td>
                     <td className="tnum py-2 text-right">{compact(k.inputTokens)}</td>
@@ -157,7 +157,7 @@ function Body({ o }: { o: AdminOverview }) {
                     </td>
                     <td className="tnum py-2 text-right font-semibold">
                       {thb(k.costUsd, r)}
-                      <span className="block text-[12px] font-normal text-ink-2">{share(k.costUsd)}</span>
+                      <span className="block text-xs font-normal text-ink-2">{share(k.costUsd)}</span>
                     </td>
                     <td className="tnum py-2 text-right text-ink-2">{k.calls ? thb(k.costUsd / k.calls, r) : "-"}</td>
                   </tr>
@@ -173,11 +173,11 @@ function Body({ o }: { o: AdminOverview }) {
         sub={offPlan > 0 ? `${num(offPlan)} ครั้งไม่ได้ใช้โมเดลที่ตั้งไว้ตอนนี้ เพราะโมเดลหลักไม่ว่าง หรือมีการเปลี่ยนค่าในช่วงนี้` : "ทุกครั้งใช้โมเดลที่ตั้งไว้"}
       >
         {c.byStage.length === 0 ? (
-          <p className="text-[14px] text-ink-2">ยังไม่มีงานที่ระบุโหมดในช่วงนี้</p>
+          <p className="text-sm text-ink-2">ยังไม่มีงานที่ระบุโหมดในช่วงนี้</p>
         ) : (
-          <div className="relative max-h-[440px] overflow-auto rounded-[10px] border border-line-2">
-            <table className="w-full min-w-[680px] text-[14px]">
-              <thead className="sticky top-0 bg-n-50 text-left text-[12.5px] text-ink-2">
+          <div className="relative max-h-[440px] overflow-auto rounded-lg border border-line-2">
+            <table className="w-full min-w-[680px] text-sm">
+              <thead className="sticky top-0 bg-n-50 text-left text-xs text-ink-2">
                 <tr>
                   <th className="px-3 py-2 font-medium">ขั้น</th>
                   <th className="px-3 py-2 font-medium">โหมด</th>
@@ -193,9 +193,9 @@ function Body({ o }: { o: AdminOverview }) {
                     <td className="px-3 py-2">{kindLabel(s.kind)}</td>
                     <td className="px-3 py-2 text-ink-2">{TIER_LABEL[s.tier]}</td>
                     <td className="px-3 py-2">
-                      <span className="font-mono text-[13px]">{s.model}</span>
+                      <span className="font-mono text-sm">{s.model}</span>
                       {s.role !== "planned" && (
-                        <span className={cn("ml-2 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px]", s.role === "other" ? "bg-bad-tint text-bad" : "bg-n-100 text-ink-2")}>
+                        <span className={cn("ml-2 whitespace-nowrap rounded-full px-2 py-0.5 text-xs", s.role === "other" ? "bg-bad-tint text-bad" : "bg-n-100 text-ink-2")}>
                           {s.role === "other" ? "ไม่ตรงกับที่ตั้งไว้" : "คลิปยาวหรือตัวสำรอง"}
                         </span>
                       )}
@@ -211,13 +211,13 @@ function Body({ o }: { o: AdminOverview }) {
         )}
       </Panel>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
         <Panel title="แยกตามโมเดล">
           {c.byModel.length === 0 ? (
-            <p className="text-[14px] text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+            <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
           ) : (
-            <table className="w-full text-[14px]">
-              <thead className="text-left text-[12.5px] text-ink-2">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-ink-2">
                 <tr>
                   <th className="pb-2 font-medium">โมเดล</th>
                   <th className="pb-2 text-right font-medium">ครั้ง</th>
@@ -228,7 +228,7 @@ function Body({ o }: { o: AdminOverview }) {
               <tbody>
                 {c.byModel.map((m) => (
                   <tr key={m.model} className="border-t border-line-2">
-                    <td className="py-2 pr-2 font-mono text-[13px]">{m.model}</td>
+                    <td className="py-2 pr-2 font-mono text-sm">{m.model}</td>
                     <td className="tnum py-2 text-right">{num(m.calls)}</td>
                     <td className="tnum py-2 text-right text-ink-2">
                       {compact(m.inputTokens)} / {compact(m.outputTokens)}
@@ -244,16 +244,16 @@ function Body({ o }: { o: AdminOverview }) {
           title="ต้นทุนรายคน"
           sub="10 บัญชีที่ใช้มากที่สุดในช่วงนี้"
           action={
-            <Link href={`/admin/users?days=${o.days}`} className="text-[14px] font-medium text-sky-deep hover:underline">
+            <Link href={`/admin/users?days=${o.days}`} className="inline-flex items-center text-sm font-medium text-sky-deep hover:underline pointer-coarse:min-h-11">
               ดูทุกบัญชี
             </Link>
           }
         >
           {c.topUsers.length === 0 ? (
-            <p className="text-[14px] text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+            <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
           ) : (
-            <table className="w-full text-[14px]">
-              <thead className="text-left text-[12.5px] text-ink-2">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-ink-2">
                 <tr>
                   <th className="pb-2 font-medium">บัญชี</th>
                   <th className="pb-2 text-right font-medium">งาน</th>
@@ -272,12 +272,12 @@ function Body({ o }: { o: AdminOverview }) {
                           <StatusBadge status={u.status} />
                         </span>
                       )}
-                      <span className="block truncate text-[12.5px] text-ink-2">{u.email}</span>
+                      <span className="block truncate text-xs text-ink-2">{u.email}</span>
                     </td>
                     <td className="tnum py-2 text-right">{num(u.runs)}</td>
                     <td className="tnum py-2 text-right font-semibold">
                       {thb(u.costUsd, r)}
-                      <span className="block text-[12px] font-normal text-ink-2">{share(u.costUsd)}</span>
+                      <span className="block text-xs font-normal text-ink-2">{share(u.costUsd)}</span>
                     </td>
                   </tr>
                 ))}
@@ -287,7 +287,7 @@ function Body({ o }: { o: AdminOverview }) {
         </Panel>
       </div>
 
-      <p className="text-[13px] text-ink-2">
+      <p className="text-sm text-ink-2">
         ต้นทุนนี้นับเฉพาะงานที่ AI ทำสำเร็จ งานที่ล้มเหลวกลางทางไม่ถูกบันทึก จึงอาจต่ำกว่าบิลจริงของ Google และ OpenAI เล็กน้อย ควรเทียบกับหน้า Billing ของผู้ให้บริการเป็นระยะ
       </p>
     </div>

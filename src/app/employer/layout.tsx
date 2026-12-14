@@ -4,7 +4,7 @@ import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { EmployerIntro } from "@/components/employer/EmployerIntro";
 
 export const metadata: Metadata = {
-  title: { default: "สำหรับนายจ้าง", template: "%s · สำหรับนายจ้าง" },
+  title: { default: "สำหรับนายจ้าง", template: "%s | สำหรับนายจ้าง" },
   description: "หาครีเอเตอร์ที่เหมาะกับสินค้าของคุณ ลงประกาศงาน และจ่ายผ่าน Safe Pay บน Edity",
 };
 

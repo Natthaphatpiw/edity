@@ -71,9 +71,9 @@ export function ConfirmMoney({
         </>
       }
     >
-      <dl className="grid gap-x-5 gap-y-2 rounded-[12px] bg-n-50 px-4 py-3.5 text-[15px] sm:grid-cols-[8.5rem_minmax(0,1fr)]">
+      <dl className="grid grid-cols-1 gap-x-5 gap-y-2 rounded-xl bg-n-50 px-4 py-3.5 text-base sm:grid-cols-[8.5rem_minmax(0,1fr)]">
         <dt className="text-ink-2">{amountLabel}</dt>
-        <dd className="tnum text-[1.25rem] font-bold leading-tight">{amount}</dd>
+        <dd className="tnum text-xl font-bold leading-tight">{amount}</dd>
         <dt className="text-ink-2">ของใคร</dt>
         <dd className="break-words font-medium">{who}</dd>
         {rows.map(([k, v]) => (

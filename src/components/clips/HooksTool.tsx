@@ -46,7 +46,7 @@ export function HooksTool(p: Props) {
     p.onBusy(b);
   };
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <fieldset disabled={busy}>
         <Chips label="ช่วงเปิดมาจากไหน" options={WAYS} value={[way]} onChange={([v]) => setWay(v)} single />
       </fieldset>
@@ -59,13 +59,13 @@ export function HooksTool(p: Props) {
 function Made({ items }: { items: CreatorVideo[] }) {
   return (
     <div>
-      <p className="text-[15px] font-semibold">เก็บเข้าคลังแล้ว {items.length} คลิป</p>
-      <p className="mt-1 text-[14px] text-ink-2">ลงหรือยิงแอดพร้อมกันด้วยงบเท่ากัน 2 ถึง 3 วัน แล้วเก็บแบบที่คนดูเกิน 3 วินาทีมากที่สุดไว้</p>
+      <p className="text-base font-semibold">เก็บเข้าคลังแล้ว {items.length} คลิป</p>
+      <p className="mt-1 text-sm text-ink-2">ลงหรือยิงแอดพร้อมกันด้วยงบเท่ากัน 2 ถึง 3 วัน แล้วเก็บแบบที่คนดูเกิน 3 วินาทีมากที่สุดไว้</p>
       <ul className="mt-3 divide-y divide-line-2 border-y border-line-2">
         {items.map((v) => (
           <li key={v.id} className="flex items-center gap-3 py-2.5">
-            <span className="min-w-0 flex-1 truncate text-[14.5px]">{v.variantLabel}</span>
-            <a href={v.url} download={`${v.title}.${extOf(v.url)}`} className="inline-flex min-h-10 items-center gap-1.5 text-[14px] font-medium text-sky-deep hover:underline">
+            <span className="min-w-0 flex-1 truncate text-sm">{v.variantLabel}</span>
+            <a href={v.url} download={`${v.title}.${extOf(v.url)}`} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-sky-deep hover:underline">
               <Download size={15} /> ดาวน์โหลด
             </a>
           </li>
@@ -144,34 +144,34 @@ function FromClip({ video, onBusy, onAdded }: Props) {
   };
 
   if (video.duration < 6) return <Problem>คลิปต้องยาวอย่างน้อย 6 วินาที</Problem>;
-  if (detail.loading && !detail.data) return <p className="text-[14px] text-ink-2">กำลังเปิดคลิป…</p>;
+  if (detail.loading && !detail.data) return <p className="text-sm text-ink-2">กำลังเปิดคลิป…</p>;
   const left = picks?.some((x) => x.on);
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {made.length > 0 && !job && <Made items={made} />}
       {!picks ? (
         <>
-          <p className="max-w-[60ch] text-[14.5px] leading-relaxed">
+          <p className="max-w-[60ch] text-sm leading-relaxed">
             Edity เลือกช่วงเด็ดในคลิป 3 ช่วง ย้ายมาเปิดเรื่องก่อนเนื้อเดิม พร้อมซูม ข้อความ และเสียง ได้ 3 คลิปเต็มไปลองยิงแอดว่าแบบไหนคนหยุดดูมากกว่า
           </p>
           <Field label="สินค้าหรือเรื่องในคลิป" optional>
             <input value={product} onChange={(e) => setProduct(e.target.value)} maxLength={160} disabled={!!job} placeholder="เช่น เซรั่มวิตามินซี" className={inputClass} />
           </Field>
-          {!known.length && <p className="text-[13.5px] text-ink-2">คลิปนี้ไม่มีซับที่แก้ได้ Edity ต้องฟังเสียงก่อนเลือก จึงใช้เครดิตเพิ่มตามความยาวคลิป</p>}
+          {!known.length && <p className="text-sm text-ink-2">คลิปนี้ไม่มีซับที่แก้ได้ Edity ต้องฟังเสียงก่อนเลือก จึงใช้เครดิตเพิ่มตามความยาวคลิป</p>}
         </>
       ) : (
         left && (
-          <ul className="grid gap-3">
+          <ul className="grid grid-cols-1 gap-3">
             {picks.map((x, i) => (
-              <li key={i} className={cn("rounded-[14px] border px-4 py-3.5", x.on ? "border-line" : "border-line-2 opacity-60")}>
+              <li key={i} className={cn("rounded-xl border px-4 py-3.5", x.on ? "border-line" : "border-line-2 opacity-60")}>
                 <label className="flex items-start gap-3">
                   <input type="checkbox" checked={x.on} disabled={!!job} onChange={(e) => setPicks(picks.map((y, j) => (j === i ? { ...y, on: e.target.checked } : y)))} className="mt-1 size-4 accent-[var(--ink)]" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">
+                    <span className="block text-base font-semibold">
                       {x.label}
-                      <span className="tnum ml-2 text-[13px] font-normal text-ink-2">{x.to > x.from ? `ช่วง ${at(x.from)} ถึง ${at(x.to)}` : "เปลี่ยนข้อความเปิด"}</span>
+                      <span className="tnum ml-2 text-sm font-normal text-ink-2">{x.to > x.from ? `ช่วง ${at(x.from)} ถึง ${at(x.to)}` : "เปลี่ยนข้อความเปิด"}</span>
                     </span>
-                    <span className="mt-0.5 block text-[14px] leading-relaxed text-ink-2">{x.reason}</span>
+                    <span className="mt-0.5 block text-sm leading-relaxed text-ink-2">{x.reason}</span>
                   </span>
                 </label>
                 <input
@@ -193,7 +193,7 @@ function FromClip({ video, onBusy, onAdded }: Props) {
           left && (
             <div>
               <Button onClick={build}>สร้าง {picks.filter((x) => x.on).length} คลิป</Button>
-              <p className="mt-2 text-[13px] text-ink-2">ขั้นนี้ไม่ใช้เครดิต เรนเดอร์ในเครื่องของคุณแล้วเก็บเข้าคลัง</p>
+              <p className="mt-2 text-sm text-ink-2">ขั้นนี้ไม่ใช้เครดิต เรนเดอร์ในเครื่องของคุณแล้วเก็บเข้าคลัง</p>
             </div>
           )
         ) : (
@@ -300,9 +300,9 @@ function FromTakes({ video, onBusy, onAdded }: Props) {
 
   const edit = (i: number, patch: Partial<Take>) => setTakes((all) => all.map((t, j) => (j === i ? { ...t, ...patch } : t)));
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {made.length > 0 && !job && <Made items={made} />}
-      <p className="max-w-[60ch] text-[14.5px] leading-relaxed">ถ่ายช่วงเปิดใหม่ 3 แบบ แบบละ 3 ถึง 5 วินาที จะอยู่ในไฟล์เดียวแล้วเว้นเงียบระหว่างเทค หรือแยก 3 ไฟล์ก็ได้ Edity ต่อเข้ากับเนื้อคลิปเดิมให้ครบ 3 คลิป</p>
+      <p className="max-w-[60ch] text-sm leading-relaxed">ถ่ายช่วงเปิดใหม่ 3 แบบ แบบละ 3 ถึง 5 วินาที จะอยู่ในไฟล์เดียวแล้วเว้นเงียบระหว่างเทค หรือแยก 3 ไฟล์ก็ได้ Edity ต่อเข้ากับเนื้อคลิปเดิมให้ครบ 3 คลิป</p>
       <input
         ref={input}
         type="file"
@@ -317,15 +317,15 @@ function FromTakes({ video, onBusy, onAdded }: Props) {
         }}
       />
       {takes.length > 0 && (
-        <fieldset disabled={!!job} className="grid gap-3">
+        <fieldset disabled={!!job} className="grid grid-cols-1 gap-3">
           {takes.map((t, i) => (
-            <div key={i} className="grid gap-3 rounded-[14px] border border-line p-3.5 sm:grid-cols-[84px_minmax(0,1fr)]">
+            <div key={i} className="grid grid-cols-1 gap-3 rounded-xl border border-line p-3.5 sm:grid-cols-[84px_minmax(0,1fr)]">
               <video
                 src={`${t.asset.url}#t=${t.from + 0.1}`}
                 muted
                 playsInline
                 preload="metadata"
-                className="aspect-[9/16] w-[84px] rounded-[10px] bg-n-900 object-cover"
+                className="aspect-[9/16] w-[84px] rounded-lg bg-n-900 object-cover"
                 onClick={(e) => {
                   const el = e.currentTarget;
                   el.currentTime = t.from;
@@ -334,9 +334,9 @@ function FromTakes({ video, onBusy, onAdded }: Props) {
                 }}
                 onTimeUpdate={(e) => e.currentTarget.currentTime >= t.to && e.currentTarget.pause()}
               />
-              <div className="grid content-start gap-2.5">
-                <p className="text-[14.5px] font-semibold">แบบที่ {i + 1}</p>
-                <div className="flex flex-wrap items-center gap-2 text-[14px]">
+              <div className="grid grid-cols-1 content-start gap-2.5">
+                <p className="text-sm font-semibold">แบบที่ {i + 1}</p>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="block w-24">
                     <input type="number" step={0.1} min={0} max={t.asset.duration} value={t.from} onChange={(e) => edit(i, { from: Number(e.target.value) })} aria-label={`แบบที่ ${i + 1} เริ่มวินาทีที่`} className={cn(inputClass, "tnum")} />
                   </span>

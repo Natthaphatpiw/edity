@@ -60,13 +60,13 @@ export function EmployerJobs() {
         ) : (
           <>
             <section aria-labelledby="open-h">
-              <h2 id="open-h" className="text-[1.15rem] font-bold leading-tight">
+              <h2 id="open-h" className="text-lg font-bold leading-tight">
                 เปิดรับข้อเสนออยู่ <span className="tnum font-normal text-ink-2">{open.length}</span>
               </h2>
               {open.length === 0 ? (
-                <p className="mt-2 text-[14.5px] text-ink-2">ตอนนี้ไม่มีประกาศที่เปิดอยู่ ลงประกาศใหม่ได้จากปุ่มด้านบน</p>
+                <p className="mt-2 text-sm text-ink-2">ตอนนี้ไม่มีประกาศที่เปิดอยู่ ลงประกาศใหม่ได้จากปุ่มด้านบน</p>
               ) : (
-                <ul className="mt-3 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+                <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line bg-white">
                   {open.map((j) => (
                     <OpenRow key={j.id} j={j} addon={addon} onClosed={closedOne} onFeatured={reload} />
                   ))}
@@ -82,7 +82,7 @@ export function EmployerJobs() {
                     aria-expanded={showClosed}
                     aria-controls="closed-jobs"
                     onClick={() => setShowClosed((v) => !v)}
-                    className="-ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-[15px] font-semibold text-ink-2 transition-colors hover:bg-n-100 hover:text-ink"
+                    className="-ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-base font-semibold text-ink-2 transition-colors hover:bg-n-100 hover:text-ink"
                   >
                     ประกาศที่ปิดรับแล้ว <span className="tnum font-normal">{closed.length}</span>
                     <ChevronDown size={16} className={cn("transition-transform", showClosed && "rotate-180")} aria-hidden />
@@ -93,13 +93,13 @@ export function EmployerJobs() {
                     {closed.map((j) => (
                       <li key={j.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
                         <div className="min-w-0">
-                          <p className="truncate text-[15px] font-medium">{j.title}</p>
-                          <p className="flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-ink-2">
+                          <p className="truncate text-base font-medium">{j.title}</p>
+                          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-ink-2">
                             <Mark kind="strike" className="h-4 w-4 text-n-500" />
-                            ปิดรับแล้ว · <span className="tnum">{j.proposalCount}</span> ข้อเสนอ · ลงเมื่อ {thDate(j.createdAt)}
+                            ปิดรับแล้ว ได้ <span className="tnum">{j.proposalCount}</span> ข้อเสนอ ลงเมื่อ {thDate(j.createdAt)}
                           </p>
                         </div>
-                        <Link href={`/jobs/${j.id}`} className="inline-flex min-h-10 items-center text-[14px] font-medium underline decoration-n-300 underline-offset-4 hover:decoration-ink">
+                        <Link href={`/jobs/${j.id}`} className="inline-flex min-h-10 items-center text-sm font-medium underline decoration-n-300 underline-offset-4 hover:decoration-ink">
                           เปิดดูประกาศ
                         </Link>
                       </li>
@@ -136,20 +136,18 @@ function OpenRow({ j, addon, onClosed, onFeatured }: { j: JobPost; addon: Return
     <li className="p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <div className="min-w-0 flex-1 basis-[260px]">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
-            <span>
-              {MARKET_CATEGORIES[j.category]}
-              {j.goal ? ` · ${JOB_GOAL[j.goal].label}` : ""}
-            </span>
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-2">
+            <span>{MARKET_CATEGORIES[j.category]}</span>
+            {j.goal && <span>{JOB_GOAL[j.goal].label}</span>}
             {j.featured && <Promoted />}
             <Rush job={j} />
           </p>
-          <h3 className="mt-0.5 text-[16.5px] font-semibold leading-snug">
+          <h3 className="mt-0.5 text-base font-semibold leading-snug">
             <Link href={`/jobs/${j.id}`} className="hover:underline">
               {j.title}
             </Link>
           </h3>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[14px] text-ink-2">
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-2">
             <span className={cn("inline-flex items-center gap-1.5", j.proposalCount > 0 && "font-semibold text-ink")}>
               <Mark kind={j.proposalCount > 0 ? "now" : "wait"} className="h-4 w-4" />
               {j.proposalCount > 0 ? (

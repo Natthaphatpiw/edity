@@ -29,7 +29,7 @@ export function MonthSummary({ month, today, sum, filter, onFilter, onMonth }: {
   return (
     <section aria-labelledby="month-h">
       <div className="flex items-center gap-1">
-        <h2 id="month-h" className="mr-auto text-[1.25rem] font-bold leading-tight">
+        <h2 id="month-h" className="mr-auto text-xl font-bold leading-tight">
           {name}
         </h2>
         <button type="button" onClick={() => onMonth(shiftMonth(month, -1))} aria-label="เดือนก่อนหน้า" className={arrow}>
@@ -43,7 +43,7 @@ export function MonthSummary({ month, today, sum, filter, onFilter, onMonth }: {
         </button>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-[16px] border border-line lg:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-2xl border border-line @2xl:grid-cols-4">
         {cells.map((c, i) => {
           const on = filter === c.key;
           return (
@@ -55,27 +55,27 @@ export function MonthSummary({ month, today, sum, filter, onFilter, onMonth }: {
               className={cn(
                 "min-w-0 border-line-2 px-3.5 py-3 text-left transition-colors sm:px-4",
                 i % 2 === 1 && "border-l",
-                i >= 2 && "border-t lg:border-t-0",
-                i === 2 && "lg:border-l",
+                i >= 2 && "border-t @2xl:border-t-0",
+                i === 2 && "@2xl:border-l",
                 on ? "bg-lime-tint" : "hover:bg-n-50",
               )}
             >
-              <span className="flex items-center gap-1.5 text-[13.5px] text-ink-2">
+              <span className="flex items-center gap-1.5 text-sm text-ink-2">
                 <Mark kind={c.mark} className={cn("h-4 w-4", c.tone)} />
                 <span className="truncate">{c.label}</span>
               </span>
-              <span className={cn("tnum mt-1 block text-[1.45rem] font-bold leading-tight", c.key === "late" && c.tone)}>
+              <span className={cn("tnum mt-1 block text-xl font-bold leading-tight", c.key === "late" && c.tone)}>
                 {c.value}
-                {c.unit && <span className="ml-1 text-[14px] font-medium text-ink-2">{c.unit}</span>}
+                {c.unit && <span className="ml-1 text-sm font-medium text-ink-2">{c.unit}</span>}
               </span>
-              <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-2">{on ? "กำลังดูรายการนี้ กดอีกครั้งเพื่อปิด" : c.sub}</span>
+              <span className="mt-0.5 block text-xs leading-snug text-ink-2">{on ? "กำลังดูรายการนี้ กดอีกครั้งเพื่อปิด" : c.sub}</span>
             </button>
           );
         })}
       </div>
 
       {sum.before && (
-        <p className="mt-2.5 text-[14px] text-ink-2">
+        <p className="mt-2.5 text-sm text-ink-2">
           {before}ได้รับ <span className="tnum font-medium text-ink">{baht(sum.before.paid)}</span> {current ? "เดือนนี้ได้รับแล้ว" : `${name.split(" ")[0]}ได้รับ`}{" "}
           <span className="tnum font-medium text-ink">{baht(sum.paid)}</span>
           {diff !== 0 && (
@@ -88,7 +88,7 @@ export function MonthSummary({ month, today, sum, filter, onFilter, onMonth }: {
         </p>
       )}
       {sum.lists.nodate.length > 0 && (
-        <p className="mt-1.5 text-[14px] text-ink-2">
+        <p className="mt-1.5 text-sm text-ink-2">
           มี {sum.lists.nodate.length} รายการที่ใส่เงินไว้ <span className="tnum">{baht(sum.nodate)}</span> แต่ยังไม่ลงวัน จึงยังไม่นับในเดือนไหน{" "}
           <button type="button" aria-pressed={filter === "nodate"} onClick={() => onFilter(filter === "nodate" ? null : "nodate")} className="font-medium text-ink underline">
             {filter === "nodate" ? "ปิดรายการ" : "ดูรายการ"}
@@ -119,14 +119,14 @@ export function DrillList({ filter, sum, month, today, onOpen, onClear }: { filt
   };
   const money = filter === "paid" || filter === "waiting" || filter === "nodate";
   return (
-    <section aria-labelledby="drill-h" aria-live="polite" className="rounded-[16px] border border-line p-4 sm:p-5">
+    <section aria-labelledby="drill-h" aria-live="polite" className="rounded-2xl border border-line p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h2 id="drill-h" className="text-[1.1rem] font-bold leading-tight">
+          <h2 id="drill-h" className="text-lg font-bold leading-tight">
             {title[filter]}
           </h2>
           {list.length > 0 && (
-            <p className="tnum mt-0.5 text-[14px] text-ink-2">
+            <p className="tnum mt-0.5 text-sm text-ink-2">
               {money && `รวม ${baht(list.reduce((s, e) => s + amountOf(e), 0))} จาก `}
               {list.length} รายการ
             </p>
@@ -142,13 +142,13 @@ export function DrillList({ filter, sum, month, today, onOpen, onClear }: { filt
             const late = filter === "late" || filter === "due" ? lateText(e, today) : null;
             return (
               <li key={e.key}>
-                <EntryRow e={e} today={today} onOpen={onOpen} showDate extra={late && <span className="block text-[12.5px] text-bad">{late}</span>} />
+                <EntryRow e={e} today={today} onOpen={onOpen} showDate extra={late && <span className="block text-xs text-bad">{late}</span>} />
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="mt-3 max-w-[60ch] text-[14.5px] text-ink-2">{empty[filter]}</p>
+        <p className="mt-3 max-w-[60ch] text-sm text-ink-2">{empty[filter]}</p>
       )}
     </section>
   );

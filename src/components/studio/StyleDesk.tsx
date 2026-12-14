@@ -6,7 +6,7 @@
  * Used as the home page's working action and as the studio's compose step.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Film, ImagePlus, Layers, PencilLine, Plus, Upload, X } from "lucide-react";
+import { ArrowRight, Film, ImagePlus, Layers, PencilLine, Plus, Upload, X } from "lucide-react";
 import { cn } from "@/lib/util/format";
 import { DEFAULT_OPTIONS, PICTURE_ACCEPT, handOver, handOverOverlays, isPlaceablePicture, isVideo, shrinkPicture, type DeskMode, type DeskOptions, type Intake, type Platform } from "@/lib/studio/intake";
 import { MAX_USER_OVERLAYS, MAX_USER_PICTURES, STYLE_PRESETS, type AITier, type StylePreset } from "@/lib/ai/contracts";
@@ -149,7 +149,7 @@ export function StyleDesk({
     if (usable.length > room) notes.push(`ใส่คลิปเสริมได้สูงสุด ${MAX_USER_OVERLAYS} คลิป`);
     const next = usable.slice(0, Math.max(0, room));
     if (next.length) setOverlays((cur) => [...cur, ...next].slice(0, MAX_USER_OVERLAYS));
-    setOverlayNote(notes.join(" · ") || null);
+    setOverlayNote(notes.join(" ") || null);
   };
   const addPictures = async (files: File[]) => {
     const usable = files.filter(isPlaceablePicture);
@@ -167,7 +167,7 @@ export function StyleDesk({
       }
     }
     if (ready.length) setPictures((cur) => [...cur, ...ready].slice(0, MAX_USER_PICTURES));
-    setPictureNote(notes.join(" · ") || null);
+    setPictureNote(notes.join(" ") || null);
   };
   const [brief, setBrief] = useState(initialBrief);
   const [hover, setHover] = useState<number | null>(null);
@@ -206,6 +206,8 @@ export function StyleDesk({
     window.setTimeout(() => setNudge(null), 2400);
   };
 
+  // something in the folded part is in use: keep it open so it can be seen
+  const extras = opts.aiImages || pictures.length > 0 || overlays.length > 0;
   const showingSample = mode === "reference" && !reference && !savedStyle;
   const isProPlan = account?.plan === "pro";
   const proDiscountPct = isProPlan && cost?.proDiscountPct ? cost.proDiscountPct : 0;
@@ -261,7 +263,7 @@ export function StyleDesk({
               onModeChange?.(m);
             }}
             className={cn(
-              "rounded-full px-4 py-1.5 text-sm font-medium transition-colors max-md:min-h-10",
+              "rounded-full px-4 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
               mode === m ? "bg-ink text-white" : "text-ink-2 hover:text-ink",
             )}
           >
@@ -270,24 +272,8 @@ export function StyleDesk({
         ))}
       </div>
 
-      <Steps
-        items={
-          mode === "reference"
-            ? [
-                { label: "ใส่คลิปต้นแบบ", done: !!reference || !!savedStyle },
-                { label: "ใส่คลิปที่ต้องการตัดต่อ", done: footage.length > 0 },
-                { label: "กดตัด", done: false },
-              ]
-            : [
-                { label: "บอกหรือกดเลือกแนวคลิป", done: !!brief.trim() || opts.vibe !== null },
-                { label: "ใส่คลิปที่ต้องการตัดต่อ", done: footage.length > 0 },
-                { label: "กดให้ Edity ตัด", done: false },
-              ]
-        }
-      />
-
       {mode === "reference" && saved.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-ink-2">สไตล์ที่ Edity จำไว้</span>
           {saved.map((x) => (
             <button
@@ -296,7 +282,7 @@ export function StyleDesk({
               aria-pressed={savedId === x.id}
               onClick={() => setSavedId(savedId === x.id ? null : x.id)}
               className={cn(
-                "rounded-full border px-3 py-1 font-medium transition-colors max-md:min-h-10",
+                "rounded-full border px-3 py-1 font-medium transition-colors pointer-coarse:min-h-11",
                 savedId === x.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-n-400",
               )}
             >
@@ -340,7 +326,7 @@ export function StyleDesk({
             >
               {savedStyle ? (
                 <div className="flex h-full flex-col justify-end bg-ink p-4 text-white">
-                  <span className="text-[12px] text-n-300">สไตล์ที่บันทึกไว้</span>
+                  <span className="text-xs text-n-300">สไตล์ที่บันทึกไว้</span>
                   <span className="mt-1 text-lg font-semibold leading-snug">{savedStyle.name}</span>
                 </div>
               ) : reference && refUrl ? (
@@ -369,8 +355,9 @@ export function StyleDesk({
                   )}
                   {hover !== null && SAMPLE_TRAITS[hover].region && (
                     <span
+                      key={hover}
                       aria-hidden
-                      className="pointer-events-none absolute rounded-[5px] outline-2 outline-offset-2 outline-lime transition-all duration-200"
+                      className="pointer-events-none absolute rounded-sm outline-2 outline-offset-2 outline-lime transition-opacity duration-200 starting:opacity-0"
                       style={{ ...SAMPLE_TRAITS[hover].region, outlineStyle: "solid", boxShadow: "0 0 0 9999px rgb(14 17 20 / 0.45)" }}
                     />
                   )}
@@ -380,7 +367,7 @@ export function StyleDesk({
 
             {/* 2. what Edity reads */}
             <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto md:pt-3">
-              <p className="mb-3 text-[13px] font-medium text-ink-2">
+              <p className="mb-3 text-sm font-medium text-ink-2">
                 {showingSample ? "Edity อ่านจากคลิปนี้ได้ว่า" : savedStyle ? "Edity จำไว้ว่าคุณตัดแบบนี้" : "Edity จะอ่านจากคลิปของคุณ"}
               </p>
               <ul className="flex gap-3 overflow-x-auto pb-2 pt-3 md:flex-col md:gap-4 md:overflow-visible md:pb-0">
@@ -418,7 +405,7 @@ export function StyleDesk({
           </>
         ) : (
           <div className="col-span-2 md:col-span-1">
-            <label htmlFor={briefId} className="mb-3 block text-[13px] font-medium text-ink-2">
+            <label htmlFor={briefId} className="mb-3 block text-sm font-medium text-ink-2">
               บอก Edity ว่าอยากได้คลิปแบบไหน <span className="font-normal text-muted">(ไม่พิมพ์ก็ได้ กดเลือกด้านล่าง)</span>
             </label>
             <Note tone="lime" tilt={-0.6} className="!p-0">
@@ -429,10 +416,10 @@ export function StyleDesk({
                 onChange={(e) => setBrief(e.target.value)}
                 rows={5}
                 placeholder={"เช่น ตัดรีวิวน้ำหอมให้วัยรุ่น เน้นว่ากลิ่นติดทน\nใส่ราคา 290 บาท ปิดท้ายชวนกดตะกร้า"}
-                className="block w-full resize-none bg-transparent px-4 pb-3 pt-5 font-hand text-[17px] leading-relaxed text-note-ink outline-none placeholder:text-note-ink/55"
+                className="block w-full resize-none bg-transparent px-4 pb-3 pt-5 font-hand text-lg leading-relaxed text-note-ink outline-none placeholder:text-note-ink/55"
               />
             </Note>
-            <p className="mt-4 text-[12px] font-medium text-ink-2">ตัวอย่างที่กดใช้ได้เลย</p>
+            <p className="mt-4 text-xs font-medium text-ink-2">ตัวอย่างที่กดใช้ได้เลย</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {EXAMPLES.map((ex) => (
                 <button
@@ -444,7 +431,7 @@ export function StyleDesk({
                   }}
                   aria-pressed={brief === ex}
                   className={cn(
-                    "rounded-[10px] border px-2.5 py-1.5 text-left text-[13px] leading-snug transition-colors max-md:min-h-10",
+                    "rounded-lg border px-2.5 py-1.5 text-left text-sm leading-snug transition-colors pointer-coarse:min-h-11",
                     brief === ex ? "border-lime-deep bg-lime-tint text-ink" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink",
                   )}
                 >
@@ -452,7 +439,7 @@ export function StyleDesk({
                 </button>
               ))}
             </div>
-            <p className="mt-4 text-[12px] font-medium text-ink-2">แนวคลิป</p>
+            <p className="mt-4 text-xs font-medium text-ink-2">แนวคลิป</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="แนวคลิป">
               {VIBES.map((v) => (
                 <button
@@ -463,7 +450,7 @@ export function StyleDesk({
                   title={v.id ? STYLE_PRESETS[v.id] : "Edity เลือกแนวจากคำสั่งและเนื้อหาคลิป"}
                   onClick={() => set(v.id === "lemon8-minimal" ? { vibe: v.id, platform: "lemon8" } : { vibe: v.id })}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-[13px] font-medium transition-colors max-md:min-h-10",
+                    "rounded-full border px-3 py-1 text-sm font-medium transition-colors pointer-coarse:min-h-11",
                     opts.vibe === v.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-n-400",
                   )}
                 >
@@ -499,7 +486,7 @@ export function StyleDesk({
             <img src="/brand/home/before.jpg" alt="" className="h-full w-full object-cover opacity-90" />
           ) : (
             <div className="grid h-full place-items-center bg-n-50 text-center">
-              <span className="flex flex-col items-center gap-2 px-4 text-[13px] text-ink-2">
+              <span className="flex flex-col items-center gap-2 px-4 text-sm text-ink-2">
                 <span className="grid h-12 w-12 place-items-center rounded-full bg-ink text-white shadow-object">
                   <Upload size={19} />
                 </span>
@@ -534,12 +521,12 @@ export function StyleDesk({
               </div>
             )}
           </Phone>
-          <p className="mt-1 px-0.5 text-[12px] leading-snug text-muted">เปิดแก้ต่อใน Editor ได้ทุกชิ้น</p>
+          <p className="mt-1 px-0.5 text-xs leading-snug text-muted">เปิดแก้ต่อใน Editor ได้ทุกชิ้น</p>
         </div>
 
         {/* 4 (phones). the result, smaller, under the two phones */}
-        <div className="col-span-2 flex items-center gap-4 rounded-[16px] border border-line-2 bg-n-50 p-3 md:hidden">
-          <div className="aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-[12px] bg-n-900 ring-1 ring-ink/15">
+        <div className="col-span-2 flex items-center gap-4 rounded-2xl border border-line-2 bg-n-50 p-3 md:hidden">
+          <div className="aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-xl bg-n-900 ring-1 ring-ink/15">
             {showingSample && !footage.length ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src="/brand/home/after.jpg" alt="" className="h-full w-full object-cover" />
@@ -549,11 +536,11 @@ export function StyleDesk({
               </div>
             )}
           </div>
-          <p className="min-w-0 text-[14px] leading-snug">
+          <p className="min-w-0 text-sm leading-snug">
             <span className="flex items-center gap-1.5 font-semibold">
               คลิปที่ได้ {showingSample && !footage.length && <SampleTag />}
             </span>
-            <span className="mt-0.5 block text-[13px] text-ink-2">ตัดตามสไตล์ข้างบน แล้วเปิดแก้ต่อใน Editor ได้ทุกชิ้น</span>
+            <span className="mt-0.5 block text-sm text-ink-2">ตัดตามสไตล์ข้างบน แล้วเปิดแก้ต่อใน Editor ได้ทุกชิ้น</span>
           </p>
         </div>
       </div>
@@ -588,8 +575,13 @@ export function StyleDesk({
             ]}
           />
           <Segmented<number> label="ความยาว" value={opts.length} onChange={(length) => set({ length })} options={LENGTHS} />
-          <ImageSwitch opts={opts} set={set} ready={imageReady} />
         </div>
+        <details className="mt-3" open={extras || undefined}>
+          <summary className="inline-flex min-h-9 cursor-pointer list-none items-center text-sm font-medium text-ink pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+            ใส่รูป คลิปรอง หรือให้ AI วาดภาพ
+          </summary>
+          <div className="pb-1 pt-3">
+        <ImageSwitch opts={opts} set={set} ready={imageReady} />
         <PictureTray
           pictures={pictures}
           note={pictureNote}
@@ -610,6 +602,8 @@ export function StyleDesk({
             setOverlayNote(null);
           }}
         />
+          </div>
+        </details>
       </div>
 
       {/* ---------------- brief + go ---------------- */}
@@ -623,12 +617,11 @@ export function StyleDesk({
             }}
             aria-label="อยากบอกอะไรเพิ่ม"
             placeholder="บอกเพิ่มได้ เช่น ขอสั้นลงเหลือ 30 วิ"
-            className="h-12 w-full min-w-0 shrink-0 rounded-full sm:w-auto sm:flex-1 sm:shrink border border-line bg-white px-5 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-sky-deep"
+            className="h-12 w-full min-w-0 shrink-0 rounded-full sm:w-auto sm:flex-1 sm:shrink border border-line bg-white px-5 text-base outline-none transition-colors placeholder:text-muted focus:border-sky-deep"
           />
         )}
         <Button size="lg" onClick={submit} disabled={submitting} className="h-12 shrink-0">
           {mode === "reference" ? "ตัดตามคลิปต้นแบบ" : "ให้ Edity ตัดให้"}
-          <ArrowRight size={18} />
         </Button>
         {onManual && (
           <Button size="lg" variant="line" onClick={() => onManual(intake())} className="h-12 shrink-0" title="เปิด Editor แล้วตัดต่อด้วยตัวเอง">
@@ -643,25 +636,25 @@ export function StyleDesk({
         </p>
       )}
       {mode === "reference" && (brief.trim() || pictures.length > 0 || overlays.length > 0) && (
-        <p className="mt-2 text-[13px] text-ink-2">
+        <p className="mt-2 text-sm text-ink-2">
           {overlays.length > 0 || pictures.length > 0
             ? "Edity จะวิเคราะห์ไฟล์ที่แนบมา แล้วถามก่อนตัดว่าจะให้วางแบบไหนและช่วงไหนของคลิป"
             : "มีคำสั่งเพิ่ม Edity จะถามกลับ 2–3 ข้อก่อนตัด เพื่อให้ตรงกับที่คุณต้องการ"}
         </p>
       )}
-      {mode === "brief" && <p className="mt-2 text-[13px] text-ink-2">ก่อนตัด Edity จะถามสั้น ๆ เช่น ระดับความกระชับ รูปแบบซับ เสียงเอฟเฟกต์ และตำแหน่งไฟล์แนบ กดเลือกหรือพิมพ์เองได้เลย</p>}
+      {mode === "brief" && <p className="mt-2 text-sm text-ink-2">ก่อนตัด Edity จะถามสั้น ๆ เช่น ระดับความกระชับ รูปแบบซับ เสียงเอฟเฟกต์ และตำแหน่งไฟล์แนบ กดเลือกหรือพิมพ์เองได้เลย</p>}
       {signedOut ? (
-        <p className="mt-2 text-[13px] text-ink-2">ให้ AI ตัดต้องเข้าสู่ระบบก่อน{cost ? ` สมัครใหม่ได้ ${cost.bonus} เครดิตฟรี` : ""} กดตัดได้เลย คลิปที่เลือกไว้จะยังอยู่</p>
+        <p className="mt-2 text-sm text-ink-2">ให้ AI ตัดต้องเข้าสู่ระบบก่อน{cost ? ` สมัครใหม่ได้ ${cost.bonus} เครดิตฟรี` : ""} กดตัดได้เลย คลิปที่เลือกไว้จะยังอยู่</p>
       ) : account?.status === "trial" ? (
-        <p className="mt-2 text-[13px] text-ink-2">บัญชีทดลองใช้: ให้ AI ตัดได้โดยไม่หักเครดิต</p>
+        <p className="mt-2 text-sm text-ink-2">บัญชีทดลองใช้: ให้ AI ตัดได้โดยไม่หักเครดิต</p>
       ) : account && cost && activeClipCost !== null ? (
-        <p className="mt-2 text-[13px] text-ink-2">
+        <p className="mt-2 text-sm text-ink-2">
           ใช้ราว {activeClipCost} เครดิตต่อคลิป (
           {opts.tier === "pro"
             ? proDiscountPct > 0
-              ? `โหมดละเอียดระดับโปร · ส่วนลดสมาชิก Pro ${proDiscountPct}%`
+              ? `โหมดละเอียดระดับโปร ลดให้สมาชิก Pro ${proDiscountPct}%`
               : "โหมดละเอียดระดับโปร"
-            : "โหมดสมดุล · ประหยัดกว่าและไวขึ้น"}
+            : "โหมดสมดุล ประหยัดกว่าและไวขึ้น"}
           )
           {pictures.length > 0 && cost.pictures ? ` บวกราว ${pictureCredits(cost.pictures, pictures.length)} เครดิตสำหรับรูป ${pictures.length} รูป` : ""}
           {overlays.length > 0 && cost.overlays ? ` บวกราว ${pictureCredits(cost.overlays, overlays.length)} เครดิตสำหรับคลิปรอง ${overlays.length} คลิป` : ""} คุณมี{" "}
@@ -669,29 +662,6 @@ export function StyleDesk({
         </p>
       ) : null}
     </div>
-  );
-}
-
-/** the three things to do, ticking off as they happen */
-function Steps({ items }: { items: { label: string; done: boolean }[] }) {
-  const current = items.findIndex((x) => !x.done);
-  return (
-    <ol className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px]" aria-label="ขั้นตอน">
-      {items.map((x, i) => (
-        <li key={x.label} className="flex items-center gap-2">
-          <span
-            className={cn(
-              "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums transition-colors",
-              x.done ? "bg-lime text-lime-ink" : i === current ? "bg-ink text-white" : "bg-n-100 text-ink-2",
-            )}
-          >
-            {x.done ? <Check size={13} strokeWidth={3} /> : i + 1}
-          </span>
-          <span className={cn(i === current ? "font-semibold text-ink" : "text-ink-2")}>{x.label}</span>
-          {i < items.length - 1 && <span aria-hidden className="mx-1 h-px w-5 bg-n-300" />}
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -708,7 +678,7 @@ function Segmented<T extends string | number>({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[13px] text-ink-2">{label}</span>
+      <span className="text-sm text-ink-2">{label}</span>
       <div className="flex rounded-full border border-line bg-white p-0.5" role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button
@@ -720,7 +690,7 @@ function Segmented<T extends string | number>({
             title={o.title}
             onClick={() => onChange(o.v)}
             className={cn(
-              "rounded-full px-3 py-1 text-[13px] transition-colors disabled:cursor-not-allowed disabled:text-n-400 max-md:min-h-10",
+              "rounded-full px-3 py-1 text-sm transition-colors disabled:cursor-not-allowed disabled:text-n-400 pointer-coarse:min-h-11",
               value === o.v ? "bg-n-100 font-semibold text-ink" : "text-ink-2 hover:text-ink",
             )}
           >
@@ -738,7 +708,7 @@ function ImageSwitch({ opts, set, ready }: { opts: DeskOptions; set: (p: Partial
   const none = ready !== null && !ready.gemini && !ready.openai;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <label htmlFor={id} className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[13px] sm:min-h-0">
+      <label htmlFor={id} className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm sm:min-h-0">
         <span className="relative inline-flex">
           <input
             id={id}
@@ -765,9 +735,9 @@ function ImageSwitch({ opts, set, ready }: { opts: DeskOptions; set: (p: Partial
           ]}
         />
       )}
-      <span className="basis-full text-[12px] leading-snug text-muted">
+      <span className="basis-full text-xs leading-snug text-muted">
         {opts.aiImages
-          ? `ภาพที่ AI วาดใช้โควตา AI เพิ่มทุกภาพ${ready && !ready.openai ? " · OpenAI ยังไม่ได้ตั้งค่าบนเซิร์ฟเวอร์" : ""}`
+          ? `ภาพที่ AI วาดใช้โควตา AI เพิ่มทุกภาพ${ready && !ready.openai ? " OpenAI ยังไม่ได้ตั้งค่าบนเซิร์ฟเวอร์" : ""}`
           : "ปิดไว้ ถ้าคลิปต้องมีภาพประกอบ Edity จะหาจากคลังภาพที่ใช้ได้ฟรีแทน"}
       </span>
     </div>
@@ -784,7 +754,7 @@ function PictureTray({ pictures, note, cost, onAdd, onRemove }: { pictures: File
   const full = pictures.length >= MAX_USER_PICTURES;
   return (
     <div
-      className={cn("relative mt-4 rounded-[14px] outline-2 outline-offset-4 transition-[outline-color] duration-150", over ? "outline-sky-deep" : "outline-transparent")}
+      className={cn("relative mt-4 rounded-xl outline-2 outline-offset-4 transition-[outline-color] duration-150", over ? "outline-sky-deep" : "outline-transparent")}
       style={{ outlineStyle: "solid" }}
       onDragOver={(e) => {
         if (!Array.from(e.dataTransfer.types).includes("Files")) return;
@@ -810,8 +780,8 @@ function PictureTray({ pictures, note, cost, onAdd, onRemove }: { pictures: File
         }}
       />
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-        <span className="text-[13px] text-ink-2">รูปของคุณ</span>
-        <span className="text-[12px] text-muted">ไม่บังคับ</span>
+        <span className="text-sm text-ink-2">รูปของคุณ</span>
+        <span className="text-xs text-muted">ไม่บังคับ</span>
         <InfoDot label="เครดิตที่ใช้เมื่อให้ Edity วางรูป">
           ให้ Edity อ่านและวางรูปให้ ใช้เครดิตมากกว่าตัดคลิปอย่างเดียว
           {cost ? ` เพิ่มราว ${pictureCredits(cost, 1)} เครดิตเมื่อใส่ 1 รูป และราว ${pictureCredits(cost, cost.max)} เครดิตเมื่อใส่ครบ ${cost.max} รูป` : ""}
@@ -828,25 +798,25 @@ function PictureTray({ pictures, note, cost, onAdd, onRemove }: { pictures: File
           <button
             type="button"
             onClick={() => input.current?.click()}
-            className="flex h-10 items-center gap-1.5 rounded-full border border-dashed border-n-400 bg-white px-3 text-[13px] font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink md:h-8"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-dashed border-n-400 bg-white px-3 text-sm font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink pointer-coarse:h-11"
           >
             <ImagePlus size={15} strokeWidth={1.8} aria-hidden />
             {pictures.length ? "เพิ่มรูป" : "ใส่รูป"}
           </button>
         )}
         {pictures.length > 0 && (
-          <span className="text-[12px] tabular-nums text-muted">
+          <span className="text-xs tabular-nums text-muted">
             {pictures.length}/{MAX_USER_PICTURES}
           </span>
         )}
       </div>
-      <p className="mt-1.5 text-[12px] leading-snug text-muted">
+      <p className="mt-1.5 text-xs leading-snug text-muted">
         {pictures.length
           ? `Edity จะอ่านรูปแล้ววางลงในคลิปตรงช่วงที่พูดถึง${cost ? ` ใช้เครดิตเพิ่มราว ${pictureCredits(cost, pictures.length)} เครดิต` : ""}`
           : `รูปสินค้า รีวิว หรือป้ายโปร สูงสุด ${MAX_USER_PICTURES} รูป Edity จะวางลงในคลิปตรงช่วงที่พูดถึง`}
       </p>
       {note && (
-        <p role="status" className="mt-1 text-[12px] leading-snug text-bad">
+        <p role="status" className="mt-1 text-xs leading-snug text-bad">
           {note}
         </p>
       )}
@@ -859,7 +829,7 @@ function PictureThumb({ file, onRemove }: { file: File; onRemove: () => void }) 
   return (
     <li className="relative h-11 w-11" title={file.name}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {url && <img src={url} alt="" className="h-full w-full rounded-[10px] object-cover ring-1 ring-ink/20" />}
+      {url && <img src={url} alt="" className="h-full w-full rounded-lg object-cover ring-1 ring-ink/20" />}
       <button
         type="button"
         onClick={onRemove}
@@ -882,7 +852,7 @@ function OverlayTray({ overlays, note, cost, onAdd, onRemove }: { overlays: File
   const full = overlays.length >= MAX_USER_OVERLAYS;
   return (
     <div
-      className={cn("relative mt-4 rounded-[14px] outline-2 outline-offset-4 transition-[outline-color] duration-150", over ? "outline-sky-deep" : "outline-transparent")}
+      className={cn("relative mt-4 rounded-xl outline-2 outline-offset-4 transition-[outline-color] duration-150", over ? "outline-sky-deep" : "outline-transparent")}
       style={{ outlineStyle: "solid" }}
       onDragOver={(e) => {
         if (!Array.from(e.dataTransfer.types).includes("Files")) return;
@@ -908,8 +878,8 @@ function OverlayTray({ overlays, note, cost, onAdd, onRemove }: { overlays: File
         }}
       />
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-        <span className="text-[13px] text-ink-2">คลิปฟุตเทจรอง (B-roll / ซ้อนจอ)</span>
-        <span className="text-[12px] text-muted">ไม่บังคับ</span>
+        <span className="text-sm text-ink-2">คลิปฟุตเทจรอง (B-roll / ซ้อนจอ)</span>
+        <span className="text-xs text-muted">ไม่บังคับ</span>
         <InfoDot label="เครดิตที่ใช้เมื่อให้ Edity วิเคราะห์และวางคลิปฟุตเทจรอง">
           การวิเคราะห์และวางคลิปฟุตเทจรองใช้เครดิตมากกว่าตัดคลิปหลักอย่างเดียว เพราะ AI ต้องดูเนื้อหาในคลิปรองเพื่อจับจังหวะให้ตรงคำพูด
           {cost ? ` เพิ่มราว ${pictureCredits(cost, 1)} เครดิตสำหรับ 1 คลิป และราว ${pictureCredits(cost, cost.max)} เครดิตเมื่อใส่ครบ ${cost.max} คลิป` : ""}
@@ -926,25 +896,25 @@ function OverlayTray({ overlays, note, cost, onAdd, onRemove }: { overlays: File
           <button
             type="button"
             onClick={() => input.current?.click()}
-            className="flex h-10 items-center gap-1.5 rounded-full border border-dashed border-n-400 bg-white px-3 text-[13px] font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink md:h-8"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-dashed border-n-400 bg-white px-3 text-sm font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink pointer-coarse:h-11"
           >
             <Layers size={15} strokeWidth={1.8} aria-hidden />
             {overlays.length ? "เพิ่มคลิปรอง" : "ใส่คลิปรอง"}
           </button>
         )}
         {overlays.length > 0 && (
-          <span className="text-[12px] tabular-nums text-muted">
+          <span className="text-xs tabular-nums text-muted">
             {overlays.length}/{MAX_USER_OVERLAYS}
           </span>
         )}
       </div>
-      <p className="mt-1.5 text-[12px] leading-snug text-muted">
+      <p className="mt-1.5 text-xs leading-snug text-muted">
         {overlays.length
-          ? `Edity จะดูคลิปรองแล้วถามว่าจะวางซ้อนในเฟรมเดียวกัน (PiP) หรือสลับเต็มจอช่วงไหน · ใช้เครดิตเพิ่มขึ้น${cost ? `ราว ${pictureCredits(cost, overlays.length)} เครดิต` : ""}`
+          ? `Edity จะดูคลิปรองแล้วถามว่าจะวางซ้อนในเฟรมเดียวกัน (PiP) หรือสลับเต็มจอช่วงไหน ใช้เครดิตเพิ่มขึ้น${cost ? `ราว ${pictureCredits(cost, overlays.length)} เครดิต` : ""}`
           : `คลิปสาธิต คลิปสินค้า หรือ B-roll สูงสุด ${MAX_USER_OVERLAYS} คลิป สำหรับวางซ้อนในเฟรมเดียวกันหรือสลับเต็มจอ (ใช้เครดิตเพิ่มจากคลิปหลัก)`}
       </p>
       {note && (
-        <p role="status" className="mt-1 text-[12px] leading-snug text-bad">
+        <p role="status" className="mt-1 text-xs leading-snug text-bad">
           {note}
         </p>
       )}
@@ -956,7 +926,7 @@ function OverlayThumb({ file, onRemove }: { file: File; onRemove: () => void }) 
   const url = useObjectUrl(file);
   return (
     <li className="relative h-11 w-16" title={file.name}>
-      {url && <video src={`${url}#t=0.3`} muted playsInline preload="metadata" className="h-full w-full rounded-[10px] bg-n-900 object-cover ring-1 ring-ink/20" />}
+      {url && <video src={`${url}#t=0.3`} muted playsInline preload="metadata" className="h-full w-full rounded-lg bg-n-900 object-cover ring-1 ring-ink/20" />}
       <button
         type="button"
         onClick={onRemove}
@@ -994,15 +964,15 @@ function InfoDot({ label, children }: { label: string; children: ReactNode }) {
         onClick={() => setS((v) => (wasShown.current ? { ...v, pinned: false, dismissed: true } : { ...v, pinned: true, dismissed: false }))}
         onFocus={() => setS((v) => ({ ...v, focus: true }))}
         onBlur={() => setS((v) => ({ ...v, focus: false, pinned: false, dismissed: false }))}
-        className="-mx-1.5 grid h-10 w-10 place-items-center rounded-full md:mx-0 md:h-7 md:w-7"
+        className="-mx-1.5 grid h-7 w-10 place-items-center rounded-full md:mx-0 pointer-coarse:h-11 md:w-7"
       >
-        <span aria-hidden className={cn("grid h-[18px] w-[18px] place-items-center rounded-full border text-[11px] font-semibold leading-none transition-colors", show ? "border-ink bg-ink text-white" : "border-n-400 text-ink-2")}>
+        <span aria-hidden className={cn("grid h-[18px] w-[18px] place-items-center rounded-full border text-xs font-semibold leading-none transition-colors", show ? "border-ink bg-ink text-white" : "border-n-400 text-ink-2")}>
           i
         </span>
       </button>
       {/* the padding above keeps the pointer inside on its way from the dot to the note */}
       <span id={id} role="tooltip" hidden={!show} className="absolute left-0 top-8 z-30 w-[min(340px,100%)] pt-2 md:top-7">
-        <span className="block rounded-[12px] border border-line bg-white p-3 text-[13px] leading-relaxed text-ink shadow-object">{children}</span>
+        <span className="block rounded-xl border border-line bg-white p-3 text-sm leading-relaxed text-ink shadow-object">{children}</span>
       </span>
     </span>
   );
@@ -1044,7 +1014,7 @@ function DropPhone({
     <div>
       <div
         className={cn(
-          "group relative rounded-[20px] transition-[outline-color] duration-150",
+          "group relative rounded-2xl transition-[outline-color] duration-150",
           over || nudge ? "outline-2 outline-offset-4" : "outline-0",
           over ? "outline-sky-deep" : nudge ? "outline-bad" : "outline-transparent",
         )}
@@ -1060,7 +1030,7 @@ function DropPhone({
           onDropFiles(Array.from(e.dataTransfer.files));
         }}
       >
-        <Phone className={cn("rounded-[18px]", next && "attn")}>
+        <Phone className={cn("rounded-2xl", next && "attn")}>
           {children}
           <button
             type="button"
@@ -1069,12 +1039,12 @@ function DropPhone({
             className="absolute inset-0 z-10 flex items-end justify-center bg-transparent pb-3 focus-visible:outline-offset-[-4px]"
           >
             {!empty && (
-              <span className="rounded-full bg-white/90 px-3 py-1 text-[12px] font-medium text-ink opacity-0 shadow-object transition-opacity group-hover:opacity-100">
+              <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-ink opacity-0 shadow-object transition-opacity group-hover:opacity-100">
                 เปลี่ยนคลิป
               </span>
             )}
             {empty && cta && (
-              <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3 py-2 text-[12px] font-semibold text-white shadow-object transition-transform group-hover:-translate-y-0.5 sm:px-3.5 sm:text-[13px] md:max-lg:px-2.5 md:max-lg:text-[11.5px]">
+              <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3 py-2 text-xs font-semibold text-white shadow-object transition-transform group-hover:-translate-y-0.5 sm:px-3.5 sm:text-sm md:max-lg:px-2.5 md:max-lg:text-xs">
                 {/* the narrow phones of a tablet-wide desk have no room for the icon */}
                 <Upload size={14} className="hidden shrink-0 sm:max-md:block lg:block" />
                 {cta}
@@ -1096,15 +1066,15 @@ function DropPhone({
             <button
               type="button"
               onClick={more}
-              className="absolute left-2 top-2 z-20 flex h-8 items-center gap-1 rounded-full bg-white/90 px-2.5 text-[12px] font-medium text-ink before:absolute before:-inset-1 before:content-[''] hover:bg-white"
+              className="absolute left-2 top-2 z-20 flex h-8 items-center gap-1 rounded-full bg-white/90 px-2.5 text-xs font-medium text-ink before:absolute before:-inset-1 before:content-[''] hover:bg-white"
             >
               <Plus size={13} /> เพิ่ม
             </button>
           )}
         </Phone>
       </div>
-      <p className="mt-2 px-0.5 text-[13px] leading-tight">{label}</p>
-      <p className="mt-0.5 px-0.5 text-[12px] leading-tight text-muted">{hint}</p>
+      <p className="mt-2 px-0.5 text-sm leading-tight">{label}</p>
+      <p className="mt-0.5 px-0.5 text-xs leading-tight text-muted">{hint}</p>
     </div>
   );
 }

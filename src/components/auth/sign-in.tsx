@@ -368,7 +368,7 @@ export function SignIn({
           {emailAndPassword.enabled && emailAndPassword.forgotPassword && (
             <Link
               href={`${basePaths.auth}/${viewPaths.auth.forgotPassword}`}
-              className="self-center text-sm underline-offset-4 hover:underline"
+              className="inline-flex items-center self-center text-sm underline-offset-4 hover:underline pointer-coarse:min-h-11"
             >
               {localization.auth.forgotPasswordLink}
             </Link>

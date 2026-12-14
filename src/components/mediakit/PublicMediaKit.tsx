@@ -34,8 +34,8 @@ export function PublicMediaKit({ handle, initial }: { handle: string; initial: K
       <main className="mx-auto grid min-h-dvh max-w-[440px] content-center px-5 text-center">
         {error ? (
           <>
-            <h1 className="text-[1.5rem] font-bold">เปิดหน้านี้ไม่ได้</h1>
-            <p className="mt-2 text-[15.5px] text-ink-2">{error} ลองตรวจลิงก์อีกครั้ง หรือหน้านี้อาจยังไม่เปิดให้คนอื่นดู</p>
+            <h1 className="text-2xl font-bold">เปิดหน้านี้ไม่ได้</h1>
+            <p className="mt-2 text-base text-ink-2">{error} ลองตรวจลิงก์อีกครั้ง หรือหน้านี้อาจยังไม่เปิดให้คนอื่นดู</p>
             <div className="mt-5 flex justify-center gap-2">
               <Button variant="line" onClick={reload}>
                 ลองอีกครั้ง
@@ -66,7 +66,7 @@ export function PublicMediaKit({ handle, initial }: { handle: string; initial: K
         onClip={(id) => count("clip", id)}
         onRates={() => count("ratecard")}
         tools={
-          <button type="button" onClick={() => window.print()} className="inline-flex min-h-10 items-center gap-1.5 text-[14px] text-(--k-soft) hover:text-(--k-ink)">
+          <button type="button" onClick={() => window.print()} className="inline-flex min-h-10 items-center gap-1.5 text-sm text-(--k-soft) hover:text-(--k-ink)">
             <Printer size={16} /> บันทึกเป็น PDF
           </button>
         }

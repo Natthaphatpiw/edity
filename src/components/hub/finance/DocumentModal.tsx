@@ -93,7 +93,7 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
     >
       <Chips single label="ชนิดเอกสาร" options={KINDS.map((k) => [k, DOC[k].name] as const)} value={[kind]} onChange={(v) => setKind(v[0])} />
       <div className="mt-5 grid gap-x-8 gap-y-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <div className="grid content-start gap-4">
+        <div className="grid grid-cols-1 content-start gap-4">
           <Field label="ชื่อลูกค้า" hint="ชื่อบริษัทหรือร้านที่ให้ออกเอกสาร">
             <input value={f.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} className={inputClass} />
           </Field>
@@ -132,7 +132,7 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
 
         <div className="min-w-0">
           {!tax.fullName && (
-            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[12px] bg-warn-tint px-4 py-3 text-[14px]">
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-warn-tint px-4 py-3 text-sm">
               <span className="min-w-0 flex-1">ใส่ชื่อของคุณก่อน เอกสารจึงมีชื่อผู้ออก</span>
               <Button size="sm" variant="line" onClick={onFillTax}>
                 ใส่ข้อมูลผู้ออกเอกสาร
@@ -140,27 +140,27 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
             </div>
           )}
           {blocked ? (
-            <div className="rounded-[16px] border border-dashed border-n-300 px-5 py-10 text-center">
+            <div className="rounded-2xl border border-dashed border-n-300 px-5 py-10 text-center">
               <p className="font-semibold">ใบเสร็จออกได้เมื่อได้รับเงินแล้ว</p>
-              <p className="mx-auto mt-1 max-w-[40ch] text-[14px] text-ink-2">งานนี้ยังไม่ได้รับเงิน บันทึกวันที่ได้รับเงินก่อน ใบเสร็จจะใช้วันนั้น</p>
+              <p className="mx-auto mt-1 max-w-[40ch] text-sm text-ink-2">งานนี้ยังไม่ได้รับเงิน บันทึกวันที่ได้รับเงินก่อน ใบเสร็จจะใช้วันนั้น</p>
               <Button className="mt-4" size="sm" onClick={onPaid}>
                 บันทึกว่าได้รับเงินแล้ว
               </Button>
             </div>
           ) : (
             <>
-              <div className="rounded-[4px] border border-line p-5 shadow-object sm:p-8">
+              <div className="rounded-sm border border-line p-5 shadow-object sm:p-8">
                 <Paper d={d} />
               </div>
               {kind === "invoice" && !tax.promptPayId && !tax.bankAccount && (
-                <p className="mt-3 text-[13.5px] text-ink-2">
+                <p className="mt-3 text-sm text-ink-2">
                   ยังไม่มีช่องทางรับเงินในใบนี้{" "}
                   <button type="button" onClick={onFillTax} className="font-semibold text-ink underline underline-offset-4">
                     ใส่พร้อมเพย์หรือเลขบัญชี
                   </button>
                 </p>
               )}
-              {kind === "receipt" && <p className="mt-3 text-[13.5px] text-ink-2">วันที่ในใบเสร็จคือวันที่ได้รับเงิน {longDate(date)}</p>}
+              {kind === "receipt" && <p className="mt-3 text-sm text-ink-2">วันที่ในใบเสร็จคือวันที่ได้รับเงิน {longDate(date)}</p>}
             </>
           )}
         </div>

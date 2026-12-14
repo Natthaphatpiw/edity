@@ -38,7 +38,7 @@ export function SampleTag({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center rounded-[4px] border border-dashed border-n-400 px-1.5 text-[11px] font-medium leading-none text-n-600",
+        "inline-flex h-5 items-center rounded-sm border border-dashed border-n-400 px-1.5 text-xs font-medium leading-none text-n-600",
         className,
       )}
     >

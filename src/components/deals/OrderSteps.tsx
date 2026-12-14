@@ -27,10 +27,10 @@ interface StepProps {
 function Head({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <>
-      <h2 id="next-h" className="text-[1.25rem] font-bold leading-snug">
+      <h2 id="next-h" className="text-xl font-bold leading-snug">
         {title}
       </h2>
-      {children && <div className="mt-1.5 max-w-[62ch] text-[15px] leading-relaxed text-ink-2">{children}</div>}
+      {children && <div className="mt-1.5 max-w-[62ch] text-base leading-relaxed text-ink-2">{children}</div>}
     </>
   );
 }
@@ -207,7 +207,7 @@ function MakeStep({ d, onChange }: StepProps) {
           กำหนดส่งร่าง {o.days} วัน เริ่มนับตอนคุณกดว่าได้รับของ ระหว่างรอ วางสคริปต์ไว้ก่อนได้
         </Head>
         {o.trackingNo && (
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px]">
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-base">
             <span>
               {o.carrier} <b className="tnum font-semibold">{o.trackingNo}</b>
             </span>
@@ -256,13 +256,13 @@ function DraftStep({ d, onChange }: StepProps) {
     <>
       <Head title={revising ? "แก้ร่าง แล้วส่งใหม่" : "ทำคลิป แล้วส่งให้แบรนด์ตรวจ"}>
         {revising ? (
-          <span className="block whitespace-pre-line rounded-[12px] border border-line bg-white px-4 py-3 text-ink">{o.events.at(-1)?.note}</span>
+          <span className="block whitespace-pre-line rounded-xl border border-line bg-white px-4 py-3 text-ink">{o.events.at(-1)?.note}</span>
         ) : (
           <>{o.dueAt ? `ส่งร่างแรกภายในวันที่ ${thDate(o.dueAt)}` : `ส่งร่างแรกภายใน ${o.days} วัน`} ส่งให้ตรวจก่อน อย่าเพิ่งลงโพสต์จริง</>
         )}
       </Head>
       {revising && o.reviewToken && (
-        <Link href={`/review/${o.reviewToken}`} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-[14.5px] font-medium text-sky-deep hover:underline">
+        <Link href={`/review/${o.reviewToken}`} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-sky-deep hover:underline">
           ดูจุดที่แบรนด์ปักไว้บนคลิป <ExternalLink size={14} aria-hidden />
         </Link>
       )}
@@ -273,7 +273,7 @@ function DraftStep({ d, onChange }: StepProps) {
       </p>
 
       <fieldset className="mt-5">
-        <legend className="text-[14.5px] font-semibold">ก่อนส่ง เช็กให้ครบ</legend>
+        <legend className="text-sm font-semibold">ก่อนส่ง เช็กให้ครบ</legend>
         <div className="mt-1.5 grid">
           {checks.map((c) => (
             <Tick key={c} label={c} on={done.includes(c)} onChange={(on) => setDone(on ? [...done, c] : done.filter((x) => x !== c))} />
@@ -287,11 +287,11 @@ function DraftStep({ d, onChange }: StepProps) {
         ) : (
           <Button disabled>เลือกคลิปส่งให้ตรวจ</Button>
         )}
-        <span className="text-[13.5px] text-ink-2">{ready ? "แบรนด์จะปักความเห็นบนคลิปได้เลย" : "ติ๊กให้ครบก่อน ปุ่มส่งจะเปิด"}</span>
+        <span className="text-sm text-ink-2">{ready ? "แบรนด์จะปักความเห็นบนคลิปได้เลย" : "ติ๊กให้ครบก่อน ปุ่มส่งจะเปิด"}</span>
       </div>
 
       <details className="mt-3">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center text-[14.5px] font-medium text-ink-2 hover:text-ink">ส่งเป็นลิงก์หรือแนบไฟล์แทน</summary>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink-2 hover:text-ink">ส่งเป็นลิงก์หรือแนบไฟล์แทน</summary>
         <form
           className="mt-1 grid gap-3"
           onSubmit={(e) => {
@@ -320,7 +320,7 @@ function DraftStep({ d, onChange }: StepProps) {
 
 function Tick({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-start gap-3 py-1.5 text-[15px] leading-relaxed">
+    <label className="flex min-h-10 cursor-pointer items-start gap-3 py-1.5 text-base leading-relaxed">
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="mt-[3px] size-[18px] shrink-0 accent-[var(--ink)]" />
       <span className="min-w-0 break-words">{label}</span>
     </label>
@@ -353,7 +353,7 @@ function AttachFile({ orderId, onUploaded }: { orderId: string; onUploaded: (url
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <input
         ref={input}
         type="file"
@@ -418,13 +418,13 @@ function ReviewDraft({ d, onChange, auto }: StepProps & { auto: string | null })
       </Head>
       {draft && (
         <p className="mt-3">
-          <a href={draft.link} target={draft.link.startsWith("/") ? undefined : "_blank"} rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-white px-5 text-[15px] font-semibold hover:border-n-400">
+          <a href={draft.link} target={draft.link.startsWith("/") ? undefined : "_blank"} rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-white px-5 text-base font-semibold hover:border-n-400">
             {o.reviewToken && draft.link.startsWith("/review/") ? "เปิดดูและปักความเห็นบนคลิป" : "เปิดดูร่าง"} <ExternalLink size={15} aria-hidden />
           </a>
         </p>
       )}
       <fieldset className="mt-4">
-        <legend className="text-[14.5px] font-semibold">
+        <legend className="text-sm font-semibold">
           เช็ก 5 ข้อนี้ระหว่างดู <span className="font-normal text-ink-2">ช่วยจำ ไม่บังคับ</span>
         </legend>
         <div className="mt-1 grid">
@@ -438,7 +438,7 @@ function ReviewDraft({ d, onChange, auto }: StepProps & { auto: string | null })
         <Button variant="line" onClick={() => setAsking("revise")} disabled={left === 0}>
           {ACTION_LABEL.request_revision}
         </Button>
-        <span className="text-[13.5px] text-ink-2">{left > 0 ? `ขอแก้ได้อีก ${left} ครั้ง` : "ขอแก้ครบตามที่ตกลงแล้ว ถ้าอยากเพิ่ม คุยกับครีเอเตอร์ในแชต"}</span>
+        <span className="text-sm text-ink-2">{left > 0 ? `ขอแก้ได้อีก ${left} ครั้ง` : "ขอแก้ครบตามที่ตกลงแล้ว ถ้าอยากเพิ่ม คุยกับครีเอเตอร์ในแชต"}</span>
       </div>
       {asking === "approve" && <Approve d={d} onChange={onChange} onClose={() => setAsking(null)} finishes={finishes} />}
       {asking === "revise" && <Revise d={d} onChange={onChange} onClose={() => setAsking(null)} left={left} />}
@@ -478,7 +478,7 @@ function Revise({ d, onChange, onClose, left }: StepProps & { onClose: () => voi
     >
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="ข้อความสำเร็จรูป">
         {QUICK.map(([label, line]) => (
-          <button key={label} type="button" onClick={() => add(line)} className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-3.5 text-[14px] text-ink-2 hover:border-n-400 hover:text-ink">
+          <button key={label} type="button" onClick={() => add(line)} className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-3.5 text-sm text-ink-2 hover:border-n-400 hover:text-ink">
             {label}
           </button>
         ))}
@@ -535,11 +535,11 @@ function ConfirmPost({ d, onChange, auto }: StepProps & { auto: string | null })
   return (
     <>
       <Head title="เปิดดูโพสต์ แล้วยืนยัน">ยืนยันแล้ว Safe Pay จะปล่อยเงินให้ครีเอเตอร์{auto && ` ถ้าไม่ตอบ ระบบจะยืนยันให้เอง ${auto}`}</Head>
-      {missing && <p className="mt-3 rounded-[12px] bg-warn-tint px-3.5 py-2.5 text-[14px] text-warn">ครีเอเตอร์ยังไม่ได้ส่ง{missing} ทักขอในแชตก่อนยืนยันได้</p>}
+      {missing && <p className="mt-3 rounded-xl bg-warn-tint px-3.5 py-2.5 text-sm text-warn">ครีเอเตอร์ยังไม่ได้ส่ง{missing} ทักขอในแชตก่อนยืนยันได้</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button onClick={() => setAsking(true)}>โพสต์ถูกต้อง ปล่อยเงิน</Button>
         {post && (
-          <a href={post.link} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-white px-5 text-[15px] font-semibold hover:border-n-400">
+          <a href={post.link} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-white px-5 text-base font-semibold hover:border-n-400">
             เปิดโพสต์ <ExternalLink size={15} aria-hidden />
           </a>
         )}
@@ -559,7 +559,7 @@ function AfterBuyer({ d, onChange }: StepProps) {
   return (
     <>
       <Head title="งานเสร็จแล้ว">เอาคลิปไปใช้ต่อได้ตามที่ตกลงกัน</Head>
-      <ul className="mt-4 divide-y divide-line-2 border-y border-line-2 text-[15px]">
+      <ul className="mt-4 divide-y divide-line-2 border-y border-line-2 text-base">
         {post && (
           <After title="โพสต์จริง" sub="แชร์ลิงก์หรือฝังในหน้าร้านได้">
             <a href={post.link} target="_blank" rel="noreferrer noopener" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-sm font-semibold hover:border-n-400">
@@ -591,7 +591,7 @@ function AfterBuyer({ d, onChange }: StepProps) {
         </After>
       </ul>
       {o.review ? (
-        <p className="mt-4 text-[15px] text-ink-2">
+        <p className="mt-4 text-base text-ink-2">
           คุณให้ {o.review.rating.toFixed(1)} ดาว: “{o.review.text}”
         </p>
       ) : (
@@ -606,7 +606,7 @@ function After({ title, sub, children }: { title: string; sub: string; children?
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
       <span className="min-w-0 flex-1 basis-[220px]">
         <span className="block font-medium">{title}</span>
-        <span className="block text-[14px] text-ink-2">{sub}</span>
+        <span className="block text-sm text-ink-2">{sub}</span>
       </span>
       {children}
     </li>
@@ -625,7 +625,7 @@ function AfterCreator({ d }: { d: RoomData }) {
         ดูรายรับและการโอน
       </ButtonLink>
       {o.review && (
-        <p className="mt-4 text-[15px] text-ink-2">
+        <p className="mt-4 text-base text-ink-2">
           แบรนด์ให้ {o.review.rating.toFixed(1)} ดาว: “{o.review.text}”
         </p>
       )}
@@ -657,10 +657,10 @@ function ReviewForm({ d, onChange }: StepProps) {
   };
   return (
     <form onSubmit={submit} className="mt-5">
-      <h3 className="text-[15px] font-semibold">ให้คะแนน {d.order.creatorName}</h3>
+      <h3 className="text-base font-semibold">ให้คะแนน {d.order.creatorName}</h3>
       <div className="mt-2 grid gap-x-8 gap-y-1 sm:grid-cols-2">
         {keys.map((k) => (
-          <div key={k} className="flex items-center justify-between gap-3 text-[14.5px]">
+          <div key={k} className="flex items-center justify-between gap-3 text-sm">
             <span>{SCORE_LABEL[k]}</span>
             <span className="flex" role="radiogroup" aria-label={SCORE_LABEL[k]}>
               {[1, 2, 3, 4, 5].map((n) => (

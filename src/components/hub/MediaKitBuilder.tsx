@@ -63,7 +63,7 @@ export function MediaKitBuilder() {
             ) : tab === "brands" && radar.data ? (
               <KitRadar radar={radar.data} onChange={radar.reload} />
             ) : (
-              <div role="status" aria-label="กำลังโหลด" className="h-[46vh] animate-pulse rounded-[16px] bg-n-50" />
+              <div role="status" aria-label="กำลังโหลด" className="h-[46vh] animate-pulse rounded-2xl bg-n-50" />
             )}
           </div>
         </>
@@ -91,12 +91,12 @@ function LinkBar({ handle, draft }: { handle: string; draft: boolean }) {
     }
   };
   return (
-    <section aria-label="ลิงก์ของคุณ" className="mt-7 flex flex-col gap-6 rounded-[16px] border border-line px-5 py-5 sm:flex-row sm:items-center">
+    <section aria-label="ลิงก์ของคุณ" className="mt-7 flex flex-col gap-6 rounded-2xl border border-line px-5 py-5 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
-        <label htmlFor="kit-link" className="text-[14px] font-semibold">
+        <label htmlFor="kit-link" className="text-sm font-semibold">
           ลิงก์ของคุณ
         </label>
-        <input id="kit-link" readOnly value={url.replace(/^https?:\/\//, "")} onFocus={(e) => e.target.select()} className="mt-1 block w-full truncate bg-transparent text-[1.2rem] font-bold focus:outline-none" />
+        <input id="kit-link" readOnly value={url.replace(/^https?:\/\//, "")} onFocus={(e) => e.target.select()} className="mt-1 block w-full truncate bg-transparent text-lg font-bold focus:outline-none" />
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" onClick={() => void copy()}>
             {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
@@ -106,7 +106,7 @@ function LinkBar({ handle, draft }: { handle: string; draft: boolean }) {
           </a>
         </div>
         {draft && (
-          <p className="mt-3 rounded-[12px] bg-warn-tint px-4 py-2.5 text-[14.5px]">
+          <p className="mt-3 rounded-xl bg-warn-tint px-4 py-2.5 text-sm">
             ตอนนี้มีแค่คุณที่เปิดลิงก์นี้ได้{" "}
             <Link href="/hub/profile" className="font-semibold underline underline-offset-4">
               เปิดโปรไฟล์ก่อน

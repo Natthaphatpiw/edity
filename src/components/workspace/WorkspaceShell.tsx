@@ -134,7 +134,7 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
   }, [path, ready, user]);
 
   const back = (
-    <Link href="/" className="inline-flex min-h-10 items-center gap-1.5 rounded-full py-1.5 pl-2 pr-3 text-[13px] font-medium text-ink-2 transition-colors hover:bg-n-100 hover:text-ink">
+    <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-full py-1.5 pl-2 pr-3 text-sm font-medium text-ink-2 transition-colors hover:bg-n-100 hover:text-ink">
       <ArrowLeft size={15} />
       กลับไป Edity
     </Link>
@@ -146,7 +146,7 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
         <SkipLink />
         <header className="mx-auto flex h-16 max-w-[1100px] items-center gap-4 px-4 sm:px-6">
           <Logo />
-          <span className="text-[15px] font-semibold">{a.name}</span>
+          <span className="text-base font-semibold">{a.name}</span>
           <span className="ml-auto">{back}</span>
         </header>
         <main {...MAIN_TARGET} className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 sm:px-6">
@@ -156,19 +156,18 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
     );
 
   return (
-    <div className="min-h-dvh bg-white lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
+    <div className="min-h-dvh bg-white lg:grid lg:grid-cols-[208px_minmax(0,1fr)] xl:grid-cols-[236px_minmax(0,1fr)]">
       <SkipLink />
       {/* side rail (desktop) */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line-2 px-3 pb-4 pt-4 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line-2 px-3 pb-4 pt-4 lg:flex low:pt-2">
         <div className="px-2">
           <Logo />
         </div>
-        <div className="mt-3">{back}</div>
-        <p className="mt-5 px-3 text-[15px] font-bold">{a.name}</p>
-        <nav aria-label={a.name} className="mt-2 grid min-h-0 gap-3 overflow-y-auto pb-3 [scrollbar-width:thin]">
+        <p className="mt-4 px-3 text-base font-bold low:mt-1">{a.name}</p>
+        <nav aria-label={a.name} className="mt-2 grid min-h-0 gap-3 overflow-y-auto pb-3 [scrollbar-width:thin] low:gap-0.5">
           {a.sections.map((s, i) => (
-            <div key={s.title ?? i} className="grid gap-0.5">
-              {s.title && <p className="px-3 pb-0.5 text-[12.5px] text-muted">{s.title}</p>}
+            <div key={s.title ?? i} className="grid grid-cols-1 gap-0.5">
+              {s.title && <p className="px-3 pb-0.5 text-xs text-muted low:hidden">{s.title}</p>}
               {s.items.map((n) => {
                 const on = active(path, n.href, a.home);
                 const Icon = n.icon;
@@ -178,32 +177,34 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
                     href={n.href}
                     aria-current={on ? "page" : undefined}
                     className={cn(
-                      "flex h-9 items-center gap-2.5 rounded-[10px] px-3 text-[14.5px] transition-colors",
+                      "flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors pointer-coarse:h-10",
                       on ? "bg-n-100 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-n-50 hover:text-ink",
                     )}
                   >
                     <Icon size={17} strokeWidth={on ? 2.1 : 1.8} className="shrink-0" />
                     <span className="min-w-0 truncate">{n.label}</span>
-                    {on && <span aria-hidden className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-lime ring-1 ring-lime-deep/40" />}
                   </Link>
                 );
               })}
             </div>
           ))}
         </nav>
-        <div className="mt-auto grid gap-1 border-t border-line-2 pt-3">
-          <Link href={a.other.href} className="flex min-h-10 items-center gap-2 rounded-[10px] px-3 py-2 text-[13.5px] font-medium text-ink-2 hover:bg-n-50 hover:text-ink">
+        <div className="mt-auto grid border-t border-line-2 pt-3 low:grid-cols-2 low:pt-1.5 low:[&>a]:px-2 low:[&>a]:text-xs">
+          <Link href={a.other.href} className="flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink-2 hover:bg-n-50 hover:text-ink pointer-coarse:min-h-10">
             {a.other.label}
             <WaitingCount side={otherSide} />
           </Link>
+          <Link href="/" className="flex min-h-9 items-center rounded-lg px-3 text-sm font-medium text-ink-2 hover:bg-n-50 hover:text-ink pointer-coarse:min-h-10">
+            กลับไป Edity
+          </Link>
           {user && (
-            <Link href="/account" className="flex items-center gap-2.5 rounded-[10px] px-3 py-2 hover:bg-n-50">
+            <Link href="/account" className="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-n-50 low:col-span-2 low:py-1">
               <Initial name={user.name} image={user.image} size={28} />
               <span className="min-w-0">
-                <span className="block truncate text-[13.5px] font-medium">{user.name}</span>
-                <span className="tnum block text-[12px] text-ink-2">
+                <span className="block truncate text-sm font-medium">{user.name}</span>
+                <span className="tnum block text-xs text-ink-2">
                   {user.status === "trial" ? "ทดลองใช้ฟรี" : `${user.credits.toLocaleString("th-TH")} เครดิต`}
-                  {user.plan === "pro" ? " · Pro" : ""}
+                  {user.plan === "pro" && <span className="ml-1.5 rounded-sm bg-lime-tint px-1 font-semibold text-lime-ink">Pro</span>}
                 </span>
               </span>
             </Link>
@@ -211,18 +212,18 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
         </div>
       </aside>
 
-      {/* top bar + menu row (phone and tablet) */}
-      <div className="sticky top-0 z-30 border-b border-line-2 bg-white/95 backdrop-blur lg:hidden">
+      {/* top bar + menu row (phone and tablet). The bar scrolls away; only the menu row stays */}
+      <div className="sticky -top-13 z-30 border-b border-line bg-white lg:hidden">
         <div className="flex h-13 items-center gap-2 px-3">
           {back}
-          <span className="ml-1 truncate text-[15px] font-bold">{a.name}</span>
+          <span className="ml-1 truncate text-base font-bold">{a.name}</span>
           {user && (
             <Link href="/account" aria-label={`บัญชีของ ${user.name}`} className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full">
               <Initial name={user.name} image={user.image} size={30} />
             </Link>
           )}
         </div>
-        <nav ref={row} aria-label={a.name} className="relative flex gap-1 overflow-x-auto px-3 pb-2 [scrollbar-width:none]">
+        <nav ref={row} aria-label={a.name} className="relative flex overflow-x-auto px-1 [scrollbar-width:none]">
           {a.sections.flatMap((s) => s.items).map((n) => {
             const on = active(path, n.href, a.home);
             return (
@@ -231,15 +232,15 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
                 href={n.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[14px] font-medium",
-                  on ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100 hover:text-ink",
+                  "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-sm",
+                  on ? "border-ink font-semibold text-ink" : "border-transparent font-medium text-ink-2 hover:text-ink",
                 )}
               >
                 {n.short}
               </Link>
             );
           })}
-          <Link href={a.other.href} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[14px] font-medium text-sky-deep hover:bg-sky-tint">
+          <Link href={a.other.href} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-sm font-medium text-sky-deep hover:underline">
             {a.other.label}
             <WaitingCount side={otherSide} />
           </Link>
@@ -256,17 +257,17 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
 /** the top of a workspace page: a heading, one line of help, and the page's main action */
 export function PageHead({ title, sub, action }: { title: string; sub?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 short:flex-nowrap short:items-start">
       <div className="min-w-0">
-        <h1 className="text-[1.65rem] font-bold leading-tight md:text-[1.9rem]">{title}</h1>
-        {sub && <p className="mt-1.5 max-w-[66ch] text-[15px] text-ink-2">{sub}</p>}
+        <h1 className="text-2xl font-bold">{title}</h1>
+        {sub && <p className="mt-1.5 max-w-[66ch] text-base text-ink-2">{sub}</p>}
       </div>
-      {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
+      {action && <div className="flex shrink-0 flex-wrap items-center gap-2 short:flex-nowrap">{action}</div>}
     </div>
   );
 }
 
 /** page width and padding shared by workspace pages */
 export function Page({ children, narrow, className }: { children: ReactNode; narrow?: boolean; className?: string }) {
-  return <div className={cn("mx-auto px-4 pb-24 pt-6 sm:px-8 md:pt-9", narrow ? "max-w-[780px]" : "max-w-[1080px]", className)}>{children}</div>;
+  return <div className={cn("@container mx-auto px-4 pb-24 pt-6 sm:px-8 md:pt-9 short:pt-5", narrow ? "max-w-[780px]" : "max-w-[1080px]", className)}>{children}</div>;
 }

@@ -40,11 +40,11 @@ export function SlotFiller({ clip }: { clip: Clip }) {
 
   return (
     <div className="m-3 rounded-xl bg-ed-panel-2 p-3 ring-1 ring-ed-line">
-      <p className="text-[11px] text-ed-muted">
-        ช่องที่ {(asset.slot?.index ?? 0) + 1} · เหลือช่องว่าง {left} ช่อง
+      <p className="text-xs text-ed-muted">
+        ช่องที่ {(asset.slot?.index ?? 0) + 1} เหลือช่องว่าง {left} ช่อง
       </p>
       <p className="mt-1 text-sm font-semibold text-ed-text">{asset.slot?.label}</p>
-      {asset.slot?.hint && <p className="mt-0.5 text-[12px] leading-relaxed text-n-700">{asset.slot.hint}</p>}
+      {asset.slot?.hint && <p className="mt-0.5 text-xs leading-relaxed text-n-700">{asset.slot.hint}</p>}
       <input
         ref={input}
         type="file"
@@ -60,7 +60,7 @@ export function SlotFiller({ clip }: { clip: Clip }) {
         type="button"
         disabled={busy}
         onClick={() => input.current?.click()}
-        className="mt-3 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full bg-ed-text py-2 text-[13px] font-semibold text-white transition-colors hover:bg-n-700 disabled:opacity-50"
+        className="mt-3 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full bg-ed-text py-2 text-sm font-semibold text-white transition-colors hover:bg-n-700 disabled:opacity-50"
       >
         <Upload size={14} /> {busy ? "กำลังใส่คลิป…" : "แทนที่ด้วยคลิปของฉัน"}
       </button>

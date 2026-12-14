@@ -2,7 +2,6 @@
 
 /** A campaign in three short steps: what it is, the brief, then money and dates. Also edits one. */
 import { useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { api, needsPlan } from "@/lib/api/client";
 import { AD_RIGHTS_DAYS, CAMPAIGN_GOALS, FEES, type Campaign, type CampaignGoal, type MarketCategory, type Platform, type UgcPackDef, type UgcPackOrder } from "@/lib/api/types";
 import { baht, cn } from "@/lib/util/format";
@@ -120,7 +119,7 @@ export function CampaignForm({
               disabled={!campaign && i > step}
               aria-current={i === step ? "step" : undefined}
               onClick={() => go(i)}
-              className={cn("block min-h-11 w-full border-t-[3px] pt-2 text-left text-[13.5px] leading-snug transition-colors", i <= step || campaign ? "border-ink" : "border-line", i === step ? "font-semibold text-ink" : "text-ink-2 enabled:hover:text-ink")}
+              className={cn("block min-h-11 w-full border-t-[3px] pt-2 text-left text-sm leading-snug transition-colors", i <= step || campaign ? "border-ink" : "border-line", i === step ? "font-semibold text-ink" : "text-ink-2 enabled:hover:text-ink")}
             >
               <span className="tnum">{i + 1}.</span> {s}
             </button>
@@ -144,14 +143,14 @@ export function CampaignForm({
             )}
             {!pack && (
               <fieldset>
-                <legend className="text-[14px] font-semibold">รูปแบบงาน</legend>
+                <legend className="text-sm font-semibold">รูปแบบงาน</legend>
                 <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
                   {GOALS.map(([k, name]) => (
-                    <label key={k} className={cn("flex cursor-pointer gap-3 rounded-[12px] border px-3.5 py-3 transition-colors has-[:focus-visible]:outline-2", d.goal === k ? "border-ink bg-n-50" : "border-line hover:border-n-400")}>
+                    <label key={k} className={cn("flex cursor-pointer gap-3 rounded-xl border px-3.5 py-3 transition-colors has-[:focus-visible]:outline-2", d.goal === k ? "border-ink bg-n-50" : "border-line hover:border-n-400")}>
                       <input type="radio" name="goal" checked={d.goal === k} onChange={() => put({ goal: k })} className="mt-1 size-4 shrink-0 accent-ink" />
                       <span className="min-w-0">
-                        <span className="block text-[15px] font-medium">{name}</span>
-                        <span className="mt-0.5 block text-[13.5px] leading-snug text-ink-2">{GOAL_HELP[k]}</span>
+                        <span className="block text-base font-medium">{name}</span>
+                        <span className="mt-0.5 block text-sm leading-snug text-ink-2">{GOAL_HELP[k]}</span>
                       </span>
                     </label>
                   ))}
@@ -162,12 +161,12 @@ export function CampaignForm({
               <Dropdown value={d.category} onChange={(v) => put({ category: v })} options={PRODUCT_OPTIONS} />
             </Field>
             <div data-invalid={errors.platforms ? "" : undefined}>
-              <p className="text-[14px] font-semibold">ช่องทาง</p>
+              <p className="text-sm font-semibold">ช่องทาง</p>
               <div className="mt-1.5">
                 <Chips<Platform> options={PLATFORM_OPTIONS} value={d.platforms} onChange={(platforms) => put({ platforms })} max={4} label="ช่องทาง" />
               </div>
               {errors.platforms && (
-                <p role="alert" className="mt-1 text-[13px] text-bad">
+                <p role="alert" className="mt-1 text-sm text-bad">
                   {errors.platforms}
                 </p>
               )}
@@ -179,12 +178,12 @@ export function CampaignForm({
           <Group title="บอกครีเอเตอร์ว่าต้องทำอะไร" sub="บรีฟนี้ตามไปถึงห้องงานของครีเอเตอร์ทุกคน เขียนสั้นและเจาะจงได้ผลกว่าเขียนยาว">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button variant="sky" onClick={() => setAi(true)}>
-                <Sparkles size={16} aria-hidden /> ให้ AI ร่างให้
+                ให้ AI ร่างให้
               </Button>
-              <p className="text-[13.5px] text-ink-2">หรือกรอกเองด้านล่าง</p>
+              <p className="text-sm text-ink-2">หรือกรอกเองด้านล่าง</p>
             </div>
             {warnings.length > 0 && (
-              <div className="rounded-[12px] bg-n-50 px-4 py-3 text-[14.5px]">
+              <div className="rounded-xl bg-n-50 px-4 py-3 text-sm">
                 <p className="font-semibold">AI เตือนเรื่องที่ควรระวัง</p>
                 <ul className="mt-1.5 grid gap-1">
                   {warnings.map((w) => (
@@ -219,7 +218,7 @@ export function CampaignForm({
         {step === 2 && (
           <Group title="ค่าจ้าง สิทธิ์ และเวลา">
             {pack ? (
-              <dl className="grid gap-x-8 gap-y-2 rounded-[12px] bg-n-50 px-4 py-3.5 text-[15px] sm:grid-cols-2">
+              <dl className="grid grid-cols-1 gap-x-8 gap-y-2 rounded-xl bg-n-50 px-4 py-3.5 text-base sm:grid-cols-2">
                 <Fact k="จำนวนคลิป" v={`${pack.order?.clipsTotal ?? pack.def.clips} คลิป`} />
                 <Fact k="ครีเอเตอร์ได้รับข้อเสนอ" v={`${baht(pack.def.creatorThb)} ต่อคลิป`} />
                 <Fact k="สิทธิ์ยิงแอด" v={RIGHTS_LABEL[pack.def.adDays] ?? `${pack.def.adDays} วัน`} />
@@ -227,7 +226,7 @@ export function CampaignForm({
               </dl>
             ) : (
               <>
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <Field label={d.goal === "barter" ? "เงินเพิ่มต่อคน" : "ค่าจ้างต่อคน"} hint="ครีเอเตอร์เสนอราคาอื่นได้ คุณเลือกว่าจะจ้างใคร" error={errors.budget} optional={d.goal === "barter"}>
                     <NumberInput value={d.budget} onChange={(budget) => put({ budget })} suffix="บาท" placeholder="เช่น 1,500" aria-invalid={!!errors.budget} />
                   </Field>
@@ -236,8 +235,8 @@ export function CampaignForm({
                   </Field>
                 </div>
                 <div>
-                  <p className="text-[14px] font-semibold">สิทธิ์เอาคลิปไปยิงแอด</p>
-                  <p className="mt-0.5 text-[13px] text-ink-2">เขียนลงข้อตกลงของทุกงานให้เอง ครีเอเตอร์มักคิดค่าจ้างเพิ่มตามจำนวนวัน</p>
+                  <p className="text-sm font-semibold">สิทธิ์เอาคลิปไปยิงแอด</p>
+                  <p className="mt-0.5 text-sm text-ink-2">เขียนลงข้อตกลงของทุกงานให้เอง ครีเอเตอร์มักคิดค่าจ้างเพิ่มตามจำนวนวัน</p>
                   <div className="mt-1.5">
                     <Chips options={RIGHTS} value={[String(d.sparkAdsDays)]} onChange={(v) => put({ sparkAdsDays: Number(v[0] ?? 0) })} single label="สิทธิ์ยิงแอด" />
                   </div>
@@ -255,7 +254,7 @@ export function CampaignForm({
             {!campaign && <Switch checked={d.publish} onChange={(publish) => put({ publish })} label="เปิดรับสมัครบนบอร์ดงานด้วย" sub="ครีเอเตอร์ที่สนใจยื่นเข้ามาเอง ไม่มีค่าลงประกาศ ปิดรับเมื่อไรก็ได้" />}
 
             {!pack && price > 0 && (
-              <div className="rounded-[16px] border border-line px-4 py-4 text-[15px] sm:px-5">
+              <div className="rounded-2xl border border-line px-4 py-4 text-base sm:px-5">
                 <p className="font-semibold">คุณจ่ายต่อคน</p>
                 <dl className="mt-2 grid gap-1">
                   <Fact k={d.goal === "barter" ? "เงินเพิ่ม" : "ค่าจ้าง"} v={baht(price)} />
@@ -267,7 +266,7 @@ export function CampaignForm({
                   </div>
                 </dl>
                 {wanted > 1 && (
-                  <p className="mt-2 text-[13.5px] text-ink-2">
+                  <p className="mt-2 text-sm text-ink-2">
                     ถ้าจ้างครบ <span className="tnum">{wanted}</span> คน ประมาณ <span className="tnum">{baht(cost.total * wanted)}</span> จ่ายเฉพาะคนที่กดจ้างจริง ครีเอเตอร์อาจเสนอราคาอื่นมาได้
                   </p>
                 )}

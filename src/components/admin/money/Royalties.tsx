@@ -5,6 +5,7 @@ import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { FEES, type AdminRoyalties } from "@/lib/api/types";
 import { Button } from "@/components/ui/Button";
+import { Facts } from "@/components/ui/Facts";
 import { Field, inputClass, NumberInput } from "@/components/workspace/form";
 import { baht, ErrorLine, num, Panel, Skeleton } from "../ui";
 import { ConfirmMoney } from "./ConfirmMoney";
@@ -33,19 +34,22 @@ export function Royalties({ onShared }: { onShared: (text: string) => void }) {
       title="ส่วนแบ่งเทมเพลตรายเดือน"
       sub={`แบ่งรายได้ Pro ส่วนหนึ่งให้เจ้าของเทมเพลตที่สมาชิก Pro ใช้ สมาชิกทุกคนมีน้ำหนักเท่ากัน ค่าเริ่มต้น ${FEES.royaltyPct}%`}
       action={
-        <label className="text-[14px]">
+        <label className="text-sm">
           <span className="sr-only">เดือน</span>
-          <input
-            type="month"
+          <select
             value={month}
-            max={monthOf(now, 0)}
             onChange={(e) => {
-              if (!/^20\d{2}-\d{2}$/.test(e.target.value)) return;
               setMonth(e.target.value);
               setTyped(null);
             }}
             className={`${inputClass} w-auto`}
-          />
+          >
+            {Array.from({ length: 12 }, (_, i) => monthOf(now, i)).map((m) => (
+              <option key={m} value={m}>
+                {monthName(m)}
+              </option>
+            ))}
+          </select>
         </label>
       }
     >
@@ -55,13 +59,21 @@ export function Royalties({ onShared }: { onShared: (text: string) => void }) {
         <Skeleton className="h-28" />
       ) : (
         <>
-          <p className="text-[15px]">
-            {monthName(r.month)}: รายได้ Pro <b className="tnum">{baht(r.proThb)}</b> · ใช้เทมเพลต <b className="tnum">{num(r.exports)}</b> ครั้ง · เจ้าของ <b className="tnum">{num(r.authors.length)}</b> คน
-          </p>
+          <Facts className="text-base">
+            <>
+              รายได้ Pro เดือน{monthName(r.month)} <b className="tnum">{baht(r.proThb)}</b>
+            </>
+            <>
+              ใช้เทมเพลต <b className="tnum">{num(r.exports)}</b> ครั้ง
+            </>
+            <>
+              เจ้าของ <b className="tnum">{num(r.authors.length)}</b> คน
+            </>
+          </Facts>
           {r.authors.length > 0 && (
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[420px] text-[14px]">
-                <thead className="text-left text-[12.5px] text-ink-2">
+              <table className="w-full min-w-[420px] text-sm">
+                <thead className="text-left text-xs text-ink-2">
                   <tr>
                     <th className="pb-2 font-medium">เจ้าของเทมเพลต</th>
                     <th className="pb-2 text-right font-medium">ใช้ไป</th>
@@ -84,13 +96,13 @@ export function Royalties({ onShared }: { onShared: (text: string) => void }) {
             </div>
           )}
           {r.sharedThb !== undefined ? (
-            <p className="mt-3 text-[14.5px] text-ink-2">
+            <p className="mt-3 text-sm text-ink-2">
               แบ่งไปแล้ว <span className="tnum font-semibold text-ink">{baht(r.sharedThb)}</span> ยอดของแต่ละคนอยู่ในรายการรอโอน
             </p>
           ) : running ? (
-            <p className="mt-3 text-[14.5px] text-ink-2">เดือนนี้ยังไม่จบ แบ่งได้ตั้งแต่วันแรกของเดือนหน้า</p>
+            <p className="mt-3 text-sm text-ink-2">เดือนนี้ยังไม่จบ แบ่งได้ตั้งแต่วันแรกของเดือนหน้า</p>
           ) : r.exports === 0 ? (
-            <p className="mt-3 text-[14.5px] text-ink-2">เดือนนี้ไม่มีใครใช้เทมเพลตที่ต้องแบ่ง</p>
+            <p className="mt-3 text-sm text-ink-2">เดือนนี้ไม่มีใครใช้เทมเพลตที่ต้องแบ่ง</p>
           ) : (
             <div className="mt-4 flex flex-wrap items-end gap-3">
               <Field label="ยอดที่จะแบ่ง" className="w-48">

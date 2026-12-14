@@ -95,12 +95,12 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
   if (made)
     return (
       <Modal title="ลิงก์พร้อมส่งให้ลูกค้า" sub={`ใช้ได้ถึง ${thDate(made.expiresAt)} ใครมีลิงก์นี้เปิดอ่านได้ คนแรกที่กดรับจะเป็นผู้จ้าง`} onClose={onClose}>
-        <p className="break-all rounded-[12px] border border-line bg-n-50 px-4 py-3 text-[15px]">{dealUrl(made.token)}</p>
+        <p className="break-all rounded-xl border border-line bg-n-50 px-4 py-3 text-base">{dealUrl(made.token)}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <CopyButton text={dealUrl(made.token)} label="คัดลอกลิงก์" variant="ink" />
           <CopyButton text={dealMessage(made)} label="คัดลอกพร้อมข้อความ" />
         </div>
-        <p className="mt-4 text-[14px] leading-relaxed text-ink-2">ลูกค้ากดรับและชำระเงินแล้ว งานจะขึ้นใน “งานที่กำลังทำ” หน้านี้ เริ่มถ่ายหลังเงินเข้า Safe Pay เท่านั้น</p>
+        <p className="mt-4 text-sm leading-relaxed text-ink-2">ลูกค้ากดรับและชำระเงินแล้ว งานจะขึ้นใน “งานที่กำลังทำ” หน้านี้ เริ่มถ่ายหลังเงินเข้า Safe Pay เท่านั้น</p>
       </Modal>
     );
 
@@ -122,8 +122,8 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
         </>
       }
     >
-      <form id="deal-form" ref={root} onSubmit={submit} noValidate className="grid gap-5">
-        <div className="grid gap-5 sm:grid-cols-2">
+      <form id="deal-form" ref={root} onSubmit={submit} noValidate className="grid grid-cols-1 gap-5">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="ชื่อแบรนด์หรือลูกค้า" optional>
             <input value={f.clientName} onChange={(e) => set("clientName", e.target.value)} maxLength={80} className={inputClass} />
           </Field>
@@ -131,7 +131,7 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
             <input value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={100} placeholder="เช่น รีวิวครีมกันแดดลง TikTok" aria-invalid={tried && !!bad.title} className={inputClass} />
           </Field>
         </div>
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
           <Field label="ราคา" error={tried ? bad.price : null}>
             <NumberInput value={f.price} onChange={(v) => set("price", v)} suffix="บาท" placeholder="0" aria-invalid={tried && !!bad.price} />
           </Field>
@@ -143,7 +143,7 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
           </Field>
         </div>
         {price >= PRICE.min && (
-          <div className="rounded-[12px] bg-n-50 px-4 py-3 text-[14px] leading-relaxed">
+          <div className="rounded-xl bg-n-50 px-4 py-3 text-sm leading-relaxed">
             <p>
               ลูกค้าจ่าย <b className="tnum font-semibold">{baht(price + (handoff ? FEES.editableHandoffThb : 0))}</b> คุณได้รับ{" "}
               <b className="tnum font-semibold">{baht(price - fee + (handoff ? FEES.editableHandoffCreatorThb : 0))}</b>

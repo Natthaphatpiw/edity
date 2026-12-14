@@ -31,7 +31,7 @@ function NavLinksView({ path }: { path: string }) {
               href={n.href}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[15px] font-medium transition-colors xl:px-3.5",
+                "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-base font-medium transition-colors max-xl:text-sm xl:px-3.5",
                 on ? "text-ink" : "text-ink-2 hover:text-ink",
               )}
             >
@@ -58,7 +58,7 @@ function BottomNavView({ path }: { path: string }) {
   return (
     <nav
       aria-label="เมนูหลัก"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden"
     >
       <ul className="grid grid-cols-5">
         {NAV.map((n) => {
@@ -69,9 +69,9 @@ function BottomNavView({ path }: { path: string }) {
               <Link
                 href={n.href}
                 aria-current={on ? "page" : undefined}
-                className={cn("flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium", on ? "text-ink" : "text-ink-2")}
+                className={cn("flex min-h-14 flex-col items-center justify-center gap-px text-xs font-medium short:min-h-11 short:flex-row short:gap-1", on ? "text-ink" : "text-ink-2")}
               >
-                <span className={cn("relative grid h-7 w-11 place-items-center rounded-full", on && "bg-lime-tint")}>
+                <span className={cn("relative grid h-7 w-11 place-items-center rounded-full short:w-8", on && "bg-lime-tint")}>
                   <Icon size={19} strokeWidth={on ? 2.2 : 1.8} />
                   {n.href === "/hub" && <WaitingCount side="hub" className="absolute -right-1 -top-1 ring-2 ring-white" />}
                 </span>

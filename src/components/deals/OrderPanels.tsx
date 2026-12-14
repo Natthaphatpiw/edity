@@ -26,12 +26,12 @@ export function Panel({ id, title, aside, children }: { id: string; title: strin
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-28 border-t border-line-2 py-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={`${id}-h`} className="text-[16px] font-semibold">
+        <h2 id={`${id}-h`} className="text-base font-semibold">
           {title}
         </h2>
-        {aside && <p className="text-[13.5px] text-ink-2">{aside}</p>}
+        {aside && <p className="text-sm text-ink-2">{aside}</p>}
       </div>
-      <div className="mt-2.5 text-[15px] leading-relaxed">{children}</div>
+      <div className="mt-2.5 text-base leading-relaxed">{children}</div>
     </section>
   );
 }
@@ -40,7 +40,7 @@ export function Panel({ id, title, aside, children }: { id: string; title: strin
 
 /** the five lines both sides accept, exactly as the server stores them */
 export function Terms({ text, className }: { text: string; className?: string }) {
-  return <p className={cn("whitespace-pre-line break-words rounded-[12px] border border-line bg-white px-4 py-3 text-[14.5px] leading-[1.75]", className)}>{text}</p>;
+  return <p className={cn("whitespace-pre-line break-words rounded-xl border border-line bg-white px-4 py-3 text-sm leading-[1.75]", className)}>{text}</p>;
 }
 
 export function TermsPanel({ d }: { d: RoomData }) {
@@ -57,7 +57,7 @@ export function TermsPanel({ d }: { d: RoomData }) {
   return (
     <Panel id="terms" title="ข้อตกลงของงานนี้">
       <Terms text={o.termsText} />
-      <ul className="mt-3 space-y-1 text-[14px]">
+      <ul className="mt-3 space-y-1 text-sm">
         {who(`แบรนด์ (${o.buyerName})`, o.buyerAgreedAt)}
         {who(`ครีเอเตอร์ (${o.creatorName})`, o.creatorAgreedAt)}
       </ul>
@@ -79,8 +79,8 @@ export function TrackingForm({ d, onChange, onDone }: { d: RoomData; onChange: (
     if (await act("set_tracking", { trackingNo: no.trim(), carrier: carrier.trim() })) onDone?.();
   };
   return (
-    <form onSubmit={save} className="grid gap-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={save} className="grid grid-cols-1 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="ขนส่ง" optional>
           <input value={carrier} onChange={(e) => setCarrier(e.target.value)} list="carriers" maxLength={40} placeholder="เช่น ไปรษณีย์ไทย" className={inputClass} />
           <datalist id="carriers">
@@ -123,7 +123,7 @@ export function ParcelPanel({ d, isBuyer, onChange }: PanelProps) {
         <p className="text-ink-2">{o.sendsProduct ? "แบรนด์ยังไม่ได้ใส่เลขพัสดุ" : "งานนี้ไม่ได้ตกลงว่าจะส่งสินค้า ถ้าส่งไปด้วย ใส่เลขพัสดุไว้ให้ครีเอเตอร์ตามของได้"}</p>
       )}
       {(o.trackingNo || o.sendsProduct) && (
-        <p className="mt-1 text-[14px] text-ink-2">
+        <p className="mt-1 text-sm text-ink-2">
           {o.productReceivedAt ? `ครีเอเตอร์ได้รับของแล้วเมื่อ ${thDate(o.productReceivedAt, true)}` : `กำหนดส่งร่าง ${o.days} วัน เริ่มนับตอนครีเอเตอร์กดว่าได้รับของ`}
         </p>
       )}
@@ -152,15 +152,15 @@ export function SparkForm({ d, onChange }: { d: RoomData; onChange: (d: RoomData
     void act("submit_spark_code", { sparkCode: code.trim() });
   };
   return (
-    <form onSubmit={save} className="grid gap-3">
-      <ol className="list-decimal space-y-1 pl-5 text-[14.5px]">
+    <form onSubmit={save} className="grid grid-cols-1 gap-3">
+      <ol className="list-decimal space-y-1 pl-5 text-sm">
         <li>เปิดคลิปที่โพสต์แล้วในแอป TikTok แล้วแตะจุดสามจุด</li>
         <li>เลือก “การตั้งค่าโฆษณา” (Ad settings) แล้วเปิด “อนุญาตให้ใช้เป็นโฆษณา” (Ad authorization)</li>
         <li>กด “สร้างรหัส” (Generate) เลือกเวลาที่ใกล้ {o.sparkAdsDays} วันตามที่ตกลงที่สุด</li>
         <li>คัดลอกรหัสมาวางที่นี่</li>
       </ol>
       <Field label="รหัสโฆษณาจาก TikTok">
-        <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={160} autoComplete="off" spellCheck={false} className={cn(inputClass, "font-mono text-[14px]")} />
+        <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={160} autoComplete="off" spellCheck={false} className={cn(inputClass, "font-mono text-sm")} />
       </Field>
       <Problem>{err}</Problem>
       <div>
@@ -181,11 +181,11 @@ export function SparkPanel({ d, isBuyer, canCreator, onChange }: PanelProps) {
       {o.sparkCode ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="min-w-0 flex-1 basis-[220px] break-all rounded-[12px] border border-line bg-n-50 px-3.5 py-2.5 font-mono text-[13.5px]">{o.sparkCode}</code>
+            <code className="min-w-0 flex-1 basis-[220px] break-all rounded-xl border border-line bg-n-50 px-3.5 py-2.5 font-mono text-sm">{o.sparkCode}</code>
             <CopyButton text={o.sparkCode} label="คัดลอกรหัส" />
           </div>
           {isBuyer && (
-            <details className="mt-3 text-[14.5px]">
+            <details className="mt-3 text-sm">
               <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium text-sky-deep">วิธีนำรหัสไปยิงแอด</summary>
               <ol className="mt-1 list-decimal space-y-1 pl-5">
                 <li>เปิด TikTok Ads Manager แล้วไปที่ Tools แล้วเลือก Creative library</li>
@@ -193,7 +193,7 @@ export function SparkPanel({ d, isBuyer, canCreator, onChange }: PanelProps) {
                 <li>วางรหัสนี้ กดค้นหา แล้วยืนยันว่าเป็นคลิปที่ถูกต้อง</li>
                 <li>ตอนสร้างโฆษณา เปิด Spark Ads แล้วเลือกคลิปนี้</li>
               </ol>
-              <p className="mt-2 text-[13.5px] text-ink-2">ชื่อเมนูอาจต่างไปเล็กน้อยตามรุ่นของ TikTok</p>
+              <p className="mt-2 text-sm text-ink-2">ชื่อเมนูอาจต่างไปเล็กน้อยตามรุ่นของ TikTok</p>
             </details>
           )}
         </>
@@ -203,7 +203,7 @@ export function SparkPanel({ d, isBuyer, canCreator, onChange }: PanelProps) {
         <p className="text-ink-2">รอครีเอเตอร์ส่งรหัส ถ้าจำเป็นต้องใช้ด่วน ทักในแชตด้านล่างได้</p>
       ) : null}
       {canCreator && open && (o.sparkCode ? (
-        <details className="mt-3 text-[14.5px]">
+        <details className="mt-3 text-sm">
           <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium text-ink-2 hover:text-ink">ส่งรหัสใหม่</summary>
           <div className="mt-2">
             <SparkForm key={o.sparkCode} d={d} onChange={onChange} />
@@ -238,7 +238,7 @@ export function ProjectPanel({ d, isBuyer, canCreator, onChange }: PanelProps) {
           </Button>
         )}
       </div>
-      {isBuyer && !o.editableProject && <p className="mt-2 text-[14px] text-ink-2">{o.hasProject ? "ครีเอเตอร์แนบมาแล้ว เปิดได้หลังคุณอนุมัติร่าง" : "ครีเอเตอร์ยังไม่ได้แนบ"}</p>}
+      {isBuyer && !o.editableProject && <p className="mt-2 text-sm text-ink-2">{o.hasProject ? "ครีเอเตอร์แนบมาแล้ว เปิดได้หลังคุณอนุมัติร่าง" : "ครีเอเตอร์ยังไม่ได้แนบ"}</p>}
       {sending && <SendProject d={d} onChange={onChange} onClose={() => setSending(false)} />}
     </Panel>
   );
@@ -339,19 +339,19 @@ function SendProject({ d, onChange, onClose }: { d: RoomData; onChange: (d: Room
     >
       <Problem className="mb-3">{err ?? actErr ?? error}</Problem>
       {!data && !error ? (
-        <div className="h-24 animate-pulse rounded-[12px] bg-n-100" aria-busy="true" aria-label="กำลังโหลดโปรเจกต์" />
+        <div className="h-24 animate-pulse rounded-xl bg-n-100" aria-busy="true" aria-label="กำลังโหลดโปรเจกต์" />
       ) : choices.length === 0 ? (
         <Empty title="ยังไม่มีโปรเจกต์ให้แนบ" action={<ButtonLink href={`/studio?order=${encodeURIComponent(o.id)}`}>ตัดคลิปสำหรับงานนี้</ButtonLink>}>
           โปรเจกต์มาจากคลิปที่ตัดใน Edity แล้วบันทึกเข้าคลังวิดีโอ
         </Empty>
       ) : (
-        <div role="radiogroup" aria-label="โปรเจกต์" className="grid gap-2">
+        <div role="radiogroup" aria-label="โปรเจกต์" className="grid grid-cols-1 gap-2">
           {choices.map((c) => (
-            <label key={c.id} className={cn("flex min-h-12 cursor-pointer items-start gap-3 rounded-[12px] border px-3.5 py-3", pick === c.id ? "border-ink bg-n-50" : "border-line hover:border-n-400")}>
+            <label key={c.id} className={cn("flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3", pick === c.id ? "border-ink bg-n-50" : "border-line hover:border-n-400")}>
               <input type="radio" name="project" checked={pick === c.id} disabled={pct !== null} onChange={() => setPick(c.id)} className="mt-1 size-4 accent-[var(--ink)]" />
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-medium">{c.title}</span>
-                <span className="block text-[13.5px] text-ink-2">{c.sub}</span>
+                <span className="block truncate text-base font-medium">{c.title}</span>
+                <span className="block text-sm text-ink-2">{c.sub}</span>
               </span>
             </label>
           ))}
