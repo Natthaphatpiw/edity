@@ -7,7 +7,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
@@ -254,13 +253,13 @@ function JobForm() {
       <PageHead title="ลงประกาศงาน" sub="เล่างานครั้งเดียว ครีเอเตอร์ที่สนใจจะยื่นข้อเสนอพร้อมราคาเข้ามา ลงประกาศไม่มีค่าใช้จ่าย" />
       <form ref={root} onSubmit={submit} noValidate className="mt-8">
         <Group title="อยากได้งานแบบไหน">
-          <div role="radiogroup" aria-label="แบบของงาน" className="grid gap-2 sm:grid-cols-2">
+          <div role="radiogroup" aria-label="แบบของงาน" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {GOALS.map(([k, { label, sub }]) => (
-              <label key={k} className={cn("flex cursor-pointer items-start gap-3 rounded-[12px] border px-4 py-3 transition-colors", f.goal === k ? "border-ink bg-n-50" : "border-line hover:border-n-400")}>
+              <label key={k} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors", f.goal === k ? "border-ink bg-n-50" : "border-line hover:border-n-400")}>
                 <input type="radio" name="goal" checked={f.goal === k} onChange={() => pickGoal(k)} className="mt-1 size-4 shrink-0 accent-[var(--ink)]" />
                 <span>
-                  <span className="block text-[15px] font-semibold">{label}</span>
-                  <span className="mt-0.5 block text-[13.5px] leading-snug text-ink-2">{sub}</span>
+                  <span className="block text-base font-semibold">{label}</span>
+                  <span className="mt-0.5 block text-sm leading-snug text-ink-2">{sub}</span>
                 </span>
               </label>
             ))}
@@ -269,13 +268,13 @@ function JobForm() {
 
         <Group title="สินค้า">
           {profile.loading && !profile.data ? (
-            <div className="h-11 animate-pulse rounded-[12px] bg-n-100" aria-busy="true" aria-label="กำลังโหลดชื่อนายจ้าง" />
+            <div className="h-11 animate-pulse rounded-xl bg-n-100" aria-busy="true" aria-label="กำลังโหลดชื่อนายจ้าง" />
           ) : employer ? (
-            <p className="flex flex-wrap items-center gap-x-3 text-[15px]">
+            <p className="flex flex-wrap items-center gap-x-3 text-base">
               <span>
                 ลงในชื่อ <b className="font-semibold">{employer.name}</b>
               </span>
-              <Link href="/employer/profile" className="inline-flex min-h-10 items-center text-[14px] font-medium text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink hover:decoration-ink">
+              <Link href="/employer/profile" className="inline-flex min-h-10 items-center text-sm font-medium text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink hover:decoration-ink">
                 แก้ไขข้อมูลนายจ้าง
               </Link>
             </p>
@@ -284,7 +283,7 @@ function JobForm() {
               <input value={f.brandName} onChange={(e) => set("brandName", e.target.value)} maxLength={60} autoComplete="organization" aria-invalid={!!bad.brandName} className={inputClass} />
             </Field>
           )}
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Field label="ชื่อสินค้าหรือบริการ" error={bad.product}>
               <input value={f.product} onChange={(e) => set("product", e.target.value)} maxLength={120} aria-invalid={!!bad.product} placeholder="เช่น เซรั่มวิตามินซี 30 มล." className={inputClass} />
             </Field>
@@ -298,12 +297,12 @@ function JobForm() {
           <ComplianceHints text={`${f.product}\n${f.sellingPoints}`} />
           <div>
             <Button variant="sky" onClick={() => void writeDraft()} disabled={drafting || busy}>
-              <Sparkles size={15} aria-hidden /> {drafting ? "กำลังเขียนประกาศ…" : "ให้ AI เขียนประกาศให้"}
+              {drafting ? "กำลังเขียนประกาศ…" : "ให้ AI เขียนประกาศให้"}
             </Button>
-            <p className="mt-1.5 text-[13.5px] text-ink-2">เขียนหัวข้อ รายละเอียด และสิ่งที่ต้องส่งจากข้อมูลด้านบน ใช้เครดิตตามจริง แก้ก่อนลงประกาศได้ทุกช่อง</p>
+            <p className="mt-1.5 text-sm text-ink-2">เขียนหัวข้อ รายละเอียด และสิ่งที่ต้องส่งจากข้อมูลด้านบน ใช้เครดิตตามจริง แก้ก่อนลงประกาศได้ทุกช่อง</p>
             <AiProblem error={aiErr} className="mt-2" />
             {draft && (
-              <div role="status" className="mt-3 rounded-[12px] bg-sky-tint px-4 py-3 text-[14px] leading-relaxed">
+              <div role="status" className="mt-3 rounded-xl bg-sky-tint px-4 py-3 text-sm leading-relaxed">
                 <p className="font-semibold">เขียนให้แล้ว อ่านและแก้ด้านล่างก่อนลงประกาศ</p>
                 {draft.complianceWarnings.length > 0 && (
                   <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
@@ -342,7 +341,7 @@ function JobForm() {
             <textarea value={f.deliverables} onChange={(e) => set("deliverables", e.target.value)} rows={3} aria-invalid={!!bad.deliverables} className={areaClass} />
           </Field>
           <div>
-            <p className="text-[14px] font-semibold">{f.goal === "ugc_ads" ? "จะเอาคลิปไปใช้ที่ไหน" : "ให้ลงช่องทางไหน"}</p>
+            <p className="text-sm font-semibold">{f.goal === "ugc_ads" ? "จะเอาคลิปไปใช้ที่ไหน" : "ให้ลงช่องทางไหน"}</p>
             <div className="mt-1.5">
               <Chips
                 options={PLATFORM_OPTIONS}
@@ -358,7 +357,7 @@ function JobForm() {
               />
             </div>
             {bad.platforms && (
-              <p role="alert" className="mt-1 text-[13px] text-bad">
+              <p role="alert" className="mt-1 text-sm text-bad">
                 {bad.platforms}
               </p>
             )}
@@ -376,7 +375,7 @@ function JobForm() {
             <input value={f.mustShow} onChange={(e) => set("mustShow", e.target.value)} maxLength={300} placeholder="เช่น ฉลากหน้าขวด และตอนทาจริง" className={inputClass} />
           </Field>
           <div>
-            <p className="text-[14px] font-semibold">ความยาวคลิป</p>
+            <p className="text-sm font-semibold">ความยาวคลิป</p>
             <div className="mt-1.5">
               <Chips options={LENGTHS} value={[String(f.lengthSec) as (typeof LENGTHS)[number][0]]} onChange={(v) => set("lengthSec", Number(v[0] ?? 0))} single label="ความยาวคลิป" />
             </div>
@@ -412,7 +411,7 @@ function JobForm() {
             />
           )}
           <div data-invalid={bad.budget ? "" : undefined}>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="งบต่ำสุด">
                 <NumberInput value={f.budgetMin} onChange={(v) => set("budgetMin", v)} suffix="บาท" placeholder="0" aria-invalid={!!bad.budget} />
               </Field>
@@ -420,12 +419,12 @@ function JobForm() {
                 <NumberInput value={f.budgetMax} onChange={(v) => set("budgetMax", v)} suffix="บาท" placeholder="0" aria-invalid={!!bad.budget} />
               </Field>
             </div>
-            <p role={bad.budget ? "alert" : undefined} className={cn("mt-1.5 text-[13px]", bad.budget ? "text-bad" : "text-ink-2")}>
+            <p role={bad.budget ? "alert" : undefined} className={cn("mt-1.5 text-sm", bad.budget ? "text-bad" : "text-ink-2")}>
               {bad.budget ?? BUDGET_HINT[dealType]}
             </p>
             <BudgetCoach f={f} draft={draft} feePct={feePct} onUse={(min, max) => setF((x) => ({ ...x, budgetMin: String(min), budgetMax: String(max) }))} />
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="รับกี่คน">
               <NumberInput value={f.creatorsWanted} onChange={(v) => set("creatorsWanted", String(Math.min(50, Number(v) || 0) || ""))} suffix="คน" placeholder="1" />
             </Field>
@@ -453,9 +452,9 @@ function JobForm() {
             <textarea value={f.agreementText} onChange={(e) => set("agreementText", e.target.value.slice(0, 3000))} rows={3} placeholder="เช่น ห้ามรับงานแบรนด์คู่แข่งใน 30 วัน" className={areaClass} />
           </Field>
           {draft?.agreementText && !f.agreementText && (
-            <details className="text-[14px]">
+            <details className="text-sm">
               <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium text-sky-deep">ดูข้อตกลงที่ AI ร่างไว้</summary>
-              <p className="mt-1 whitespace-pre-line rounded-[12px] border border-line px-4 py-3 leading-relaxed">{draft.agreementText}</p>
+              <p className="mt-1 whitespace-pre-line rounded-xl border border-line px-4 py-3 leading-relaxed">{draft.agreementText}</p>
               <Button variant="line" size="sm" className="mt-2" onClick={() => set("agreementText", draft.agreementText.slice(0, 3000))}>
                 ใช้ข้อความนี้
               </Button>
@@ -464,7 +463,7 @@ function JobForm() {
         </Group>
 
         <div className="border-t border-line-2 pt-6">
-          <p className="max-w-[62ch] text-[14px] text-ink-2">ลงประกาศฟรี มีค่าบริการ {feePct}% ตอนคุณรับข้อเสนอและชำระเงินเท่านั้น</p>
+          <p className="max-w-[62ch] text-sm text-ink-2">ลงประกาศฟรี มีค่าบริการ {feePct}% ตอนคุณรับข้อเสนอและชำระเงินเท่านั้น</p>
           <Problem className="mt-3">{err}</Problem>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy}>
@@ -491,7 +490,7 @@ function BudgetCoach({ f, draft, feePct, onUse }: { f: Form; draft: SmartBriefDr
   const asks = [f.sparkAdsDays > 0 && "สิทธิ์ยิงแอด", f.threeHooks && "ช่วงเปิด 3 แบบ", f.editableHandoff && "ไฟล์โปรเจกต์"].filter(Boolean).join(" และ ");
   if (!max && !hi) return null;
   return (
-    <div className="mt-3 rounded-[12px] bg-n-50 px-4 py-3 text-[14px] leading-relaxed">
+    <div className="mt-3 rounded-xl bg-n-50 px-4 py-3 text-sm leading-relaxed">
       {max > 0 && (
         <p>
           จ่ายสูงสุดรวม <b className="tnum font-semibold">{baht(total)}</b>

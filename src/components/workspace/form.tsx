@@ -10,9 +10,9 @@ import { cn } from "@/lib/util/format";
 import { uploadPicture } from "@/lib/api/media";
 
 export const inputClass =
-  "h-11 w-full rounded-[12px] border border-line bg-white px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-muted focus:border-sky-deep disabled:bg-n-50 disabled:text-ink-2";
+  "h-11 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink outline-none transition-colors placeholder:text-muted focus:border-sky-deep disabled:bg-n-50 disabled:text-ink-2";
 export const areaClass =
-  "w-full rounded-[12px] border border-line bg-white px-3.5 py-2.5 text-[15px] leading-relaxed text-ink outline-none transition-colors placeholder:text-muted focus:border-sky-deep";
+  "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base leading-relaxed text-ink outline-none transition-colors placeholder:text-muted focus:border-sky-deep";
 
 export function Field({
   label,
@@ -35,14 +35,14 @@ export function Field({
   return (
     <label className={cn("block", className)} data-invalid={error ? "" : undefined}>
       <span className="flex items-baseline gap-2">
-        <span className="text-[14px] font-semibold">{label}</span>
-        {optional && <span className="text-[12.5px] text-muted">ไม่บังคับ</span>}
-        {count && <span className="tnum ml-auto text-[12.5px] text-muted">{count}</span>}
+        <span className="text-sm font-semibold">{label}</span>
+        {optional && <span className="text-xs text-muted">ไม่บังคับ</span>}
+        {count && <span className="tnum ml-auto text-xs text-muted">{count}</span>}
       </span>
-      {hint && <span className="mt-0.5 block text-[13px] leading-snug text-ink-2">{hint}</span>}
+      {hint && <span className="mt-0.5 block text-sm leading-snug text-ink-2">{hint}</span>}
       <span className="mt-1.5 block">{children}</span>
       {error && (
-        <span role="alert" className="mt-1 block text-[13px] text-bad">
+        <span role="alert" className="mt-1 block text-sm text-bad">
           {error}
         </span>
       )}
@@ -60,8 +60,8 @@ export function focusFirstInvalid(root: HTMLElement | null) {
 export function Group({ title, sub, children, id }: { title: string; sub?: ReactNode; children: ReactNode; id?: string }) {
   return (
     <section id={id} className="scroll-mt-28 border-t border-line-2 py-8 first:border-t-0 first:pt-2">
-      <h2 className="text-[1.15rem] font-bold leading-tight">{title}</h2>
-      {sub && <p className="mt-1 max-w-[62ch] text-[14px] text-ink-2">{sub}</p>}
+      <h2 className="text-lg font-bold leading-tight">{title}</h2>
+      {sub && <p className="mt-1 max-w-[62ch] text-sm text-ink-2">{sub}</p>}
       <div className="mt-5 grid gap-5">{children}</div>
     </section>
   );
@@ -94,7 +94,7 @@ export function NumberInput({
         className={cn(inputClass, "tnum", suffix && "pr-14")}
         {...rest}
       />
-      {suffix && <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[14px] text-ink-2">{suffix}</span>}
+      {suffix && <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-2">{suffix}</span>}
     </span>
   );
 }
@@ -131,7 +131,7 @@ export function Chips<T extends string>({
             disabled={!on && full}
             onClick={() => onChange(single ? [k] : on ? value.filter((x) => x !== k) : [...value, k])}
             className={cn(
-              "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[14px] transition-colors disabled:opacity-40 sm:min-h-9",
+              "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors disabled:opacity-40 pointer-coarse:min-h-11",
               on ? "border-ink bg-ink font-medium text-white" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink",
             )}
           >
@@ -160,11 +160,11 @@ export function Switch({ checked, onChange, label, sub, disabled }: { checked: b
           checked ? "border-ink bg-ink" : "border-n-300 bg-n-200",
         )}
       >
-        <span className={cn("absolute top-1/2 h-[18px] w-[18px] -translate-y-1/2 rounded-full bg-white shadow-object transition-[left] duration-150", checked ? "left-[22px]" : "left-[2px]")} />
+        <span className={cn("absolute left-[2px] top-1/2 h-[18px] w-[18px] -translate-y-1/2 rounded-full bg-white shadow-object transition-transform duration-150", checked && "translate-x-5")} />
       </button>
       <label htmlFor={id} className="min-w-0 cursor-pointer">
-        <span className="block text-[15px] font-medium">{label}</span>
-        {sub && <span className="mt-0.5 block text-[13.5px] leading-snug text-ink-2">{sub}</span>}
+        <span className="block text-base font-medium">{label}</span>
+        {sub && <span className="mt-0.5 block text-sm leading-snug text-ink-2">{sub}</span>}
       </label>
     </div>
   );
@@ -213,7 +213,7 @@ export function PicturePicker({
     }
   };
 
-  const box = shape === "round" ? "h-24 w-24 rounded-full" : shape === "tall" ? "aspect-[9/16] w-28 rounded-[12px]" : "aspect-[4/3] w-44 rounded-[12px]";
+  const box = shape === "round" ? "h-24 w-24 rounded-full" : shape === "tall" ? "aspect-[9/16] w-28 rounded-xl" : "aspect-[4/3] w-44 rounded-xl";
   return (
     <div className={className}>
       <div className="flex items-center gap-4">
@@ -236,7 +236,7 @@ export function PicturePicker({
             </span>
           )}
         </button>
-        <div className="min-w-0 text-[13.5px] text-ink-2">
+        <div className="min-w-0 text-sm text-ink-2">
           <div className="flex flex-wrap items-center gap-x-4">
             <button type="button" onClick={() => ref.current?.click()} className="inline-flex min-h-10 items-center font-semibold text-ink underline underline-offset-4 hover:text-sky-deep">
               {shown ? "เปลี่ยนรูป" : label}
@@ -271,7 +271,7 @@ export function PicturePicker({
 export function SaveNote({ state, error }: { state: "idle" | "saving" | "saved" | "error"; error?: string | null }) {
   if (state === "idle") return null;
   return (
-    <span role="status" className={cn("text-[14px]", state === "error" ? "text-bad" : "text-ink-2")}>
+    <span role="status" className={cn("text-sm", state === "error" ? "text-bad" : "text-ink-2")}>
       {state === "saving" ? "กำลังบันทึก…" : state === "saved" ? "บันทึกแล้ว" : (error ?? "บันทึกไม่สำเร็จ ลองอีกครั้ง")}
     </span>
   );
@@ -280,10 +280,10 @@ export function SaveNote({ state, error }: { state: "idle" | "saving" | "saved" 
 /** a quiet panel for the empty state of a list: what belongs here and the one way to start */
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-[16px] border border-dashed border-n-300 px-5 py-8 text-center">
-      <p className="text-[15px] font-semibold">{title}</p>
-      {children && <p className="mx-auto mt-1 max-w-[46ch] text-[14px] text-ink-2">{children}</p>}
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    <div className="border-y border-line-2 py-7">
+      <p className="text-base font-semibold">{title}</p>
+      {children && <p className="mt-1 max-w-[52ch] text-sm leading-relaxed text-ink-2">{children}</p>}
+      {action && <div className="mt-4 flex flex-wrap gap-2">{action}</div>}
     </div>
   );
 }

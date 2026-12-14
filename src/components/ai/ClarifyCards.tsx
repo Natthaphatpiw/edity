@@ -165,15 +165,15 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
   const summaryText = cleanCopy(videoSummary);
 
   return (
-    <div className={light ? "mx-auto w-full max-w-2xl px-4 py-7 md:py-10" : "space-y-2.5 rounded-2xl border border-ed-line bg-ed-panel-2 p-3 text-[12px]"}>
+    <div className={light ? "mx-auto w-full max-w-2xl px-4 py-7 md:py-10" : "space-y-2.5 rounded-2xl border border-ed-line bg-ed-panel-2 p-3 text-xs"}>
       {/* Header */}
       <div className={light ? "text-left" : "space-y-1"}>
         {light ? (
-          <h2 className="text-[1.5rem] font-bold leading-snug md:text-[1.8rem]">ขอถามก่อนตัด {shown.length} ข้อ</h2>
+          <h2 className="text-2xl font-bold leading-snug">ขอถามก่อนตัด {shown.length} ข้อ</h2>
         ) : (
-          <p className="text-[10px] font-semibold text-ed-accent">ปรับแต่งสไตล์ · {shown.length} ข้อ</p>
+          <p className="text-xs font-semibold text-ed-accent">ปรับแต่งสไตล์ {shown.length} ข้อ</p>
         )}
-        <p className={light ? "mt-1 text-sm text-ink-2" : "text-[12px] leading-snug text-ed-text/90"}>{introText}</p>
+        <p className={light ? "mt-1 text-sm text-ink-2" : "text-xs leading-snug text-ed-text/90"}>{introText}</p>
       </div>
 
       {summaryText && (
@@ -181,7 +181,7 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
           className={
             light
               ? "mt-4 rounded-xl border border-line bg-white px-4 py-3 text-left text-xs leading-relaxed text-ink-2"
-              : "rounded-xl bg-black/30 px-2.5 py-2 text-[11px] leading-snug text-ed-muted"
+              : "rounded-xl bg-black/30 px-2.5 py-2 text-xs leading-snug text-ed-muted"
           }
         >
           {summaryText}
@@ -200,19 +200,19 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
             }
           >
             <div className="flex items-baseline gap-2.5">
-              <span className={light ? "text-xs font-bold tabular-nums text-ink-2" : "text-[10px] font-bold tabular-nums text-ed-muted"}>
+              <span className={light ? "text-xs font-bold tabular-nums text-ink-2" : "text-xs font-bold tabular-nums text-ed-muted"}>
                 0{qi + 1}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className={light ? "text-[15px] font-semibold leading-snug text-ink" : "font-semibold leading-snug text-white"}>{cleanCopy(q.question)}</p>
+                  <p className={light ? "text-base font-semibold leading-snug text-ink" : "font-semibold leading-snug text-white"}>{cleanCopy(q.question)}</p>
                   {q.inputType === "multi" && (
-                    <span className={light ? "rounded-md bg-n-50 px-1.5 py-0.5 text-[10px] font-medium text-ink-2" : "rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-ed-muted"}>
+                    <span className={light ? "rounded-md bg-n-50 px-1.5 py-0.5 text-xs font-medium text-ink-2" : "rounded bg-white/10 px-1.5 py-0.5 text-xs text-ed-muted"}>
                       เลือกได้หลายข้อ
                     </span>
                   )}
                 </div>
-                {q.hint && <p className={light ? "mt-0.5 text-xs text-ink-2" : "mt-0.5 text-[10px] text-ed-muted"}>{cleanCopy(q.hint)}</p>}
+                {q.hint && <p className={light ? "mt-0.5 text-xs text-ink-2" : "mt-0.5 text-xs text-ed-muted"}>{cleanCopy(q.hint)}</p>}
               </div>
             </div>
 
@@ -288,7 +288,7 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
           <button
             type="button"
             onClick={() => setShowNote(true)}
-            className={light ? "text-xs font-medium text-ink-2 underline-offset-2 hover:text-ink hover:underline" : "text-[11px] text-ed-muted hover:text-white"}
+            className={light ? "text-xs font-medium text-ink-2 underline-offset-2 hover:text-ink hover:underline" : "text-xs text-ed-muted hover:text-white"}
           >
             + เพิ่มหมายเหตุเพิ่มเติม (ไม่บังคับ)
           </button>
@@ -301,7 +301,7 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
             className={
               light
                 ? "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none focus:border-ink"
-                : "w-full rounded-lg border border-ed-line bg-black/30 px-2.5 py-1.5 text-[12px] text-white outline-none focus:border-ed-accent"
+                : "w-full rounded-lg border border-ed-line bg-black/30 px-2.5 py-1.5 text-xs text-white outline-none focus:border-ed-accent"
             }
           />
         )}
@@ -315,7 +315,7 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
           className={
             light
               ? "flex flex-1 items-center justify-center rounded-xl bg-ink py-3.5 text-sm font-bold text-white transition hover:bg-black active:scale-[0.99]"
-              : "flex w-full items-center justify-center rounded-xl bg-ed-accent py-2 text-[12px] font-bold text-black transition hover:brightness-110"
+              : "flex w-full items-center justify-center rounded-xl bg-ed-accent py-2 text-xs font-bold text-black transition hover:brightness-110"
           }
         >
           ยืนยันและเริ่มตัดต่อ
@@ -326,7 +326,7 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
           className={
             light
               ? "flex items-center justify-center rounded-xl border border-line bg-white px-5 py-3.5 text-sm font-medium text-ink-2 transition hover:border-ink hover:text-ink"
-              : "flex w-full items-center justify-center rounded-xl border border-ed-line py-1.5 text-[11px] text-ed-muted hover:bg-white/5 hover:text-white"
+              : "flex w-full items-center justify-center rounded-xl border border-ed-line py-1.5 text-xs text-ed-muted hover:bg-white/5 hover:text-white"
           }
         >
           ข้าม ใช้ค่าแนะนำ
@@ -362,8 +362,8 @@ function SliderControl({
             <span
               className={
                 light
-                  ? "rounded-md bg-lime/70 px-1.5 py-0.5 text-[10px] font-semibold text-ink"
-                  : "rounded bg-ed-accent/20 px-1.5 py-0.5 text-[9px] font-semibold text-ed-accent"
+                  ? "rounded-md bg-lime/70 px-1.5 py-0.5 text-xs font-semibold text-ink"
+                  : "rounded bg-ed-accent/20 px-1.5 py-0.5 text-xs font-semibold text-ed-accent"
               }
             >
               แนะนำ
@@ -386,7 +386,7 @@ function SliderControl({
       <div className="relative flex h-6 items-center">
         <div className={light ? "relative h-2 w-full rounded-full bg-black/10" : "relative h-1.5 w-full rounded-full bg-white/15"}>
           <div
-            className={light ? "h-full rounded-full bg-ink transition-[width] duration-75" : "h-full rounded-full bg-ed-accent transition-[width] duration-75"}
+            className={light ? "h-full rounded-full bg-ink" : "h-full rounded-full bg-ed-accent"}
             style={{ width: `${pct}%` }}
           />
           {/* Subtle threshold cut ticks along track */}
@@ -430,16 +430,16 @@ function SliderControl({
               onClick={() => onChange(anchor)}
               className={
                 light
-                  ? `rounded-lg border px-2 py-1 text-[11px] font-medium tabular-nums transition ${
+                  ? `rounded-lg border px-2 py-1 text-xs font-medium tabular-nums transition ${
                       isCurrent ? "border-ink bg-ink text-white" : "border-line bg-n-50 text-ink-2 hover:border-ink/40 hover:text-ink"
                     }`
-                  : `rounded-md border px-2 py-0.5 text-[10px] font-medium tabular-nums transition ${
+                  : `rounded-md border px-2 py-0.5 text-xs font-medium tabular-nums transition ${
                       isCurrent ? "border-ed-accent bg-ed-accent/20 text-ed-accent" : "border-ed-line bg-ed-panel text-ed-muted hover:text-white"
                     }`
               }
             >
               {anchor}
-              {slider.unit} · {cleanCopy(z.label)}
+              {slider.unit} {cleanCopy(z.label)}
             </button>
           );
         })}
@@ -450,7 +450,7 @@ function SliderControl({
         className={
           light
             ? "rounded-xl border border-line bg-n-50 px-3.5 py-2.5 text-xs leading-relaxed text-ink-2"
-            : "rounded-lg border border-ed-line bg-ed-panel px-2.5 py-2 text-[11px] leading-snug text-ed-text/80"
+            : "rounded-lg border border-ed-line bg-ed-panel px-2.5 py-2 text-xs leading-snug text-ed-text/80"
         }
       >
         <span className={light ? "font-semibold text-ink" : "font-semibold text-white"}>
@@ -495,13 +495,13 @@ function ToggleControl({
             }
           >
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className={light ? "text-sm font-semibold leading-snug" : "text-[11px] font-semibold leading-snug"}>{cleanCopy(opt.label)}</span>
+              <span className={light ? "text-sm font-semibold leading-snug" : "text-xs font-semibold leading-snug"}>{cleanCopy(opt.label)}</span>
               {opt.recommended && (
                 <span
                   className={
                     light
-                      ? `rounded px-1.5 py-0.5 text-[10px] font-semibold ${active ? "bg-lime text-ink" : "bg-black/5 text-ink-2"}`
-                      : "rounded bg-ed-accent/20 px-1 py-0.5 text-[9px] font-semibold text-ed-accent"
+                      ? `rounded px-1.5 py-0.5 text-xs font-semibold ${active ? "bg-lime text-ink" : "bg-black/5 text-ink-2"}`
+                      : "rounded bg-ed-accent/20 px-1 py-0.5 text-xs font-semibold text-ed-accent"
                   }
                 >
                   แนะนำ
@@ -509,7 +509,7 @@ function ToggleControl({
               )}
             </div>
             {opt.desc && (
-              <p className={light ? `mt-0.5 text-[11px] leading-snug ${active ? "text-white/75" : "text-ink-2"}` : "mt-0.5 text-[10px] leading-snug text-ed-muted"}>
+              <p className={light ? `mt-0.5 text-xs leading-snug ${active ? "text-white/75" : "text-ink-2"}` : "mt-0.5 text-xs leading-snug text-ed-muted"}>
                 {cleanCopy(opt.desc)}
               </p>
             )}
@@ -548,7 +548,7 @@ function MultiControl({
                 ? `inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
                     active ? "border-ink bg-ink text-white" : "border-line bg-n-50 text-ink hover:border-ink/40 hover:bg-white"
                   }`
-                : `inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-[11px] font-medium transition ${
+                : `inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition ${
                     active ? "border-ed-accent bg-ed-accent/20 text-white" : "border-ed-line bg-ed-panel text-ed-text/80 hover:border-white/30"
                   }`
             }
@@ -607,7 +607,7 @@ function TileControl({
                   }`
             }
           >
-            <span className={`relative grid aspect-square place-items-center ${light ? "bg-[#eef0f2]" : "bg-white/[0.06]"}`}>
+            <span className={`relative grid aspect-square place-items-center ${light ? "bg-n-100" : "bg-white/[0.06]"}`}>
               {pic ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={pic} alt="" loading="lazy" className="h-full w-full object-contain" />
@@ -623,8 +623,8 @@ function TileControl({
                 <span
                   className={
                     light
-                      ? "absolute left-1.5 top-1.5 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-ink shadow-sm"
-                      : "absolute left-1 top-1 rounded bg-black/60 px-1 py-0.5 text-[9px] font-semibold text-ed-accent"
+                      ? "absolute left-1.5 top-1.5 rounded-md bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-ink shadow-sm"
+                      : "absolute left-1 top-1 rounded bg-black/60 px-1 py-0.5 text-xs font-semibold text-ed-accent"
                   }
                 >
                   แนะนำ
@@ -632,9 +632,9 @@ function TileControl({
               )}
             </span>
             <span className={light ? `px-2.5 py-2 ${active ? "bg-ink text-white" : "bg-white text-ink"}` : "px-1.5 py-1"}>
-              <span className={light ? "block text-[13px] font-semibold leading-snug" : "block text-[11px] font-semibold leading-snug text-white"}>{cleanCopy(opt.label)}</span>
+              <span className={light ? "block text-sm font-semibold leading-snug" : "block text-xs font-semibold leading-snug text-white"}>{cleanCopy(opt.label)}</span>
               {light && opt.desc && (
-                <span className={`mt-0.5 line-clamp-2 block text-[11px] leading-snug ${active ? "text-white/75" : "text-ink-2"}`}>{cleanCopy(opt.desc)}</span>
+                <span className={`mt-0.5 line-clamp-2 block text-xs leading-snug ${active ? "text-white/75" : "text-ink-2"}`}>{cleanCopy(opt.desc)}</span>
               )}
             </span>
           </button>
@@ -678,13 +678,13 @@ function ChoiceControl({
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className={light ? "text-sm font-semibold leading-snug" : "text-[12px] font-semibold leading-snug"}>{cleanCopy(opt.label)}</span>
+                <span className={light ? "text-sm font-semibold leading-snug" : "text-xs font-semibold leading-snug"}>{cleanCopy(opt.label)}</span>
                 {opt.recommended && (
                   <span
                     className={
                       light
-                        ? `rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${active ? "bg-lime text-ink" : "bg-black/5 text-ink-2"}`
-                        : "rounded bg-ed-accent/20 px-1.5 py-0.5 text-[9px] font-semibold text-ed-accent"
+                        ? `rounded-md px-1.5 py-0.5 text-xs font-semibold ${active ? "bg-lime text-ink" : "bg-black/5 text-ink-2"}`
+                        : "rounded bg-ed-accent/20 px-1.5 py-0.5 text-xs font-semibold text-ed-accent"
                     }
                   >
                     แนะนำ
@@ -692,7 +692,7 @@ function ChoiceControl({
                 )}
               </div>
               {opt.desc && (
-                <p className={light ? `mt-1 text-xs leading-relaxed ${active ? "text-white/75" : "text-ink-2"}` : "mt-0.5 text-[10px] leading-snug text-ed-muted"}>
+                <p className={light ? `mt-1 text-xs leading-relaxed ${active ? "text-white/75" : "text-ink-2"}` : "mt-0.5 text-xs leading-snug text-ed-muted"}>
                   {cleanCopy(opt.desc)}
                 </p>
               )}
@@ -742,7 +742,7 @@ function CustomAnswerBox({
           className={
             light
               ? "inline-flex items-center gap-1.5 rounded-xl border border-dashed border-n-300 bg-white px-3 py-1.5 text-xs font-medium text-ink-2 transition hover:border-ink hover:text-ink"
-              : "inline-flex items-center gap-1.5 rounded-lg border border-dashed border-ed-line px-2.5 py-1 text-[11px] text-ed-muted transition hover:border-white/40 hover:text-white"
+              : "inline-flex items-center gap-1.5 rounded-lg border border-dashed border-ed-line px-2.5 py-1 text-xs text-ed-muted transition hover:border-white/40 hover:text-white"
           }
         >
           <PencilLine size={12} aria-hidden />
@@ -757,7 +757,7 @@ function CustomAnswerBox({
           }
         >
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className={light ? "inline-flex items-center gap-1.5 text-xs font-semibold text-ink" : "inline-flex items-center gap-1.5 text-[11px] font-semibold text-ed-accent"}>
+            <span className={light ? "inline-flex items-center gap-1.5 text-xs font-semibold text-ink" : "inline-flex items-center gap-1.5 text-xs font-semibold text-ed-accent"}>
               <PencilLine size={12} aria-hidden />
               {mode === "multi" ? "ระบุเพิ่มเติมสำหรับข้อนี้" : "กำหนดคำตอบเอง"}
             </span>
@@ -774,7 +774,7 @@ function CustomAnswerBox({
             className={
               light
                 ? "w-full rounded-lg border border-line bg-n-50 px-3 py-2 text-xs text-ink outline-none placeholder:text-muted focus:border-sky-deep focus:bg-white"
-                : "w-full rounded-md border border-ed-line bg-black/40 px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-ed-accent"
+                : "w-full rounded-md border border-ed-line bg-black/40 px-2.5 py-1.5 text-xs text-white outline-none focus:border-ed-accent"
             }
           />
         </div>

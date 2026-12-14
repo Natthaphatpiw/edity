@@ -121,17 +121,17 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
     const url = reviewUrl(made.token);
     return (
       <div>
-        <p className="flex items-center gap-2 text-[15px] font-semibold">
+        <p className="flex items-center gap-2 text-base font-semibold">
           <Check size={18} className="text-good" /> {made.orderId ? "ส่งร่างให้ผู้จ้างแล้ว" : made.round > 1 ? `อัปเดตเป็นรอบที่ ${made.round} แล้ว ลิงก์เดิมใช้ได้เลย` : "ลิงก์พร้อมส่งแล้ว"}
         </p>
-        <p className="mt-3 select-all break-all rounded-[12px] bg-n-50 px-3.5 py-3 text-[14px]">{url}</p>
+        <p className="mt-3 select-all break-all rounded-xl bg-n-50 px-3.5 py-3 text-sm">{url}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <CopyButton text={url} />
           <ButtonLink href={`/review/${made.token}`} variant="quiet">
             <ExternalLink size={16} /> ดูแบบที่ลูกค้าเห็น
           </ButtonLink>
         </div>
-        <p className="mt-4 max-w-[58ch] text-[14px] leading-relaxed text-ink-2">
+        <p className="mt-4 max-w-[58ch] text-sm leading-relaxed text-ink-2">
           {made.orderId ? "ผู้จ้างเปิดดูและอนุมัติในห้องตรวจงานได้เลย พออนุมัติแล้วไฟล์จริงจะเปิดให้ดาวน์โหลดเอง เพราะเงินอยู่ใน Safe Pay แล้ว" : "ลูกค้าปักคอมเมนต์ตามวินาทีได้โดยไม่ต้องสมัคร ได้รับเงินแล้วค่อยกดปล่อยไฟล์จริงในห้องตรวจงาน"}
         </p>
       </div>
@@ -140,8 +140,8 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
 
   const busy = !!job;
   return (
-    <div className="grid gap-5">
-      <fieldset disabled={busy} className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
+      <fieldset disabled={busy} className="grid grid-cols-1 gap-5">
         {(jobs.length > 0 || orderId) && (
           <Field label="ส่งให้งานไหน">
             <select value={order} onChange={(e) => (setOrder(e.target.value), setReplace(""))} className={inputClass}>
@@ -179,7 +179,7 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
                   <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={inputClass} />
                 </Field>
                 <div>
-                  <p className="mb-1.5 text-[14px] font-semibold">ใครเปิดดูได้</p>
+                  <p className="mb-1.5 text-sm font-semibold">ใครเปิดดูได้</p>
                   <Chips label="ใครเปิดดูได้" options={ACCESS} value={[access]} onChange={([v]) => setAccess(v)} single />
                   {access === "password" && (
                     <Field label="รหัสผ่าน" className="mt-3" error={bad.password} hint="ส่งรหัสให้ลูกค้าแยกจากลิงก์">
@@ -193,7 +193,7 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
                   )}
                 </div>
                 <div>
-                  <p className="mb-1.5 text-[14px] font-semibold">เปิดได้นานแค่ไหน</p>
+                  <p className="mb-1.5 text-sm font-semibold">เปิดได้นานแค่ไหน</p>
                   <Chips label="อายุลิงก์" options={EXPIRES} value={[expires as "30"]} onChange={([v]) => setExpires(v)} single />
                 </div>
               </>

@@ -75,7 +75,7 @@ export function UserProfile({ className }: UserProfileProps) {
 
   return (
     <div>
-      <h2 className="mb-3 text-[15px] font-semibold">
+      <h2 className="mb-3 text-base font-semibold">
         {localization.settings.userProfile}
       </h2>
 

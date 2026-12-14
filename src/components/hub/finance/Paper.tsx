@@ -31,10 +31,10 @@ export function Paper({ d }: { d: PaperData }) {
   const qr = d.kind === "invoice" ? promptPayPayload(d.from.promptPayId, net) : null;
   const bank = d.from.bankAccount ? `${d.from.bankName} ${d.from.bankAccount}`.trim() : "";
   return (
-    <article className="bg-white text-[13.5px] leading-relaxed text-ink">
+    <article className="bg-white text-sm leading-relaxed text-ink">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b-2 border-ink pb-4">
         <div>
-          <p className="text-[1.5rem] font-bold leading-tight">{doc.name}</p>
+          <p className="text-2xl font-bold leading-tight">{doc.name}</p>
           <p className="text-ink-2">{doc.en}</p>
         </div>
         <dl className="tnum grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5">
@@ -51,7 +51,7 @@ export function Paper({ d }: { d: PaperData }) {
         </dl>
       </header>
 
-      <div className="grid gap-x-8 gap-y-4 pt-4 sm:grid-cols-2 print:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-4 pt-4 sm:grid-cols-2 print:grid-cols-2">
         <section>
           <p className="text-ink-2">{d.kind === "receipt" ? "ผู้รับเงิน" : "ผู้รับจ้าง"}</p>
           <p className="font-semibold">{d.from.fullName}</p>
@@ -96,8 +96,8 @@ export function Paper({ d }: { d: PaperData }) {
             <dd className="text-right">-{money(d.wht)}</dd>
           </>
         )}
-        <dt className="border-t border-n-400 pt-1.5 text-[15px] font-bold">{d.kind === "receipt" ? "รับเงินสุทธิ" : "ยอดที่ต้องชำระ"}</dt>
-        <dd className="border-t border-n-400 pl-6 pt-1.5 text-right text-[15px] font-bold">{money(net)}</dd>
+        <dt className="border-t border-n-400 pt-1.5 text-base font-bold">{d.kind === "receipt" ? "รับเงินสุทธิ" : "ยอดที่ต้องชำระ"}</dt>
+        <dd className="border-t border-n-400 pl-6 pt-1.5 text-right text-base font-bold">{money(net)}</dd>
       </dl>
       <p className="mt-1 text-right text-ink-2">({bahtText(net)})</p>
 
@@ -125,7 +125,7 @@ export function Paper({ d }: { d: PaperData }) {
           </div>
         ))}
       </div>
-      <p className="mt-8 text-[12px] text-ink-2">เอกสารนี้ไม่ใช่ใบกำกับภาษี</p>
+      <p className="mt-8 text-xs text-ink-2">เอกสารนี้ไม่ใช่ใบกำกับภาษี</p>
     </article>
   );
 }

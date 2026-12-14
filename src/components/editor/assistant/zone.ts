@@ -34,7 +34,9 @@ export function zone(inside: Element | null, w: number, h: number): Box {
   const stage = band?.querySelector("canvas")?.parentElement?.parentElement?.getBoundingClientRect();
   if (stage && floor - stage.bottom > 0 && floor - stage.bottom <= 72) floor = stage.bottom;
   const bottom = Math.max(top, Math.min(floor, vh) - h - 2);
-  return { left: PAD, top, right: Math.max(PAD, vw - w - PAD - CORNER), bottom };
+  // the player may be a column of its own (a phone held sideways); the timeline beside it stays clear
+  const edge = Math.min(vw, band?.getBoundingClientRect().right ?? vw);
+  return { left: PAD, top, right: Math.max(PAD, edge - w - PAD - CORNER), bottom };
 }
 
 export const clamp = (p: { x: number; y: number }, b: Box) => ({ x: Math.min(b.right, Math.max(b.left, p.x)), y: Math.min(b.bottom, Math.max(b.top, p.y)) });
@@ -49,7 +51,18 @@ export function home(inside: Element | null, w: number, h: number, stretch = 0) 
   const r = column?.getBoundingClientRect();
   // `stretch` is how far it wanders either way: leave that much room so it stays beside the picture
   if (r && r.width > w * 3 + stretch * 2) return clamp({ x: r.right - w - 16 - stretch, y: r.bottom - h - 64 }, b);
+  // a narrow player between two side panels (an opened foldable): stay beside the picture, off the panels
+  if (r && r.width > w * 2 && r.right < window.innerWidth - w) return clamp({ x: r.right - w - CORNER, y: r.bottom - h - 64 }, b);
   return clamp({ x: b.right - 12, y: b.bottom - 8 }, b);
+}
+
+/** how far it may wander from its spot without stepping onto a side panel; 0 keeps it still */
+export function roam(inside: Element | null, stretch: number) {
+  const { band } = rows(inside);
+  let column: Element | null = band?.querySelector("canvas") ?? null;
+  while (column && column.parentElement !== band) column = column.parentElement;
+  const r = column?.getBoundingClientRect();
+  return r && r.right < window.innerWidth - 8 && r.width < 420 ? 0 : stretch;
 }
 
 /** keep a window whole on screen, above `inset` px at the bottom; one taller or wider than the page is pinned to its top-left */

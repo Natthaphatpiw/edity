@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, Pencil, Trash2, X } from "lucide-react";
+import { Check, Pencil, Trash2, X } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
@@ -11,7 +11,7 @@ import type { CreatorMemory, CreatorProfile, MemoryEventKind, Order, StyleProfil
 import { styleHighlights } from "@/lib/ai/reference";
 import { CAPTION_MODE, MUSIC_MODE, ORDER_STATUS, PACING } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
-import { Note } from "@/components/ui/Note";
+import { Facts } from "@/components/ui/Facts";
 import { Mark } from "@/components/ui/Marks";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { TemplateTile } from "@/components/templates/TemplateTile";
@@ -39,7 +39,7 @@ export function Account() {
   if (!user)
     return (
       <div className="mx-auto max-w-[640px] px-4 py-14 sm:px-6">
-        <h1 className="text-[1.9rem] font-bold leading-tight">บัญชีของฉัน</h1>
+        <h1 className="text-2xl font-bold leading-tight">บัญชีของฉัน</h1>
         <p className="mt-2 max-w-[52ch] text-ink-2">เข้าสู่ระบบก่อน แล้วจะเห็นเครดิต สิ่งที่ Edity จำเกี่ยวกับคุณ เทมเพลต และออเดอร์ทั้งหมด</p>
         <div className="mt-7 flex flex-wrap gap-3">
           <ButtonLink href={signInHref("/account")}>เข้าสู่ระบบ</ButtonLink>
@@ -55,11 +55,11 @@ export function Account() {
       <header className="flex flex-wrap items-center gap-4">
         <Initial name={user.name} size={56} image={user.image} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[1.8rem] font-bold leading-tight">{user.name}</h1>
-          <p className="break-words text-[14px] text-ink-2">
+          <h1 className="truncate text-2xl font-bold leading-tight">{user.name}</h1>
+          <Facts className="break-words text-sm text-ink-2">
             {user.email}
-            {user.status === "trial" && " · ทดลองใช้ฟรี"}
-          </p>
+            {user.status === "trial" && "ทดลองใช้ฟรี"}
+          </Facts>
         </div>
         <div className="flex w-full items-center gap-2 sm:w-auto">
           {user.isAdmin && (
@@ -78,9 +78,9 @@ export function Account() {
 
       <WaitingRow />
 
-      <nav aria-label="ส่วนของหน้าบัญชี" className="sticky top-16 z-10 -mx-4 mt-8 flex gap-1 overflow-x-auto border-b border-line bg-white/95 px-4 backdrop-blur sm:mx-0 sm:px-0">
+      <nav aria-label="ส่วนของหน้าบัญชี" className="sticky top-16 z-10 -mx-4 mt-8 flex gap-5 overflow-x-auto border-b border-line bg-white px-4 short:static sm:mx-0 sm:px-0">
         {SECTIONS.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="shrink-0 border-b-2 border-transparent px-3 py-3 text-[15px] font-medium text-ink-2 hover:border-n-300 hover:text-ink">
+          <a key={id} href={`#${id}`} className="-mb-px shrink-0 border-b-2 border-transparent py-3 text-base text-ink-2 hover:border-n-400 hover:text-ink">
             {label}
           </a>
         ))}
@@ -102,7 +102,7 @@ function WaitingRow() {
   const hub = useWaiting("hub");
   const employer = useWaiting("employer");
   if (hub <= 0 && employer <= 0) return null;
-  const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-[14.5px] font-medium transition-colors hover:border-n-400";
+  const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium transition-colors hover:border-n-400";
   return (
     <ul aria-label="งานที่รอคุณ" className="mt-6 flex flex-wrap gap-2">
       {hub > 0 && (
@@ -112,7 +112,6 @@ function WaitingRow() {
             <span>
               Creator Hub มี <span className="tnum">{hub}</span> ออเดอร์รอคุณทำต่อ
             </span>
-            <ArrowRight size={15} className="text-ink-2" />
           </Link>
         </li>
       )}
@@ -123,7 +122,6 @@ function WaitingRow() {
             <span>
               ฝั่งนายจ้างมี <span className="tnum">{employer}</span> เรื่องรอคุณตอบ
             </span>
-            <ArrowRight size={15} className="text-ink-2" />
           </Link>
         </li>
       )}
@@ -181,7 +179,7 @@ function MemorySection() {
     <section id="memory" className="scroll-mt-32 pt-10" aria-labelledby="memory-h">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="memory-h" className="text-[1.5rem] font-bold leading-tight">
+          <h2 id="memory-h" className="text-xl font-bold">
             สิ่งที่ AI จำเกี่ยวกับคุณ
           </h2>
           <p className="mt-1 max-w-[62ch] text-ink-2">แก้หรือลบข้อไหนก็ได้ ข้อที่คุณพิมพ์บอกใน “กฎของฉัน” สำคัญที่สุด จะปิดความจำไว้ชั่วคราวโดยไม่ลบก็ได้</p>
@@ -190,7 +188,7 @@ function MemorySection() {
           <div className="flex items-center gap-2">
             {confirmForget ? (
               <>
-                <span className="text-[14px] text-ink-2">ลบทุกอย่างที่จำไว้?</span>
+                <span className="text-sm text-ink-2">ลบทุกอย่างที่จำไว้?</span>
                 <Button variant="danger" size="sm" onClick={() => void forget()}>
                   ลบทั้งหมด
                 </Button>
@@ -215,7 +213,7 @@ function MemorySection() {
         <p className="mt-6 text-bad">{error}</p>
       ) : mem ? (
         <>
-        <div className="mt-6 max-w-[62ch] rounded-[14px] border border-line px-4 py-3.5">
+        <div className="mt-6 max-w-[62ch]">
           <Switch
             checked={mem.enabled}
             disabled={switching}
@@ -230,9 +228,9 @@ function MemorySection() {
         </div>
         <div className={cn("mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]", !mem.enabled && "opacity-60")}>
           <div>
-            <h3 className="text-[15px] font-semibold">สไตล์จากคลิปตัวอย่าง</h3>
+            <h3 className="text-base font-semibold">สไตล์จากคลิปตัวอย่าง</h3>
             {mem.styles.length === 0 ? (
-              <p className="mt-3 rounded-[14px] border border-dashed border-line px-4 py-5 text-[14px] text-ink-2">
+              <p className="mt-2 max-w-[52ch] text-sm text-ink-2">
                 ยังไม่มีสไตล์ที่บันทึกไว้ ส่งคลิปต้นแบบใน{" "}
                 <Link href="/studio" className="font-medium text-sky-deep hover:underline">
                   ตัดคลิปด้วย AI
@@ -240,7 +238,7 @@ function MemorySection() {
                 แล้วกด “จำสไตล์นี้”
               </p>
             ) : (
-              <ul className="mt-4 space-y-4">
+              <ul className="mt-4 divide-y divide-line-2 border-y border-line-2">
                 {mem.styles.map((s) => (
                   <StyleRow key={s.id} s={s} onPatch={(b) => void patchStyle(s.id, b)} onDelete={() => void deleteStyle(s.id)} />
                 ))}
@@ -251,24 +249,24 @@ function MemorySection() {
           </div>
 
           <div>
-            <h3 className="text-[15px] font-semibold">สิ่งที่สังเกตได้จากงานของคุณ</h3>
+            <h3 className="text-base font-semibold">สิ่งที่สังเกตได้จากงานของคุณ</h3>
             {habits.length ? (
-              <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5">
-                {habits.map((h, i) => (
-                  <Note as="li" key={h} tone={i % 2 ? "white" : "sky"} tilt={i % 2 ? 1.1 : -1.2} className="text-[14px]">
+              <ul className="mt-3 divide-y divide-line-2 border-y border-line-2 text-sm">
+                {habits.map((h) => (
+                  <li key={h} className="py-2.5">
                     {h}
-                  </Note>
+                  </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-[14px] text-ink-2">ยังไม่มี ตัดครบหนึ่งคลิปแล้ว Edity จะเริ่มจดว่าคุณชอบซับ เพลง และจังหวะแบบไหน</p>
+              <p className="mt-3 text-sm text-ink-2">ยังไม่มี ตัดครบหนึ่งคลิปแล้ว Edity จะเริ่มจดว่าคุณชอบซับ เพลง และจังหวะแบบไหน</p>
             )}
 
-            <h3 className="mt-10 text-[15px] font-semibold">ล่าสุด</h3>
+            <h3 className="mt-10 text-base font-semibold">ล่าสุด</h3>
             {mem.events.length ? (
               <ol className="mt-3 space-y-2.5">
                 {mem.events.slice(0, 8).map((e) => (
-                  <li key={e.id} className="grid grid-cols-[84px_minmax(0,1fr)] gap-3 text-[14px]">
+                  <li key={e.id} className="grid grid-cols-[84px_minmax(0,1fr)] gap-3 text-sm">
                     <span className="tnum text-muted">{thDate(e.at)}</span>
                     <span>
                       <span className="text-ink-2">{EVENT_LABEL[e.kind]}: </span>
@@ -278,7 +276,7 @@ function MemorySection() {
                 ))}
               </ol>
             ) : (
-              <p className="mt-3 text-[14px] text-ink-2">ยังไม่มีบันทึก</p>
+              <p className="mt-3 text-sm text-ink-2">ยังไม่มีบันทึก</p>
             )}
           </div>
         </div>
@@ -292,7 +290,7 @@ function StyleRow({ s, onPatch, onDelete }: { s: StyleProfile; onPatch: (b: { na
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(s.name);
   return (
-    <li className="rounded-[16px] border border-line bg-white p-4">
+    <li className="py-5">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           {editing ? (
@@ -304,7 +302,7 @@ function StyleRow({ s, onPatch, onDelete }: { s: StyleProfile; onPatch: (b: { na
                 setEditing(false);
               }}
             >
-              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="ชื่อสไตล์" className="h-9 min-w-0 flex-1 rounded-[10px] border border-line px-3 outline-none focus:border-sky-deep" />
+              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="ชื่อสไตล์" className="h-9 min-w-0 flex-1 rounded-lg border border-line px-3 outline-none focus:border-sky-deep" />
               <button type="submit" aria-label="บันทึกชื่อ" className="grid h-9 w-9 place-items-center rounded-full bg-ink text-white">
                 <Check size={16} />
               </button>
@@ -313,30 +311,30 @@ function StyleRow({ s, onPatch, onDelete }: { s: StyleProfile; onPatch: (b: { na
               </button>
             </form>
           ) : (
-            <p className="flex items-center gap-2 text-[16px] font-semibold">
+            <p className="flex items-center gap-2 text-base font-semibold">
               <span className="truncate">{s.name}</span>
               <button type="button" onClick={() => setEditing(true)} aria-label="เปลี่ยนชื่อสไตล์" className="grid h-7 w-7 place-items-center rounded-full text-ink-2 hover:bg-n-100">
                 <Pencil size={14} />
               </button>
             </p>
           )}
-          <p className="mt-0.5 text-[13px] text-muted">
-            จาก {s.sourceName} · {thDate(s.createdAt)}
+          <p className="mt-0.5 text-sm text-muted">
+            จาก {s.sourceName} เมื่อ {thDate(s.createdAt)}
           </p>
         </div>
         <button type="button" onClick={onDelete} aria-label={`ลบสไตล์ ${s.name}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-bad-tint hover:text-bad">
           <Trash2 size={16} />
         </button>
       </div>
-      <p className="mt-3 text-[14px] text-ink-2">{s.dna.summary}</p>
+      <p className="mt-3 text-sm text-ink-2">{s.dna.summary}</p>
       <ul className="mt-3 flex flex-wrap gap-1.5">
         {styleHighlights(s.dna).map((h) => (
-          <li key={h} className="rounded-full bg-n-50 px-2.5 py-1 text-[13px] ring-1 ring-line">
+          <li key={h} className="rounded-full bg-n-50 px-2.5 py-1 text-sm ring-1 ring-line">
             {h}
           </li>
         ))}
       </ul>
-      <label className="mt-4 flex items-center gap-2 text-[14px]">
+      <label className="mt-4 flex items-center gap-2 text-sm">
         <input type="radio" name="default-style" checked={s.isDefault} onChange={() => onPatch({ isDefault: true })} className="accent-[var(--ink)]" />
         {s.isDefault ? "สไตล์หลัก ใช้ทุกครั้งที่ไม่ได้ส่งคลิปตัวอย่าง" : "ตั้งเป็นสไตล์หลัก"}
       </label>
@@ -364,10 +362,10 @@ function NotesEditor({ notes, onSaved }: { notes: string[]; onSaved: (m: Creator
   };
   return (
     <div className="mt-10">
-      <label htmlFor="my-rules" className="text-[15px] font-semibold">
+      <label htmlFor="my-rules" className="text-base font-semibold">
         กฎของฉัน
       </label>
-      <p className="mt-0.5 text-[13px] text-ink-2">บรรทัดละข้อ เช่น “ไม่ชอบเพลงดังกลบเสียงพูด” “ปิดท้ายด้วยชวนกดตะกร้าทุกครั้ง”</p>
+      <p className="mt-0.5 text-sm text-ink-2">บรรทัดละข้อ เช่น “ไม่ชอบเพลงดังกลบเสียงพูด” “ปิดท้ายด้วยชวนกดตะกร้าทุกครั้ง”</p>
       <div data-tone="lime" className="note mt-3 !p-0" style={{ rotate: "-0.4deg" }}>
         <textarea
           id="my-rules"
@@ -377,7 +375,7 @@ function NotesEditor({ notes, onSaved }: { notes: string[]; onSaved: (m: Creator
             setState("idle");
           }}
           rows={5}
-          className="block w-full resize-y bg-transparent px-4 py-3.5 font-hand text-[17px] leading-relaxed text-note-ink outline-none placeholder:text-note-ink/45"
+          className="block w-full resize-y bg-transparent px-4 py-3.5 font-hand text-lg leading-relaxed text-note-ink outline-none placeholder:text-note-ink/45"
           placeholder="ยังไม่มีกฎ พิมพ์ได้เลย"
         />
       </div>
@@ -386,7 +384,7 @@ function NotesEditor({ notes, onSaved }: { notes: string[]; onSaved: (m: Creator
           {state === "saving" ? "กำลังบันทึก…" : "บันทึกกฎ"}
         </Button>
         {state === "saved" && !dirty && (
-          <span className="flex items-center gap-1.5 text-[14px] text-ink-2">
+          <span className="flex items-center gap-1.5 text-sm text-ink-2">
             <Mark kind="tick" className="h-4 w-4 text-good" /> บันทึกแล้ว
           </span>
         )}
@@ -409,7 +407,7 @@ function TemplatesSection() {
     <section id="templates" className="scroll-mt-32 border-t border-line-2 pt-10 mt-14" aria-labelledby="tpl-h">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="tpl-h" className="text-[1.5rem] font-bold leading-tight">
+          <h2 id="tpl-h" className="text-xl font-bold">
             เทมเพลตของฉัน
           </h2>
           {data && data.earnings > 0 && (
@@ -428,20 +426,17 @@ function TemplatesSection() {
         </div>
       ) : (
         <div className="mt-6 space-y-8">
-          {groups.map(([label, items]) => (
+          {groups.every(([, items]) => !items.length) && <p className="max-w-[56ch] text-ink-2">ยังไม่มีเทมเพลตในบัญชีนี้ กดบันทึกไว้จากหน้าเทมเพลต หรือสร้างจากไอเดียของคุณ แล้วจะรวมอยู่ที่นี่</p>}
+          {groups.filter(([, items]) => items.length).map(([label, items]) => (
             <div key={label}>
-              <h3 className="text-[15px] font-semibold">
+              <h3 className="text-base font-semibold">
                 {label} <span className="tnum font-normal text-muted">{items.length}</span>
               </h3>
-              {items.length ? (
-                <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
-                  {items.map((t) => (
-                    <TemplateTile key={t.id} t={t} />
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-2 text-[14px] text-ink-2">ยังไม่มี</p>
-              )}
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-4 lg:grid-cols-6">
+                {items.map((t) => (
+                  <TemplateTile key={t.id} t={t} />
+                ))}
+              </div>
             </div>
           ))}
         </div>
@@ -457,7 +452,7 @@ function OrdersSection({ userId }: { userId: string }) {
   return (
     <section id="orders" className="mt-14 scroll-mt-32 border-t border-line-2 pt-10" aria-labelledby="orders-h">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 id="orders-h" className="text-[1.5rem] font-bold leading-tight">
+        <h2 id="orders-h" className="text-xl font-bold">
           ออเดอร์
         </h2>
         <ButtonLink href="/hire" variant="line" size="sm">
@@ -469,23 +464,25 @@ function OrdersSection({ userId }: { userId: string }) {
           <ListSkeleton rows={2} />
         </div>
       ) : orders.length === 0 ? (
-        <p className="mt-4 text-[14px] text-ink-2">ยังไม่มีออเดอร์ จ้างครีเอเตอร์จากหน้า จ้างครีเอเตอร์ หรือรับงานจากประกาศของแบรนด์</p>
+        <p className="mt-4 text-sm text-ink-2">ยังไม่มีออเดอร์ จ้างครีเอเตอร์จากหน้า จ้างครีเอเตอร์ หรือรับงานจากประกาศของแบรนด์</p>
       ) : (
-        <ul className="mt-5 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+        <ul className="mt-5 divide-y divide-line-2 border-y border-line-2">
           {orders.map((o) => {
             const st = ORDER_STATUS[o.status];
             const asBuyer = o.buyerId === userId;
             return (
               <li key={o.id}>
-                <Link href={`/orders/${o.id}`} className="grid grid-cols-[24px_minmax(0,1fr)_auto] items-start gap-3 px-4 py-3.5 hover:bg-desk-2 sm:px-5">
+                <Link href={`/orders/${o.id}`} className="grid grid-cols-[24px_minmax(0,1fr)_auto] -mx-3 items-start gap-3 rounded-xl px-3 py-3.5 transition-colors hover:bg-desk-2">
                   <Mark kind={st.mark} className={cn("mt-0.5", st.mark === "tick" && "text-good")} />
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-medium">{o.title}</span>
-                    <span className="block text-[13px] text-ink-2">
-                      {st.label} · {asBuyer ? `จ้าง ${o.creatorName}` : `ลูกค้า ${o.buyerName}`} · {thDate(o.createdAt)}
-                    </span>
+                    <span className="block truncate text-base font-medium">{o.title}</span>
+                    <Facts as="span" className="tnum text-sm text-ink-2">
+                      {st.label}
+                      {asBuyer ? `จ้าง ${o.creatorName}` : `ลูกค้า ${o.buyerName}`}
+                      {thDate(o.createdAt)}
+                    </Facts>
                   </span>
-                  <span className="tnum text-[15px] font-semibold">{baht(asBuyer ? orderTotal(o) : orderNet(o))}</span>
+                  <span className="tnum text-base font-semibold">{baht(asBuyer ? orderTotal(o) : orderNet(o))}</span>
                 </Link>
               </li>
             );
@@ -517,7 +514,7 @@ function ProfileSection({ user, creator }: { user: User; creator: CreatorProfile
   const published = creator?.status === "published";
   return (
     <section id="profile" className="mt-14 scroll-mt-32 border-t border-line-2 pt-10" aria-labelledby="profile-h">
-      <h2 id="profile-h" className="text-[1.5rem] font-bold leading-tight">
+      <h2 id="profile-h" className="text-xl font-bold">
         โปรไฟล์
       </h2>
       <form onSubmit={save} className="mt-6 flex max-w-[560px] flex-wrap items-end gap-3">
@@ -530,14 +527,14 @@ function ProfileSection({ user, creator }: { user: User; creator: CreatorProfile
           {state === "saving" ? "กำลังบันทึก…" : "บันทึกชื่อ"}
         </Button>
         {state === "saved" && (
-          <span className="flex items-center gap-1.5 pb-2.5 text-[14px] text-ink-2">
+          <span className="flex items-center gap-1.5 pb-2.5 text-sm text-ink-2">
             <Mark kind="tick" className="h-4 w-4 text-good" /> บันทึกแล้ว
           </span>
         )}
-        {state === "error" && <span className="pb-2.5 text-[14px] text-bad">บันทึกไม่สำเร็จ ลองอีกครั้ง</span>}
+        {state === "error" && <span className="pb-2.5 text-sm text-bad">บันทึกไม่สำเร็จ ลองอีกครั้ง</span>}
       </form>
 
-      <dl className="mt-8 max-w-[720px] divide-y divide-line-2 border-y border-line-2 text-[15px]">
+      <dl className="mt-8 max-w-[720px] divide-y divide-line-2 border-y border-line-2 text-base">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5">
           <dt className="w-44 font-medium">โปรไฟล์ครีเอเตอร์</dt>
           <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
@@ -560,12 +557,12 @@ function ProfileSection({ user, creator }: { user: User; creator: CreatorProfile
           </dd>
         </div>
       </dl>
-      <p className="mt-3 max-w-[60ch] text-[13.5px] text-ink-2">บัญชีเดียวเป็นได้ทั้งครีเอเตอร์และนายจ้าง ไม่ต้องเลือกอย่างใดอย่างหนึ่ง</p>
+      <p className="mt-3 max-w-[60ch] text-sm text-ink-2">บัญชีเดียวเป็นได้ทั้งครีเอเตอร์และนายจ้าง ไม่ต้องเลือกอย่างใดอย่างหนึ่ง</p>
     </section>
   );
 }
 
-const inputCls = "h-11 w-full rounded-[12px] border border-line bg-white px-3.5 text-[15px] text-ink outline-none transition-colors focus:border-sky-deep";
+const inputCls = "h-11 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink outline-none transition-colors focus:border-sky-deep";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

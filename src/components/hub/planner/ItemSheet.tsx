@@ -214,7 +214,7 @@ function Sheet({
       className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-none flex-col border-0 bg-white p-0 text-ink shadow-lift transition-[translate,opacity] duration-300 ease-out-expo backdrop:bg-ink/25 open:flex motion-reduce:transition-none sm:w-[460px] sm:border-l sm:border-line starting:open:translate-x-8 starting:open:opacity-0"
     >
       <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line-2 pl-5 pr-3">
-        <h2 id={hid} className="truncate text-[1.1rem] font-bold">
+        <h2 id={hid} className="truncate text-lg font-bold">
           {heading}
         </h2>
         <span className="ml-auto shrink-0">{note}</span>
@@ -232,8 +232,8 @@ function Sheet({
 function Block({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div>
-      <p className="text-[14px] font-semibold">{label}</p>
-      {hint && <p className="mt-0.5 text-[13px] leading-snug text-ink-2">{hint}</p>}
+      <p className="text-sm font-semibold">{label}</p>
+      {hint && <p className="mt-0.5 text-sm leading-snug text-ink-2">{hint}</p>}
       <div className="mt-1.5">{children}</div>
     </div>
   );
@@ -241,7 +241,7 @@ function Block({ label, hint, children }: { label: string; hint?: ReactNode; chi
 
 function LateLine({ children }: { children: ReactNode }) {
   return (
-    <p className="mt-2 flex items-start gap-1.5 text-[13.5px] leading-snug text-bad">
+    <p className="mt-2 flex items-start gap-1.5 text-sm leading-snug text-bad">
       <Mark kind="strike" className="mt-[2px] h-4 w-4" />
       {children}
     </p>
@@ -300,7 +300,7 @@ function Fields({
   };
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {isNew && work && onTemplate && (
         <Block label="เริ่มจากแม่แบบ" hint="ใส่ขั้นตอนของงานแบบนี้ให้ในเช็กลิสต์ แก้หรือลบทีหลังได้">
           <div role="group" aria-label="แม่แบบ" className="flex flex-wrap gap-1.5">
@@ -311,7 +311,7 @@ function Fields({
                 aria-pressed={template === t.key}
                 onClick={() => onTemplate(t.key)}
                 className={cn(
-                  "inline-flex min-h-9 items-center rounded-full border px-3.5 py-1.5 text-[14px] transition-colors",
+                  "inline-flex min-h-9 items-center rounded-full border px-3.5 py-1.5 text-sm transition-colors",
                   template === t.key ? "border-ink bg-ink font-medium text-white" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink",
                 )}
               >
@@ -345,7 +345,7 @@ function Fields({
       )}
 
       <div>
-        <div className={cn("grid gap-3", work && "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]")}>
+        <div className={cn("grid grid-cols-1 gap-3", work && "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]")}>
           <Field label="วันที่">
             <input type="date" value={d.date} onChange={(e) => set("date", e.target.value, true)} className={cn(inputClass, "tnum")} />
           </Field>
@@ -355,11 +355,11 @@ function Fields({
             </Field>
           )}
         </div>
-        <p className="mt-1.5 text-[13px] leading-snug text-ink-2">
+        <p className="mt-1.5 text-sm leading-snug text-ink-2">
           {DATE_HINT[d.kind]}
           {d.date && (
             <>
-              {" · "}
+              {" "}
               <button type="button" onClick={() => set("date", "", true)} className="underline hover:text-ink">
                 เอาวันออก
               </button>
@@ -457,7 +457,7 @@ function Fields({
                       e.currentTarget.blur();
                     }}
                     aria-label={`ขั้นที่ ${i + 1}`}
-                    className={cn("h-9 min-w-0 flex-1 rounded-[8px] border border-transparent bg-transparent px-2 text-[14.5px] outline-none transition-colors hover:border-line focus:border-sky-deep", c.done && "text-ink-2 line-through")}
+                    className={cn("h-9 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-sm outline-none transition-colors hover:border-line focus:border-sky-deep", c.done && "text-ink-2 line-through")}
                   />
                   <button
                     type="button"
@@ -492,7 +492,7 @@ function Fields({
               </Button>
             </div>
           ) : (
-            <p className="text-[13px] text-ink-2">ครบ 30 ขั้นแล้ว</p>
+            <p className="text-sm text-ink-2">ครบ 30 ขั้นแล้ว</p>
           )}
         </Block>
       )}
@@ -584,7 +584,7 @@ export function NewSheet({ kind, date, today, planner, onClose }: { kind: Planne
             ยกเลิก
           </Button>
           {error && (
-            <p role="alert" className="w-full text-[14px] text-bad">
+            <p role="alert" className="w-full text-sm text-bad">
               {error}
             </p>
           )}
@@ -614,7 +614,7 @@ function ClientHistory({ brand, id, items }: { brand: string; id: string; items:
   const waits = past.filter((i) => i.paidAt && i.postedAt).map((i) => Math.max(0, (Date.parse(i.paidAt!) - Date.parse(i.postedAt!)) / 86_400_000));
   const contact = past.find((i) => i.clientContact)?.clientContact;
   return (
-    <p className="-mt-2 rounded-[12px] bg-n-50 px-3.5 py-2.5 text-[13.5px] leading-relaxed">
+    <p className="-mt-2 rounded-xl bg-n-50 px-3.5 py-2.5 text-sm leading-relaxed">
       เคยทำงานด้วยกัน {past.length} ครั้ง
       {last ? ` ล่าสุด ${baht(last.amount)}` : ""}
       {waits.length ? ` จ่ายเงินหลังโพสต์เฉลี่ย ${Math.round(waits.reduce((a, b) => a + b, 0) / waits.length)} วัน` : ""}
@@ -681,14 +681,14 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
       onClose={onClose}
       note={
         busy === 0 && !fail && !saved ? (
-          <span className="text-[13px] text-ink-2">แก้แล้วบันทึกให้เอง</span>
+          <span className="text-sm text-ink-2">แก้แล้วบันทึกให้เอง</span>
         ) : (
           <SaveNote state={busy > 0 ? "saving" : fail ? "error" : "saved"} error={fail ? "บันทึกไม่สำเร็จ" : null} />
         )
       }
     >
       {fail && busy === 0 && (
-        <div role="alert" className="mb-5 rounded-[12px] border border-bad/30 bg-bad-tint px-3.5 py-3 text-[14px] text-bad">
+        <div role="alert" className="mb-5 rounded-xl border border-bad/30 bg-bad-tint px-3.5 py-3 text-sm text-bad">
           <p>ที่แก้ล่าสุดยังไม่ได้บันทึก ({fail.error})</p>
           <Button variant="danger" size="sm" className="mt-2" onClick={retry}>
             ลองบันทึกอีกครั้ง
@@ -702,10 +702,10 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
         }}
       >
         {d.kind !== "income" && (
-          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-[14px] bg-n-50 px-4 py-3">
-            <p className="min-w-0 flex-1 text-[14.5px]">
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-n-50 px-4 py-3">
+            <p className="min-w-0 flex-1 text-sm">
               <span className="font-semibold">สคริปต์</span>
-              <span className="block truncate text-[13.5px] text-ink-2">{item.scriptData?.hooks[0]?.text ?? "ยังไม่มีบทสำหรับคลิปนี้"}</span>
+              <span className="block truncate text-sm text-ink-2">{item.scriptData?.hooks[0]?.text ?? "ยังไม่มีบทสำหรับคลิปนี้"}</span>
             </p>
             <Button variant="line" size="sm" onClick={() => (flush(), setScript(true))}>
               {item.scriptData ? "เปิดบท" : "ให้ Edity เขียน"}
@@ -737,7 +737,7 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
       <div className="mt-8 border-t border-line-2 pt-5">
         {asking ? (
           <div className="flex flex-wrap items-center gap-2">
-            <p className="w-full text-[14.5px]">ลบ “{item.title}” เลยไหม ลบแล้วกู้คืนไม่ได้</p>
+            <p className="w-full text-sm">ลบ “{item.title}” เลยไหม ลบแล้วกู้คืนไม่ได้</p>
             <Button
               variant="danger"
               size="sm"

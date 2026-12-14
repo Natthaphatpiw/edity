@@ -30,7 +30,7 @@ export function LinkQr({ url, name, className }: { url: string; name: string; cl
       <svg viewBox={`0 0 ${q.size} ${q.size}`} shapeRendering="crispEdges" role="img" aria-label={`QR ไปที่ ${url}`} className="block w-full bg-white">
         <path d={q.d} fill="#000" />
       </svg>
-      <button type="button" onClick={save} className="mx-auto mt-1 inline-flex min-h-10 items-center gap-1.5 text-[14px] font-medium text-ink-2 hover:text-ink">
+      <button type="button" onClick={save} className="mx-auto mt-1 inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink">
         <Download size={15} /> บันทึกรูป QR
       </button>
     </div>

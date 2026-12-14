@@ -125,18 +125,21 @@ export function EditorApp() {
     );
   }
 
-  const sheet = "fixed inset-x-0 bottom-14 z-40 flex flex-col rounded-t-2xl border-t border-ed-line shadow-[0_-10px_32px_-12px_rgb(22_25_29/0.28)]";
-  const docked = "lg:static lg:z-auto lg:flex lg:h-auto lg:shrink-0 lg:rounded-none lg:border-t-0 lg:shadow-none";
+  // on a phone held sideways the sheet takes the timeline's place, so the picture stays in view
+  const sheet =
+    "fixed inset-x-0 bottom-14 z-40 flex flex-col rounded-t-2xl border-t border-ed-line shadow-[0_-10px_32px_-12px_rgb(22_25_29/0.28)] short:left-(--player) short:h-[calc(100dvh-6.5rem)] short:rounded-none short:border-l short:border-t-0 short:shadow-none";
+  const docked = "dock:static dock:z-auto dock:flex dock:h-auto dock:shrink-0 dock:rounded-none dock:border-t-0 dock:shadow-none";
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-ed-bg text-ed-text">
+    <div className="flex h-dvh flex-col overflow-hidden bg-ed-bg text-ed-text [--player:clamp(11.5rem,34vw,18rem)] short:grid short:grid-cols-[var(--player)_minmax(0,1fr)] short:grid-rows-[auto_minmax(0,1fr)_auto] short:[&>header]:col-span-2">
+      <h1 className="sr-only">ห้องตัดต่อวิดีโอ</h1>
       <TopBar saved={saved} />
 
-      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
+      <div className="relative flex min-h-0 flex-1 flex-col dock:flex-row">
         {/* upper left: the library (a sheet on small screens) */}
         <aside
           aria-label="คลัง"
-          className={cx("flex-col bg-ed-panel lg:w-[320px] lg:border-r lg:border-ed-line xl:w-[392px]", docked, mobileSheet === "tools" ? cx(sheet, "h-[56dvh]") : "hidden")}
+          className={cx("flex-col bg-ed-panel dock:w-[320px] dock:border-r dock:border-ed-line dock:xl:w-[392px]", docked, mobileSheet === "tools" ? cx(sheet, "h-[56dvh]") : "hidden")}
         >
           <SheetBar title="คลัง" onClose={() => setMobileSheet("none")} />
           <div className="min-h-0 min-w-0 flex-1">
@@ -152,7 +155,7 @@ export function EditorApp() {
         {/* right: tools for whatever is selected (a sheet on small screens) */}
         <aside
           aria-label="ปรับแต่ง"
-          className={cx("flex-col bg-ed-panel lg:w-[300px] lg:border-l lg:border-ed-line xl:w-[340px]", docked, mobileSheet === "inspector" ? cx(sheet, "h-[54dvh]") : "hidden")}
+          className={cx("flex-col bg-ed-panel dock:w-[300px] dock:border-l dock:border-ed-line dock:xl:w-[340px]", docked, mobileSheet === "inspector" ? cx(sheet, "h-[54dvh]") : "hidden")}
         >
           <SheetBar title={nSel ? `ปรับแต่ง (${nSel} ชิ้น)` : "รายละเอียดโปรเจกต์"} onClose={() => setMobileSheet("none")} />
           <div className="min-h-0 flex-1">
@@ -161,12 +164,12 @@ export function EditorApp() {
         </aside>
       </div>
 
-      <div className="h-[232px] shrink-0 sm:h-[260px] lg:h-[296px]">
+      <div className="h-[232px] min-w-0 shrink-0 sm:h-[260px] dock:h-[296px] low:h-[236px] short:h-auto">
         <Timeline />
       </div>
 
       {/* small screens: the library and the inspector open as sheets from this bar */}
-      <nav aria-label="แผงของห้องตัดต่อ" className="z-50 flex h-14 shrink-0 items-stretch justify-around border-t border-ed-line bg-ed-panel px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="แผงของห้องตัดต่อ" className="z-50 flex short:col-span-2 h-14 shrink-0 items-stretch justify-around border-t border-ed-line bg-ed-panel px-1 pb-[env(safe-area-inset-bottom)] dock:hidden">
         <DockButton icon={Film} label="ไทม์ไลน์" active={mobileSheet === "none"} onClick={() => setMobileSheet("none")} />
         <DockButton icon={LayoutGrid} label="คลัง" active={mobileSheet === "tools"} onClick={() => toggleMobileSheet("tools")} />
         <DockButton icon={SlidersHorizontal} label="ปรับแต่ง" active={mobileSheet === "inspector"} badge={nSel > 0 ? nSel : undefined} onClick={() => toggleMobileSheet("inspector")} />
@@ -181,8 +184,8 @@ export function EditorApp() {
 
 function SheetBar({ title, onClose }: { title: string; onClose: () => void }) {
   return (
-    <div className="flex shrink-0 items-center justify-between border-b border-ed-line py-1 pl-4 pr-1.5 lg:hidden">
-      <span className="text-[13px] font-semibold text-ed-text">{title}</span>
+    <div className="flex shrink-0 items-center justify-between border-b border-ed-line py-1 pl-4 pr-1.5 dock:hidden">
+      <span className="text-sm font-semibold text-ed-text">{title}</span>
       <button type="button" aria-label={`ปิด${title}`} onClick={onClose} className="grid h-10 w-10 place-items-center rounded-lg text-n-700 hover:bg-n-100 hover:text-ed-text">
         <X size={16} />
       </button>
@@ -196,12 +199,12 @@ function DockButton({ icon: Icon, label, active, badge, onClick }: { icon: typeo
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={cx("relative flex min-w-[84px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors", active ? "text-ed-text" : "text-ed-muted hover:text-ed-text")}
+      className={cx("relative flex min-w-[84px] flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors", active ? "text-ed-text" : "text-ed-muted hover:text-ed-text")}
     >
       <span className={cx("relative grid h-7 w-12 place-items-center rounded-full", active && "bg-lime-tint")}>
         <Icon size={18} strokeWidth={active ? 2.4 : 2} aria-hidden />
         {badge !== undefined && (
-          <span className="absolute -top-0.5 right-0 grid h-4 min-w-4 place-items-center rounded-full bg-ed-select px-1 text-[10px] font-semibold text-white">{badge}</span>
+          <span className="absolute -top-0.5 right-0 grid h-4 min-w-4 place-items-center rounded-full bg-ed-select px-1 text-xs font-semibold text-white">{badge}</span>
         )}
       </span>
       <span>{label}</span>

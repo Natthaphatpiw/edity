@@ -66,7 +66,7 @@ export function SaveClip({
 
   if (!user)
     return (
-      <p className={cn("text-[13.5px] text-ink-2", className)}>
+      <p className={cn("text-sm text-ink-2", className)}>
         <a href={signInHref("/hub/videos")} target="_blank" rel="noreferrer" className="font-medium text-sky-deep underline-offset-4 hover:underline">
           เข้าสู่ระบบในแท็บใหม่
         </a>{" "}
@@ -75,7 +75,7 @@ export function SaveClip({
     );
   if (saved)
     return (
-      <p className={cn("flex min-h-10 items-center gap-2 text-[14px]", className)} role="status">
+      <p className={cn("flex min-h-10 items-center gap-2 text-sm", className)} role="status">
         <Check size={17} className="shrink-0 text-good" /> เก็บแล้ว
         <Link href={clipHref(saved, orderId)} className="font-semibold text-sky-deep underline-offset-4 hover:underline">
           {orderId ? "ส่งให้แบรนด์ตรวจ" : "เปิดในคลังวิดีโอ"}
@@ -88,7 +88,7 @@ export function SaveClip({
         <FolderPlus size={size === "sm" ? 15 : 17} /> {pct !== null ? `กำลังเก็บ ${Math.round(pct)}%` : "เก็บเข้าคลังวิดีโอ"}
       </Button>
       {err && (
-        <p role="alert" className="mt-2 max-w-[46ch] text-[13.5px] text-bad">
+        <p role="alert" className="mt-2 max-w-[46ch] text-sm text-bad">
           {err.text}{" "}
           {err.plan && user.plan !== "pro" && (
             <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "คลังวิดีโอใหญ่ขึ้น แล้วเก็บคลิปนี้ต่อให้เลย", onSuccess: () => void save() })} className="font-semibold text-ink underline underline-offset-4">

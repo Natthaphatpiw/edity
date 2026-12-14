@@ -44,7 +44,7 @@ export function EmployerHome() {
   if (!data)
     return (
       <Page narrow>
-        <div className="h-9 w-56 animate-pulse rounded-[10px] bg-n-100" />
+        <div className="h-9 w-56 animate-pulse rounded-lg bg-n-100" />
         <div className="mt-8">
           <ListSkeleton rows={3} />
         </div>
@@ -100,22 +100,22 @@ function Start({ onDone }: { onDone: (e: EmployerProfile) => void }) {
           />
         </Field>
         <div>
-          <p className="text-[14px] font-semibold">ประเภท</p>
+          <p className="text-sm font-semibold">ประเภท</p>
           <div className="mt-1.5">
             <Chips options={KIND_OPTIONS} value={[kind]} onChange={(v) => setKind(v[0] ?? kind)} single label="ประเภทนายจ้าง" />
           </div>
         </div>
         <div>
           <p className="flex items-baseline gap-2">
-            <span className="text-[14px] font-semibold">หมวดสินค้า</span>
-            <span className="text-[12.5px] text-muted">ไม่บังคับ เลือกได้ไม่เกิน 4</span>
+            <span className="text-sm font-semibold">หมวดสินค้า</span>
+            <span className="text-xs text-muted">ไม่บังคับ เลือกได้ไม่เกิน 4</span>
           </p>
           <div className="mt-1.5">
             <Chips options={PRODUCT_OPTIONS} value={categories} onChange={setCategories} max={4} label="หมวดสินค้า" />
           </div>
         </div>
         {error && (
-          <p role="alert" className="text-[14px] text-bad">
+          <p role="alert" className="text-sm text-bad">
             {error}
           </p>
         )}
@@ -123,11 +123,11 @@ function Start({ onDone }: { onDone: (e: EmployerProfile) => void }) {
           <Button type="submit" disabled={busy}>
             {busy ? "กำลังบันทึก" : "เริ่มใช้งาน"}
           </Button>
-          <Link href="/employer/find" className="inline-flex min-h-10 items-center text-[14.5px] font-medium text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink hover:decoration-ink">
+          <Link href="/employer/find" className="inline-flex min-h-10 items-center text-sm font-medium text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink hover:decoration-ink">
             ข้ามไปหาครีเอเตอร์ก่อน
           </Link>
         </div>
-        <p className="max-w-[60ch] text-[13.5px] text-ink-2">ยังไม่กรอกก็ค้นหาและเก็บรายชื่อครีเอเตอร์ได้ ชื่อนี้จำเป็นตอนลงประกาศงานเท่านั้น</p>
+        <p className="max-w-[60ch] text-sm text-ink-2">ยังไม่กรอกก็ค้นหาและเก็บรายชื่อครีเอเตอร์ได้ ชื่อนี้จำเป็นตอนลงประกาศงานเท่านั้น</p>
       </form>
     </Page>
   );
@@ -173,7 +173,7 @@ function Desk({ employer }: { employer: EmployerProfile }) {
       <div className="mt-6 max-w-[820px]">
         {error ? (
           <div className="flex flex-wrap items-center gap-3">
-            <p role="alert" className="text-[14.5px] text-bad">
+            <p role="alert" className="text-sm text-bad">
               โหลดงานที่ค้างอยู่ไม่ได้ {error}
             </p>
             <Button variant="line" size="sm" className="h-10" onClick={reload}>
@@ -181,14 +181,14 @@ function Desk({ employer }: { employer: EmployerProfile }) {
             </Button>
           </div>
         ) : !o ? (
-          <div className="h-24 animate-pulse rounded-[16px] bg-n-100" aria-busy />
+          <div className="h-24 animate-pulse rounded-2xl bg-n-100" aria-busy />
         ) : next ? (
-          <section aria-label="สิ่งที่ควรทำต่อ" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[16px] border border-ink px-4 py-4 sm:px-5">
+          <section aria-label="สิ่งที่ควรทำต่อ" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-ink px-4 py-4 sm:px-5">
             <div className="flex min-w-0 flex-1 basis-[260px] items-start gap-3">
               <Mark kind="now" className="mt-1" />
               <div className="min-w-0">
-                <h2 className="text-[1.15rem] font-bold leading-snug">{next.title}</h2>
-                <p className="mt-0.5 text-[14.5px] text-ink-2">{next.text}</p>
+                <h2 className="text-lg font-bold leading-snug">{next.title}</h2>
+                <p className="mt-0.5 text-sm text-ink-2">{next.text}</p>
               </div>
             </div>
             <ButtonLink href={next.href}>{next.go}</ButtonLink>
@@ -197,14 +197,14 @@ function Desk({ employer }: { employer: EmployerProfile }) {
       </div>
 
       <section aria-labelledby="brief-h" className={next ? "mt-10 max-w-[820px]" : "max-w-[820px]"}>
-        <h2 id="brief-h" className="text-[1.3rem] font-bold leading-tight">
+        <h2 id="brief-h" className="text-xl font-bold leading-tight">
           {next ? "หาครีเอเตอร์คนต่อไป" : "เริ่มจากเล่าว่าอยากได้คลิปแบบไหน"}
         </h2>
-        <p className="mt-1 text-[14.5px] text-ink-2">AI เลือกครีเอเตอร์ให้ไม่เกิน 5 คน พร้อมเหตุผล</p>
+        <p className="mt-1 text-sm text-ink-2">AI เลือกครีเอเตอร์ให้ไม่เกิน 5 คน พร้อมเหตุผล</p>
         <div className="mt-4">
           <BriefBox compact />
         </div>
-        <p className="mt-5 flex flex-wrap gap-x-5 text-[14.5px] text-ink-2">
+        <p className="mt-5 flex flex-wrap gap-x-5 text-sm text-ink-2">
           <span className="inline-flex min-h-10 items-center">หรือจะ</span>
           {(
             [
@@ -222,15 +222,15 @@ function Desk({ employer }: { employer: EmployerProfile }) {
 
       {lines.length > 0 && (
         <section aria-labelledby="now-h" className="mt-10 max-w-[820px]">
-          <h2 id="now-h" className="text-[1.15rem] font-bold leading-tight">
+          <h2 id="now-h" className="text-lg font-bold leading-tight">
             ภาพรวมตอนนี้
           </h2>
-          <ul className="mt-3 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+          <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line bg-white">
             {lines.map((l) => (
               <li key={l.text}>
                 <Link href={l.href} className="grid min-h-14 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-n-50 sm:px-5">
                   {l.mark ? <Mark kind={l.mark} className={l.mark === "wait" ? "text-n-500" : undefined} /> : <Dash className="mx-auto mt-0" />}
-                  <span className="min-w-0 text-[15px]">
+                  <span className="min-w-0 text-base">
                     {l.text} <b className="tnum font-bold">{l.n}</b> {l.unit}
                   </span>
                   <ChevronRight size={16} className="text-ink-2" aria-hidden />

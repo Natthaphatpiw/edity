@@ -135,93 +135,101 @@ export function CreatorAvailability({ c, className }: { c: Pick<CreatorCard, "av
 }
 
 /**
- * One creator in a list for employers: who they are, the channel that matters most, what they
- * make, what they charge and whether they take work now. The whole card opens the public
- * profile; the star keeps the creator for later.
+ * One creator in a directory for employers: who they are and what they make, the channel that
+ * matters most, and what they charge. Rows line the numbers up, so an employer can compare a
+ * dozen people by running an eye down the page. The whole row opens the public profile; the
+ * star keeps the creator for later.
  */
-export function CreatorCardView({ c, onSavedChange }: { c: CreatorCard; onSavedChange?: (saved: boolean) => void }) {
+export function CreatorRow({ c, onSavedChange }: { c: CreatorCard; onSavedChange?: (saved: boolean) => void }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const top = topPlatform(c);
   const about = [...c.categories.slice(0, 2).map((k) => MARKET_CATEGORIES[k]), ...c.styles.slice(0, 2).map((k) => CONTENT_STYLES[k])].filter(Boolean);
 
   return (
-    <article className="relative flex h-full flex-col rounded-[16px] border border-line bg-white p-4 transition-colors focus-within:border-n-400 hover:border-n-400">
-      <div className="flex items-start gap-3">
-        <Initial name={c.name} size={44} image={c.avatar} />
-        <div className="min-w-0 flex-1 pt-0.5">
-          <p className="flex items-center gap-1.5 text-[15.5px] font-semibold leading-snug">
-            <Link href={`/hire/creators/${c.handle}`} className="min-w-0 truncate after:absolute after:inset-0 after:rounded-[16px]">
-              {c.name}
-            </Link>
-            {c.verified && <BadgeCheck size={16} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
-            {c.demo && <SampleTag className="shrink-0" />}
-            {c.boosted && <Promoted />}
-          </p>
-          <p className="truncate text-[13px] text-ink-2">
-            @{c.handle}
-            {c.city ? ` · ${c.city}` : ""}
-          </p>
-        </div>
-        <SaveToggle creatorId={c.id} name={c.name} saved={c.saved} onChange={onSavedChange} onError={setSaveError} className="relative z-10 -mr-2 -mt-1.5" />
+    <li className="relative -mx-3 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3.5 gap-y-2.5 rounded-xl px-3 py-4 transition-colors hover:bg-desk-2 @3xl:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_7.5rem_auto] @3xl:gap-x-5">
+      <Initial name={c.name} size={48} image={c.avatar} />
+
+      <div className="min-w-0">
+        <p className="flex items-center gap-1.5 text-base font-semibold leading-snug">
+          <Link href={`/hire/creators/${c.handle}`} className="min-w-0 truncate after:absolute after:inset-0 after:rounded-xl">
+            {c.name}
+          </Link>
+          {c.verified && <BadgeCheck size={16} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
+          {c.demo && <SampleTag className="shrink-0" />}
+          {c.boosted && <Promoted />}
+        </p>
+        <p className="truncate text-sm text-ink-2">
+          @{c.handle}
+          {c.city && <span className="ml-2.5">{c.city}</span>}
+        </p>
+        <p className="mt-1.5 line-clamp-2 text-sm leading-snug">{c.tagline || c.bio}</p>
+        {about.length > 0 && <p className="mt-1 line-clamp-1 text-sm text-ink-2">{about.join(", ")}</p>}
       </div>
 
-      <p className="mt-3 line-clamp-2 text-[14.5px] leading-snug">{c.tagline || c.bio}</p>
-
-      {top ? (
-        <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13.5px]">
-          <span className="inline-flex items-center gap-1.5">
-            <PlatformIcon p={top.platform} size={16} />
-            <span>
-              ผู้ติดตาม <b className="tnum font-semibold">{count(top.followers)}</b>
+      <div className="col-start-2 grid min-w-0 content-start gap-1 text-sm text-ink-2 @3xl:col-start-3 @3xl:pt-0.5">
+        {top ? (
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+            <span className="inline-flex items-center gap-1.5 text-ink">
+              <PlatformIcon p={top.platform} size={16} />
+              <span>
+                <b className="tnum font-semibold">{count(top.followers)}</b> ผู้ติดตาม
+              </span>
             </span>
-          </span>
-          {top.avgViews > 0 && (
-            <span className="text-ink-2">
-              ยอดดูเฉลี่ย <span className="tnum">{count(top.avgViews)}</span>
-            </span>
-          )}
-          {c.platforms.length > 1 && <span className="text-ink-2">อีก {c.platforms.length - 1} ช่องทาง</span>}
-        </p>
-      ) : (
-        <p className="mt-3 text-[13.5px] text-ink-2">ยังไม่ได้ใส่ช่องทาง</p>
-      )}
-      {about.length > 0 && <p className="mt-1 line-clamp-2 text-[13px] text-ink-2">{about.join(" · ")}</p>}
-
-      {saveError && (
-        <p role="alert" className="relative z-10 mt-2 text-[13px] text-bad">
-          {saveError}
-        </p>
-      )}
-
-      <div className="mt-auto flex items-end justify-between gap-3 pt-4">
-        <div className="grid min-w-0 gap-0.5 text-[13px] text-ink-2">
-          <CreatorAvailability c={c} className="text-ink" />
+            {top.avgViews > 0 && (
+              <span>
+                ดูเฉลี่ย <span className="tnum">{count(top.avgViews)}</span>
+              </span>
+            )}
+            {c.platforms.length > 1 && <span>อีก {c.platforms.length - 1} ช่องทาง</span>}
+          </p>
+        ) : (
+          <p>ยังไม่ได้ใส่ช่องทาง</p>
+        )}
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
           <CreatorRating c={c} />
           {c.score !== undefined && (
             <span>
               Edity Score <b className="tnum font-semibold text-ink">{c.score}</b>/100
             </span>
           )}
-        </div>
-        {c.rateFrom > 0 ? (
-          <p className="shrink-0 text-right">
-            <span className="block text-[12px] text-ink-2">เริ่มต้น</span>
-            <span className="tnum text-[17px] font-semibold leading-tight">{baht(c.rateFrom)}</span>
-          </p>
-        ) : (
-          <p className="shrink-0 text-right text-[13px] text-ink-2">ยังไม่ระบุราคา</p>
-        )}
+        </p>
+        <CreatorAvailability c={c} />
       </div>
-    </article>
+
+      <p className="tnum col-start-2 text-lg font-semibold leading-tight @3xl:col-start-4 @3xl:pt-0.5 @3xl:text-right">
+        {c.rateFrom > 0 ? (
+          <>
+            <span className="text-xs font-normal text-ink-2 @3xl:mb-0.5 @3xl:block">เริ่มต้น </span>
+            {baht(c.rateFrom)}
+          </>
+        ) : (
+          <span className="text-sm font-normal text-ink-2">ยังไม่ระบุราคา</span>
+        )}
+      </p>
+
+      <SaveToggle
+        creatorId={c.id}
+        name={c.name}
+        saved={c.saved}
+        onChange={onSavedChange}
+        onError={setSaveError}
+        className="relative z-10 col-start-3 row-start-1 -mr-2 -mt-1.5 @3xl:col-start-5"
+      />
+
+      {saveError && (
+        <p role="alert" className="relative z-10 col-span-full text-sm text-bad">
+          {saveError}
+        </p>
+      )}
+    </li>
   );
 }
 
-/** the same footprint as a card while the list loads */
-export function CreatorCardSkeleton({ cards = 6 }: { cards?: number }) {
+export function CreatorRows({ items, className, busy }: { items: CreatorCard[]; className?: string; busy?: boolean }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="กำลังโหลดรายชื่อครีเอเตอร์">
-      {Array.from({ length: cards }, (_, i) => (
-        <li key={i} className="h-[212px] animate-pulse rounded-[16px] bg-n-100" />
+    <ul aria-busy={busy} className={cn("divide-y divide-line-2 border-y border-line-2", className)}>
+      {items.map((c) => (
+        <CreatorRow key={c.id} c={c} />
       ))}
     </ul>
   );

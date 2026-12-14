@@ -79,7 +79,7 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
       busy={busy}
       footer={
         <>
-          <span className="mr-auto text-[14px] text-ink-2" role="status">
+          <span className="mr-auto text-sm text-ink-2" role="status">
             เลือกแล้ว <span className="tnum font-semibold text-ink">{picked.size}</span> คน
           </span>
           <Button onClick={() => void send()} disabled={busy || !picked.size}>
@@ -88,30 +88,30 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
         </>
       }
     >
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Chips options={sources} value={[source]} onChange={(v) => setSource(v[0] ?? "search")} single label="ดูรายชื่อจาก" />
         {source === "search" && (
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
             <input value={q} onChange={(e) => setQ(e.target.value)} type="search" aria-label="ค้นหาครีเอเตอร์" placeholder="ชื่อ หรือสิ่งที่ทำ เช่น สกินแคร์" className={inputClass} />
             <Dropdown value={category} onChange={setCategory} options={[["", "ทุกหมวด"], ...CATEGORY_OPTIONS]} label="หมวด" />
           </div>
         )}
 
         {list.error ? (
-          <div className="grid justify-items-start gap-2">
+          <div className="grid grid-cols-1 justify-items-start gap-2">
             <Problem className="w-full">{list.error}</Problem>
             <Button variant="line" size="sm" className="h-10" onClick={list.reload}>
               ลองอีกครั้ง
             </Button>
           </div>
         ) : !list.data ? (
-          <div className="h-60 animate-pulse rounded-[12px] bg-n-100" aria-busy />
+          <div className="h-60 animate-pulse rounded-xl bg-n-100" aria-busy />
         ) : list.data.items.length === 0 ? (
-          <p className="rounded-[12px] border border-dashed border-n-300 px-4 py-8 text-center text-[14.5px] text-ink-2">
+          <p className="border-y border-line-2 py-6 text-sm text-ink-2">
             {source === "saved" ? "ยังไม่ได้เก็บใครไว้" : "ไม่พบครีเอเตอร์ที่รับงานอยู่ตามที่ค้น ลองเปลี่ยนคำหรือเลือกทุกหมวด"}
           </p>
         ) : (
-          <ul className="divide-y divide-line-2 rounded-[12px] border border-line">
+          <ul className="divide-y divide-line-2 rounded-xl border border-line">
             {list.data.items.map((c) => {
               const top = topPlatform(c);
               const there = inside.has(c.id);
@@ -122,18 +122,18 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
                     <input type="checkbox" checked={on} disabled={there || (!on && picked.size >= MAX)} onChange={() => toggle(c)} className="size-5 shrink-0 accent-ink" />
                     <Initial name={c.name} size={36} image={c.avatar} />
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 text-[15px] font-medium">
+                      <span className="flex items-center gap-1.5 text-base font-medium">
                         <span className="truncate">{c.name}</span>
                         {c.verified && <BadgeCheck size={15} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
                         {c.demo && <SampleTag className="shrink-0" />}
                       </span>
-                      <span className="block truncate text-[13px] text-ink-2">
+                      <span className="block truncate text-sm text-ink-2">
                         {there
                           ? "อยู่ในแคมเปญนี้แล้ว"
-                          : [top && `ผู้ติดตาม ${count(top.followers)}`, c.score !== undefined && `คะแนนบน Edity ${c.score}`, c.boosted && "โปรโมต", c.tagline].filter(Boolean).join(" · ")}
+                          : [top && `ผู้ติดตาม ${count(top.followers)}`, c.score !== undefined && `คะแนนบน Edity ${c.score}`, c.boosted && "โปรโมต", c.tagline].filter(Boolean).join(", ")}
                       </span>
                     </span>
-                    <span className="tnum shrink-0 text-right text-[13.5px] text-ink-2">{c.rateFrom > 0 ? `เริ่ม ${baht(c.rateFrom)}` : ""}</span>
+                    <span className="tnum shrink-0 text-right text-sm text-ink-2">{c.rateFrom > 0 ? `เริ่ม ${baht(c.rateFrom)}` : ""}</span>
                   </label>
                 </li>
               );
@@ -144,7 +144,7 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
         <Field label="ข้อความถึงครีเอเตอร์" hint="ส่งไปพร้อมบรีฟและค่าจ้างของแคมเปญ" optional>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="เช่น ชอบคลิปรีวิวครัวของคุณมาก" className={inputClass} />
         </Field>
-        {[...picked.values()].some((c) => c.demo) && <p className="text-[13.5px] text-ink-2">ครีเอเตอร์ตัวอย่างตอบรับทันที มีไว้ให้ซ้อมใช้ระบบ ไม่มีเงินจริง</p>}
+        {[...picked.values()].some((c) => c.demo) && <p className="text-sm text-ink-2">ครีเอเตอร์ตัวอย่างตอบรับทันที มีไว้ให้ซ้อมใช้ระบบ ไม่มีเงินจริง</p>}
         {limit && <PlanLimit message={limit} onUpgraded={() => setLimit(null)} />}
         {error && <Problem>{error}</Problem>}
       </div>

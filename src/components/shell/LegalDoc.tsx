@@ -7,11 +7,11 @@ import { LEGAL, filled } from "@/lib/site/legal";
 export function LegalDoc({ title, lead, other, children }: { title: string; lead: string; other: { href: string; label: string }; children: ReactNode }) {
   return (
     <article className="mx-auto max-w-[760px] px-4 pb-6 pt-10 sm:px-6 md:pt-14">
-      <h1 className="text-[1.9rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.3rem]">{title}</h1>
-      <p className="mt-3 max-w-[62ch] text-[16px] leading-relaxed text-ink-2">{lead}</p>
-      {filled(LEGAL.effectiveDate) && <p className="mt-2 text-[14px] text-ink-2">มีผลตั้งแต่ {LEGAL.effectiveDate}</p>}
+      <h1 className="text-2xl font-bold leading-tight tracking-[-0.01em] md:text-3xl">{title}</h1>
+      <p className="mt-3 max-w-[62ch] text-base leading-relaxed text-ink-2">{lead}</p>
+      {filled(LEGAL.effectiveDate) && <p className="mt-2 text-sm text-ink-2">มีผลตั้งแต่ {LEGAL.effectiveDate}</p>}
       <div className="mt-8">{children}</div>
-      <p className="border-t border-line-2 pt-6 text-[15px] text-ink-2">
+      <p className="border-t border-line-2 pt-6 text-base text-ink-2">
         อ่านต่อ:{" "}
         <Link href={other.href} className="font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
           {other.label}
@@ -24,10 +24,10 @@ export function LegalDoc({ title, lead, other, children }: { title: string; lead
 export function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-24 border-t border-line-2 py-8">
-      <h2 id={`${id}-h`} className="text-[1.3rem] font-bold leading-snug">
+      <h2 id={`${id}-h`} className="text-xl font-bold leading-snug">
         {title}
       </h2>
-      <div className="mt-3 space-y-3 text-[15.5px] leading-[1.75]">{children}</div>
+      <div className="mt-3 space-y-3 text-base leading-[1.75]">{children}</div>
     </section>
   );
 }

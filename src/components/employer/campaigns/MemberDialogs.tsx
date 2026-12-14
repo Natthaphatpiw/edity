@@ -59,7 +59,7 @@ export function HireDialog({ campaign, m, pack, feePct, onDone, onClose }: Commo
       }
     >
       {!pack && (
-        <dl className="grid gap-1 text-[15px]">
+        <dl className="grid grid-cols-1 gap-1 text-base">
           <Row k={m.price !== undefined && m.price !== campaign.budgetPerCreator ? "ราคาที่ครีเอเตอร์เสนอ" : "ค่าจ้าง"} v={baht(price)} />
           {cost.handoff > 0 && <Row k="ไฟล์โปรเจกต์" v={baht(cost.handoff)} />}
           <Row k={`ค่าบริการ ${feePct}%`} v={baht(cost.fee)} />
@@ -126,7 +126,7 @@ export function TrackingDialog({ m, onDone, onClose }: Omit<Common, "campaign">)
         </Button>
       }
     >
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Field label="เลขพัสดุ">
           <input value={no} onChange={(e) => setNo(e.target.value)} maxLength={60} autoComplete="off" className={inputClass} />
         </Field>

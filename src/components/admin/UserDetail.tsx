@@ -9,6 +9,7 @@ import { useApi } from "@/lib/api/hooks";
 import type { AdminCreditChange, AdminSettings, AdminUserDetail, AdminUserPatch, AdminUserRow, CreditPack, PlanId, PlanInfo, UserStatus } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Facts } from "@/components/ui/Facts";
 import { AdminPage } from "./AdminShell";
 import {
   ErrorLine,
@@ -17,7 +18,7 @@ import {
   STATUS_LABEL,
   ShareBar,
   Skeleton,
-  Stat,
+  Stat, Stats,
   StatusBadge,
   TIER_LABEL,
   ago,
@@ -45,7 +46,7 @@ export function UserDetail() {
   const rate = settings?.usdThb ?? 34;
 
   const back = (
-    <Link href="/admin/users" className="inline-flex min-h-10 items-center gap-1.5 text-[14px] font-medium text-ink-2 hover:text-ink">
+    <Link href="/admin/users" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink">
       <ArrowLeft size={15} />
       ผู้ใช้ทั้งหมด
     </Link>
@@ -70,42 +71,40 @@ export function UserDetail() {
     <AdminPage
       title={u.name}
       sub={
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span>{u.email}</span>
-          <span aria-hidden>·</span>
-          <span>{u.role === "brand" ? "นายจ้าง" : "ครีเอเตอร์"}</span>
-          <span aria-hidden>·</span>
-          <span>สมัครเมื่อ {dateTime(u.createdAt)}</span>
-          {!u.emailVerified && <span className="text-bad">· ยังไม่ยืนยันอีเมล</span>}
-          {u.isAdmin && <span className="rounded-full bg-n-100 px-2 py-0.5 text-[12px]">ผู้ดูแลระบบ</span>}
-        </span>
+        <Facts as="span">
+          {u.email}
+          {u.role === "brand" ? "นายจ้าง" : "ครีเอเตอร์"}
+          <>สมัครเมื่อ {dateTime(u.createdAt)}</>
+          {!u.emailVerified && <span className="text-bad">ยังไม่ยืนยันอีเมล</span>}
+          {u.isAdmin && "ผู้ดูแลระบบ"}
+        </Facts>
       }
       action={back}
     >
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Stats>
         <Stat label="เครดิตคงเหลือ" value={num(u.credits)} sub={<StatusBadge status={u.status} />} />
-        <Stat label="ต้นทุน AI 30 วัน" value={thb(u.costUsd, rate)} sub={`${usd(u.costUsd)} · ${num(u.runs)} งาน`} />
+        <Stat label="ต้นทุน AI 30 วัน" value={thb(u.costUsd, rate)} sub={`${usd(u.costUsd)}, ${num(u.runs)} งาน`} />
         <Stat label="ต้นทุน AI ทั้งหมด" value={thb(u.costAllUsd, rate)} sub={u.paidThb ? `จ่ายมาแล้ว ${baht(u.paidThb)}` : usd(u.costAllUsd)} />
         <Stat
           label="แพ็กเกจ"
           value={<PlanBadge plan={u.plan} />}
           sub={u.plan === "pro" ? (u.planUntil ? `ถึง ${dateTime(u.planUntil)}` : "ไม่มีวันหมดอายุ") : `ใช้งานล่าสุด ${ago(u.lastSeen)}`}
         />
-      </div>
+      </Stats>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 @4xl:grid-cols-3">
         <CreditForm user={u} onDone={changed} packs={settings?.pricing?.packs ?? []} />
         <StatusForm user={u} onDone={changed} />
         <PlanForm user={u} onDone={changed} pro={settings?.plans.find((p) => p.id === "pro")} />
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
         <Panel title="ต้นทุนแยกตามประเภทงาน" sub="ตั้งแต่สมัคร">
           {data.byKind.length === 0 ? (
-            <p className="text-[14px] text-ink-2">บัญชีนี้ยังไม่เคยใช้ AI</p>
+            <p className="text-sm text-ink-2">บัญชีนี้ยังไม่เคยใช้ AI</p>
           ) : (
-            <table className="w-full text-[14px]">
-              <thead className="text-left text-[12.5px] text-ink-2">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-ink-2">
                 <tr>
                   <th className="pb-2 font-medium">งาน</th>
                   <th className="pb-2 text-right font-medium">ครั้ง</th>
@@ -129,11 +128,11 @@ export function UserDetail() {
               </tbody>
             </table>
           )}
-          <p className="mt-4 text-[13px] text-ink-2">
-            คลังวิดีโอ {num(data.storage.videos)} ไฟล์ · {bytes(data.storage.usedBytes)}
+          <p className="mt-4 text-sm text-ink-2">
+            คลังวิดีโอ {num(data.storage.videos)} ไฟล์, {bytes(data.storage.usedBytes)}
             {data.creatorId && (
               <>
-                {" · "}
+                {", "}
                 <Link href={`/hire/creators/${data.creatorId}`} className="text-sky-deep hover:underline">
                   ดูโปรไฟล์ครีเอเตอร์
                 </Link>
@@ -143,14 +142,14 @@ export function UserDetail() {
         </Panel>
         <Panel title="สิ่งที่ผู้ดูแลเปลี่ยนในบัญชีนี้">
           {data.actions.length === 0 ? (
-            <p className="text-[14px] text-ink-2">ยังไม่มีการเปลี่ยนแปลงจากผู้ดูแล</p>
+            <p className="text-sm text-ink-2">ยังไม่มีการเปลี่ยนแปลงจากผู้ดูแล</p>
           ) : (
-            <ol className="grid gap-3">
+            <ol className="grid grid-cols-1 gap-3">
               {data.actions.map((a) => (
-                <li key={a.id} className="text-[14px]">
+                <li key={a.id} className="text-sm">
                   <p>{describeAction(a)}</p>
-                  <p className="text-[12.5px] text-ink-2">
-                    {dateTime(a.at)} · โดย {a.admin?.name ?? "บัญชีที่ถูกลบ"}
+                  <p className="text-xs text-ink-2">
+                    {dateTime(a.at)}, โดย {a.admin?.name ?? "บัญชีที่ถูกลบ"}
                   </p>
                 </li>
               ))}
@@ -161,11 +160,11 @@ export function UserDetail() {
 
       <Panel title="ประวัติเครดิตและการใช้ AI" sub="ทุกครั้งที่เรียกโมเดล พร้อมโทเคนและต้นทุนจริง (150 รายการล่าสุด)" className="mt-5">
         {data.ledger.length === 0 ? (
-          <p className="text-[14px] text-ink-2">ยังไม่มีรายการ</p>
+          <p className="text-sm text-ink-2">ยังไม่มีรายการ</p>
         ) : (
-          <div className="max-h-[520px] overflow-auto rounded-[10px] border border-line-2">
-            <table className="w-full min-w-[820px] text-[13.5px]">
-              <thead className="sticky top-0 bg-n-50 text-left text-[12.5px] text-ink-2">
+          <div className="max-h-[520px] overflow-auto rounded-lg border border-line-2">
+            <table className="w-full min-w-[820px] text-sm">
+              <thead className="sticky top-0 bg-n-50 text-left text-xs text-ink-2">
                 <tr>
                   <th className="px-3 py-2 font-medium">เวลา</th>
                   <th className="px-3 py-2 font-medium">รายการ</th>
@@ -182,16 +181,16 @@ export function UserDetail() {
                     <td className="tnum whitespace-nowrap px-3 py-2 text-ink-2">{dateTime(l.at)}</td>
                     <td className="px-3 py-2">
                       {kindLabel(l.kind)}
-                      {l.free && <span className="ml-1.5 rounded-full bg-sky-tint px-1.5 py-0.5 text-[11.5px] text-sky-ink">ฟรี</span>}
+                      {l.free && <span className="ml-1.5 rounded-full bg-sky-tint px-1.5 py-0.5 text-xs text-sky-ink">ฟรี</span>}
                       {l.tier && (
-                        <span className="block text-[12.5px] text-ink-2">
+                        <span className="block text-xs text-ink-2">
                           {TIER_LABEL[l.tier]}
-                          {l.discountPct ? ` · ลดสมาชิก Pro ${l.discountPct}%` : ""}
+                          {l.discountPct ? `, ลดสมาชิก Pro ${l.discountPct}%` : ""}
                         </span>
                       )}
-                      {l.note && <span className="block text-[12.5px] text-ink-2">{l.note}</span>}
+                      {l.note && <span className="block text-xs text-ink-2">{l.note}</span>}
                     </td>
-                    <td className="px-3 py-2 font-mono text-[12.5px] text-ink-2">{l.model ?? "-"}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-ink-2">{l.model ?? "-"}</td>
                     <td className="tnum whitespace-nowrap px-3 py-2 text-right text-ink-2">
                       {l.inputTokens !== undefined ? `${compact(l.inputTokens)} / ${compact(l.outputTokens ?? 0)}` : "-"}
                     </td>
@@ -236,13 +235,13 @@ function useSubmit(onDone: (u: AdminUserRow) => void) {
 
 function Feedback({ err, ok }: { err: string | null; ok: string | null }) {
   return (
-    <p role="status" className={cn("min-h-5 text-[13.5px]", err ? "text-bad" : "text-good")}>
+    <p role="status" className={cn("min-h-5 text-sm", err ? "text-bad" : "text-good")}>
       {err ?? ok ?? ""}
     </p>
   );
 }
 
-const field = "h-11 w-full rounded-[10px] border border-line bg-white px-3 text-[15px] hover:border-n-400";
+const field = "h-11 w-full rounded-lg border border-line bg-white px-3 text-base hover:border-n-400";
 
 /** "", "299", "299.50" → baht, or null when it is not a number */
 const parseBaht = (v: string) => {
@@ -287,7 +286,7 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
 
   return (
     <Panel title="เพิ่มหรือหักเครดิต" sub={`ตอนนี้มี ${num(user.credits)} เครดิต`}>
-      <form onSubmit={submit} className="grid gap-3">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-3">
         <div role="radiogroup" aria-label="เพิ่มหรือหัก" className="grid grid-cols-2 rounded-full border border-line p-1">
           {(
             [
@@ -301,7 +300,7 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
               role="radio"
               aria-checked={mode === k}
               onClick={() => (setMode(k), setPack(null), setConfirming(false), s.clear())}
-              className={cn("min-h-9 rounded-full text-[14px] font-medium", mode === k ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100")}
+              className={cn("min-h-9 rounded-full text-sm font-medium", mode === k ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100")}
             >
               {l}
             </button>
@@ -322,17 +321,17 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
                   setConfirming(false);
                   s.clear();
                 }}
-                className={cn("rounded-[12px] border px-3 py-2 text-left transition-colors", pack === p.id ? "border-ink bg-n-50" : "border-line hover:border-n-400")}
+                className={cn("rounded-xl border px-3 py-2 text-left transition-colors", pack === p.id ? "border-ink bg-n-50" : "border-line hover:border-n-400")}
               >
-                <span className="block text-[14px] font-medium">
+                <span className="block text-sm font-medium">
                   {p.name} <span className="tnum">{baht(p.priceThb)}</span>
                 </span>
-                <span className="tnum block text-[12.5px] text-ink-2">{num(p.credits)} เครดิต</span>
+                <span className="tnum block text-xs text-ink-2">{num(p.credits)} เครดิต</span>
               </button>
             ))}
           </div>
         )}
-        <label className="grid gap-1 text-[14px]">
+        <label className="grid grid-cols-1 gap-1 text-sm">
           จำนวนเครดิต
           <input
             inputMode="numeric"
@@ -342,7 +341,7 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
             className={cn(field, "tnum")}
           />
         </label>
-        <label className="grid gap-1 text-[14px]">
+        <label className="grid grid-cols-1 gap-1 text-sm">
           {mode === "add" ? "รับเงินมา (บาท)" : "คืนเงินให้ผู้ใช้ (บาท)"}
           <input
             inputMode="decimal"
@@ -353,12 +352,12 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
             className={cn(field, "tnum")}
           />
         </label>
-        <label className="grid gap-1 text-[14px]">
+        <label className="grid grid-cols-1 gap-1 text-sm">
           เหตุผล (ผู้ใช้เห็นในประวัติเครดิต)
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder={money ? "เว้นว่างได้ ระบบใส่แพ็กและจำนวนเงินให้" : "เช่น ชดเชยงานที่มีปัญหา"} className={field} />
         </label>
         {confirming && valid ? (
-          <div className="rounded-[12px] bg-n-50 p-3 text-[14px]">
+          <div className="rounded-xl bg-n-50 p-3 text-sm">
             <p>
               {mode === "add" ? "เพิ่ม" : "หัก"} <b className="tnum">{num(n)}</b> เครดิต ยอดใหม่จะเป็น <b className="tnum">{num(user.credits + delta)}</b> เครดิต
               {money ? (
@@ -401,25 +400,25 @@ function StatusForm({ user, onDone }: FormProps) {
           e.preventDefault();
           if (dirty) void s.run(() => api<{ user: AdminUserRow }>(`/v1/admin/users/${user.id}`, { method: "PATCH", body: { status: pick } satisfies AdminUserPatch }), `เปลี่ยนเป็น ${STATUS_LABEL[pick]} แล้ว`);
         }}
-        className="grid gap-3"
+        className="grid grid-cols-1 gap-3"
       >
-        <fieldset className="grid gap-2">
+        <fieldset className="grid grid-cols-1 gap-2">
           <legend className="sr-only">สถานะ</legend>
           {(["standard", "trial", "suspended"] as UserStatus[]).map((k) => (
             <label
               key={k}
               className={cn(
-                "flex cursor-pointer gap-3 rounded-[12px] border px-3 py-2.5 transition-colors",
+                "flex cursor-pointer gap-3 rounded-xl border px-3 py-2.5 transition-colors",
                 pick === k ? (k === "suspended" ? "border-bad/50 bg-bad-tint/60" : "border-ink bg-n-50") : "border-line hover:border-n-400",
               )}
             >
-              <input type="radio" name="status" value={k} checked={pick === k} onChange={() => (setPick(k), s.clear())} className="mt-1 accent-[#0f1e2d]" />
+              <input type="radio" name="status" value={k} checked={pick === k} onChange={() => (setPick(k), s.clear())} className="mt-1 accent-ink" />
               <span>
-                <span className="block text-[14.5px] font-medium">
+                <span className="block text-sm font-medium">
                   {STATUS_LABEL[k]}
-                  {user.status === k && <span className="ml-2 text-[12.5px] font-normal text-ink-2">ตอนนี้</span>}
+                  {user.status === k && <span className="ml-2 text-xs font-normal text-ink-2">ตอนนี้</span>}
                 </span>
-                <span className="block text-[13px] text-ink-2">{STATUS_HELP[k]}</span>
+                <span className="block text-sm text-ink-2">{STATUS_HELP[k]}</span>
               </span>
             </label>
           ))}
@@ -465,7 +464,7 @@ function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
           };
           void s.run(() => api<{ user: AdminUserRow }>(`/v1/admin/users/${user.id}`, { method: "PATCH", body }), "บันทึกแพ็กเกจแล้ว").then(() => setPaid(""));
         }}
-        className="grid gap-3"
+        className="grid grid-cols-1 gap-3"
       >
         <div role="radiogroup" aria-label="แพ็กเกจ" className="grid grid-cols-2 rounded-full border border-line p-1">
           {(
@@ -480,7 +479,7 @@ function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
               role="radio"
               aria-checked={plan === k}
               onClick={() => (setPlan(k), s.clear())}
-              className={cn("min-h-9 rounded-full text-[14px] font-medium", plan === k ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100")}
+              className={cn("min-h-9 rounded-full text-sm font-medium", plan === k ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100")}
             >
               {l}
             </button>
@@ -488,7 +487,7 @@ function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
         </div>
         {plan === "pro" && (
           <>
-            <label className="grid gap-1 text-[14px]">
+            <label className="grid grid-cols-1 gap-1 text-sm">
               {running ? "เพิ่มวัน (ต่อจากวันหมดอายุเดิม)" : "จำนวนวัน (นับจากวันนี้)"}
               <input
                 inputMode="numeric"
@@ -500,29 +499,29 @@ function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
             </label>
             <div className="flex flex-wrap gap-1.5">
               {[30, 90, 365].map((v) => (
-                <button key={v} type="button" disabled={forever} onClick={() => setDays(String(v))} className="min-h-9 rounded-full border border-line px-3 text-[13.5px] text-ink-2 hover:border-n-400 hover:text-ink disabled:opacity-40">
+                <button key={v} type="button" disabled={forever} onClick={() => setDays(String(v))} className="min-h-9 rounded-full border border-line px-3 text-sm text-ink-2 hover:border-n-400 hover:text-ink disabled:opacity-40">
                   {v === 365 ? "1 ปี" : `${v} วัน`}
                 </button>
               ))}
             </div>
-            <label className="flex items-center gap-2 text-[14px]">
-              <input type="checkbox" checked={forever} onChange={(e) => setForever(e.target.checked)} className="h-4 w-4 accent-[#0f1e2d]" />
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={forever} onChange={(e) => setForever(e.target.checked)} className="h-4 w-4 accent-ink" />
               ไม่มีวันหมดอายุ
             </label>
-            {!forever && validDays && <p className="text-[13px] text-ink-2">Pro จะใช้ได้ถึง {dateTime(proUntil(user, d))}</p>}
-            <p className="text-[13px] text-ink-2">
+            {!forever && validDays && <p className="text-sm text-ink-2">Pro จะใช้ได้ถึง {dateTime(proUntil(user, d))}</p>}
+            <p className="text-sm text-ink-2">
               บัญชี Pro ได้เครดิตประจำเดือน{pro?.monthlyCredits ? ` ${num(pro.monthlyCredits)} เครดิต` : ""}เองเมื่อเจ้าของบัญชีเปิด Edity ครั้งถัดไป และทุก 30 วันหลังจากนั้น
             </p>
           </>
         )}
         {(plan === "pro" || user.plan === "pro") && (
-          <label className="grid gap-1 text-[14px]">
+          <label className="grid grid-cols-1 gap-1 text-sm">
             {plan === "pro" ? "รับเงินมา (บาท)" : "คืนเงินให้ผู้ใช้ (บาท)"}
             <input
               inputMode="decimal"
               value={paid}
               onChange={(e) => (setPaid(typedBaht(e.target.value)), s.clear())}
-              placeholder={plan === "pro" ? `เว้นว่างถ้าให้ฟรี${pro?.priceThb ? ` · ราคา ${baht(pro.priceThb)}/เดือน` : ""}` : "เว้นว่างถ้าไม่ได้คืนเงิน"}
+              placeholder={plan === "pro" ? `เว้นว่างถ้าให้ฟรี${pro?.priceThb ? `, ราคา ${baht(pro.priceThb)}/เดือน` : ""}` : "เว้นว่างถ้าไม่ได้คืนเงิน"}
               aria-invalid={money === null}
               className={cn(field, "tnum")}
             />

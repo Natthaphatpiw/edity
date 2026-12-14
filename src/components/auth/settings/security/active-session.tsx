@@ -20,7 +20,7 @@ import { Spinner } from "@/components/shadcn/spinner"
 
 function timeAgo(date: Date) {
   const seconds = Math.floor((Date.now() - date.getTime()) / 1000)
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+  const rtf = new Intl.RelativeTimeFormat("th-TH", { numeric: "auto" })
 
   const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
     ["year", 31_536_000],
@@ -79,7 +79,7 @@ export function ActiveSession({ activeSession }: ActiveSessionProps) {
       </ItemMedia>
       <ItemContent>
         <ItemTitle>
-          {ua?.browser.name || "Unknown Browser"}
+          {ua?.browser.name || "ไม่ทราบเบราว์เซอร์"}
           {ua?.os.name ? `, ${ua.os.name}` : ""}
         </ItemTitle>
         {isCurrentSession ? (
@@ -87,8 +87,8 @@ export function ActiveSession({ activeSession }: ActiveSessionProps) {
             {localization.settings.currentSession}
           </Badge>
         ) : (
-          <ItemDescription className="capitalize">
-            {timeAgo(activeSession.createdAt)}
+          <ItemDescription>
+            เข้าสู่ระบบเมื่อ{timeAgo(activeSession.createdAt)}
           </ItemDescription>
         )}
       </ItemContent>

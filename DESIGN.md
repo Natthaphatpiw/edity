@@ -32,6 +32,8 @@ colors:
   warn: "#8a5a0f"
   warn-tint: "#fbf1dc"
   star: "#c98a00"
+  viz-1: "#257de0"
+  viz-2: "#f47230"
   ed-bg: "#edf2f6"
   ed-panel: "#ffffff"
   ed-panel-2: "#f6f9fb"
@@ -43,21 +45,21 @@ colors:
 typography:
   display:
     fontFamily: "IBM Plex Sans Thai, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "3.1rem"
+    fontSize: "2.875rem"
     fontWeight: 700
-    lineHeight: 1.24
+    lineHeight: 1.22
     letterSpacing: "-0.015em"
   headline:
     fontFamily: "IBM Plex Sans Thai, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "2.4rem"
+    fontSize: "2.125rem"
     fontWeight: 700
-    lineHeight: 1.25
+    lineHeight: 1.26
     letterSpacing: "-0.01em"
   title:
     fontFamily: "IBM Plex Sans Thai, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.25rem"
+    fontSize: "1.125rem"
     fontWeight: 600
-    lineHeight: 1.4
+    lineHeight: 1.5
   body:
     fontFamily: "IBM Plex Sans Thai, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
@@ -65,9 +67,9 @@ typography:
     lineHeight: 1.65
   label:
     fontFamily: "IBM Plex Sans Thai, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "13px"
+    fontSize: "0.875rem"
     fontWeight: 500
-    lineHeight: 1.4
+    lineHeight: 1.6
   note:
     fontFamily: "Itim, IBM Plex Sans Thai, cursive"
     fontSize: "15px"
@@ -75,9 +77,10 @@ typography:
     lineHeight: 1.375
 rounded:
   tag: "4px"
+  tile: "8px"
   field: "12px"
   panel: "16px"
-  phone: "18px"
+  phone: "16px"
   pill: "9999px"
 spacing:
   gutter: "16px"
@@ -215,12 +218,22 @@ One sky-tinted neutral ramp carries the whole light UI; sky, lime and the state 
 **Character:** One sober Thai-Latin sans does all the speaking; the only second voice is a handwritten face that appears on sticky-note paper and nowhere else.
 
 ### Hierarchy
-- **Display** (700, 2.05rem → 2.6rem → 3.1rem, 1.24, -0.015em): the home first-viewport headline only.
-- **Headline** (700, about 1.7–1.9rem mobile → 2.1–2.4rem desktop, tight, -0.01em): page h1 on Operate screens and section h2 on home.
-- **Title** (600, 1.125–1.25rem): sub-section h3 and panel headings; 15–17px semibold for in-panel h2.
-- **Body** (400, 1rem, 1.65; 15–17px; 52–60ch): descriptive copy in ink-2. Lead paragraphs use relaxed leading at 16–17px.
-- **Label** (500, 11–13px): meta lines, captions under phones (13px), form labels (14px), SampleTag (11px). Numbers in prices, durations and step counters use tabular numerals.
-- **Note** (Itim 400, 15px, snug; 17–18px for brief fields written on note paper).
+One scale, set in `@theme` in `globals.css` and used by its Tailwind names. Nothing on a page uses a size in between, and no interface text is smaller than 12px.
+
+| Step | Size / line height | Used for |
+|---|---|---|
+| `text-4xl` | 46 / 1.22 | the home headline from `lg`, and nothing else |
+| `text-3xl` | 34 / 1.26 | page h1 on public pages, big section h2 on the home page |
+| `text-2xl` | 28 / 1.3 | page h1 on a phone and in the workspaces, section h2 |
+| `text-xl` | 22 / 1.4 | section h2 inside a working page, prices |
+| `text-lg` | 18 / 1.5 | lead paragraphs, h3, dialog titles |
+| `text-base` | 16 / 1.65 | body, buttons, fields, names in a list |
+| `text-sm` | 14 / 1.6 | help under a field, facts, meta lines |
+| `text-xs` | 12 / 1.5 | tags, chart axes, the editor's dense labels |
+
+- Body copy is ink-2 and at most 46 to 60 characters wide. Numbers in prices, durations and counts use tabular numerals.
+- **Note** (Itim 400, 15px, snug; 17 to 18px for brief fields written on note paper) sits outside the scale.
+- A label is a step smaller in the body face, sentence case, untracked. Never tracked capitals, never a small line above a heading.
 
 ### Named Rules
 **The Thai Line Rule.** Body line height is 1.65. Headings balance; paragraphs, list items and definitions wrap "pretty".
@@ -231,11 +244,33 @@ One sky-tinted neutral ramp carries the whole light UI; sky, lime and the state 
 
 ## Layout
 
-Pages sit in a centred container of 1240px on browse and home, narrowing to 1100px on detail pages and 560–760px on single-column forms. Gutters are 16px, 24px from the small breakpoint. Home sections stack vertically with 64–80px vertical padding and a line-2 top hairline between them; asymmetric two-column grids (for example 1.05fr / 1fr, or content / 360px rail on the order room) take over at the large breakpoint.
+Pages sit in a centred container of 1240px on browse and home, narrowing to 1100px on detail pages and 560 to 760px on single-column forms. Gutters are 16px, 24px from the small breakpoint. Sections are separated by space first and a line-2 hairline second; no section gets a band.
 
-The signature layout is the desk row: reference phone, a column of trait notes, footage phone, dimmed result phone, read left to right. On small screens it becomes a horizontally scrolling row with a compact summary strip.
+**Rows before cards.** A list of people, services, jobs, orders or log entries is a hairline list (`divide-y divide-line-2 border-y border-line-2`), one row per thing, with the price or the action at the right. Cards are kept for things that really are separate objects: a template with its clip, the order summary, a dialog. Never a card inside a card, and never a grid of icon + heading + sentence.
 
-Navigation is a 64px sticky header (white at 90% with backdrop blur, line-2 bottom hairline) above the medium breakpoint, and a fixed four-item bottom nav with safe-area padding below it; the footer adds bottom padding so content clears that bar. Breakpoints are Tailwind defaults (sm 640, md 768, lg 1024).
+The signature layout is the desk row: reference phone, a column of trait notes, footage phone, dimmed result phone, read left to right. On a phone the clips stand side by side and the notes follow.
+
+### Screens
+The layout answers to the room it has, not to the name of a device.
+
+| Name | Condition | What changes |
+|---|---|---|
+| `sm`, `md` | 640, 768px | Tailwind defaults |
+| `lg` | **896px** (56rem), not 1024 | header menu, workspace side rail, two columns. An opened iPhone Duo held sideways is 951px wide and gets them |
+| `low` | height up to 44rem | the side rail drops its group titles; sticky side panels stop sticking |
+| `short` | height up to 30rem | any phone held sideways. Bars scroll away instead of staying fixed, and the editor puts the player on the left with its panels and the chat beside it |
+| `beside` / `stacked` | wide, or sideways phone / everything else | a clip and its notes side by side / one above the other |
+| `dock` | `lg` and taller than 30rem | the editor's three-panel desk |
+| `mouse` | `lg` with a fine pointer | handles and timeline headers sized for a mouse |
+| `fold` | `horizontal-viewport-segments: 2` | a screen bent down the middle: each column keeps to its own side, and a dialog opens on the right half instead of across the crease |
+
+- `low` is declared before `short`, so `short` wins where both match. Don't put `not-` in front of a variant with more than one condition: Tailwind writes invalid CSS for it.
+- Workspace and admin pages are containers (`@container` on `Page` and `AdminPage`): inside them use `@lg`, `@2xl`, `@3xl`, `@4xl`, because the side rail takes part of the window.
+- `fold` is an extra. Browsers report the two halves only where they support Viewport Segments, so every page must already work without it.
+- A table becomes a list of rows on a narrow page. Nothing scrolls sideways except the tab rows, the editor's timeline and a calendar month.
+- Touch: every control that stands alone is 44px on a coarse pointer (`pointer-coarse:`), whatever its size for a mouse.
+- A one-column grid is written `grid grid-cols-1`. A bare `grid` sizes its column to the longest line and pushes past a narrow dialog.
+- Page backgrounds run to the screen edge (`viewport-fit=cover`); text and fixed bars keep inside `env(safe-area-inset-*)`.
 
 ## Elevation & Depth
 
@@ -251,12 +286,12 @@ Depth is physical: things rest on the desk. Three shadows, all an offset plus a 
 
 ## Shapes
 
-Interactive controls are pills (buttons, nav items, avatars, chips). Fields and option tiles round at 12px, info panels at 14px, cards and list frames at 16px, phone frames at 18px. The SampleTag and platform icons are near-square at 4px. Sticky notes break the system on purpose: an asymmetric corner (2px top corners, a curled 14px/6px bottom-left), a tilt, and a strip of matte translucent tape across the top edge. Clips hold their footage aspect ratio (9:16 default) and clip their content inside the frame.
+Interactive controls are pills (buttons, nav items, avatars, chips). Fields and option tiles round at 12px, small tiles and thumbnails at 8px, cards, dialogs and phone frames at 16px. The SampleTag and platform icons are near-square at 4px. Sticky notes break the system on purpose: an asymmetric corner (2px top corners, a curled 14px/6px bottom-left), a tilt, and a strip of matte translucent tape across the top edge. Clips hold their footage aspect ratio (9:16 default) and clip their content inside the frame.
 
 ## Components
 
 ### Buttons
-- **Shape:** full pill; heights 36 / 44 / 52px with 14 / 20 / 28px side padding and semibold 14 / 15 / 16px text.
+- **Shape:** full pill; heights 36 / 44 / 52px with 14 / 20 / 28px side padding and semibold 14 / 16 / 16px text. The 36px size is 44px on a touch screen.
 - **Ink (primary):** ink fill, white text; hover steps to n-700. The one primary action per area.
 - **Line:** white with hairline border, ink text; hover darkens the border to n-400.
 - **Quiet:** text-only in ink-2; hover fills n-100.
@@ -265,7 +300,7 @@ Interactive controls are pills (buttons, nav items, avatars, chips). Fields and 
 - **All:** 150ms colour transition, press scales to 0.98, disabled at 40% opacity.
 
 ### Inputs / Fields
-- **Style:** 44px tall, white, hairline border, 12px radius, 14px side padding, 15px text, muted placeholder.
+- **Style:** 44px tall, white, hairline border, 12px radius, 14px side padding, 16px text (smaller makes iOS zoom the page), muted placeholder.
 - **Focus:** border shifts to sky-deep; keyboard focus adds the global ink outline and lime halo. Caret is sky-deep.
 - **Error:** a bad-coloured line of text under the field (role alert); the field itself is not recoloured.
 - **Option tiles (radio cards):** 12px radius; selected gets an ink border, unselected hairline.
@@ -277,21 +312,33 @@ Interactive controls are pills (buttons, nav items, avatars, chips). Fields and 
 - **Internal Padding:** 14px on gig cards; lists use 16–20px row padding with desk-2 row hover.
 
 ### Chips and Tags
-- **SampleTag:** a 20px dashed n-400 chip reading ตัวอย่าง in 11px ink-2. Attached to every seeded or illustrative item.
+- **SampleTag:** a 20px dashed n-400 chip reading ตัวอย่าง in 12px ink-2. Attached to every seeded or illustrative item.
 - **Habit and style chips:** pills or 6px chips on n-50 with a hairline ring, 12–13px.
 
 ### Navigation
-- **Desktop:** 15px medium links in ink-2, ink on hover and when active; the active link carries a 6px lime dot centred under it.
-- **Desktop:** the top links show from 1024px. The last one, Creator Hub, sits after a hairline divider because it leaves the site for a workspace.
-- **Mobile and tablet (below 1024px):** fixed bottom bar, five items, 11px labels; the active icon sits in a lime-tint pill with a heavier stroke.
-- **Workspace shell** (`/hub`, `/employer`; `src/components/workspace/`): no site header or footer. From 1024px a 236px side rail holds the logo, “กลับไป Edity”, the workspace name, its menu (current page on n-100 with a lime dot at the right), a link to the other workspace, and the account row. Below that, a top bar with the workspace name and a horizontally scrolling tab row. Pages sit in a 1080px column (780px for forms) and open with one h1, one line of help, and at most one primary action.
-- **Workspace forms** (`workspace/form.tsx`): groups are separated by space and one hairline, each under its own h2; no card around a group. The save bar sticks to the bottom of the page and names what saving does. A locked feature stays visible with its price and what it gives in one sentence; no modal upsell.
+- **Desktop:** 16px medium links in ink-2, ink on hover and when active; the active link carries a 6px lime dot centred under it.
+- **Desktop:** the top links show from 896px (`lg`). The last one, Creator Hub, sits after a hairline divider because it leaves the site for a workspace.
+- **Phone and tablet (below 896px):** fixed bottom bar, five items, 12px labels; on a `short` screen it scrolls with the page; the active icon sits in a lime-tint pill with a heavier stroke.
+- **Workspace shell** (`/hub`, `/employer`; `src/components/workspace/`): no site header or footer. From 896px a 236px side rail holds the logo, “กลับไป Edity”, the workspace name, its menu (current page on n-100 with a lime dot at the right), a link to the other workspace, and the account row. Below that, a top bar with the workspace name and a horizontally scrolling tab row. Pages sit in a 1080px column (780px for forms) and open with one h1, one line of help, and at most one primary action.
+- **Workspace forms** (`workspace/form.tsx`): groups are separated by space and one hairline, each under its own h2; no card around a group. The save row (`ui/SaveBar.tsx`) sticks to the bottom of the screen only while there is something to save, and never on a `short` screen. A locked feature stays visible with its price and what it gives in one sentence; no modal upsell.
+
+### Shared pieces
+Use these before drawing a new one:
+- **Facts** (`ui/Facts.tsx`): short facts about one thing, parted by hairlines. A missing fact leaves no gap. In plain text use commas. Never a middle dot.
+- **Walk** (`ui/Walk.tsx`): a way of working told in order, as lines beside their heading. No numbered badges.
+- **ServiceRows**, **CreatorRows**, **RowsSkeleton** (`market/`): the lists of services and creators, and their loading state.
+- **Lost** (`shell/Lost.tsx`): a page that cannot be shown (404, error): what happened, whether work is safe, the ways on.
+- **Empty states** are plain text, left-aligned, between two hairlines: what will be here, and one action. No picture, no icon in a circle.
+- **Edity's own notes** (a tip, a reason, a limit) sit on desk-2 without a border, so they don't read as the user's content.
+
+### Admin
+The same desk, denser. Figures sit in a ruled strip (`Stats`, `Stat`): label, number, one line of context, no boxes and no icons. A `Panel` is a hairline, a heading and its content. Charts use viz-1 and viz-2 with a legend, a table view and text in ink. With nothing to show a chart says so instead of drawing an empty axis.
 
 ### Sticky Note (signature)
 Square-ish paper in sky, lime or white, Itim 15px, note shadow, optional tape strip, tilt within ±2.5°. Used only where a note means something: a style trait, a remembered habit, a brief line, the next step of an order, or the niche on a sample creator's cover. The peel-and-stick entrance lifts the note with the lift shadow and settles it at a fresh tilt (620ms, ease-settle); it is removed under reduced motion.
 
 ### Phone Frame (signature)
-A clip at its real aspect ratio: n-900 inside, 18px radius, a hairline ink ring, object shadow, 13px ink-2 caption beneath. While the AI reads a clip, a strip of light sweeps down it (1.9s loop, removed under reduced motion).
+A clip at its real aspect ratio: n-900 inside, 16px radius, a hairline ink ring, object shadow, 14px ink-2 caption beneath. While the AI reads a clip, a strip of light sweeps down it (1.9s loop, removed under reduced motion).
 
 ### Marks
 - **Tick:** something done (good colour when it confirms success). **Strike:** blocked or cancelled. **Now:** a folded flag with lime fill for where things stand. **Wait:** a dashed ring.
@@ -311,9 +358,10 @@ Every shell (site, Creator Hub, employer) starts with "ข้ามไปที�
 `/terms` and `/privacy` are one 760px reading column: h1, a lead, sections split by line-2 hairlines, lists drawn with Dash. Owner facts come only from `src/lib/site/legal.ts`; an empty value removes its line, so no placeholder is ever shown.
 
 ### Mascot (น้อง Edity)
-One figure, `src/components/mascot/Mascot.tsx`, drawn as vector parts traced from `public/brand/mascot.png` so it can blink, walk and hold things; nothing else draws the mascot. It appears in three places only:
+One figure, `src/components/mascot/Mascot.tsx`, drawn as vector parts traced from `public/brand/mascot.png` so it can blink, walk and hold things; nothing else draws the mascot. It appears in four places only:
 - **Home close:** the brand picture, still.
-- **Editor helper:** 68px, strolls a short stretch near where the user left it, can be dragged anywhere, put away with its own close button and called back from the top bar. Clicking it opens the AI chat as a floating window (not a modal; a bottom sheet under 640px). It stops while the video plays, during export and while anything is being dragged, and hides while a phone sheet is open. Tips are rare: the first after a calm moment, then minutes apart; closing two in a row ends them for the visit.
+- **A page that cannot be shown** (404, error): the same still picture, dropped on a `short` screen.
+- **Editor helper:** 68px, strolls a short stretch near where the user left it, can be dragged anywhere, put away with its own close button and called back from the top bar. Clicking it opens the AI chat as a floating window (not a modal; a bottom sheet under 640px, and the column beside the player on a `short` screen). Its three buttons are plain icons at the right: fold, enlarge, close. It stops while the video plays, during export and while anything is being dragged, and hides while a phone sheet is open. Tips are rare: the first after a calm moment, then minutes apart; closing two in a row ends them for the visit.
 - **Waiting screen:** while Edity cuts a clip the page shows one heading, one progress bar, a short looping story played by the figure with flat SVG props in the brand palette, and a rotating tip. It never names a step of the work.
 With reduced motion the figure stands still and a story is one still frame.
 
@@ -333,6 +381,10 @@ With reduced motion the figure stands still and a story is one still frame.
 - **Don't** put a tick on something that is not yet done.
 - **Don't** display invented usage counts, earnings, testimonials or press.
 - **Don't** use emoji in UI copy, eyebrow labels above headings, or gradient text.
-- **Don't** show the mascot anywhere but its three places (the home close, the editor helper, the waiting screen), and never write its internal codename in the UI.
+- **Don't** show the mascot anywhere but its four places (the home close, the 404 and error pages, the editor helper, the waiting screen), and never write its internal codename in the UI.
+- **Don't** mark an AI feature with a sparkle or a wand. Say what Edity does; the sparkle belongs to the editor's visual effects only.
+- **Don't** join facts with middle dots, glue an arrow to a link, or add a dot that means nothing.
+- **Don't** animate width, height, left or top, and never `transition: all`. Everything that moves has a still version under reduced motion.
+- **Don't** blur what is behind a dialog. The backdrop is plain ink at 40 to 45%.
 - **Don't** use Itim outside note paper, and don't tilt a note beyond ±2.5°.
 - **Don't** wrap a clip in a device bezel or float it among decorative chips.

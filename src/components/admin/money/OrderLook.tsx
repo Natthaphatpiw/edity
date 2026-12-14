@@ -35,20 +35,20 @@ export function OrderLook({ id, onSettle, onClose }: { id: string; onSettle: () 
       {!data || !o ? (
         !error && <Skeleton className="h-64" />
       ) : (
-        <div className="grid gap-7 text-[14.5px]">
-          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-7 text-sm">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
             {(
               [
                 ["ผู้จ้าง", o.buyerName],
                 ["ครีเอเตอร์", o.creatorName],
                 ["ผู้จ้างจ่าย", baht(data.payable, true)],
                 ["ครีเอเตอร์จะได้", baht(data.creatorNet, true)],
-                ["ข้อตกลง", `${o.packageName} · แก้ได้ ${o.revisionsAllowed} รอบ ใช้ไป ${o.revisionsUsed}`],
-                ["ต้องส่ง", o.deliverables.join(" · ")],
+                ["ข้อตกลง", `${o.packageName} แก้ได้ ${o.revisionsAllowed} รอบ ใช้ไป ${o.revisionsUsed}`],
+                ["ต้องส่ง", o.deliverables.join(", ")],
               ] as const
             ).map(([k, v]) => (
               <div key={k}>
-                <dt className="text-[13px] text-ink-2">{k}</dt>
+                <dt className="text-sm text-ink-2">{k}</dt>
                 <dd className="break-words font-medium">{v}</dd>
               </div>
             ))}
@@ -57,12 +57,12 @@ export function OrderLook({ id, onSettle, onClose }: { id: string; onSettle: () 
           {o.termsText && (
             <details>
               <summary className="inline-flex min-h-10 cursor-pointer items-center font-semibold">สัญญาที่ตกลงกัน</summary>
-              <p className="mt-1 whitespace-pre-line break-words rounded-[12px] border border-line px-4 py-3 leading-relaxed">{o.termsText}</p>
+              <p className="mt-1 whitespace-pre-line break-words rounded-xl border border-line px-4 py-3 leading-relaxed">{o.termsText}</p>
             </details>
           )}
 
           <section>
-            <h3 className="text-[15px] font-semibold">งานที่ส่ง</h3>
+            <h3 className="text-base font-semibold">งานที่ส่ง</h3>
             {o.deliveries.length ? (
               <ul className="mt-2 divide-y divide-line-2 border-y border-line-2">
                 {o.deliveries.map((d) => (
@@ -82,16 +82,16 @@ export function OrderLook({ id, onSettle, onClose }: { id: string; onSettle: () 
 
           {data.comments.length > 0 && (
             <section>
-              <h3 className="text-[15px] font-semibold">คอมเมนต์บนคลิป</h3>
+              <h3 className="text-base font-semibold">คอมเมนต์บนคลิป</h3>
               <ul className="mt-2 grid gap-2">
                 {data.comments.map((m) => (
                   <li key={`${m.at}-${m.timeSec}`} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-3">
                     <span className="tnum font-semibold">{mmss(m.timeSec)}</span>
                     <span className="break-words">
                       {m.text}
-                      <span className="block text-[13px] text-ink-2">
-                        {m.by} · รอบที่ {m.round}
-                        {m.resolved && " · แก้แล้ว"}
+                      <span className="block text-sm text-ink-2">
+                        {m.by} รอบที่ {m.round}
+                        {m.resolved && " แก้แล้ว"}
                       </span>
                     </span>
                   </li>
@@ -101,13 +101,13 @@ export function OrderLook({ id, onSettle, onClose }: { id: string; onSettle: () 
           )}
 
           <section>
-            <h3 className="text-[15px] font-semibold">ข้อความในห้องงาน</h3>
+            <h3 className="text-base font-semibold">ข้อความในห้องงาน</h3>
             {o.messages.length ? (
               <ul className="mt-2 grid gap-2.5">
                 {o.messages.map((m) => (
                   <li key={m.id}>
-                    <span className="tnum text-[13px] text-ink-2">
-                      {BY[m.from]} · {dateTime(m.at)}
+                    <span className="tnum text-sm text-ink-2">
+                      {BY[m.from]}, {dateTime(m.at)}
                     </span>
                     <span className="block whitespace-pre-line break-words">{m.text}</span>
                   </li>
@@ -119,14 +119,14 @@ export function OrderLook({ id, onSettle, onClose }: { id: string; onSettle: () 
           </section>
 
           <section>
-            <h3 className="text-[15px] font-semibold">ลำดับเหตุการณ์</h3>
+            <h3 className="text-base font-semibold">ลำดับเหตุการณ์</h3>
             <ul className="mt-2 grid gap-1.5">
               {o.events.map((e) => (
-                <li key={`${e.at}-${e.status}`} className="grid gap-x-4 sm:grid-cols-[9.5rem_minmax(0,1fr)]">
+                <li key={`${e.at}-${e.status}`} className="grid grid-cols-1 gap-x-4 sm:grid-cols-[9.5rem_minmax(0,1fr)]">
                   <span className="tnum text-ink-2">{dateTime(e.at)}</span>
                   <span className="break-words">
                     {BY[e.by]}: {ORDER_STATUS[e.status].label}
-                    {e.note && <span className="text-ink-2"> · {e.note}</span>}
+                    {e.note && <span className="text-ink-2"> {e.note}</span>}
                   </span>
                 </li>
               ))}

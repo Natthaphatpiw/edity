@@ -13,7 +13,8 @@ import { cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
-import { CreatorCardSkeleton, CreatorCardView } from "@/components/market/CreatorCard";
+import { CreatorRows } from "@/components/market/CreatorCard";
+import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { BriefBox, MatchResults } from "./Brief";
 import { CATEGORY_OPTIONS, DEAL_OPTIONS, Dropdown, FOLLOWER_STEPS, PLATFORM_OPTIONS } from "./controls";
 
@@ -42,10 +43,10 @@ export function EmployerFind() {
       <PageHead title="หาครีเอเตอร์" sub="เล่างานให้ AI ช่วยเลือกคนที่เข้ากับสินค้า หรือกรองดูเองจากรายชื่อด้านล่าง ดูและเก็บรายชื่อไม่มีค่าใช้จ่าย" />
 
       <section aria-labelledby="ai-h" className="mt-8">
-        <h2 id="ai-h" className="text-[1.3rem] font-bold leading-tight">
+        <h2 id="ai-h" className="text-xl font-bold leading-tight">
           ให้ AI ช่วยหา
         </h2>
-        <p className="mt-1 max-w-[66ch] text-[14.5px] text-ink-2">ได้รายชื่อไม่เกิน 5 คน เรียงตามความเข้ากับงาน พร้อมเหตุผลและสิ่งที่ควรเช็กก่อนจ้าง</p>
+        <p className="mt-1 max-w-[66ch] text-sm text-ink-2">ได้รายชื่อไม่เกิน 5 คน เรียงตามความเข้ากับงาน พร้อมเหตุผลและสิ่งที่ควรเช็กก่อนจ้าง</p>
         <div className="mt-4 max-w-[820px]">
           <BriefBox />
         </div>
@@ -53,7 +54,7 @@ export function EmployerFind() {
       </section>
 
       <section aria-labelledby="browse-h" className="mt-12 border-t border-line-2 pt-10">
-        <h2 id="browse-h" className="text-[1.3rem] font-bold leading-tight">
+        <h2 id="browse-h" className="text-xl font-bold leading-tight">
           เลือกดูเอง
         </h2>
         <Browse />
@@ -128,7 +129,7 @@ function Browse() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="ค้นจากชื่อ คำแนะนำตัว หรือจังหวัด"
-            className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-[15px] outline-none transition-colors placeholder:text-muted focus:border-sky-deep"
+            className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-base outline-none transition-colors placeholder:text-muted focus:border-sky-deep"
           />
         </label>
         <button
@@ -136,7 +137,7 @@ function Browse() {
           aria-expanded={showFilters}
           aria-controls="creator-filters"
           onClick={() => setShowFilters((v) => !v)}
-          className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-[14.5px] font-medium transition-colors hover:border-n-400 md:hidden"
+          className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium transition-colors hover:border-n-400 @2xl:hidden"
         >
           <SlidersHorizontal size={15} aria-hidden /> ตัวกรอง
           {inPanel > 0 && <span className="tnum text-ink-2">({inPanel})</span>}
@@ -146,7 +147,7 @@ function Browse() {
         </div>
       </div>
 
-      <div id="creator-filters" className={cn("mt-2.5 grid-cols-2 gap-2.5 md:grid md:grid-cols-3", showFilters ? "grid" : "hidden")}>
+      <div id="creator-filters" className={cn("mt-2.5 grid-cols-2 gap-2.5 @2xl:grid @2xl:grid-cols-3", showFilters ? "grid" : "hidden")}>
         <Dropdown value={category} onChange={setCategory} options={[["", "ทุกหมวด"], ...CATEGORY_OPTIONS]} label="หมวดสินค้า" />
         <Dropdown value={platform} onChange={setPlatform} options={[["", "ทุกช่องทาง"], ...PLATFORM_OPTIONS]} label="ช่องทาง" />
         <Dropdown value={style} onChange={setStyle} options={[["", "ทุกสไตล์คลิป"], ...STYLE_OPTIONS]} label="สไตล์คลิป" />
@@ -163,7 +164,7 @@ function Browse() {
                 type="button"
                 onClick={a.clear}
                 aria-label={`เอาตัวกรอง ${a.label} ออก`}
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-n-50 pl-3.5 pr-2.5 text-[13.5px] transition-colors hover:border-n-400 md:h-9"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-n-50 pl-3.5 pr-2.5 text-sm transition-colors hover:border-n-400 pointer-coarse:h-11"
               >
                 <span className="max-w-[16rem] truncate">{a.label}</span>
                 <X size={14} className="shrink-0 text-ink-2" aria-hidden />
@@ -172,7 +173,7 @@ function Browse() {
           ))}
           {active.length > 1 && (
             <li>
-              <button type="button" onClick={clearAll} className="inline-flex h-10 items-center px-2 text-[13.5px] font-medium underline decoration-n-300 underline-offset-4 hover:decoration-ink md:h-9">
+              <button type="button" onClick={clearAll} className="inline-flex h-9 items-center px-2 text-sm font-medium underline decoration-n-300 underline-offset-4 hover:decoration-ink pointer-coarse:h-11">
                 ล้างตัวกรอง
               </button>
             </li>
@@ -181,20 +182,20 @@ function Browse() {
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
-        <p className="text-[15px] font-semibold" aria-live="polite">
+        <p className="text-base font-semibold" aria-live="polite">
           {data && (
             <>
               พบ <span className="tnum">{data.items.length}</span> คน
             </>
           )}
         </p>
-        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-[14.5px]">
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm">
           <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="h-[18px] w-[18px] accent-ink" />
           รับงานอยู่เท่านั้น
         </label>
       </div>
       {data && data.items.length > 0 && (
-        <p className="text-[13.5px] text-ink-2">
+        <p className="text-sm text-ink-2">
           ผู้ติดตามและยอดดูเป็นตัวเลขที่ครีเอเตอร์กรอกเอง{maxPrice ? " ตัวกรองราคาไม่รวมคนที่ยังไม่ระบุราคา" : ""}
         </p>
       )}
@@ -212,7 +213,7 @@ function Browse() {
             {error}
           </Empty>
         ) : !data ? (
-          <CreatorCardSkeleton />
+          <RowsSkeleton />
         ) : data.items.length === 0 ? (
           active.length > 0 ? (
             <Empty
@@ -233,17 +234,11 @@ function Browse() {
         ) : (
           <>
             {error && (
-              <p role="alert" className="mb-3 text-[14px] text-bad">
+              <p role="alert" className="mb-3 text-sm text-bad">
                 โหลดรายชื่อล่าสุดไม่ได้ ที่เห็นอยู่เป็นผลก่อนหน้า {error}
               </p>
             )}
-            <ul aria-busy={loading} className={cn("grid gap-4 transition-opacity sm:grid-cols-2 xl:grid-cols-3", loading && "opacity-60")}>
-              {data.items.map((c) => (
-                <li key={c.id}>
-                  <CreatorCardView c={c} />
-                </li>
-              ))}
-            </ul>
+            <CreatorRows items={data.items} busy={loading} className={cn("transition-opacity", loading && "opacity-60")} />
           </>
         )}
       </div>

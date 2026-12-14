@@ -52,7 +52,7 @@ export function ChangeEmail({ className }: ChangeEmailProps) {
 
   return (
     <div>
-      <h2 className="mb-3 text-[15px] font-semibold">
+      <h2 className="mb-3 text-base font-semibold">
         {localization.settings.changeEmail}
       </h2>
 

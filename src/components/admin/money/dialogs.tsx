@@ -13,11 +13,11 @@ export const whoOf = (u: Person) => (u ? `${u.name} (${u.email})` : "บัญ�
 
 /** the buyer's slip, opened through its signed link */
 function Slip({ p }: { p: AdminPayment }) {
-  if (!p.slipUrl) return <p className="text-[14.5px] text-ink-2">รายการนี้ไม่มีสลิปแนบ เช็กรายการเงินเข้าในแอปธนาคารแล้วใส่เลขอ้างอิง</p>;
+  if (!p.slipUrl) return <p className="text-sm text-ink-2">รายการนี้ไม่มีสลิปแนบ เช็กรายการเงินเข้าในแอปธนาคารแล้วใส่เลขอ้างอิง</p>;
   return (
-    <a href={p.slipUrl} target="_blank" rel="noreferrer" className="block w-fit text-[14px] font-medium underline underline-offset-4">
+    <a href={p.slipUrl} target="_blank" rel="noreferrer" className="block w-fit text-sm font-medium underline underline-offset-4">
       {/* eslint-disable-next-line @next/next/no-img-element -- a private file behind a signed link */}
-      <img src={p.slipUrl} alt="สลิปที่ผู้ซื้อส่งมา" className="mb-1.5 max-h-[340px] rounded-[12px] border border-line" />
+      <img src={p.slipUrl} alt="สลิปที่ผู้ซื้อส่งมา" className="mb-1.5 max-h-[340px] rounded-xl border border-line" />
       เปิดสลิปเต็มขนาด
     </a>
   );
@@ -189,7 +189,7 @@ export function SettleDispute({ d, onDone, onClose }: { d: AdminMoney["disputes"
       onClose={onClose}
     >
       <div>
-        <p className="mb-1.5 text-[14px] font-semibold">คำตัดสิน</p>
+        <p className="mb-1.5 text-sm font-semibold">คำตัดสิน</p>
         <Chips<"release" | "refund"> options={OUTCOMES} value={outcome ? [outcome] : []} onChange={(v) => setOutcome(v[0] ?? "")} single label="คำตัดสิน" />
       </div>
       <Field label="เหตุผลที่บอกทั้งสองฝั่ง">

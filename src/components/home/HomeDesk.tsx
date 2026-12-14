@@ -24,13 +24,13 @@ export function HomeDesk() {
   const hero = HERO[mode];
   return (
     <>
-      <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-        <h1 className="text-[2.05rem] font-bold leading-[1.24] tracking-[-0.015em] sm:text-[2.6rem] lg:text-[3.1rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-x-12 gap-y-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+        <h1 className="text-3xl font-bold sm:text-4xl short:text-3xl">
           <span className="inline-block">{hero.lines[0]}</span> <span className="inline-block">{hero.lines[1]}</span>
         </h1>
-        <p className="max-w-[54ch] pb-1.5 text-[16px] leading-relaxed text-ink-2 lg:text-[17px]">{hero.lead}</p>
+        <p className="max-w-[54ch] pb-1.5 text-base text-ink-2 xl:text-lg">{hero.lead}</p>
       </div>
-      <div className="mt-7">
+      <div className="mt-6">
         <StyleDesk
           onModeChange={setMode}
           onSubmit={(i) => {

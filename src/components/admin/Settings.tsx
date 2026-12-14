@@ -18,9 +18,9 @@ export function Settings() {
       {!data ? (
         <Skeleton className="h-[480px]" />
       ) : (
-        <div className="grid grid-cols-1 gap-5">
+        <div className="grid grid-cols-1 gap-10">
           <Panel title="เครดิตและเฟสราคา">
-            <dl className="grid gap-x-6 gap-y-3 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm @md:grid-cols-2 @4xl:grid-cols-4">
               {data.pricingStage && <Item k="เฟสราคา" v={`เฟส ${data.pricingStage}`} env="PRICING_STAGE" />}
               <Item k="เครดิตต่อต้นทุน $1" v={num(data.creditsPerUsd)} env="CREDITS_PER_USD" />
               {data.proDiscountPct !== undefined && <Item k="ส่วนลดสมาชิก Pro (โหมดโปร)" v={`${data.proDiscountPct}%`} env="PRO_PLAN_DISCOUNT_PCT" />}
@@ -38,7 +38,7 @@ export function Settings() {
                 <Item k="ตัวคูณโหมด (สมดุล / โปร)" v={`${data.tierMultipliers.balanced}x / ${data.tierMultipliers.pro}x`} env="AI_TIER_MULT_*" />
               )}
             </dl>
-            <p className="mt-4 text-[13px] text-ink-2">
+            <p className="mt-4 text-sm text-ink-2">
               ทุก 1 บาทของต้นทุน AI หักผู้ใช้ประมาณ {(data.creditsPerUsd / data.usdThb).toFixed(1)} เครดิต ดูกำไรต่อแพ็กของแต่ละเฟสได้ที่{" "}
               <Link href="/admin/revenue" className="font-medium text-ink underline underline-offset-2">
                 รายได้และราคา
@@ -46,10 +46,10 @@ export function Settings() {
             </p>
           </Panel>
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
             <Panel title="ราคาโมเดลข้อความและวิดีโอ" sub="USD ต่อ 1 ล้านโทเคน">
-              <table className="w-full text-[14px]">
-                <thead className="text-left text-[12.5px] text-ink-2">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-ink-2">
                   <tr>
                     <th className="pb-2 font-medium">โมเดล</th>
                     <th className="pb-2 text-right font-medium">เข้า</th>
@@ -60,7 +60,7 @@ export function Settings() {
                 <tbody>
                   {data.textPrices.map((p) => (
                     <tr key={p.model} className="border-t border-line-2">
-                      <td className="py-2 pr-2 font-mono text-[13px]">{p.model}</td>
+                      <td className="py-2 pr-2 font-mono text-sm">{p.model}</td>
                       <td className="tnum py-2 text-right">{usd(p.in)}</td>
                       <td className="tnum py-2 text-right">{usd(p.out)}</td>
                       <td className="tnum py-2 text-right">{usd(p.cached)}</td>
@@ -68,20 +68,20 @@ export function Settings() {
                   ))}
                 </tbody>
               </table>
-              <p className="mt-3 text-[13px] text-ink-2">โทเคนที่โมเดลใช้คิด (thinking) นับเป็นโทเคนออก</p>
+              <p className="mt-3 text-sm text-ink-2">โทเคนที่โมเดลใช้คิด (thinking) นับเป็นโทเคนออก</p>
             </Panel>
             <Panel title="ราคาสร้างภาพ" sub="USD ต่อภาพ">
-              <table className="w-full text-[14px]">
+              <table className="w-full text-sm">
                 <tbody>
                   {data.imagePrices.map((p) => (
                     <tr key={p.model} className="border-t border-line-2 first:border-t-0">
-                      <td className="py-2 pr-2 font-mono text-[13px]">{p.model}</td>
+                      <td className="py-2 pr-2 font-mono text-sm">{p.model}</td>
                       <td className="tnum py-2 text-right">{usd(p.usd)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <p className="mt-3 text-[13px] text-ink-2">เปลี่ยนราคาได้ด้วย AI_PRICES_JSON</p>
+              <p className="mt-3 text-sm text-ink-2">เปลี่ยนราคาได้ด้วย AI_PRICES_JSON</p>
             </Panel>
           </div>
 
@@ -92,11 +92,11 @@ export function Settings() {
               data.guardrailSec ? `คลิปยาวเกิน ${num(data.guardrailSec / 60)} นาทีในโหมดโปรอ่านด้วยโมเดลที่ถูกกว่า` : "",
             ]
               .filter(Boolean)
-              .join(" · ")}
+              .join(", ")}
           >
             <div className="relative overflow-x-auto">
-              <table className="w-full min-w-[720px] text-[14px]">
-                <thead className="text-left text-[12.5px] text-ink-2">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead className="text-left text-xs text-ink-2">
                   <tr>
                     <th className="pb-2 pr-4 font-medium">ขั้น</th>
                     <th className="pb-2 pr-4 font-medium">{TIER_LABEL.pro}</th>
@@ -110,7 +110,7 @@ export function Settings() {
                       <tr key={s.stage} className="border-t border-line-2 align-top">
                         <td className="py-2 pr-4">
                           {kindLabel(s.stage)}
-                          <span className="block font-mono text-[11.5px] text-ink-2">{s.stage}</span>
+                          <span className="block font-mono text-xs text-ink-2">{s.stage}</span>
                         </td>
                         {s.pro && s.balanced ? (
                           <>
@@ -119,8 +119,8 @@ export function Settings() {
                           </>
                         ) : (
                           <td colSpan={2} className="py-2">
-                            <span className="font-mono text-[13px]">{s.model}</span>
-                            <span className="block text-[12px] text-ink-2">ใช้ตัวเดียวกันทั้งสองโหมด</span>
+                            <span className="font-mono text-sm">{s.model}</span>
+                            <span className="block text-xs text-ink-2">ใช้ตัวเดียวกันทั้งสองโหมด</span>
                           </td>
                         )}
                       </tr>
@@ -129,14 +129,14 @@ export function Settings() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-[13px] text-ink-2">
+            <p className="mt-3 text-sm text-ink-2">
               เปลี่ยนทีละขั้นด้วย <code className="font-mono">AI_MODEL_PRO_ชื่อขั้น</code> หรือ <code className="font-mono">AI_MODEL_BALANCED_ชื่อขั้น</code>
             </p>
           </Panel>
 
           <Panel title="แพ็กเกจ" sub={data.selfServePlans ? "ผู้ใช้สมัคร Pro เองได้" : "ผู้ใช้สมัคร Pro เองไม่ได้ ผู้ดูแลเปิดให้ทีละบัญชี"}>
-            <table className="w-full text-[14px]">
-              <thead className="text-left text-[12.5px] text-ink-2">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-ink-2">
                 <tr>
                   <th className="pb-2 font-medium">แพ็กเกจ</th>
                   <th className="pb-2 text-right font-medium">ราคา/เดือน</th>
@@ -167,10 +167,10 @@ const REVIEW_WHEN = { always: "ตรวจทุกคลิป", auto: "ตร
 function StageCell({ model, fallback, when }: { model: string; fallback?: string[]; when?: string }) {
   return (
     <td className="py-2 pr-4">
-      <span className="font-mono text-[13px]">{model}</span>
-      {when && <span className="block text-[12px] text-ink-2">{when}</span>}
+      <span className="font-mono text-sm">{model}</span>
+      {when && <span className="block text-xs text-ink-2">{when}</span>}
       {!!fallback?.length && (
-        <span className="block text-[12px] text-ink-2">
+        <span className="block text-xs text-ink-2">
           สำรอง <span className="font-mono">{fallback.join(", ")}</span>
         </span>
       )}
@@ -182,8 +182,8 @@ function Item({ k, v, env }: { k: string; v: string; env: string }) {
   return (
     <div>
       <dt className="text-ink-2">{k}</dt>
-      <dd className="tnum text-[17px] font-semibold">{v}</dd>
-      <dd className="font-mono text-[11.5px] text-ink-2">{env}</dd>
+      <dd className="tnum text-lg font-semibold">{v}</dd>
+      <dd className="font-mono text-xs text-ink-2">{env}</dd>
     </div>
   );
 }

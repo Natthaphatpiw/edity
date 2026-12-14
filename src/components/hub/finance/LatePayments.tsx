@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { areaClass, Chips } from "@/components/workspace/form";
 import { Modal } from "@/components/workspace/Modal";
 import { daysLate, reminder } from "./money";
+import { Facts } from "@/components/ui/Facts";
 
 export function LatePayments({ items, tax, onOpen }: { items: PlannerItem[]; tax: CreatorTaxInfo; onOpen: (it: PlannerItem) => void }) {
   const [now] = useState(() => Date.now());
@@ -16,22 +17,23 @@ export function LatePayments({ items, tax, onOpen }: { items: PlannerItem[]; tax
   if (!items.length) return null;
   const total = items.reduce((s, it) => s + it.amount, 0);
   return (
-    <section aria-labelledby="late-h" className="mt-8 rounded-[16px] bg-warn-tint px-4 py-4 sm:px-5">
-      <h2 id="late-h" className="text-[1.05rem] font-bold">
+    <section aria-labelledby="late-h" className="mt-8 rounded-2xl bg-warn-tint px-4 py-4 sm:px-5">
+      <h2 id="late-h" className="text-lg font-bold">
         ลงคลิปแล้วเกิน 15 วัน ยังไม่ได้เงิน
       </h2>
-      <p className="tnum mt-0.5 text-[14px] text-ink-2">
+      <p className="tnum mt-0.5 text-sm text-ink-2">
         {items.length} งาน รวม {baht(total)} นับทุกปี
       </p>
       <ul className="mt-3 divide-y divide-ink/10">
         {items.map((it) => (
           <li key={it.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
             <span className="min-w-0 flex-1 basis-[220px]">
-              <span className="block truncate text-[15px] font-medium">{it.title}</span>
-              <span className="tnum block text-[13.5px] text-ink-2">
-                {it.brand && `${it.brand} · `}
-                {baht(it.amount)} · {daysLate(it, now)} วันแล้ว
-              </span>
+              <span className="block truncate text-base font-medium">{it.title}</span>
+              <Facts as="span" className="tnum text-sm text-ink-2">
+                {it.brand}
+                {baht(it.amount)}
+                {`${daysLate(it, now)} วันแล้ว`}
+              </Facts>
             </span>
             <span className="flex gap-2">
               <Button size="sm" variant="line" onClick={() => setAsking(it)}>

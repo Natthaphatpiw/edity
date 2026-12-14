@@ -61,25 +61,25 @@ export function Modal({
         }
       }}
       className={cn(
-        "m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-hidden rounded-[20px] bg-white p-0 text-ink shadow-lift backdrop:bg-ink/45 max-sm:mb-3",
+        "m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl bg-white p-0 text-ink shadow-lift backdrop:bg-ink/45 max-sm:mb-3 fold:ml-[calc(50vw+0.75rem)] fold:mr-3 fold:w-auto",
         wide ? "max-w-[880px]" : "max-w-[540px]",
         className,
       )}
     >
       <div className="flex max-h-[92dvh] flex-col">
-        <div className="flex items-start gap-3 px-5 pb-3 pt-5 sm:px-6">
+        <div className="flex items-start gap-3 px-5 pb-3 pt-5 sm:px-6 short:pb-1 short:pt-3">
           <div className="min-w-0 flex-1">
-            <h2 id={id} className="text-[1.2rem] font-bold leading-snug">
+            <h2 id={id} className="text-lg font-bold leading-snug">
               {title}
             </h2>
-            {sub && <div className="mt-1 text-[14px] leading-relaxed text-ink-2">{sub}</div>}
+            {sub && <div className="mt-1 text-sm leading-relaxed text-ink-2">{sub}</div>}
           </div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="ปิด" className="-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-2 transition-colors hover:bg-n-100 hover:text-ink disabled:opacity-30">
             <X size={18} />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-6 sm:pb-6">{children}</div>
-        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-2 px-5 py-3.5 sm:px-6">{footer}</div>}
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-2 px-5 py-3.5 sm:px-6 short:py-2">{footer}</div>}
       </div>
     </dialog>
   );
@@ -89,7 +89,7 @@ export function Modal({
 export function Progress({ pct, label }: { pct: number; label: string }) {
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
         <span role="status">{label}</span>
         <span className="tnum text-ink-2">{Math.round(pct)}%</span>
       </div>
@@ -104,7 +104,7 @@ export function Progress({ pct, label }: { pct: number; label: string }) {
 export function Problem({ children, className }: { children: ReactNode; className?: string }) {
   if (!children) return null;
   return (
-    <p role="alert" className={cn("rounded-[12px] bg-bad-tint px-3.5 py-2.5 text-[14px] leading-relaxed text-bad", className)}>
+    <p role="alert" className={cn("rounded-xl bg-bad-tint px-3.5 py-2.5 text-sm leading-relaxed text-bad", className)}>
       {children}
     </p>
   );

@@ -85,8 +85,8 @@ const AD_OPTIONS = AD_RIGHTS_DAYS.map((d) => [String(d), d === 0 ? "ไม่ย
 export function AdRightsPicker({ value, onChange, hint }: { value: number; onChange: (days: number) => void; hint?: ReactNode }) {
   return (
     <div>
-      <p className="text-[14px] font-semibold">แบรนด์นำคลิปไปยิงแอดได้นานแค่ไหน</p>
-      {hint && <p className="mt-0.5 text-[13px] leading-snug text-ink-2">{hint}</p>}
+      <p className="text-sm font-semibold">แบรนด์นำคลิปไปยิงแอดได้นานแค่ไหน</p>
+      {hint && <p className="mt-0.5 text-sm leading-snug text-ink-2">{hint}</p>}
       <div className="mt-1.5">
         <Chips options={AD_OPTIONS} value={[String(value)]} onChange={(v) => onChange(Number(v[0] ?? 0))} single label="ระยะเวลาที่ยิงแอดได้" />
       </div>
@@ -96,7 +96,7 @@ export function AdRightsPicker({ value, onChange, hint }: { value: number; onCha
 
 /** someone paid to be shown first: always said, wherever it changes the order of a list */
 export function Promoted({ className }: { className?: string }) {
-  return <span className={cn("inline-flex h-5 shrink-0 items-center rounded-[4px] bg-n-100 px-1.5 text-[12px] font-medium leading-none text-ink-2", className)}>โปรโมต</span>;
+  return <span className={cn("inline-flex h-5 shrink-0 items-center rounded-sm bg-n-100 px-1.5 text-xs font-medium leading-none text-ink-2", className)}>โปรโมต</span>;
 }
 
 /** days from posting to the due date that make a job urgent */
@@ -106,7 +106,7 @@ export const RUSH_DAYS = 2;
 export function Rush({ job }: { job: Pick<JobPost, "due" | "createdAt" | "status"> }) {
   const posted = new Date(job.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
   if (job.status !== "open" || (Date.parse(job.due) - Date.parse(posted)) / 864e5 > RUSH_DAYS) return null;
-  return <span className="inline-flex h-5 shrink-0 items-center rounded-[4px] bg-ink px-1.5 text-[12px] font-medium leading-none text-white">งานด่วน</span>;
+  return <span className="inline-flex h-5 shrink-0 items-center rounded-sm bg-ink px-1.5 text-xs font-medium leading-none text-white">งานด่วน</span>;
 }
 
 /* ---------------- buttons and windows ---------------- */
@@ -170,7 +170,7 @@ export function Confirm({
         </>
       }
     >
-      <div className="text-[15px] leading-relaxed text-ink-2">{children}</div>
+      <div className="text-base leading-relaxed text-ink-2">{children}</div>
       <Problem className="mt-4">{error}</Problem>
     </Modal>
   );
@@ -182,7 +182,7 @@ export function AiProblem({ error, className }: { error: unknown; className?: st
   const refreshCredits = useSession((s) => s.refreshCredits);
   if (!error) return null;
   return (
-    <div className={cn("grid justify-items-start gap-2", className)}>
+    <div className={cn("grid grid-cols-1 justify-items-start gap-2", className)}>
       <Problem>{(error as Error).message || "AI ตอบกลับไม่สำเร็จ ลองใหม่อีกครั้ง"}</Problem>
       {outOfCredits(error) && (
         <Button variant="line" size="sm" onClick={() => openCheckout({ kind: "credits", onSuccess: () => void refreshCredits() })}>
@@ -214,10 +214,10 @@ export function BriefFacts({ details, evergreen, threeHooks, className }: { deta
   if (evergreen) rows.push(["อายุคลิป", EVERGREEN_SUB]);
   if (b.extra) rows.push(["เพิ่มเติม", b.extra]);
   return (
-    <dl className={cn("divide-y divide-line-2 border-y border-line-2 text-[15px]", className)}>
+    <dl className={cn("divide-y divide-line-2 border-y border-line-2 text-base", className)}>
       {rows.map(([k, v]) => (
-        <div key={k} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[140px_minmax(0,1fr)]">
-          <dt className="text-[14px] text-ink-2">{k}</dt>
+        <div key={k} className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[140px_minmax(0,1fr)]">
+          <dt className="text-sm text-ink-2">{k}</dt>
           <dd className="min-w-0 whitespace-pre-line break-words">{v}</dd>
         </div>
       ))}
@@ -264,7 +264,7 @@ export function ComplianceHints({ text, className }: { text: string; className?:
   const shown = on ? found.filter((f) => t.includes(f.phrase)) : [];
   if (!shown.length) return null;
   return (
-    <div role="status" className={cn("rounded-[12px] bg-warn-tint px-3.5 py-3 text-[13.5px] leading-relaxed text-warn", className)}>
+    <div role="status" className={cn("rounded-xl bg-warn-tint px-3.5 py-3 text-sm leading-relaxed text-warn", className)}>
       <p className="font-semibold">คำเหล่านี้เสี่ยงผิดกฎโฆษณา</p>
       <ul className="mt-1.5 space-y-1.5">
         {shown.map((f) => (
@@ -274,7 +274,7 @@ export function ComplianceHints({ text, className }: { text: string; className?:
           </li>
         ))}
       </ul>
-      <p className="mt-1.5 text-[12.5px]">เช็กจากรายการคำที่พบบ่อย ไม่ใช่การรับรองจาก อย.</p>
+      <p className="mt-1.5 text-xs">เช็กจากรายการคำที่พบบ่อย ไม่ใช่การรับรองจาก อย.</p>
     </div>
   );
 }

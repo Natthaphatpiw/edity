@@ -16,25 +16,25 @@ export function Upcoming({ items, orders, today, onOpen }: { items: PlannerItem[
 
   return (
     <section aria-labelledby="up-h">
-      <h2 id="up-h" className="text-[1.25rem] font-bold leading-tight">
+      <h2 id="up-h" className="text-xl font-bold leading-tight">
         ที่จะถึง
       </h2>
-      <p className="mt-1 text-[14px] text-ink-2">ที่เลยกำหนดมาแล้ว และ 14 วันข้างหน้า</p>
+      <p className="mt-1 text-sm text-ink-2">ที่เลยกำหนดมาแล้ว และ 14 วันข้างหน้า</p>
 
       {late.length === 0 && days.length === 0 ? (
-        <p className="mt-4 text-[14.5px] text-ink-2">14 วันข้างหน้ายังไม่มีอะไรลงไว้ และไม่มีอะไรเลยกำหนด</p>
+        <p className="mt-4 text-sm text-ink-2">14 วันข้างหน้ายังไม่มีอะไรลงไว้ และไม่มีอะไรเลยกำหนด</p>
       ) : (
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-1 sm:grid-cols-[132px_minmax(0,1fr)]">
           {late.length > 0 && (
             <>
-              <h3 className="flex items-center gap-1.5 self-start pt-2 text-[14px] font-semibold text-bad sm:pt-2.5">
+              <h3 className="flex items-center gap-1.5 self-start pt-2 text-sm font-semibold text-bad sm:pt-2.5">
                 <Mark kind="strike" className="h-4 w-4" />
                 เลยกำหนด <span className="tnum font-normal">{late.length}</span>
               </h3>
               <ul className="-mx-2 border-line-2 pb-2 sm:mx-0 sm:border-b">
                 {late.map((e) => (
                   <li key={e.key}>
-                    <EntryRow e={e} today={today} onOpen={onOpen} showDate extra={<span className="block text-[12.5px] text-bad">{lateText(e, today)}</span>} />
+                    <EntryRow e={e} today={today} onOpen={onOpen} showDate extra={<span className="block text-xs text-bad">{lateText(e, today)}</span>} />
                   </li>
                 ))}
               </ul>
@@ -42,7 +42,7 @@ export function Upcoming({ items, orders, today, onOpen }: { items: PlannerItem[
           )}
           {days.map((d) => (
             <div key={d} className="contents">
-              <h3 className="pt-2 text-[14px] font-semibold sm:pt-2.5">
+              <h3 className="pt-2 text-sm font-semibold sm:pt-2.5">
                 {dayHeading(d, today)}
                 {d <= addDays(today, 1) && <span className="tnum ml-1.5 font-normal text-ink-2">{dayLabel(d, today)}</span>}
               </h3>

@@ -122,7 +122,7 @@ export function RangePicker({ days, onChange }: { days: number; onChange: (d: nu
           aria-pressed={days === d}
           onClick={() => onChange(d)}
           className={cn(
-            "min-h-9 rounded-full px-3.5 text-[14px] font-medium transition-colors",
+            "min-h-9 rounded-full px-3.5 text-sm font-medium transition-colors",
             days === d ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100 hover:text-ink",
           )}
         >
@@ -133,25 +133,30 @@ export function RangePicker({ days, onChange }: { days: number; onChange: (d: nu
   );
 }
 
-/** one figure: a label, the value, and one quiet line under it */
+/** the figures at the top of a page: a ruled strip, read left to right like a ledger */
+export function Stats({ children, className }: { children: ReactNode; className?: string }) {
+  return <dl className={cn("grid grid-cols-2 gap-x-6 gap-y-5 @3xl:grid-cols-4 @3xl:gap-x-8", className)}>{children}</dl>;
+}
+
+/** one figure: a label, the value, and one quiet line under it; sits inside `Stats` */
 export function Stat({ label, value, sub, className }: { label: string; value: ReactNode; sub?: ReactNode; className?: string }) {
   return (
-    <div className={cn("min-w-0 rounded-[14px] border border-line-2 bg-white px-3.5 py-3 sm:px-4 sm:py-3.5", className)}>
-      <p className="text-[13.5px] text-ink-2">{label}</p>
-      <p className="tnum mt-1 break-words text-[1.3rem] font-semibold leading-tight sm:text-[1.55rem]">{value}</p>
-      {sub && <p className="tnum mt-1 text-[13px] text-ink-2">{sub}</p>}
+    <div className={cn("min-w-0 border-t border-line pt-3", className)}>
+      <dt className="text-sm text-ink-2">{label}</dt>
+      <dd className="tnum mt-1 break-words text-xl font-semibold leading-tight @3xl:text-2xl">{value}</dd>
+      {sub && <dd className="tnum mt-1 text-sm leading-snug text-ink-2">{sub}</dd>}
     </div>
   );
 }
 
-/** a titled block of the console */
+/** a titled part of the console, parted from the one above by a rule */
 export function Panel({ title, sub, action, children, className }: { title: string; sub?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-[16px] border border-line-2 bg-white p-4 sm:p-5", className)}>
+    <section className={cn("min-w-0 border-t border-line pt-5", className)}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h2 className="text-[16.5px] font-semibold">{title}</h2>
-          {sub && <p className="mt-0.5 text-[13.5px] text-ink-2">{sub}</p>}
+          <h2 className="text-lg font-semibold">{title}</h2>
+          {sub && <p className="mt-0.5 max-w-[68ch] text-sm text-ink-2">{sub}</p>}
         </div>
         {action}
       </div>
@@ -166,13 +171,13 @@ const STATUS_TONE: Record<UserStatus, string> = {
   suspended: "bg-bad-tint text-bad",
 };
 export function StatusBadge({ status }: { status: UserStatus }) {
-  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12.5px] font-medium", STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>;
+  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>;
 }
 export function PlanBadge({ plan }: { plan: PlanId }) {
   return plan === "pro" ? (
-    <span className="inline-flex rounded-full bg-lime-tint px-2.5 py-0.5 text-[12.5px] font-semibold text-lime-ink">Pro</span>
+    <span className="inline-flex rounded-full bg-lime-tint px-2.5 py-0.5 text-xs font-semibold text-lime-ink">Pro</span>
   ) : (
-    <span className="text-[13px] text-ink-2">ฟรี</span>
+    <span className="text-sm text-ink-2">ฟรี</span>
   );
 }
 
@@ -181,14 +186,14 @@ export function ShareBar({ value, max, label }: { value: number; max: number; la
   const w = max > 0 ? Math.max(value > 0 ? 2 : 0, (value / max) * 100) : 0;
   return (
     <div className="h-2 w-full min-w-16 rounded-full bg-n-100" role="img" aria-label={label}>
-      <div className="h-2 rounded-full bg-[#257de0]" style={{ width: `${w}%` }} />
+      <div className="h-2 rounded-full bg-(--viz-1)" style={{ width: `${w}%` }} />
     </div>
   );
 }
 
 export function ErrorLine({ error, onRetry }: { error: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[12px] border border-bad/30 bg-bad-tint px-4 py-3 text-[14px] text-bad">
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-bad/30 bg-bad-tint px-4 py-3 text-sm text-bad">
       {error}
       {onRetry && (
         <button type="button" onClick={onRetry} className="min-h-9 rounded-full border border-bad/30 bg-white px-3 font-medium hover:bg-bad-tint">
@@ -200,17 +205,17 @@ export function ErrorLine({ error, onRetry }: { error: string; onRetry?: () => v
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-[14px] bg-n-100", className)} />;
+  return <div aria-hidden className={cn("animate-pulse rounded-xl bg-n-100", className)} />;
 }
 
 /** one line saying what an admin changed */
 export function describeAction(a: { action: string; detail: Record<string, unknown> }) {
   const d = a.detail;
   const t = Number(d.thb ?? 0);
-  const paid = t ? ` · ${t > 0 ? "รับเงิน" : "คืนเงิน"} ${baht(Math.abs(t))}` : "";
+  const paid = t ? `, ${t > 0 ? "รับเงิน" : "คืนเงิน"} ${baht(Math.abs(t))}` : "";
   if (a.action === "credits") {
     const n = Number(d.amount);
-    return `${n > 0 ? "เพิ่ม" : "หัก"} ${Math.abs(n).toLocaleString("th-TH")} เครดิต (คงเหลือ ${Number(d.balance).toLocaleString("th-TH")})${paid}${d.note ? ` · ${String(d.note)}` : ""}`;
+    return `${n > 0 ? "เพิ่ม" : "หัก"} ${Math.abs(n).toLocaleString("th-TH")} เครดิต (คงเหลือ ${Number(d.balance).toLocaleString("th-TH")})${paid}${d.note ? `, ${String(d.note)}` : ""}`;
   }
   if (a.action === "status") return `เปลี่ยนสถานะจาก ${STATUS_LABEL[d.from as UserStatus] ?? String(d.from)} เป็น ${STATUS_LABEL[d.to as UserStatus] ?? String(d.to)}`;
   if (a.action === "plan") {
@@ -219,7 +224,7 @@ export function describeAction(a: { action: string; detail: Record<string, unkno
     return `เปลี่ยนแพ็กเกจจาก ${PLAN_LABEL[d.from as PlanId] ?? String(d.from)} เป็น ${to}${until}${paid}`;
   }
   const money = (v: unknown) => baht(Number(v ?? 0));
-  const tail = (...xs: unknown[]) => xs.filter(Boolean).map((x) => ` · ${String(x)}`).join("");
+  const tail = (...xs: unknown[]) => xs.filter(Boolean).map((x) => `, ${String(x)}`).join("");
   if (a.action === "payment") {
     const ref = d.bankRef ?? d.transferRef;
     if (d.to === "paid") return `ยืนยันรับเงิน ${money(d.amountThb)}${tail(d.label, ref && `อ้างอิง ${String(ref)}`)}`;

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, Banknote, Coins, House, ScrollText, SlidersHorizontal, Users, Wallet, type LucideIcon } from "lucide-react";
@@ -33,14 +33,22 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const ready = useSession((s) => s.ready);
   const user = useSession((s) => s.user);
 
+  // on a phone the menu row is wider than the screen: keep the current page's tab in view
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const box = row.current;
+    const on = box?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (box && on) box.scrollTo({ left: on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2 });
+  }, [path, ready, user]);
+
   const back = (
-    <Link href="/" className="inline-flex min-h-10 items-center gap-1.5 rounded-full py-1.5 pl-2 pr-3 text-[13px] font-medium text-ink-2 transition-colors hover:bg-n-100 hover:text-ink">
+    <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-full py-1.5 pl-2 pr-3 text-sm font-medium text-ink-2 transition-colors hover:bg-n-100 hover:text-ink">
       <ArrowLeft size={15} />
       กลับไป Edity
     </Link>
   );
 
-  if (!ready) return <div className="min-h-dvh bg-paper" aria-busy />;
+  if (!ready) return <div className="min-h-dvh bg-white" aria-busy />;
 
   if (!user || !user.isAdmin)
     return (
@@ -51,8 +59,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <span className="ml-auto">{back}</span>
         </header>
         <main {...MAIN_TARGET} className="mx-auto max-w-[620px] px-4 pb-16 pt-16 sm:px-6">
-          <h1 className="text-[1.6rem] font-bold">หน้าผู้ดูแลระบบ</h1>
-          <p className="mt-2 text-[15px] text-ink-2">
+          <h1 className="text-2xl font-bold">หน้าผู้ดูแลระบบ</h1>
+          <p className="mt-2 text-base text-ink-2">
             {user
               ? "บัญชีนี้ไม่ได้เป็นผู้ดูแลระบบ ถ้าคุณดูแล Edity ให้เปิดสิทธิ์ผู้ดูแลให้บัญชีนี้ในฐานข้อมูลก่อน"
               : "เข้าสู่ระบบด้วยบัญชีผู้ดูแลเพื่อดูภาพรวมของระบบ ต้นทุน AI และจัดการผู้ใช้"}
@@ -67,14 +75,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
     );
 
   return (
-    <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
+    <div className="min-h-dvh bg-white lg:grid lg:grid-cols-[208px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)]">
       <SkipLink />
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line-2 bg-white px-3 pb-4 pt-4 lg:flex">
         <div className="px-2">
           <Logo />
         </div>
-        <div className="mt-3">{back}</div>
-        <p className="mt-6 px-3 text-[15px] font-bold">ผู้ดูแลระบบ</p>
+        <p className="mt-4 px-3 text-base font-bold">ผู้ดูแลระบบ</p>
         <nav aria-label="ผู้ดูแลระบบ" className="mt-2 grid gap-0.5">
           {ITEMS.map((n) => {
             const on = isOn(path, n.href);
@@ -85,34 +92,36 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 href={n.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-[14.5px] transition-colors",
+                  "flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors",
                   on ? "bg-n-100 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-n-50 hover:text-ink",
                 )}
               >
                 <Icon size={17} strokeWidth={on ? 2.1 : 1.8} className="shrink-0" />
                 <span className="min-w-0 truncate">{n.label}</span>
-                {on && <span aria-hidden className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-lime ring-1 ring-lime-deep/40" />}
               </Link>
             );
           })}
         </nav>
-        <div className="mt-auto border-t border-line-2 pt-3">
-          <Link href="/account" className="flex items-center gap-2.5 rounded-[10px] px-3 py-2 hover:bg-n-50">
+        <div className="mt-auto grid border-t border-line-2 pt-3">
+          <Link href="/" className="flex min-h-9 items-center rounded-lg px-3 text-sm font-medium text-ink-2 hover:bg-n-50 hover:text-ink pointer-coarse:min-h-10">
+            กลับไป Edity
+          </Link>
+          <Link href="/account" className="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-n-50">
             <Initial name={user.name} image={user.image} size={28} />
             <span className="min-w-0">
-              <span className="block truncate text-[13.5px] font-medium">{user.name}</span>
-              <span className="block text-[12px] text-ink-2">ผู้ดูแลระบบ</span>
+              <span className="block truncate text-sm font-medium">{user.name}</span>
+              <span className="block text-xs text-ink-2">ผู้ดูแลระบบ</span>
             </span>
           </Link>
         </div>
       </aside>
 
-      <div className="sticky top-0 z-30 border-b border-line-2 bg-white/95 backdrop-blur lg:hidden">
+      <div className="sticky -top-13 z-30 border-b border-line bg-white lg:hidden">
         <div className="flex h-13 items-center gap-2 px-3">
           {back}
-          <span className="ml-1 truncate text-[15px] font-bold">ผู้ดูแลระบบ</span>
+          <span className="ml-1 truncate text-base font-bold">ผู้ดูแลระบบ</span>
         </div>
-        <nav aria-label="ผู้ดูแลระบบ" className="flex gap-1 overflow-x-auto px-3 pb-2 [scrollbar-width:none]">
+        <nav aria-label="ผู้ดูแลระบบ" ref={row} className="relative flex overflow-x-auto px-1 [scrollbar-width:none]">
           {ITEMS.map((n) => {
             const on = isOn(path, n.href);
             return (
@@ -121,8 +130,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 href={n.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[14px] font-medium",
-                  on ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100 hover:text-ink",
+                  "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-sm",
+                  on ? "border-ink font-semibold text-ink" : "border-transparent font-medium text-ink-2 hover:text-ink",
                 )}
               >
                 {n.label}
@@ -142,11 +151,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
 /** page width and heading of an admin page */
 export function AdminPage({ title, sub, action, children }: { title: string; sub?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto max-w-[1180px] px-4 pb-24 pt-6 sm:px-8 md:pt-8">
+    <div className="@container mx-auto max-w-[1180px] px-4 pb-24 pt-6 sm:px-8 md:pt-8">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[1.6rem] font-bold leading-tight md:text-[1.8rem]">{title}</h1>
-          {sub && <p className="mt-1.5 max-w-[70ch] text-[15px] text-ink-2">{sub}</p>}
+          <h1 className="text-2xl font-bold">{title}</h1>
+          {sub && <p className="mt-1.5 max-w-[70ch] text-base text-ink-2">{sub}</p>}
         </div>
         {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
       </div>

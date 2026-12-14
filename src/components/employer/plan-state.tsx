@@ -39,12 +39,12 @@ export function PlanLimit({ message, onUpgraded }: { message: string; onUpgraded
   const next = nextId ? data?.plans[nextId] : undefined;
 
   return (
-    <div role="alert" className="rounded-[16px] border border-line bg-n-50 px-4 py-4 sm:px-5">
-      <p className="text-[15px] font-semibold leading-snug">{message}</p>
+    <div role="alert" className="rounded-2xl border border-line bg-n-50 px-4 py-4 sm:px-5">
+      <p className="text-base font-semibold leading-snug">{message}</p>
       {next && nextId && (
         <>
-          <p className="mt-1 max-w-[62ch] text-[14px] text-ink-2">
-            {next.name} <span className="tnum">{baht(next.priceThb)}</span> ต่อ 30 วัน: {next.features.join(" · ")}
+          <p className="mt-1 max-w-[62ch] text-sm text-ink-2">
+            {next.name} <span className="tnum">{baht(next.priceThb)}</span> ต่อ 30 วัน: {next.features.join(", ")}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button

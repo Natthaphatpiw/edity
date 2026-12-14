@@ -179,7 +179,7 @@ export function Planner() {
       />
 
       {p.notice && (
-        <div role="alert" className="mt-4 flex items-start gap-2 text-[14.5px] text-bad">
+        <div role="alert" className="mt-4 flex items-start gap-2 text-sm text-bad">
           <p className="min-w-0 flex-1">{p.notice}</p>
           <button type="button" onClick={() => p.say(null)} aria-label="ปิดข้อความนี้" className="-my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-bad-tint">
             <X className="h-4 w-4" aria-hidden />
@@ -205,14 +205,14 @@ export function Planner() {
             รายรับ
           </Button>
         </div>
-        <p id="quick-hint" className="w-full text-[13px] text-ink-2">
+        <p id="quick-hint" className="w-full text-sm text-ink-2">
           พิมพ์แล้วกด Enter เก็บเป็นไอเดียไว้ก่อน วันและรายละเอียดใส่ทีหลังได้
         </p>
       </div>
 
       {p.loadError && !items && (
         <div role="alert" className="mt-8">
-          <p className="text-[15px] text-bad">โหลดแพลนเนอร์ไม่ได้ ({p.loadError})</p>
+          <p className="text-base text-bad">โหลดแพลนเนอร์ไม่ได้ ({p.loadError})</p>
           <Button variant="line" size="sm" className="mt-3" onClick={p.reload}>
             ลองอีกครั้ง
           </Button>
@@ -220,18 +220,18 @@ export function Planner() {
       )}
       {p.loading && (
         <div aria-busy="true" aria-label="กำลังโหลด" className="mt-8 grid gap-3">
-          <div className="h-[92px] animate-pulse rounded-[16px] bg-n-100" />
-          <div className="h-[320px] animate-pulse rounded-[14px] bg-n-100" />
+          <div className="h-[92px] animate-pulse rounded-2xl bg-n-100" />
+          <div className="h-[320px] animate-pulse rounded-xl bg-n-100" />
         </div>
       )}
 
       {empty && (
-        <section aria-labelledby="empty-h" className="mt-8 rounded-[16px] border border-dashed border-n-300 px-5 py-6 sm:px-7 sm:py-7">
-          <h2 id="empty-h" className="text-[1.1rem] font-bold leading-tight">
+        <section aria-labelledby="empty-h" className="mt-8 rounded-2xl bg-desk-2 px-5 py-6 sm:px-7 sm:py-7">
+          <h2 id="empty-h" className="text-lg font-bold leading-tight">
             แพลนเนอร์ยังว่างอยู่
           </h2>
-          <p className="mt-1.5 max-w-[64ch] text-[14.5px] text-ink-2">ที่นี่เก็บคลิปที่คุณจะทำพร้อมขั้นตอนของแต่ละคลิป งานจ้างพร้อมวันส่ง และเงินที่ได้รับแล้วหรือยังรออยู่</p>
-          <p className="mt-1 max-w-[64ch] text-[14.5px] text-ink-2">พิมพ์ไอเดียแรกในช่องด้านบน หรือใส่ตัวอย่าง 3 รายการดูก่อนก็ได้ ลบออกได้ทุกเมื่อ</p>
+          <p className="mt-1.5 max-w-[64ch] text-sm text-ink-2">ที่นี่เก็บคลิปที่คุณจะทำพร้อมขั้นตอนของแต่ละคลิป งานจ้างพร้อมวันส่ง และเงินที่ได้รับแล้วหรือยังรออยู่</p>
+          <p className="mt-1 max-w-[64ch] text-sm text-ink-2">พิมพ์ไอเดียแรกในช่องด้านบน หรือใส่ตัวอย่าง 3 รายการดูก่อนก็ได้ ลบออกได้ทุกเมื่อ</p>
           <Button variant="line" className="mt-4" onClick={addSamples} disabled={seeding}>
             {seeding ? "กำลังใส่ตัวอย่าง…" : "ลองใส่ตัวอย่างให้ดู"}
           </Button>
@@ -241,7 +241,7 @@ export function Planner() {
       {items && !blank && (
         <>
           {sampleRows.length > 0 && (
-            <p className="mt-4 text-[14px] text-ink-2">
+            <p className="mt-4 text-sm text-ink-2">
               มีรายการตัวอย่าง {sampleRows.length} รายการ และตัวเลขด้านล่างนับรวมอยู่ด้วย{" "}
               <button type="button" onClick={() => sampleRows.forEach((i) => void p.remove(i.id))} className="font-medium text-ink underline">
                 ลบตัวอย่างออก
@@ -266,7 +266,7 @@ export function Planner() {
                       setView(key);
                       setFilter(null);
                     }}
-                    className={cn("inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px] transition-colors", on ? "bg-ink font-medium text-white" : "text-ink-2 hover:text-ink")}
+                    className={cn("inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", on ? "bg-ink font-medium text-white" : "text-ink-2 hover:text-ink")}
                   >
                     <Icon className="h-4 w-4" aria-hidden />
                     {label}
@@ -274,8 +274,8 @@ export function Planner() {
                 );
               })}
             </div>
-            {!filter && view === "board" && <p className="text-[13.5px] text-ink-2">งานของ{name} และที่ยังไม่ลงวัน</p>}
-            {!filter && view === "deals" && <p className="text-[13.5px] text-ink-2">งานจ้างทุกเดือนที่ยังไม่จบ และที่จบใน{name}</p>}
+            {!filter && view === "board" && <p className="text-sm text-ink-2">งานของ{name} และที่ยังไม่ลงวัน</p>}
+            {!filter && view === "deals" && <p className="text-sm text-ink-2">งานจ้างทุกเดือนที่ยังไม่จบ และที่จบใน{name}</p>}
           </div>
 
           <div className="mt-4">

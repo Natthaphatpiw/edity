@@ -21,6 +21,7 @@ import { AD_RIGHTS_DAYS, FEES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/ty
 import { LEVEL_LABEL } from "@/lib/market/labels";
 import { baht, cn, count, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Facts } from "@/components/ui/Facts";
 import { Dash, SampleTag } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Initial } from "@/components/shell/AccountButton";
@@ -29,7 +30,7 @@ import { Field, Switch, areaClass } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { AdRightsPicker } from "@/components/deals/shared";
 import { SampleCover } from "./SampleCover";
-import { ServiceCardView } from "./ServiceCard";
+import { ServiceRows } from "./ServiceCard";
 
 type Data = {
   service: Service;
@@ -122,20 +123,20 @@ function View({ d }: { d: Data }) {
   };
 
   return (
-    <div className="mx-auto max-w-[1160px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
-      <nav aria-label="ตำแหน่ง" className="text-[13px] text-ink-2">
-        <Link href="/hire" className="inline-flex min-h-11 items-center hover:text-ink hover:underline md:min-h-8">
+    <div className="mx-auto max-w-[1160px] px-4 pb-10 pt-8 sm:px-6 md:pt-10 short:pt-5">
+      <nav aria-label="ตำแหน่ง" className="text-sm text-ink-2">
+        <Link href="/hire" className="inline-flex min-h-8 items-center hover:text-ink hover:underline pointer-coarse:min-h-11">
           จ้างครีเอเตอร์
         </Link>{" "}
         / {MARKET_CATEGORIES[s.category]}
       </nav>
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-14 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0">
-          <h1 className="text-[1.7rem] font-bold leading-snug tracking-[-0.01em] md:text-[2.1rem]">
+          <h1 className="text-2xl font-bold md:text-3xl">
             {s.title}
           </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[14px]">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
             <Link
               href={`/hire/creators/${c.id}`}
               className="flex min-h-10 items-center gap-2 font-medium hover:underline"
@@ -163,11 +164,11 @@ function View({ d }: { d: Data }) {
           </div>
 
           {(c.demo || s.cover) && (
-            <div className={cn("mt-6 overflow-hidden rounded-[18px] bg-n-100", c.demo ? "aspect-[5/2]" : "aspect-[16/9]")}>
+            <div className={cn("mt-6 overflow-hidden rounded-2xl bg-n-100", c.demo ? "aspect-[5/2]" : "aspect-[16/9]")}>
               {c.demo ? (
                 <SampleCover
                   category={s.category}
-                  line={`@${c.handle} · ครีเอเตอร์ตัวอย่าง`}
+                  line={`@${c.handle}`}
                   size={21}
                 />
               ) : (
@@ -190,14 +191,14 @@ function View({ d }: { d: Data }) {
                     <img
                       src={p.thumb}
                       alt=""
-                      className="aspect-[9/16] w-full rounded-[12px] object-cover ring-1 ring-ink/10"
+                      className="aspect-[9/16] w-full rounded-xl object-cover ring-1 ring-ink/10"
                     />
                   ) : (
-                    <span className="grid aspect-[9/16] w-full place-items-center rounded-[12px] bg-n-100 text-n-400 ring-1 ring-ink/10">
+                    <span className="grid aspect-[9/16] w-full place-items-center rounded-xl bg-n-100 text-n-400 ring-1 ring-ink/10">
                       <PlatformIcon p={p.platform} size={24} />
                     </span>
                   )}
-                  <figcaption className="mt-1 text-[12px] leading-snug text-ink-2">
+                  <figcaption className="mt-1 text-xs leading-snug text-ink-2">
                     <span className="line-clamp-1">{p.title}</span>
                     <span className="flex items-center gap-1 text-muted">
                       <PlatformIcon p={p.platform} size={11} /> {count(p.views)}{" "}
@@ -211,10 +212,10 @@ function View({ d }: { d: Data }) {
 
           <section className="mt-10">
             <h2 className="text-lg font-semibold">รายละเอียดงาน</h2>
-            <p className="mt-3 whitespace-pre-line text-[16px] leading-relaxed">
+            <p className="mt-3 whitespace-pre-line text-base leading-relaxed">
               {s.description}
             </p>
-            <p className="mt-4 flex flex-wrap gap-3 text-[14px] text-ink-2">
+            <p className="mt-4 flex flex-wrap gap-3 text-sm text-ink-2">
               ลงที่
               {s.platforms.map((p) => (
                 <span key={p} className="flex items-center gap-1">
@@ -231,7 +232,7 @@ function View({ d }: { d: Data }) {
                 {s.faq.map((f) => (
                   <div key={f.q} className="py-3.5">
                     <dt className="font-medium">{f.q}</dt>
-                    <dd className="mt-1 text-[15px] text-ink-2">{f.a}</dd>
+                    <dd className="mt-1 text-base text-ink-2">{f.a}</dd>
                   </div>
                 ))}
               </dl>
@@ -245,7 +246,7 @@ function View({ d }: { d: Data }) {
             {sub.length > 0 && (
               <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
                 {sub.map(([k, v]) => (
-                  <div key={k} className="text-[14px]">
+                  <div key={k} className="text-sm">
                     <dt className="text-ink-2">{SUB[k]}</dt>
                     <dd>
                       <Stars value={v} />
@@ -254,16 +255,16 @@ function View({ d }: { d: Data }) {
                 ))}
               </dl>
             )}
-            {reviews.length === 0 && <p className="mt-3 text-[14.5px] text-ink-2">ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น</p>}
+            {reviews.length === 0 && <p className="mt-3 text-sm text-ink-2">ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น</p>}
             <ul className="mt-5 space-y-5">
               {reviews.map((r) => (
                 <li key={r.id} className="border-t border-line-2 pt-4">
-                  <p className="flex flex-wrap items-center gap-2 text-[14px]">
+                  <p className="flex flex-wrap items-center gap-2 text-sm">
                     <b className="font-semibold">{r.buyerName}</b>
                     <Stars value={r.rating} size={13} />
                     <span className="text-muted">{thDate(r.at)}</span>
                   </p>
-                  <p className="mt-1.5 text-[15px] leading-relaxed">{r.text}</p>
+                  <p className="mt-1.5 text-base leading-relaxed">{r.text}</p>
                 </li>
               ))}
             </ul>
@@ -271,8 +272,8 @@ function View({ d }: { d: Data }) {
         </div>
 
         {/* packages */}
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <div className="overflow-hidden rounded-[18px] border border-line bg-white">
+        <aside className="lg:self-start">
+          <div className="overflow-hidden rounded-2xl border border-line bg-white">
             <div
               role="tablist"
               aria-label="แพ็กเกจ"
@@ -289,7 +290,7 @@ function View({ d }: { d: Data }) {
                   aria-selected={tier === p.tier}
                   onClick={() => setTier(p.tier)}
                   className={cn(
-                    "border-b-2 px-2 py-3 text-[14px] font-medium transition-colors",
+                    "border-b-2 px-2 py-3 text-sm font-medium transition-colors",
                     tier === p.tier
                       ? "border-ink text-ink"
                       : "border-transparent text-ink-2 hover:text-ink",
@@ -300,11 +301,11 @@ function View({ d }: { d: Data }) {
               ))}
             </div>
             <div className="p-5">
-              <p className="tnum text-[1.8rem] font-bold leading-none">
+              <p className="tnum text-2xl font-bold leading-none">
                 {baht(pkg.price)}
               </p>
-              <p className="mt-2 text-[15px]">{pkg.description}</p>
-              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-ink-2">
+              <p className="mt-2 text-base">{pkg.description}</p>
+              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
                 <span className="flex items-center gap-1.5">
                   <Clock size={14} /> ส่งงานใน {pkg.days} วัน
                 </span>
@@ -312,7 +313,7 @@ function View({ d }: { d: Data }) {
                   <RotateCcw size={14} /> แก้ได้ {pkg.revisions} ครั้ง
                 </span>
               </p>
-              <ul className="mt-4 space-y-1.5 text-[14px]">
+              <ul className="mt-4 space-y-1.5 text-sm">
                 {pkg.deliverables.map((x) => (
                   <li key={x} className="flex gap-2">
                     <Dash /> {x}
@@ -324,7 +325,7 @@ function View({ d }: { d: Data }) {
               </ul>
 
               {ownService ? (
-                <p className="mt-5 rounded-[12px] bg-n-50 px-3.5 py-3 text-[14px] text-ink-2">
+                <p className="mt-5 rounded-xl bg-n-50 px-3.5 py-3 text-sm text-ink-2">
                   นี่คือบริการของคุณ
                 </p>
               ) : (
@@ -345,7 +346,7 @@ function View({ d }: { d: Data }) {
                       <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder="สินค้า จุดขาย คำที่ห้ามพูด วันที่อยากให้โพสต์" className={areaClass} />
                     </Field>
                   </div>
-                  <dl className="mt-5 space-y-1 text-[14px]">
+                  <dl className="mt-5 space-y-1 text-sm">
                     <div className="flex justify-between">
                       <dt className="text-ink-2">ราคาแพ็กเกจ</dt>
                       <dd className="tnum">{baht(pkg.price)}</dd>
@@ -360,7 +361,7 @@ function View({ d }: { d: Data }) {
                       <dt className="text-ink-2">ค่าบริการ Safe Pay {feePct}%</dt>
                       <dd className="tnum">{baht(fee)}</dd>
                     </div>
-                    <div className="flex justify-between border-t border-line-2 pt-1.5 text-[16px] font-semibold">
+                    <div className="flex justify-between border-t border-line-2 pt-1.5 text-base font-semibold">
                       <dt>รวมที่ต้องชำระ</dt>
                       <dd className="tnum">{baht(work + fee)}</dd>
                     </div>
@@ -383,7 +384,7 @@ function View({ d }: { d: Data }) {
                     </Link>
                   )}
                   <Problem className="mt-3">{error}</Problem>
-                  <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
+                  <p className="mt-3 text-sm leading-relaxed text-ink-2">
                     ยังไม่ตัดเงินตอนนี้ หน้าถัดไปมีข้อตกลงของงานให้อ่านก่อนชำระเข้า Safe Pay ครีเอเตอร์ได้รับเงินเมื่อคุณยืนยันงาน
                   </p>
                 </>
@@ -391,25 +392,25 @@ function View({ d }: { d: Data }) {
             </div>
           </div>
 
-          <div className="mt-4 rounded-[18px] border border-line bg-white p-5 text-[14px]">
+          <div className="mt-8 text-sm">
             <div className="flex items-center gap-3">
               <Initial name={c.name} image={c.avatar} size={44} />
               <div className="min-w-0">
                 <p className="truncate font-semibold">{c.name}</p>
-                <p className="text-ink-2">
-                  @{c.handle}
-                  {c.city ? ` · ${c.city}` : ""}
-                </p>
+                <Facts className="text-ink-2">
+                  {`@${c.handle}`}
+                  {c.city}
+                </Facts>
               </div>
             </div>
             {c.score !== undefined && (
               <p className="mt-3 text-ink-2">
-                <b className="tnum text-[17px] font-semibold text-ink">{c.score}</b>/100 Edity Score จากงานที่จบบน Edity
+                <b className="tnum text-lg font-semibold text-ink">{c.score}</b>/100 Edity Score จากงานที่จบบน Edity
               </p>
             )}
             {c.demo || c.completedOrders > 0 ? (
               <dl className="mt-4 divide-y divide-line-2 border-y border-line-2">
-                {c.responseHours > 0 && <Stat label="ตอบกลับใน" value={`~${c.responseHours} ชม.`} />}
+                {c.responseHours > 0 && <Stat label="ตอบกลับใน" value={`ราว ${c.responseHours} ชม.`} />}
                 <Stat label="ส่งงานตรงเวลา" value={`${c.onTimePct}%`} />
                 <Stat label="งานที่เสร็จ" value={`${c.completedOrders} งาน`} />
                 <Stat label="ลูกค้าจ้างซ้ำ" value={`${c.repeatClients} ราย`} />
@@ -418,7 +419,7 @@ function View({ d }: { d: Data }) {
               <p className="mt-3 text-ink-2">ยังไม่มีงานที่ทำผ่าน Edity ดูผลงานและช่องจริงในโปรไฟล์ประกอบการตัดสินใจ</p>
             )}
             {c.demo && (
-              <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
                 <SampleTag /> ตัวเลขของโปรไฟล์ตัวอย่าง
               </p>
             )}
@@ -437,11 +438,7 @@ function View({ d }: { d: Data }) {
           <h2 className="text-xl font-semibold">
             {d.more.length ? `บริการอื่นของ ${c.name}` : "บริการใกล้เคียง"}
           </h2>
-          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {(d.more.length ? d.more : d.similar).slice(0, 4).map((x) => (
-              <ServiceCardView key={x.id} s={x} />
-            ))}
-          </div>
+          <ServiceRows items={(d.more.length ? d.more : d.similar).slice(0, 4)} className="mt-5" />
         </section>
       )}
     </div>
@@ -450,7 +447,7 @@ function View({ d }: { d: Data }) {
 
 export function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-1.5 text-[14px]">
+    <div className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
       <dt className="text-ink-2">{label}</dt>
       <dd className="tnum font-medium">{value}</dd>
     </div>

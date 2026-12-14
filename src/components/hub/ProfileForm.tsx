@@ -26,6 +26,7 @@ import { useCheckout } from "@/lib/billing/checkout-store";
 import { AVAILABILITY, PROFILE_FIELD } from "@/lib/market/labels";
 import { baht, cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { SaveBar } from "@/components/ui/SaveBar";
 import { Mark } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
@@ -95,7 +96,7 @@ export function ProfileForm() {
   const user = useSession((s) => s.user);
   const { data, error } = useApi<HubProfile>("/v1/hub/profile");
   if (error && !data) return <Page narrow><p className="text-bad">{error}</p></Page>;
-  if (!data || !user) return <Page narrow><div className="h-[60vh] animate-pulse rounded-[16px] bg-n-50" aria-busy /></Page>;
+  if (!data || !user) return <Page narrow><div className="h-[60vh] animate-pulse rounded-2xl bg-n-50" aria-busy /></Page>;
   return <Editor first={data} user={user} />;
 }
 
@@ -176,14 +177,14 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
         }
         action={
           published && data.creator ? (
-            <Link href={`/hire/creators/${data.creator.handle}`} className="inline-flex min-h-10 items-center gap-1 text-[14px] font-medium text-sky-deep hover:underline">
+            <Link href={`/hire/creators/${data.creator.handle}`} className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-sky-deep hover:underline">
               ดูแบบที่นายจ้างเห็น <ArrowUpRight size={15} />
             </Link>
           ) : undefined
         }
       />
 
-      <div className="mt-6 grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_264px]">
+      <div className="mt-6 grid gap-x-12 @3xl:grid-cols-[minmax(0,1fr)_264px]">
         <form
           className="min-w-0"
           onSubmit={(e) => {
@@ -193,7 +194,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
         >
           <Group title="ตัวตน" sub="ชื่อ รูป และคำแนะนำตัวสั้น ๆ ที่ขึ้นบนสุดของโปรไฟล์">
             <PicturePicker value={f.avatar} onChange={(v) => set("avatar", v)} userId={user.id} shape="round" label="ใส่รูปโปรไฟล์" />
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <Field label="ชื่อที่ใช้ในวงการ" hint="ชื่อช่องหรือชื่อที่คนดูรู้จัก">
                 <input value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={60} className={inputClass} autoComplete="nickname" />
               </Field>
@@ -227,17 +228,17 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
 
           <Group title="แนวคอนเทนต์" sub="นายจ้างกรองหาครีเอเตอร์จากสองอย่างนี้ เลือกเฉพาะที่ทำจริง">
             <div>
-              <p className="text-[14px] font-semibold">
-                หมวดที่ทำ <span className="tnum ml-1 text-[12.5px] font-normal text-muted">{f.categories.length}/4</span>
+              <p className="text-sm font-semibold">
+                หมวดที่ทำ <span className="tnum ml-1 text-xs font-normal text-muted">{f.categories.length}/4</span>
               </p>
               <div className="mt-2">
                 <Chips label="หมวดที่ทำ" options={entries(MARKET_CATEGORIES)} value={f.categories} onChange={(v) => set("categories", v)} max={4} />
               </div>
             </div>
             <div>
-              <p className="text-[14px] font-semibold">
-                สไตล์คลิป <span className="ml-1 text-[12.5px] font-normal text-muted">ไม่บังคับ</span>
-                <span className="tnum ml-2 text-[12.5px] font-normal text-muted">{f.styles.length}/4</span>
+              <p className="text-sm font-semibold">
+                สไตล์คลิป <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
+                <span className="tnum ml-2 text-xs font-normal text-muted">{f.styles.length}/4</span>
               </p>
               <div className="mt-2">
                 <Chips label="สไตล์คลิป" options={entries(CONTENT_STYLES)} value={f.styles} onChange={(v) => set("styles", v)} max={4} />
@@ -266,8 +267,8 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
             {f.platforms.length > 0 && (
               <ul className="divide-y divide-line-2 border-y border-line-2">
                 {f.platforms.map((r) => (
-                  <li key={r.platform} className="grid gap-3 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
-                    <p className="flex items-center gap-2 text-[15px] font-medium sm:pb-2.5">
+                  <li key={r.platform} className="grid grid-cols-1 gap-3 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
+                    <p className="flex items-center gap-2 text-base font-medium sm:pb-2.5">
                       <PlatformIcon p={r.platform} size={18} /> {PLATFORMS[r.platform]}
                     </p>
                     <Field label="ผู้ติดตาม">
@@ -286,13 +287,13 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
           </Group>
 
           <Group title="คนดูของคุณ" sub="ไม่บังคับ แต่ช่วยให้นายจ้างและตัวช่วยหาครีเอเตอร์ของ Edity จับคู่งานได้ตรงขึ้น ดูได้จากหน้าสถิติของช่อง">
-            <div className="grid gap-5 sm:grid-cols-[200px_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-[200px_minmax(0,1fr)]">
               <Field label="สัดส่วนผู้หญิง" optional>
                 <NumberInput value={f.femalePct} onChange={(v) => set("femalePct", v === "" ? "" : String(Math.min(100, Number(v))))} suffix="%" />
               </Field>
               <div>
-                <p className="text-[14px] font-semibold">
-                  ช่วงอายุหลัก <span className="ml-1 text-[12.5px] font-normal text-muted">ไม่บังคับ</span>
+                <p className="text-sm font-semibold">
+                  ช่วงอายุหลัก <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
                 </p>
                 <div className="mt-1.5">
                   <Chips label="ช่วงอายุหลัก" options={AGE_GROUPS.map((a) => [a, a] as const)} value={f.ages} onChange={(v) => set("ages", v)} />
@@ -306,8 +307,8 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
 
           <Group title="การรับงาน">
             <div>
-              <p className="text-[14px] font-semibold">รูปแบบที่รับ</p>
-              <p className="mt-0.5 text-[13px] text-ink-2">เลือกได้หลายแบบ นายจ้างที่จ่ายเป็นค่าคอมหรือส่งของแลกรีวิวจะเห็นว่าคุณรับหรือไม่</p>
+              <p className="text-sm font-semibold">รูปแบบที่รับ</p>
+              <p className="mt-0.5 text-sm text-ink-2">เลือกได้หลายแบบ นายจ้างที่จ่ายเป็นค่าคอมหรือส่งของแลกรีวิวจะเห็นว่าคุณรับหรือไม่</p>
               <div className="mt-2">
                 <Chips label="รูปแบบที่รับ" options={entries(DEAL_TYPES)} value={f.dealTypes} onChange={(v) => set("dealTypes", v)} />
               </div>
@@ -317,7 +318,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
             </Field>
             <RateHelp f={f} onUse={(n) => set("rateFrom", String(n))} />
             <div>
-              <p className="text-[14px] font-semibold">ตอนนี้รับงานไหม</p>
+              <p className="text-sm font-semibold">ตอนนี้รับงานไหม</p>
               <div className="mt-2">
                 <Chips
                   single
@@ -331,7 +332,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
           </Group>
 
           <Group title="ช่องทางติดต่อ" sub="ไม่แสดงในโปรไฟล์ นายจ้างจะเห็นก็ต่อเมื่อสั่งงานและชำระเงินเข้า Safe Pay แล้วเท่านั้น">
-            <div className="grid gap-5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
               <Field label="LINE ID" optional>
                 <input value={f.line} onChange={(e) => set("line", e.target.value)} maxLength={60} className={inputClass} autoCapitalize="none" spellCheck={false} />
               </Field>
@@ -344,7 +345,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
             </div>
           </Group>
 
-          <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex flex-wrap items-center gap-3 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
+          <SaveBar stick={dirty || !published} className="mt-2">
             {published ? (
               <Button type="submit" disabled={state === "saving" || !dirty}>
                 บันทึก
@@ -361,25 +362,25 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
             )}
             <SaveNote state={dirty && state === "saved" ? "idle" : state} error={err} />
             {!published && !canPublish && state !== "error" && (
-              <span className="text-[13.5px] text-ink-2 lg:hidden">เหลืออีก {missing.length} ข้อก่อนเปิดโปรไฟล์ได้</span>
+              <span className="text-sm text-ink-2 @3xl:hidden">เหลืออีก {missing.length} ข้อก่อนเปิดโปรไฟล์ได้</span>
             )}
             {published && (
-              <button type="button" onClick={() => void save(false)} disabled={state === "saving"} className="ml-auto inline-flex min-h-10 items-center text-[14px] text-ink-2 underline underline-offset-4 hover:text-ink">
+              <button type="button" onClick={() => void save(false)} disabled={state === "saving"} className="ml-auto inline-flex min-h-10 items-center text-sm text-ink-2 underline underline-offset-4 hover:text-ink">
                 ซ่อนโปรไฟล์ชั่วคราว
               </button>
             )}
-          </div>
+          </SaveBar>
         </form>
 
-        <aside className="hidden lg:block">
-          <div className="sticky top-8">
-            <h2 className="text-[15px] font-semibold">{published ? "สถานะ" : "ต้องมีก่อนเปิดโปรไฟล์"}</h2>
+        <aside className="hidden @3xl:block">
+          <div className="sticky top-8 low:static">
+            <h2 className="text-base font-semibold">{published ? "สถานะ" : "ต้องมีก่อนเปิดโปรไฟล์"}</h2>
             {published && (
-              <p className="mt-2 flex items-center gap-2 text-[14.5px]">
+              <p className="mt-2 flex items-center gap-2 text-sm">
                 <Mark kind="tick" className="h-[18px] w-[18px] text-good" /> นายจ้างค้นเจอได้
               </p>
             )}
-            <ul className="mt-3 grid gap-2 text-[14.5px]">
+            <ul className="mt-3 grid gap-2 text-sm">
               {Object.entries(PROFILE_FIELD).map(([k, label]) => {
                 const done = !missing.includes(k);
                 return (
@@ -390,10 +391,10 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
                 );
               })}
             </ul>
-            <p className="mt-5 border-t border-line-2 pt-4 text-[13.5px] leading-relaxed text-ink-2">
+            <p className="mt-5 border-t border-line-2 pt-4 text-sm leading-relaxed text-ink-2">
               ที่เหลือไม่บังคับ แต่โปรไฟล์ที่บอกสไตล์คลิป คนดู และราคา จะถูกจับคู่กับงานได้ตรงกว่า
             </p>
-            {published && missing.length > 0 && <p className="mt-3 text-[13.5px] text-bad">ถ้าบันทึกตอนนี้ โปรไฟล์จะกลับเป็นฉบับร่างจนกว่าจะกรอกครบ</p>}
+            {published && missing.length > 0 && <p className="mt-3 text-sm text-bad">ถ้าบันทึกตอนนี้ โปรไฟล์จะกลับเป็นฉบับร่างจนกว่าจะกรอกครบ</p>}
           </div>
         </aside>
       </div>
@@ -432,9 +433,9 @@ function BioDraft({ f, onUse }: { f: Form; onUse: (p: { tagline?: string; bio?: 
   };
 
   return (
-    <div className="-mt-1 rounded-[12px] bg-n-50 px-4 py-3.5">
+    <div className="-mt-1 rounded-xl bg-n-50 px-4 py-3.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 basis-[240px] text-[14.5px]">
+        <p className="min-w-0 flex-1 basis-[240px] text-sm">
           นึกไม่ออก ให้ AI ร่างคำโปรยและแนะนำตัวให้เลือก <span className="text-ink-2">ใช้เครดิตตามจริง</span>
         </p>
         <Button type="button" size="sm" variant="line" disabled={busy} onClick={() => void write()}>
@@ -452,8 +453,8 @@ function BioDraft({ f, onUse }: { f: Form; onUse: (p: { tagline?: string; bio?: 
           ).map(([label, text, patch, used]) => (
             <div key={label} className="flex flex-wrap items-start gap-x-4 gap-y-1.5">
               <div className="min-w-0 flex-1 basis-[260px]">
-                <dt className="text-[13px] text-ink-2">{label}</dt>
-                <dd className="text-[14.5px] leading-relaxed">{text}</dd>
+                <dt className="text-sm text-ink-2">{label}</dt>
+                <dd className="text-sm leading-relaxed">{text}</dd>
               </div>
               <Button type="button" size="sm" variant="line" disabled={used} onClick={() => onUse(patch)}>
                 {used ? "ใช้อยู่" : "ใช้ข้อความนี้"}
@@ -490,9 +491,9 @@ function RateHelp({ f, onUse }: { f: Form; onUse: (price: number) => void }) {
     }
   };
   return (
-    <div className="-mt-1 rounded-[12px] bg-n-50 px-4 py-3.5">
+    <div className="-mt-1 rounded-xl bg-n-50 px-4 py-3.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 basis-[240px] text-[14.5px]">ไม่แน่ใจว่าควรตั้งเท่าไร ให้ Edity ประเมินจากผู้ติดตามและยอดดูที่กรอกไว้ ไม่ใช้เครดิต</p>
+        <p className="min-w-0 flex-1 basis-[240px] text-sm">ไม่แน่ใจว่าควรตั้งเท่าไร ให้ Edity ประเมินจากผู้ติดตามและยอดดูที่กรอกไว้ ไม่ใช้เครดิต</p>
         <Button type="button" size="sm" variant="line" disabled={busy} onClick={() => void work()}>
           {busy ? "กำลังคิดราคา…" : r ? "ประเมินใหม่" : "ช่วยประเมินราคา"}
         </Button>
@@ -500,7 +501,7 @@ function RateHelp({ f, onUse }: { f: Form; onUse: (price: number) => void }) {
       {err && <Problem className="mt-2">{err}</Problem>}
       {r && (
         <>
-          <dl className="tnum mt-3 grid gap-x-8 gap-y-1.5 border-t border-line pt-3 text-[14.5px] sm:grid-cols-2">
+          <dl className="tnum mt-3 grid gap-x-8 gap-y-1.5 border-t border-line pt-3 text-sm sm:grid-cols-2">
             {RATE_ROWS.map(([k, label]) => (
               <div key={k} className="flex justify-between gap-3">
                 <dt className="text-ink-2">{label}</dt>
@@ -515,7 +516,7 @@ function RateHelp({ f, onUse }: { f: Form; onUse: (price: number) => void }) {
             <Button type="button" size="sm" variant="line" disabled={f.rateFrom === String(r.rates.ugc)} onClick={() => onUse(r.rates.ugc)}>
               ใช้ {baht(r.rates.ugc)} เป็นราคาเริ่มต้น
             </Button>
-            <p className="tnum min-w-0 flex-1 basis-[240px] text-[13px] text-ink-2">
+            <p className="tnum min-w-0 flex-1 basis-[240px] text-sm text-ink-2">
               คิดจากผู้ติดตาม {r.followers.toLocaleString("th-TH")} คน ยอดดู {r.avgViews.toLocaleString("th-TH")} ครั้ง {RATES_NOTE}
             </p>
           </div>

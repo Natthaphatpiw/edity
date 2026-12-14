@@ -39,6 +39,7 @@ import { orderDesk, takeDesk, type DeskBrief } from "@/lib/studio/handoff";
 import { countExport } from "@/lib/templates/open";
 import { OutOfCredits } from "./OutOfCredits";
 import { StyleDesk } from "./StyleDesk";
+import { Facts as FileFacts } from "@/components/ui/Facts";
 
 type Phase = "compose" | "signin" | "credits" | "working" | "rendering" | "done" | "revising" | "error";
 const VIBE_NAMES: Partial<Record<StylePreset, string>> = {
@@ -368,12 +369,12 @@ export function Studio() {
   if (phase === "compose")
     return (
       <div className="mx-auto max-w-[1240px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
-        <h1 className="text-[1.9rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.4rem]">ตัดคลิปใหม่</h1>
+        <h1 className="text-2xl font-bold leading-tight tracking-[-0.01em] md:text-3xl">ตัดคลิปใหม่</h1>
         <p className="mt-2 max-w-[62ch] text-ink-2">
           ส่งคลิปต้นแบบให้ Edity ตัดตาม หรือให้ Edity คิดแนวและตัดให้เอง ผลลัพธ์เปิดแก้ต่อใน Editor ได้ทุกชิ้น อยากตัดเองก็เปิด Editor ได้เลย
         </p>
         {desk && (
-          <div className="mt-5 flex max-w-[720px] items-start gap-3 rounded-[14px] bg-sky-tint px-4 py-3 text-[14px]">
+          <div className="mt-5 flex max-w-[720px] items-start gap-3 rounded-xl bg-sky-tint px-4 py-3 text-sm">
             <p className="min-w-0 flex-1">
               <span className="font-semibold">{desk.from}</span> ใส่ไว้ในช่องคำสั่งแล้ว เลือกคลิปที่ถ่ายได้เลย
             </p>
@@ -403,7 +404,7 @@ export function Studio() {
                 memOn ? (
                   <>
                     Edity ตัดตามสไตล์และกฎที่จำไว้ แล้วจดสิ่งที่คุณขอแก้ไว้ใช้ครั้งหน้า{" "}
-                    <Link href="/account#memory" className="font-medium text-sky-deep hover:underline">
+                    <Link href="/account#memory" className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:underline">
                       ดูสิ่งที่จำไว้
                     </Link>
                   </>
@@ -415,7 +416,7 @@ export function Studio() {
           </div>
         )}
         {!user && (
-          <p className="mt-8 max-w-[62ch] border-t border-line-2 pt-5 text-[14px] text-ink-2">
+          <p className="mt-8 max-w-[62ch] border-t border-line-2 pt-5 text-sm text-ink-2">
             <Link href={signInHref("/studio")} className="font-medium text-sky-deep hover:underline">
               เข้าสู่ระบบ
             </Link>{" "}
@@ -429,7 +430,7 @@ export function Studio() {
   if (phase === "signin")
     return (
       <div className="mx-auto max-w-[520px] px-4 py-16">
-        <h1 className="text-[1.6rem] font-bold leading-snug">เข้าสู่ระบบก่อนให้ Edity ตัดคลิป</h1>
+        <h1 className="text-2xl font-bold leading-snug">เข้าสู่ระบบก่อนให้ Edity ตัดคลิป</h1>
         <p className="mt-2 max-w-[48ch] text-ink-2">
           งานที่ AI ทำใช้เครดิตของบัญชี{bonus ? ` สมัครใหม่ได้ ${bonus} เครดิตฟรี` : " สมัครใหม่ได้เครดิตฟรี"}
           {intake?.footage.length ? ` คลิปที่เลือกไว้ ${intake.footage.length} ไฟล์ยังอยู่ครบ เข้าสู่ระบบแล้วเริ่มตัดต่อทันที` : ""}
@@ -444,7 +445,7 @@ export function Studio() {
             </Button>
           )}
         </div>
-        <p className="mt-4 max-w-[48ch] text-[14px] text-ink-2">ตัดต่อเองและใช้เทมเพลตได้โดยไม่ต้องมีบัญชี</p>
+        <p className="mt-4 max-w-[48ch] text-sm text-ink-2">ตัดต่อเองและใช้เทมเพลตได้โดยไม่ต้องมีบัญชี</p>
         <button type="button" onClick={() => (video ? setPhase("done") : reset())} className="mt-6 text-sm text-ink-2 underline-offset-4 hover:underline">
           {video ? "กลับไปที่คลิป" : "กลับไปเลือกไฟล์"}
         </button>
@@ -495,8 +496,8 @@ export function Studio() {
       <div className={cn("mx-auto px-4 pb-8 pt-6 sm:px-6 md:pt-10", pendingClarify ? "max-w-[1240px]" : "max-w-[720px]")}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-[1.5rem] font-bold leading-tight tracking-[-0.01em] md:text-[2rem]">{pendingClarify ? "ขอถามก่อนตัด" : "Edity กำลังตัดคลิปให้คุณ"}</h1>
-            {!pendingClarify && <p className="mt-1.5 text-[14px] text-ink-2">ใช้เวลาราว 1–3 นาที เปิดหน้านี้ค้างไว้ก่อนนะ</p>}
+            <h1 className="text-2xl font-bold leading-tight tracking-[-0.01em] md:text-3xl">{pendingClarify ? "ขอถามก่อนตัด" : "Edity กำลังตัดคลิปให้คุณ"}</h1>
+            {!pendingClarify && <p className="mt-1.5 text-sm text-ink-2">ใช้เวลาราว 1 ถึง 3 นาที เปิดหน้านี้ค้างไว้ก่อนนะ</p>}
           </div>
           <button type="button" onClick={cancel} className="min-h-10 shrink-0 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-n-100 hover:text-ink">
             ยกเลิก
@@ -522,11 +523,11 @@ export function Studio() {
   return (
     <div className="mx-auto grid max-w-[1120px] grid-cols-[minmax(0,1fr)] gap-8 px-4 pb-10 pt-8 sm:px-6 md:grid-cols-[minmax(0,360px)_minmax(0,1fr)] md:gap-12 md:pt-10">
       <div className="relative mx-auto w-full max-w-[360px]">
-        <div className="overflow-hidden rounded-[22px] bg-n-900 shadow-object ring-1 ring-ink/80" style={{ aspectRatio: `${ASPECT_SIZES[aspect].w}/${ASPECT_SIZES[aspect].h}` }}>
+        <div className="overflow-hidden rounded-3xl bg-n-900 shadow-object ring-1 ring-ink/80" style={{ aspectRatio: `${ASPECT_SIZES[aspect].w}/${ASPECT_SIZES[aspect].h}` }}>
           <video key={video.url} src={video.url} controls playsInline autoPlay muted loop className="h-full w-full object-contain" />
         </div>
         {busy && (
-          <div className="absolute inset-0 grid place-items-center rounded-[22px] bg-ink/75 p-6 text-center text-white">
+          <div className="absolute inset-0 grid place-items-center rounded-3xl bg-ink/75 p-6 text-center text-white">
             <div className="w-full max-w-[220px]">
               <Mascot size={84} action="think" className="mx-auto" />
               <p className="mt-3 font-semibold">กำลังแก้คลิปตามที่ขอ</p>
@@ -538,17 +539,17 @@ export function Studio() {
 
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="text-[1.8rem] font-bold leading-tight tracking-[-0.01em] md:text-[2.2rem]">{previewing ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว"}</h1>
+          <h1 className="text-2xl font-bold leading-tight tracking-[-0.01em] md:text-3xl">{previewing ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว"}</h1>
           <button type="button" onClick={reset} className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-n-100 hover:text-ink">
             <RotateCcw size={14} /> คลิปใหม่
           </button>
         </div>
-        <p className="mt-3 max-w-[62ch] text-[16px] leading-relaxed text-ink-2">{plain(lastReply ?? (result?.kind === "edit" ? result.script.summary : ""))}</p>
+        <p className="mt-3 max-w-[62ch] text-base leading-relaxed text-ink-2">{plain(lastReply ?? (result?.kind === "edit" ? result.script.summary : ""))}</p>
 
         {previewing && (
-          <div className="mt-6 max-w-[520px] rounded-[16px] border border-line px-4 py-4">
-            <p className="text-[15px] font-semibold">ชอบแนวนี้ไหม ตัดทั้งคลิปต่อได้เลย</p>
-            <p className="mt-1 text-[14px] leading-relaxed text-ink-2">คลิปเต็มไม่มีลายน้ำ แก้ต่อได้ทุกชิ้น {typical ? `ใช้ราว ${typical} เครดิต ` : ""}คลิปที่เลือกไว้ยังอยู่ครบ</p>
+          <div className="mt-6 max-w-[520px] rounded-2xl border border-line px-4 py-4">
+            <p className="text-base font-semibold">ชอบแนวนี้ไหม ตัดทั้งคลิปต่อได้เลย</p>
+            <p className="mt-1 text-sm leading-relaxed text-ink-2">คลิปเต็มไม่มีลายน้ำ แก้ต่อได้ทุกชิ้น {typical ? `ใช้ราว ${typical} เครดิต ` : ""}คลิปที่เลือกไว้ยังอยู่ครบ</p>
             <Button
               className="mt-4"
               onClick={() =>
@@ -583,12 +584,14 @@ export function Studio() {
             </Button>
           </div>
         )}
-        <p className="tnum mt-2 text-[12px] text-muted">
-          {(video.size / 1024 / 1024).toFixed(1)} MB · {video.ext.toUpperCase()} · {ASPECT_SIZES[aspect].w}×{ASPECT_SIZES[aspect].h}
-        </p>
+        <FileFacts className="tnum mt-2 text-xs text-ink-2">
+          {`${(video.size / 1024 / 1024).toFixed(1)} MB`}
+          {video.ext.toUpperCase()}
+          {`${ASPECT_SIZES[aspect].w}×${ASPECT_SIZES[aspect].h}`}
+        </FileFacts>
 
         {!previewing && result?.kind === "edit" && result.fallbacks.length > 0 && (
-          <div className="mt-5 rounded-[14px] bg-sky-tint px-4 py-3 text-[14px] text-sky-ink">
+          <div className="mt-5 rounded-xl bg-sky-tint px-4 py-3 text-sm text-sky-ink">
             <p className="font-semibold">
               {result.fallbackReasons.some((x) => /หนาแน่น|high demand|503|429/i.test(x)) ? "ตอนนี้คนใช้เยอะ Edity เลยตัดแบบด่วนให้ก่อน" : "บางขั้นตอนไม่สำเร็จ Edity เลยตัดแบบด่วนให้ก่อน"}
             </p>
@@ -598,7 +601,7 @@ export function Studio() {
           </div>
         )}
         {!previewing && result?.kind === "edit" && result.warnings.length > 0 && (
-          <ul className="mt-4 space-y-1 text-[14px] text-ink-2">
+          <ul className="mt-4 space-y-1 text-sm text-ink-2">
             {result.warnings.slice(0, 4).map((w, i) => (
               <li key={i} className="flex gap-2">
                 <TriangleAlert size={15} className="mt-1 shrink-0 text-warn" /> {w}
@@ -619,10 +622,10 @@ export function Studio() {
           }}
           className="mt-8 border-t border-line-2 pt-6"
         >
-          <label htmlFor="studio-fix" className="text-[15px] font-semibold">
+          <label htmlFor="studio-fix" className="text-base font-semibold">
             อยากแก้ตรงไหน บอก Edity ได้เลย
           </label>
-          <div className="mt-2.5 flex items-end gap-2 rounded-[16px] border border-line bg-white p-2 pl-4 focus-within:border-sky-deep">
+          <div className="mt-2.5 flex items-end gap-2 rounded-2xl border border-line bg-white p-2 pl-4 focus-within:border-sky-deep">
             <textarea
               id="studio-fix"
               value={fix}
@@ -636,7 +639,7 @@ export function Studio() {
               disabled={busy}
               rows={2}
               placeholder="เช่น คำว่า น้ำหอมคุณภาพ ให้เล็กลงแล้วขยับมากลางจอ"
-              className="min-h-[48px] flex-1 resize-none bg-transparent py-1.5 text-[15px] outline-none placeholder:text-muted"
+              className="min-h-[48px] flex-1 resize-none bg-transparent py-1.5 text-base outline-none placeholder:text-muted"
             />
             <button type="submit" disabled={busy || !fix.trim()} aria-label="ส่งให้ Edity แก้" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-white disabled:opacity-30">
               <Send size={17} />
@@ -644,7 +647,7 @@ export function Studio() {
           </div>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {FIXES.map((f) => (
-              <button key={f} type="button" disabled={busy} onClick={() => void revise(f)} className="rounded-full border border-line bg-white px-3 py-1 text-[13px] text-ink-2 hover:border-n-400 hover:text-ink disabled:opacity-40">
+              <button key={f} type="button" disabled={busy} onClick={() => void revise(f)} className="rounded-full border border-line bg-white px-3 py-1 text-sm text-ink-2 hover:border-n-400 hover:text-ink disabled:opacity-40">
                 {f}
               </button>
             ))}
@@ -663,12 +666,12 @@ function Credits({ credits }: { credits: ImageCredit[] }) {
   const free = credits.filter((c) => c.source === "openverse" || c.source === "wikimedia");
   const text = credits.map(creditLine).join("\n");
   return (
-    <details className="mt-5 rounded-[14px] border border-line px-4 py-3 text-[14px]">
-      <summary className="cursor-pointer font-semibold">
+    <details className="mt-5 rounded-xl border border-line px-4 py-3 text-sm">
+      <summary className="inline-flex min-h-10 cursor-pointer items-center font-semibold">
         ที่มาของภาพประกอบ {credits.length} ภาพ
-        {free.length > 0 && <span className="font-normal text-ink-2"> · ภาพจากคลังฟรีต้องใส่เครดิตใต้โพสต์</span>}
+        {free.length > 0 && <span className="font-normal text-ink-2"> ภาพจากคลังฟรีต้องใส่เครดิตใต้โพสต์</span>}
       </summary>
-      <ul className="mt-2 space-y-1.5 text-[13px] text-ink-2">
+      <ul className="mt-2 space-y-1.5 text-sm text-ink-2">
         {credits.map((c, i) => (
           <li key={i}>
             {c.pageUrl ? (
@@ -695,7 +698,7 @@ function Credits({ credits }: { credits: ImageCredit[] }) {
           {copied ? "คัดลอกแล้ว" : "คัดลอกเครดิต"}
         </Button>
         {credits.some((c) => c.source === "openverse") && (
-          <span className="text-[12px] text-muted">ค้นภาพผ่าน Openverse ซึ่งไม่ได้รับรองหรือเกี่ยวข้องกับ Edity</span>
+          <span className="text-xs text-muted">ค้นภาพผ่าน Openverse ซึ่งไม่ได้รับรองหรือเกี่ยวข้องกับ Edity</span>
         )}
       </div>
     </details>
@@ -717,7 +720,7 @@ function Facts({ r }: { r: Extract<AIRunResult, { kind: "edit" }> }) {
     (r.stats.overlays ?? 0) > 0 && `คลิปรอง/ซ้อนภาพ ${r.stats.overlays}`,
   ].filter(Boolean) as string[];
   return (
-    <ul className="mt-4 grid max-w-[560px] grid-cols-2 gap-x-4 gap-y-1.5 text-[14px]">
+    <ul className="mt-4 grid max-w-[560px] grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
       {facts.map((f) => (
         <li key={f} className="flex items-center gap-1.5">
           <Mark kind="tick" className="h-4 w-4 text-good" /> {f}
@@ -745,20 +748,20 @@ function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourc
   const notes = styleHighlights(dna);
   return (
     <section className="mt-8 border-t border-line-2 pt-6" aria-labelledby="style-h">
-      <h2 id="style-h" className="text-[15px] font-semibold">
+      <h2 id="style-h" className="text-base font-semibold">
         สไตล์ที่ Edity อ่านจากคลิปของคุณ
       </h2>
-      <p className="mt-1 max-w-[62ch] text-[14px] text-ink-2">{plain(dna.summary)}</p>
+      <p className="mt-1 max-w-[62ch] text-sm text-ink-2">{plain(dna.summary)}</p>
       <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-5">
         {notes.map((t, i) => (
-          <Note as="li" key={t} tone={i % 3 === 1 ? "lime" : i % 3 === 2 ? "white" : "sky"} tilt={[-1.2, 1, -0.6, 1.4, -1, 0.8][i % 6]} className="max-w-[200px] text-[14px]">
+          <Note as="li" key={t} tone={i % 3 === 1 ? "lime" : i % 3 === 2 ? "white" : "sky"} tilt={[-1.2, 1, -0.6, 1.4, -1, 0.8][i % 6]} className="max-w-[200px] text-sm">
             {t}
           </Note>
         ))}
       </ul>
       <div className="mt-6">
         {state === "saved" ? (
-          <p className="flex items-center gap-2 text-[14px]">
+          <p className="flex items-center gap-2 text-sm">
             <Mark kind="tick" className="text-good" /> Edity จำสไตล์นี้แล้ว ดูหรือแก้ได้ที่{" "}
             <Link href="/account" className="font-medium text-sky-deep hover:underline">
               สิ่งที่ AI จำเกี่ยวกับคุณ
@@ -769,13 +772,13 @@ function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourc
             <Button variant="sky" onClick={() => void save()} disabled={state === "saving"}>
               {state === "saving" ? "กำลังบันทึก…" : "จำสไตล์นี้ไว้ใช้ครั้งหน้า"}
             </Button>
-            <label className="flex items-center gap-2 text-[14px] text-ink-2">
+            <label className="flex items-center gap-2 text-sm text-ink-2">
               <input type="checkbox" checked={asDefault} onChange={(e) => setAsDefault(e.target.checked)} className="accent-[var(--ink)]" />
               ใช้เป็นสไตล์หลักเวลาไม่ได้ส่งคลิปตัวอย่าง
             </label>
             {state === "failed" && <p className="w-full text-sm text-bad">บันทึกไม่สำเร็จ ลองอีกครั้ง</p>}
             {state === "plan" && (
-              <p className="w-full max-w-[56ch] text-[14px] text-ink-2">
+              <p className="w-full max-w-[56ch] text-sm text-ink-2">
                 แผนฟรีจำได้ 1 สไตล์ และใช้ไปแล้ว{" "}
                 <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "เก็บสไตล์แยกตามแบรนด์ได้หลายแบบ", onSuccess: () => void save() })} className="font-semibold text-ink underline underline-offset-4">
                   ดูแพ็กเกจ Pro
@@ -788,7 +791,7 @@ function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourc
             )}
           </div>
         ) : (
-          <p className="max-w-[56ch] text-[15px]">
+          <p className="max-w-[56ch] text-base">
             <a href={signInHref("/account")} target="_blank" rel="noreferrer" className="font-semibold text-sky-deep underline-offset-4 hover:underline">
               เข้าสู่ระบบในแท็บใหม่
             </a>{" "}

@@ -2,7 +2,6 @@
 
 /** A creator's offer for a job post, with an AI first draft they edit before sending. */
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import type { JobPost } from "@/lib/api/types";
@@ -29,7 +28,7 @@ export function NeedProfile() {
   return (
     <>
       <p className="font-semibold">เปิดโปรไฟล์ครีเอเตอร์ก่อน แล้วค่อยยื่นข้อเสนอ</p>
-      <p className="mt-1 text-[14px] text-ink-2">นายจ้างจะเปิดดูช่องและผลงานของคุณก่อนตัดสินใจ</p>
+      <p className="mt-1 text-sm text-ink-2">นายจ้างจะเปิดดูช่องและผลงานของคุณก่อนตัดสินใจ</p>
       <ButtonLink href="/hub/profile" variant="line" className="mt-3 w-full">
         ไปที่โปรไฟล์ครีเอเตอร์
       </ButtonLink>
@@ -92,20 +91,20 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
   };
   if (needsProfile) return <NeedProfile />;
   return (
-    <form onSubmit={submit} className="grid gap-4">
-      <h2 className="text-[16px] font-semibold">ยื่นข้อเสนอ</h2>
+    <form onSubmit={submit} className="grid grid-cols-1 gap-4">
+      <h2 className="text-base font-semibold">ยื่นข้อเสนอ</h2>
       <Field label="จะทำงานนี้ยังไง" hint={typed > 0 && typed < MIN_MESSAGE ? `อีก ${MIN_MESSAGE - typed} ตัวอักษร` : "คนดูของคุณเป็นใคร และจะเปิดคลิปแบบไหน"}>
         <textarea value={message} onChange={(e) => setMessage(e.target.value.slice(0, 2000))} rows={6} placeholder="เคยรีวิวสินค้าคล้ายกัน ช่องของฉันคนดูส่วนใหญ่เป็นใคร จะถ่ายแบบไหน" className={areaClass} />
       </Field>
       <div>
         <Button variant="line" size="sm" onClick={() => void coach()} disabled={coaching || busy}>
-          <Sparkles size={14} aria-hidden /> {coaching ? "กำลังเขียน…" : "ให้ AI ร่างให้"}
+          {coaching ? "กำลังเขียน…" : "ให้ AI ร่างให้"}
         </Button>
-        <p className="mt-1.5 text-[13px] text-ink-2">AI อ่านประกาศกับโปรไฟล์ของคุณ ใช้เครดิตตามจริง แล้วคุณแก้ก่อนส่งได้</p>
+        <p className="mt-1.5 text-sm text-ink-2">AI อ่านประกาศกับโปรไฟล์ของคุณ ใช้เครดิตตามจริง แล้วคุณแก้ก่อนส่งได้</p>
         <AiProblem error={aiErr} className="mt-2" />
       </div>
       {coached && (
-        <div className="rounded-[12px] bg-sky-tint px-3.5 py-3 text-[14px] leading-relaxed">
+        <div className="rounded-xl bg-sky-tint px-3.5 py-3 text-sm leading-relaxed">
           {coached.sampleHook && (
             <p>
               <b className="font-semibold">ประโยคเปิดคลิปที่ลองใช้ได้</b>
@@ -134,8 +133,8 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
       <div className="grid grid-cols-2 gap-3">
         {job.fixedPrice ? (
           <div>
-            <p className="text-[14px] font-semibold">ค่าจ้าง</p>
-            <p className="tnum mt-1.5 flex min-h-11 items-center text-[17px] font-semibold">{baht(job.fixedPrice)}</p>
+            <p className="text-sm font-semibold">ค่าจ้าง</p>
+            <p className="tnum mt-1.5 flex min-h-11 items-center text-lg font-semibold">{baht(job.fixedPrice)}</p>
           </div>
         ) : (
           <Field label="ราคาที่เสนอ">
@@ -146,14 +145,14 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
           <NumberInput value={days} onChange={(v) => setDays(v === "" ? "" : String(Math.min(90, Number(v))))} suffix="วัน" />
         </Field>
       </div>
-      {job.fixedPrice && <p className="text-[14px] text-ink-2">แบรนด์จ่ายล่วงหน้าไว้แล้ว ค่าจ้างเท่ากันทุกคน ถ้าแบรนด์รับข้อเสนอ งานเริ่มทันที</p>}
+      {job.fixedPrice && <p className="text-sm text-ink-2">แบรนด์จ่ายล่วงหน้าไว้แล้ว ค่าจ้างเท่ากันทุกคน ถ้าแบรนด์รับข้อเสนอ งานเริ่มทันที</p>}
       {p > 0 && (
-        <p className="text-[14px] text-ink-2">
+        <p className="text-sm text-ink-2">
           คุณจะได้รับ <b className="tnum font-semibold text-ink">{baht(net)}</b> หลังหักค่าบริการ {feePct}%
           {job.editableHandoff && <> รวมค่าไฟล์โปรเจกต์ {baht(FEES.editableHandoffCreatorThb)}</>}
         </p>
       )}
-      {!priceOk && price !== "" && <p className="text-[14px] text-bad">ราคาอย่างน้อย {baht(MIN_PRICE)}</p>}
+      {!priceOk && price !== "" && <p className="text-sm text-bad">ราคาอย่างน้อย {baht(MIN_PRICE)}</p>}
       <Problem>{err}</Problem>
       <Button type="submit" disabled={busy || typed < MIN_MESSAGE || !priceOk}>
         {busy ? "กำลังส่ง…" : "ส่งข้อเสนอ"}

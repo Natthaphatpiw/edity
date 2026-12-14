@@ -17,6 +17,7 @@ import { InvitePicker } from "./InvitePicker";
 import { HireDialog, RemoveDialog, TrackingDialog } from "./MemberDialogs";
 import { RIGHTS_LABEL, type CampaignDetail } from "./model";
 import { Tracker, type MemberAction } from "./Tracker";
+import { Facts } from "@/components/ui/Facts";
 
 type Open = { kind: MemberAction; m: CampaignMember } | { kind: "invite" | "finish" } | null;
 
@@ -65,19 +66,18 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
 
   return (
     <Page>
-      <Link href="/employer/campaigns" className="inline-flex min-h-10 items-center text-[14px] text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink">
+      <Link href="/employer/campaigns" className="inline-flex min-h-10 items-center text-sm text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink">
         แคมเปญทั้งหมด
       </Link>
       <PageHead
         title={c.title}
         sub={
-          <>
-            {CAMPAIGN_GOALS[c.goal]} · <span className="tnum">{c.budgetPerCreator > 0 ? `${baht(c.budgetPerCreator)} ต่อคน` : "แลกสินค้า"}</span> · จ้างแล้ว{" "}
-            <span className="tnum">
-              {hired} จาก {pack ? pack.clipsTotal : c.creatorsWanted}
-            </span>{" "}
-            คน{pack && ` · ใช้แพ็กไป ${pack.clipsUsed} จาก ${pack.clipsTotal} คลิป`}
-          </>
+          <Facts as="span" className="tnum">
+            {CAMPAIGN_GOALS[c.goal]}
+            {c.budgetPerCreator > 0 ? `${baht(c.budgetPerCreator)} ต่อคน` : "แลกสินค้า"}
+            {`จ้างแล้ว ${hired} จาก ${pack ? pack.clipsTotal : c.creatorsWanted} คน`}
+            {pack && `ใช้แพ็กไป ${pack.clipsUsed} จาก ${pack.clipsTotal} คลิป`}
+          </Facts>
         }
         action={
           ended ? undefined : (
@@ -94,21 +94,21 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
       />
 
       <div className="mt-5 grid gap-3" aria-live="polite">
-        {done && <p className="rounded-[12px] bg-n-50 px-4 py-3 text-[14.5px] font-medium">{done}</p>}
+        {done && <p className="rounded-xl bg-n-50 px-4 py-3 text-sm font-medium">{done}</p>}
         {error && <Problem>{error}</Problem>}
         {unpaid > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-line px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-4 py-4 sm:px-5">
             <div className="min-w-0">
-              <p className="text-[15.5px] font-semibold">
+              <p className="text-base font-semibold">
                 จ้างแล้ว <span className="tnum">{unpaid}</span> คน ยังไม่ได้ชำระ
               </p>
-              <p className="text-[14px] text-ink-2">งานเริ่มหลังเงินเข้า Safe Pay{unpaid > 1 && " จ่ายรวมครั้งเดียวหรือแยกทีละคนก็ได้"}</p>
+              <p className="text-sm text-ink-2">งานเริ่มหลังเงินเข้า Safe Pay{unpaid > 1 && " จ่ายรวมครั้งเดียวหรือแยกทีละคนก็ได้"}</p>
             </div>
             <Button onClick={payAll}>{unpaid > 1 ? `ชำระทั้ง ${unpaid} คน` : "ชำระเงิน"}</Button>
           </div>
         )}
         {!ended && unpaid === 0 && (ready > 0 || toCheck > 0) && (
-          <p className="text-[15px]">
+          <p className="text-base">
             {ready > 0 && (
               <>
                 <b className="tnum">{ready}</b> คนพร้อมรับงาน กดจ้างคนที่ใช่ได้เลย{" "}
@@ -147,10 +147,10 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
 
       <section aria-labelledby="post-h" className="mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line-2 pt-6">
         <div className="min-w-0">
-          <h2 id="post-h" className="text-[1.15rem] font-bold">
+          <h2 id="post-h" className="text-lg font-bold">
             รับสมัครบนบอร์ดงาน
           </h2>
-          <p className="mt-1 text-[14.5px] text-ink-2">
+          <p className="mt-1 text-sm text-ink-2">
             {accepting ? "เปิดรับอยู่ ครีเอเตอร์ที่ยื่นเข้ามาจะขึ้นในตารางนี้เอง" : ended ? "ปิดรับแล้ว" : "ปิดอยู่ มีเฉพาะคนที่คุณชวน"}
           </p>
         </div>
@@ -225,17 +225,17 @@ function BriefSummary({ detail: { campaign: c } }: { detail: CampaignDetail }) {
   ).filter(([, v]) => v);
   return (
     <details className="mt-8 border-t border-line-2 pt-4" open={!hasBrief(b) || undefined}>
-      <summary className="inline-flex min-h-11 cursor-pointer items-center text-[1.15rem] font-bold">บรีฟและเงื่อนไข</summary>
-      {!hasBrief(b) && <p className="mt-1 text-[14.5px] text-ink-2">ยังไม่ได้เขียนบรีฟ กดแก้แคมเปญเพื่อเติม ครีเอเตอร์จะได้รู้ว่าต้องทำอะไร</p>}
-      <dl className="mt-2 divide-y divide-line-2 border-y border-line-2 text-[15px]">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-lg font-bold">บรีฟและเงื่อนไข</summary>
+      {!hasBrief(b) && <p className="mt-1 text-sm text-ink-2">ยังไม่ได้เขียนบรีฟ กดแก้แคมเปญเพื่อเติม ครีเอเตอร์จะได้รู้ว่าต้องทำอะไร</p>}
+      <dl className="mt-2 divide-y divide-line-2 border-y border-line-2 text-base">
         {rows.map(([k, v]) => (
-          <div key={k} className="grid gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+          <div key={k} className="grid grid-cols-1 gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
             <dt className="font-semibold">{k}</dt>
             <dd className="max-w-[68ch] whitespace-pre-line text-ink-2">{v}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[13.5px] text-ink-2">สร้างเมื่อ {thDate(c.createdAt)}</p>
+      <p className="mt-2 text-sm text-ink-2">สร้างเมื่อ {thDate(c.createdAt)}</p>
     </details>
   );
 }

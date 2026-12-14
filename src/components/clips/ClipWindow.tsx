@@ -16,6 +16,7 @@ import { HooksTool } from "./HooksTool";
 import { Lemon8Tool } from "./Lemon8Tool";
 import { ReviewForm } from "./ReviewForm";
 import { JobStatus, useJob } from "./useJob";
+import { Facts } from "@/components/ui/Facts";
 
 export type ClipView = "home" | "review" | "hooks" | "lemon8";
 const TITLE: Record<Exclude<ClipView, "home">, string> = { review: "ส่งลิงก์ให้ลูกค้าตรวจ", hooks: "ทำ 3 แบบเปิด", lemon8: "ทำเวอร์ชัน Lemon8" };
@@ -78,12 +79,14 @@ export function ClipWindow({
       title={view === "home" ? video.title : TITLE[view]}
       sub={
         view === "home" ? (
-          <span className="tnum text-[13.5px]">
-            {video.variantLabel ? `${video.variantLabel} · ` : ""}
-            {Math.round(video.duration)} วินาที · {fileSize(video.bytes)} · {thDate(video.createdAt)}
-          </span>
+          <Facts as="span" className="tnum text-sm">
+            {video.variantLabel}
+            {`${Math.round(video.duration)} วินาที`}
+            {fileSize(video.bytes)}
+            {thDate(video.createdAt)}
+          </Facts>
         ) : (
-          <button type="button" disabled={busy} onClick={() => setView("home")} className="inline-flex min-h-9 items-center gap-1.5 text-[14px] font-medium text-ink-2 hover:text-ink disabled:opacity-40">
+          <button type="button" disabled={busy} onClick={() => setView("home")} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink disabled:opacity-40">
             <ArrowLeft size={15} /> {video.title}
           </button>
         )
@@ -93,8 +96,8 @@ export function ClipWindow({
       {view === "hooks" && <HooksTool video={video} onBusy={setBusy} onAdded={onAdded} />}
       {view === "lemon8" && <Lemon8Tool video={video} onBusy={setBusy} onAdded={onAdded} />}
       {view === "home" && (
-        <div className="grid gap-6 sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-          <video src={video.url} poster={video.thumb} controls playsInline preload="metadata" className="mx-auto max-h-[56dvh] w-full rounded-[16px] bg-n-900 object-contain" style={{ aspectRatio: video.width && video.height ? `${video.width}/${video.height}` : "9/16" }} />
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
+          <video src={video.url} poster={video.thumb} controls playsInline preload="metadata" className="mx-auto max-h-[56dvh] w-full rounded-2xl bg-n-900 object-contain" style={{ aspectRatio: video.width && video.height ? `${video.width}/${video.height}` : "9/16" }} />
           <div className="min-w-0">
             <ul className="divide-y divide-line-2 border-y border-line-2">
               <Choice title={orderId ? "ส่งร่างให้ผู้จ้างตรวจ" : "ส่งลิงก์ให้ลูกค้าตรวจ"} onClick={() => setView("review")}>
@@ -113,15 +116,15 @@ export function ClipWindow({
               <Button size="sm" variant="line" disabled={busy} onClick={openEditor}>
                 <PencilLine size={15} /> แก้ใน Editor
               </Button>
-              <a href={video.url} download={`${video.title}.mp4`} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[14px] font-medium hover:border-n-400">
+              <a href={video.url} download={`${video.title}.mp4`} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-medium hover:border-n-400">
                 <Download size={15} /> ดาวน์โหลด
               </a>
               {shown ? (
-                <span className="inline-flex h-9 items-center gap-1.5 px-2 text-[13.5px] text-ink-2">
+                <span className="inline-flex h-9 items-center gap-1.5 px-2 text-sm text-ink-2">
                   <Star size={15} /> โชว์ในโปรไฟล์อยู่
                 </span>
               ) : (
-                <Link href={`/hub/portfolio?video=${encodeURIComponent(video.id)}`} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[14px] font-medium hover:border-n-400">
+                <Link href={`/hub/portfolio?video=${encodeURIComponent(video.id)}`} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-medium hover:border-n-400">
                   <Star size={15} /> โชว์ในโปรไฟล์
                 </Link>
               )}
@@ -132,11 +135,11 @@ export function ClipWindow({
 
             {(parent || variants.length > 0) && (
               <div className="mt-5">
-                <p className="text-[13.5px] font-semibold">คลิปที่มาจากต้นฉบับเดียวกัน</p>
+                <p className="text-sm font-semibold">คลิปที่มาจากต้นฉบับเดียวกัน</p>
                 <ul className="mt-1.5 grid gap-0.5">
                   {[...(parent ? [parent] : []), ...variants].map((v) => (
                     <li key={v.id}>
-                      <button type="button" disabled={busy} onClick={() => onOpen(v)} className="flex min-h-10 w-full items-center gap-2 text-left text-[14px] text-sky-deep hover:underline disabled:opacity-40">
+                      <button type="button" disabled={busy} onClick={() => onOpen(v)} className="flex min-h-10 w-full items-center gap-2 text-left text-sm text-sky-deep hover:underline disabled:opacity-40">
                         <span className="truncate">{v === parent ? `ต้นฉบับ: ${v.title}` : v.variantLabel || v.title}</span>
                       </button>
                     </li>
@@ -145,8 +148,8 @@ export function ClipWindow({
               </div>
             )}
 
-            <details className="mt-5 border-t border-line-2 pt-3 text-[14px]">
-              <summary className="min-h-9 cursor-pointer text-ink-2 hover:text-ink">เปลี่ยนชื่อหรือลบ</summary>
+            <details className="mt-5 border-t border-line-2 pt-3 text-sm">
+              <summary className="inline-flex min-h-10 cursor-pointer items-center text-ink-2 hover:text-ink">เปลี่ยนชื่อหรือลบ</summary>
               <input
                 key={video.title}
                 defaultValue={video.title}
@@ -155,7 +158,7 @@ export function ClipWindow({
                 disabled={busy}
                 onBlur={(e) => rename(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                className="mt-2 block h-11 w-full rounded-[12px] border border-line px-3.5 text-[15px] outline-none focus:border-sky-deep"
+                className="mt-2 block h-11 w-full rounded-xl border border-line px-3.5 text-base outline-none focus:border-sky-deep"
               />
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {asking ? (
@@ -187,10 +190,10 @@ function Choice({ title, price, children, onClick }: { title: string; price?: nu
     <li>
       <button type="button" onClick={onClick} className="group flex min-h-16 w-full items-center gap-3 py-3 text-left">
         <span className="min-w-0 flex-1">
-          <span className="block text-[15.5px] font-semibold group-hover:underline">{title}</span>
-          <span className="mt-0.5 block text-[14px] text-ink-2">{children}</span>
+          <span className="block text-base font-semibold group-hover:underline">{title}</span>
+          <span className="mt-0.5 block text-sm text-ink-2">{children}</span>
         </span>
-        {price && <span className="tnum shrink-0 text-[13.5px] text-ink-2">{price} เครดิต</span>}
+        {price && <span className="tnum shrink-0 text-sm text-ink-2">{price} เครดิต</span>}
         <ChevronRight size={18} className="shrink-0 text-n-400 transition-transform group-hover:translate-x-0.5" />
       </button>
     </li>

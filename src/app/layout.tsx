@@ -10,7 +10,7 @@ import { CheckoutModal } from "@/components/billing/CheckoutModal";
 export const metadata: Metadata = {
   // absolute base for og:image; set NEXT_PUBLIC_SITE_URL to the deployed origin
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  title: { default: `${BRAND.name} · ตัดคลิปแบบที่คุณตัด จ้างครีเอเตอร์ เทมเพลตพร้อมใช้`, template: `%s · ${BRAND.short}` },
+  title: { default: `${BRAND.name} ตัดคลิปแบบที่คุณตัด จ้างครีเอเตอร์ เทมเพลตพร้อมใช้`, template: `%s | ${BRAND.short}` },
   description:
     "ส่งคลิปตัวอย่างมาให้ Edity ตัดคลิปให้แบบเดียวกัน มีเทมเพลตพร้อมใช้ สร้างเทมเพลตขายได้ และจ้างครีเอเตอร์ผ่าน Safe Pay",
   icons: { icon: "/brand/favicon.svg" },
@@ -19,6 +19,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#ffffff",
+  // draw to the edges; globals.css and the fixed bars keep clear of the safe areas
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

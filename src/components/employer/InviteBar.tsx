@@ -45,8 +45,8 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
 
   if (!data && !loadError) return null;
   return (
-    <section aria-labelledby="invite-h" className="mt-4 rounded-[16px] border border-line bg-white px-4 py-4 sm:px-5">
-      <h4 id="invite-h" className="text-[15.5px] font-semibold">
+    <section aria-labelledby="invite-h" className="mt-4 rounded-2xl border border-line bg-white px-4 py-4 sm:px-5">
+      <h4 id="invite-h" className="text-base font-semibold">
         ชวนหลายคนพร้อมกัน
       </h4>
       {loadError ? (
@@ -58,7 +58,7 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
         </div>
       ) : open.length === 0 ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-[52ch] text-[14.5px] text-ink-2">สร้างแคมเปญก่อน แล้วชวนคนในรายชื่อนี้ได้เลย รายชื่อยังอยู่ตอนกลับมา</p>
+          <p className="max-w-[52ch] text-sm text-ink-2">สร้างแคมเปญก่อน แล้วชวนคนในรายชื่อนี้ได้เลย รายชื่อยังอยู่ตอนกลับมา</p>
           <ButtonLink href="/employer/campaigns?new=1" variant="line">
             สร้างแคมเปญ
           </ButtonLink>
@@ -75,7 +75,7 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
           {error && <Problem>{error}</Problem>}
           {limit && <PlanLimit message={limit} onUpgraded={() => setLimit(null)} />}
           {done && (
-            <p role="status" className="text-[14.5px]">
+            <p role="status" className="text-sm">
               {done.n > 0 ? `ชวนแล้ว ${done.n} คน` : "ไม่มีใครถูกชวนเพิ่ม"}
               {done.missed > 0 && ` อีก ${done.missed} คนอยู่ในแคมเปญแล้วหรือปิดโปรไฟล์ไป`}{" "}
               <Link href={`/employer/campaigns?id=${done.id}`} className="font-semibold underline underline-offset-4">

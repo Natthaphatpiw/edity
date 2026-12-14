@@ -59,12 +59,12 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
     <>
       {(waiting.length > 0 || done) && (
         <section aria-label="แพ็กที่พร้อมเริ่ม" aria-live="polite" className="mb-8 grid gap-3">
-          {done && waiting.length === 0 && <p className="text-[15px]">รับชำระแล้ว กำลังเปิดแพ็กให้</p>}
+          {done && waiting.length === 0 && <p className="text-base">รับชำระแล้ว กำลังเปิดแพ็กให้</p>}
           {waiting.map((o) => (
-            <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-ink px-4 py-4 sm:px-5">
+            <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink px-4 py-4 sm:px-5">
               <div className="min-w-0">
-                <p className="text-[15.5px] font-semibold">{nameOf(o)} พร้อมใช้แล้ว</p>
-                <p className="text-[14px] text-ink-2">เขียนบรีฟเพื่อเริ่มหาครีเอเตอร์ ซื้อเมื่อ {thDate(o.createdAt)}</p>
+                <p className="text-base font-semibold">{nameOf(o)} พร้อมใช้แล้ว</p>
+                <p className="text-sm text-ink-2">เขียนบรีฟเพื่อเริ่มหาครีเอเตอร์ ซื้อเมื่อ {thDate(o.createdAt)}</p>
               </div>
               <Button onClick={() => router.push(`/employer/campaigns?pack=${o.id}`)}>เขียนบรีฟ</Button>
             </div>
@@ -72,15 +72,15 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
         </section>
       )}
 
-      <ul className="grid gap-4 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
         {data.packs.map((p) => (
-          <li key={p.id} className="flex flex-col rounded-[16px] border border-line bg-white p-5 sm:p-6">
-            <h2 className="text-[1.15rem] font-bold">{p.name}</h2>
+          <li key={p.id} className="flex flex-col rounded-2xl border border-line bg-white p-5 sm:p-6">
+            <h2 className="text-lg font-bold">{p.name}</h2>
             <p className="mt-2">
-              <span className="tnum text-[1.9rem] font-bold leading-none">{baht(p.priceThb)}</span>
-              <span className="tnum text-[14px] text-ink-2"> ตกคลิปละ {baht(p.perClipThb)}</span>
+              <span className="tnum text-2xl font-bold leading-none">{baht(p.priceThb)}</span>
+              <span className="tnum text-sm text-ink-2"> ตกคลิปละ {baht(p.perClipThb)}</span>
             </p>
-            <ul className="mt-4 grid flex-1 content-start gap-2 text-[15px]">
+            <ul className="mt-4 grid flex-1 content-start gap-2 text-base">
               {p.includes.map((t) => (
                 <li key={t} className="flex gap-2.5">
                   <Dash />
@@ -88,7 +88,7 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-[14px] text-ink-2">
+            <p className="mt-4 text-sm text-ink-2">
               ครีเอเตอร์ได้รับข้อเสนอคลิปละ <span className="tnum">{baht(p.creatorThb)}</span>
             </p>
             <Button
@@ -111,20 +111,20 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
           </li>
         ))}
       </ul>
-      <p className="mt-4 max-w-[70ch] text-[14px] text-ink-2">
+      <p className="mt-4 max-w-[70ch] text-sm text-ink-2">
         {closed
           ? "ตอนนี้ยังไม่เปิดรับชำระเงิน ระหว่างนี้สร้างแคมเปญแบบปกติได้"
           : "ได้ไฟล์คลิปไปใช้เอง ไม่รวมการโพสต์ลงช่องของครีเอเตอร์ ราคานี้รวมค่าบริการแล้ว ไม่ใช่รายเดือน"}
       </p>
 
       <section className="mt-10 border-t border-line-2 pt-6" aria-labelledby="how-h">
-        <h2 id="how-h" className="text-[1.15rem] font-bold">
+        <h2 id="how-h" className="text-lg font-bold">
           ซื้อแล้วเกิดอะไรขึ้น
         </h2>
-        <ol className="mt-3 grid gap-3 text-[15px] sm:grid-cols-3 sm:gap-6">
+        <ol className="mt-3 grid gap-3 text-base sm:grid-cols-3 sm:gap-6">
           {["เขียนบรีฟเดียว ใช้กับทุกคลิปในแพ็ก", "ชวนครีเอเตอร์ หรือเปิดรับสมัคร แล้วกดจ้างคนที่ชอบ ทีละคลิป", "ตรวจร่างทุกคลิปก่อนรับไฟล์ ถ้างานถูกยกเลิก คลิปนั้นกลับเข้าแพ็ก"].map((t, i) => (
             <li key={t} className="flex gap-3">
-              <span className="tnum text-[1.15rem] font-bold leading-snug">{i + 1}</span>
+              <span className="tnum text-lg font-bold leading-snug">{i + 1}</span>
               <span className="min-w-0 text-ink-2">{t}</span>
             </li>
           ))}
@@ -133,22 +133,22 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
 
       {started.length > 0 && (
         <section className="mt-10" aria-labelledby="mine-h">
-          <h2 id="mine-h" className="text-[1.15rem] font-bold">
+          <h2 id="mine-h" className="text-lg font-bold">
             แพ็กที่ใช้อยู่
           </h2>
-          <ul className="mt-3 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+          <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line bg-white">
             {started.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
                 <span className="flex min-w-0 items-start gap-2.5">
                   <Mark kind={o.status === "completed" ? "tick" : "now"} className="mt-0.5" />
                   <span>
-                    <span className="block text-[15px] font-semibold">{nameOf(o)}</span>
-                    <span className="block text-[13.5px] text-ink-2">
+                    <span className="block text-base font-semibold">{nameOf(o)}</span>
+                    <span className="block text-sm text-ink-2">
                       ใช้ไป{" "}
                       <span className="tnum">
                         {o.clipsUsed} จาก {o.clipsTotal}
                       </span>{" "}
-                      คลิป · ซื้อเมื่อ {thDate(o.createdAt)}
+                      คลิป ซื้อเมื่อ {thDate(o.createdAt)}
                     </span>
                   </span>
                 </span>

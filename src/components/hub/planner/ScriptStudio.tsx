@@ -160,7 +160,7 @@ export function ScriptStudio({
             write();
           }}
         >
-          <fieldset disabled={!!job} className="grid gap-5">
+          <fieldset disabled={!!job} className="grid grid-cols-1 gap-5">
             <Field label="สินค้าหรือเรื่องที่จะพูด">
               <input value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })} maxLength={160} className={inputClass} placeholder="เช่น กันแดดเนื้อเจล SPF50" />
             </Field>
@@ -171,13 +171,13 @@ export function ScriptStudio({
               <input value={form.avoid} onChange={(e) => setForm({ ...form, avoid: e.target.value })} maxLength={600} className={inputClass} placeholder="เช่น ชื่อคู่แข่ง คำว่าขาว" />
             </Field>
             <div>
-              <p className="text-[14px] font-semibold">แนวคลิป</p>
+              <p className="text-sm font-semibold">แนวคลิป</p>
               <div className="mt-2">
                 <Chips single label="แนวคลิป" options={GOALS} value={[form.goal]} onChange={([goal]) => setForm({ ...form, goal })} />
               </div>
             </div>
             <div>
-              <p className="text-[14px] font-semibold">ความยาว</p>
+              <p className="text-sm font-semibold">ความยาว</p>
               <div className="mt-2">
                 <Chips single label="ความยาว" options={LENGTHS} value={[form.sec]} onChange={([sec]) => setForm({ ...form, sec })} />
               </div>
@@ -195,28 +195,28 @@ export function ScriptStudio({
                     กลับไปบทเดิม
                   </Button>
                 )}
-                <p className="text-[13.5px] text-ink-2">{isPro ? "ใช้ราว 1 เครดิต เขียนได้ไม่จำกัดครั้ง" : "ใช้ราว 1 เครดิต แพ็กเกจฟรีเขียนได้เดือนละ 3 ครั้ง"}</p>
+                <p className="text-sm text-ink-2">{isPro ? "ใช้ราว 1 เครดิต เขียนได้ไม่จำกัดครั้ง" : "ใช้ราว 1 เครดิต แพ็กเกจฟรีเขียนได้เดือนละ 3 ครั้ง"}</p>
               </div>
             )}
           </div>
         </form>
       ) : (
         script && (
-          <div className="grid gap-7">
+          <div className="grid grid-cols-1 gap-7">
             <Problem>{saveErr}</Problem>
             {script.compliance.length > 0 && (
-              <section aria-labelledby="sc-h" className="rounded-[16px] bg-warn-tint px-4 py-3.5">
-                <h3 id="sc-h" className="text-[15px] font-semibold">
+              <section aria-labelledby="sc-h" className="rounded-2xl bg-warn-tint px-4 py-3.5">
+                <h3 id="sc-h" className="text-base font-semibold">
                   มีคำที่ควรเปลี่ยน {script.compliance.length} จุด
                 </h3>
                 <ul className="mt-1 divide-y divide-ink/10">
                   {script.compliance.map((f) => (
-                    <li key={f.phrase} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 text-[14px]">
+                    <li key={f.phrase} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 text-sm">
                       <div className="min-w-0 flex-1 basis-60">
                         <p>
                           <span className="font-semibold">“{f.phrase}”</span> เปลี่ยนเป็น “{f.safeAlternative}”
                         </p>
-                        <p className="mt-0.5 text-[13px] text-ink-2">{f.reason}</p>
+                        <p className="mt-0.5 text-sm text-ink-2">{f.reason}</p>
                       </div>
                       <Button size="sm" variant="line" onClick={() => swap(f)}>
                         เปลี่ยนให้
@@ -228,7 +228,7 @@ export function ScriptStudio({
             )}
 
             <section aria-labelledby="ho-h">
-              <h3 id="ho-h" className="text-[16px] font-bold">
+              <h3 id="ho-h" className="text-base font-bold">
                 เปิดเรื่องด้วยประโยคไหน
               </h3>
               <ul className="mt-2 grid gap-2">
@@ -239,11 +239,11 @@ export function ScriptStudio({
                       aria-pressed={i === 0}
                       // the chosen opening is the first one: every reader of the script starts there
                       onClick={() => i > 0 && change({ ...script, hooks: [h, ...script.hooks.filter((x) => x !== h)] })}
-                      className={cn("w-full rounded-[14px] border px-4 py-3 text-left transition-colors", i === 0 ? "border-ink ring-1 ring-ink" : "border-line hover:border-n-400")}
+                      className={cn("w-full rounded-xl border px-4 py-3 text-left transition-colors", i === 0 ? "border-ink ring-1 ring-ink" : "border-line hover:border-n-400")}
                     >
-                      <span className="block text-[15px] font-medium leading-relaxed">{h.text}</span>
-                      <span className="mt-1 block text-[13.5px] text-ink-2">
-                        {h.angle} · ภาพ: {h.visualTip}
+                      <span className="block text-base font-medium leading-relaxed">{h.text}</span>
+                      <span className="mt-1 block text-sm text-ink-2">
+                        {h.angle} ภาพ: {h.visualTip}
                       </span>
                     </button>
                   </li>
@@ -252,13 +252,13 @@ export function ScriptStudio({
             </section>
 
             <section aria-labelledby="li-h">
-              <h3 id="li-h" className="text-[16px] font-bold">
+              <h3 id="li-h" className="text-base font-bold">
                 บทพูด
               </h3>
               <ol className="mt-1 divide-y divide-line-2">
                 {script.lines.map((l, i) => (
-                  <li key={i} className="grid gap-x-5 gap-y-1 py-3 sm:grid-cols-[88px_minmax(0,1fr)]">
-                    <p className="tnum pt-2 text-[13px] text-ink-2">
+                  <li key={i} className="grid grid-cols-1 gap-x-5 gap-y-1 py-3 sm:grid-cols-[88px_minmax(0,1fr)]">
+                    <p className="tnum pt-2 text-sm text-ink-2">
                       {l.timeRange}
                       <span className="block">{l.section}</span>
                     </p>
@@ -268,17 +268,17 @@ export function ScriptStudio({
                         rows={Math.max(1, Math.ceil(l.spoken.length / 62))}
                         aria-label={`บทพูดช่วง ${l.section}`}
                         onChange={(e) => change({ ...script, lines: script.lines.map((x, j) => (j === i ? { ...x, spoken: e.target.value } : x)) })}
-                        className="block w-full resize-y rounded-[10px] border border-transparent px-2.5 py-1.5 text-[15px] leading-relaxed outline-none hover:border-line focus:border-sky-deep"
+                        className="block w-full resize-y rounded-lg border border-transparent px-2.5 py-1.5 text-base leading-relaxed outline-none hover:border-line focus:border-sky-deep"
                       />
-                      <p className="mt-0.5 px-2.5 text-[13.5px] text-ink-2">
+                      <p className="mt-0.5 px-2.5 text-sm text-ink-2">
                         ภาพ: {l.visual}
-                        {l.onScreenText ? ` · ขึ้นจอ: ${l.onScreenText}` : ""}
+                        {l.onScreenText ? ` ขึ้นจอ: ${l.onScreenText}` : ""}
                       </p>
                     </div>
                   </li>
                 ))}
               </ol>
-              <p className="mt-2 text-[13.5px] text-ink-2">
+              <p className="mt-2 text-sm text-ink-2">
                 แก้บทเองได้{" "}
                 <button type="button" onClick={recheck} disabled={!!job} className="min-h-8 font-medium text-sky-deep underline-offset-4 hover:underline">
                   ตรวจคำเสี่ยงอีกครั้ง
@@ -291,11 +291,11 @@ export function ScriptStudio({
             </section>
 
             {script.directorTips.length > 0 && (
-              <section aria-labelledby="ti-h" className="rounded-[16px] bg-n-50 px-4 py-3.5">
-                <h3 id="ti-h" className="text-[15px] font-semibold">
+              <section aria-labelledby="ti-h" className="rounded-2xl bg-n-50 px-4 py-3.5">
+                <h3 id="ti-h" className="text-base font-semibold">
                   ก่อนกดถ่าย
                 </h3>
-                <ul className="mt-1.5 grid list-disc gap-1 pl-5 text-[14px] leading-relaxed marker:text-n-400">
+                <ul className="mt-1.5 grid list-disc gap-1 pl-5 text-sm leading-relaxed marker:text-n-400">
                   {script.directorTips.map((t) => (
                     <li key={t}>{t}</li>
                   ))}

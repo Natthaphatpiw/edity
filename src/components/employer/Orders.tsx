@@ -13,6 +13,7 @@ import { Mark } from "@/components/ui/Marks";
 import { ListSkeleton } from "@/components/home/Sections";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+import { Facts } from "@/components/ui/Facts";
 
 /** what the employer does next at each step; `mine` = the order is waiting for the employer */
 const NEXT: Record<OrderStatus, { mine?: boolean; done?: boolean; text: string }> = {
@@ -70,7 +71,7 @@ export function EmployerOrders() {
             ออเดอร์เกิดขึ้นเมื่อคุณรับข้อเสนอจากประกาศงาน หรือจ้างแพ็กเกจจากหน้าโปรไฟล์ครีเอเตอร์
           </Empty>
         ) : (
-          <div className="grid gap-9">
+          <div className="grid grid-cols-1 gap-9">
             <Group id="o-mine" title="รอคุณอยู่" orders={mine} empty="ไม่มีออเดอร์ที่รอคุณ" />
             {moving.length > 0 && <Group id="o-moving" title="กำลังเดินงาน" orders={moving} />}
             {done.length > 0 && <Group id="o-done" title="จบแล้ว" orders={done} />}
@@ -84,16 +85,16 @@ export function EmployerOrders() {
 function Group({ id, title, orders, empty }: { id: string; title: string; orders: Order[]; empty?: string }) {
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="text-[1.15rem] font-bold leading-tight">
+      <h2 id={id} className="text-lg font-bold leading-tight">
         {title} <span className="tnum font-normal text-ink-2">{orders.length}</span>
       </h2>
       {orders.length === 0 ? (
-        <p className="mt-2 flex items-center gap-2 text-[14.5px] text-ink-2">
+        <p className="mt-2 flex items-center gap-2 text-sm text-ink-2">
           <Mark kind="tick" className="h-4 w-4 text-good" />
           {empty}
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-line-2 rounded-[16px] border border-line bg-white">
+        <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line bg-white">
           {orders.map((o) => {
             const st = ORDER_STATUS[o.status];
             const next = nextOf(o);
@@ -102,16 +103,18 @@ function Group({ id, title, orders, empty }: { id: string; title: string; orders
                 <Link href={`/orders/${o.id}`} className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-4 transition-colors hover:bg-n-50 sm:grid-cols-[20px_minmax(0,1fr)_auto] sm:px-5">
                   <Mark kind={st.mark} className={cn("mt-0.5", st.mark === "tick" && "text-good", st.mark === "strike" && "text-n-500")} />
                   <span className="min-w-0">
-                    <span className="block text-[15.5px] font-semibold leading-snug">{o.title}</span>
-                    <span className="mt-0.5 block text-[13.5px] text-ink-2">
-                      {st.label} · จ้าง {o.creatorName} · สั่งเมื่อ {thDate(o.createdAt)}
-                    </span>
-                    <span className={cn("mt-1.5 block text-[14.5px]", next.mine ? "font-medium text-ink" : "text-ink-2")}>
+                    <span className="block text-base font-semibold leading-snug">{o.title}</span>
+                    <Facts as="span" className="tnum mt-0.5 text-sm text-ink-2">
+                      {st.label}
+                      {`จ้าง ${o.creatorName}`}
+                      {`สั่งเมื่อ ${thDate(o.createdAt)}`}
+                    </Facts>
+                    <span className={cn("mt-1.5 block text-sm", next.mine ? "font-medium text-ink" : "text-ink-2")}>
                       {next.text}
                     </span>
                   </span>
-                  <span className="col-start-2 text-[13.5px] text-ink-2 sm:col-start-3 sm:text-right">
-                    <span className="tnum text-[15.5px] font-semibold text-ink">{baht(orderTotal(o))}</span>
+                  <span className="col-start-2 text-sm text-ink-2 sm:col-start-3 sm:text-right">
+                    <span className="tnum text-base font-semibold text-ink">{baht(orderTotal(o))}</span>
                     <span className="sm:block"> รวมค่าบริการ</span>
                   </span>
                 </Link>

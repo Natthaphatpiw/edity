@@ -15,42 +15,66 @@ export function ActionLog() {
       {!data ? (
         <Skeleton className="h-[360px]" />
       ) : data.items.length === 0 ? (
-        <p className="rounded-[14px] border border-dashed border-n-300 px-5 py-10 text-center text-[15px] text-ink-2">ยังไม่มีการแก้ไขจากผู้ดูแล</p>
+        <p className="border-y border-line-2 py-6 text-base text-ink-2">ยังไม่มีการแก้ไขจากผู้ดูแล</p>
       ) : (
-        <div className="overflow-x-auto rounded-[14px] border border-line-2 bg-white">
-          <table className="w-full min-w-[720px] text-[14px]">
-            <thead className="bg-n-50 text-left text-[12.5px] text-ink-2">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">เวลา</th>
-                <th className="px-3 py-2.5 font-medium">บัญชี</th>
-                <th className="px-3 py-2.5 font-medium">สิ่งที่เปลี่ยน</th>
-                <th className="px-4 py-2.5 font-medium">โดย</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((a) => (
-                <tr key={a.id} className="border-t border-line-2 align-top">
-                  <td className="tnum whitespace-nowrap px-4 py-2.5 text-ink-2">{dateTime(a.at)}</td>
-                  <td className="px-3 py-2.5">
-                    {a.target ? (
-                      <>
-                        <Link href={`/admin/users/${a.target.id}`} className="font-medium hover:underline">
-                          {a.target.name}
-                        </Link>
-                        <span className="block text-[12.5px] text-ink-2">{a.target.email}</span>
-                      </>
-                    ) : (
-                      // a month's royalties belong to many people, so that row has no single account
-                      <span className="text-ink-2">{a.action === "royalty" ? "เจ้าของเทมเพลตหลายคน" : "บัญชีที่ถูกลบ"}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2.5">{describeAction(a)}</td>
-                  <td className="px-4 py-2.5 text-ink-2">{a.admin?.name ?? "บัญชีที่ถูกลบ"}</td>
+        <>
+          {/* four columns need a wide page; a phone reads the same log as a list */}
+          <ol className="divide-y divide-line-2 border-y border-line-2 @3xl:hidden">
+            {data.items.map((a) => (
+              <li key={a.id} className="py-3 text-sm">
+                <p className="break-words text-base">{describeAction(a)}</p>
+                <p className="mt-0.5 text-ink-2">
+                  {a.target ? (
+                    <Link href={`/admin/users/${a.target.id}`} className="font-medium text-ink underline decoration-n-300 underline-offset-4">
+                      {a.target.name}
+                    </Link>
+                  ) : a.action === "royalty" ? (
+                    "เจ้าของเทมเพลตหลายคน"
+                  ) : (
+                    "บัญชีที่ถูกลบ"
+                  )}
+                </p>
+                <p className="tnum mt-0.5 text-ink-2">
+                  {dateTime(a.at)} โดย {a.admin?.name ?? "บัญชีที่ถูกลบ"}
+                </p>
+              </li>
+            ))}
+          </ol>
+          <div className="hidden border-y border-line-2 @3xl:block">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-ink-2">
+                <tr>
+                  <th className="py-2.5 pr-4 font-medium">เวลา</th>
+                  <th className="px-3 py-2.5 font-medium">บัญชี</th>
+                  <th className="px-3 py-2.5 font-medium">สิ่งที่เปลี่ยน</th>
+                  <th className="py-2.5 pl-3 font-medium">โดย</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {data.items.map((a) => (
+                  <tr key={a.id} className="border-t border-line-2 align-top">
+                    <td className="tnum whitespace-nowrap py-2.5 pr-4 text-ink-2">{dateTime(a.at)}</td>
+                    <td className="px-3 py-2.5">
+                      {a.target ? (
+                        <>
+                          <Link href={`/admin/users/${a.target.id}`} className="font-medium hover:underline">
+                            {a.target.name}
+                          </Link>
+                          <span className="block text-xs text-ink-2">{a.target.email}</span>
+                        </>
+                      ) : (
+                        // a month's royalties belong to many people, so that row has no single account
+                        <span className="text-ink-2">{a.action === "royalty" ? "เจ้าของเทมเพลตหลายคน" : "บัญชีที่ถูกลบ"}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5">{describeAction(a)}</td>
+                    <td className="py-2.5 pl-3 text-ink-2">{a.admin?.name ?? "บัญชีที่ถูกลบ"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </AdminPage>
   );

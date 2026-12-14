@@ -27,7 +27,7 @@ export function Dropdown<T extends string>({
       aria-label={label}
       onChange={(e) => onChange(e.target.value as T)}
       className={cn(
-        "h-11 w-full min-w-0 appearance-none truncate rounded-[12px] border border-line bg-white bg-[length:14px] bg-[right_12px_center] bg-no-repeat pl-3.5 pr-9 text-[15px] text-ink outline-none transition-colors focus:border-sky-deep",
+        "h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-line bg-white bg-[length:14px] bg-[right_12px_center] bg-no-repeat pl-3.5 pr-9 text-base text-ink outline-none transition-colors focus:border-sky-deep",
         className,
       )}
       style={{ backgroundImage: CHEVRON }}

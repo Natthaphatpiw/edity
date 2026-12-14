@@ -72,7 +72,7 @@ export function LinkedAccounts({ className }: LinkedAccountsProps) {
 
   return (
     <div>
-      <h2 className="mb-3 text-[15px] font-semibold">
+      <h2 className="mb-3 text-base font-semibold">
         {localization.settings.linkedAccounts}
       </h2>
 

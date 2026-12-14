@@ -15,8 +15,8 @@ const variants: Record<Variant, string> = {
   danger: "border border-bad/30 bg-white text-bad hover:bg-bad-tint",
 };
 const sizes: Record<Size, string> = {
-  sm: "h-9 px-3.5 text-sm",
-  md: "h-11 px-5 text-[15px]",
+  sm: "h-9 px-3.5 text-sm pointer-coarse:h-11",
+  md: "h-11 px-5 text-base",
   lg: "h-13 px-7 text-base",
 };
 

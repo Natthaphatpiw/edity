@@ -31,8 +31,8 @@ interface DealData {
 export function DealSkeleton() {
   return (
     <div className="mx-auto max-w-[920px] px-4 py-10 sm:px-6" aria-busy="true" aria-label="กำลังเปิดข้อเสนองาน">
-      <div className="h-8 w-2/3 animate-pulse rounded-[12px] bg-n-100" />
-      <div className="mt-6 h-64 animate-pulse rounded-[18px] bg-n-100" />
+      <div className="h-8 w-2/3 animate-pulse rounded-xl bg-n-100" />
+      <div className="mt-6 h-64 animate-pulse rounded-2xl bg-n-100" />
     </div>
   );
 }
@@ -46,7 +46,7 @@ export function DealPage() {
   if (!data && error)
     return (
       <div className="mx-auto max-w-[640px] px-4 py-16 sm:px-6">
-        <h1 className="text-[1.6rem] font-bold">เปิดข้อเสนองานนี้ไม่ได้</h1>
+        <h1 className="text-2xl font-bold">เปิดข้อเสนองานนี้ไม่ได้</h1>
         <p className="mt-2 text-ink-2">{error} ตรวจว่าลิงก์ครบทั้งบรรทัด หรือขอลิงก์ใหม่จากครีเอเตอร์</p>
         <Button variant="line" className="mt-5" onClick={reload}>
           ลองอีกครั้ง
@@ -63,21 +63,21 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
   const top = topPlatform(c);
   return (
     <div className="mx-auto max-w-[960px] px-4 pb-16 pt-8 sm:px-6 md:pt-12">
-      <p className="text-[15px] text-ink-2">{deal.clientName ? `ข้อเสนองานถึง ${deal.clientName}` : "ข้อเสนองาน"}</p>
-      <h1 className="mt-1 max-w-[26ch] break-words text-[1.8rem] font-bold leading-snug md:text-[2.2rem]">{deal.title}</h1>
+      <p className="text-base text-ink-2">{deal.clientName ? `ข้อเสนองานถึง ${deal.clientName}` : "ข้อเสนองาน"}</p>
+      <h1 className="mt-1 max-w-[26ch] break-words text-2xl font-bold leading-snug md:text-3xl">{deal.title}</h1>
 
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 md:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           <div className="flex items-start gap-3.5">
             <Initial name={c.name} image={c.avatar} size={52} />
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[16px] font-semibold leading-snug">
+              <p className="flex items-center gap-1.5 text-base font-semibold leading-snug">
                 <Link href={`/hire/creators/${c.handle}`} target="_blank" className="min-w-0 truncate hover:underline">
                   {c.name}
                 </Link>
                 {c.verified && <BadgeCheck size={16} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
               </p>
-              <p className="flex flex-wrap items-center gap-x-3 text-[14px] text-ink-2">
+              <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
                 {top && (
                   <span className="inline-flex items-center gap-1.5">
                     <PlatformIcon p={top.platform} size={14} /> {PLATFORMS[top.platform]} {count(top.followers)} ผู้ติดตาม
@@ -88,10 +88,10 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
             </div>
           </div>
 
-          {deal.note && <p className="mt-6 max-w-[62ch] whitespace-pre-line break-words text-[16px] leading-relaxed">{deal.note}</p>}
+          {deal.note && <p className="mt-6 max-w-[62ch] whitespace-pre-line break-words text-base leading-relaxed">{deal.note}</p>}
 
-          <h2 className="mt-8 text-[1.15rem] font-bold">สิ่งที่คุณจะได้</h2>
-          <ul className="mt-3 space-y-2 text-[16px]">
+          <h2 className="mt-8 text-lg font-bold">สิ่งที่คุณจะได้</h2>
+          <ul className="mt-3 space-y-2 text-base">
             {deal.deliverables.map((x, i) => (
               <li key={i} className="flex gap-2">
                 <Dash /> <span className="min-w-0 break-words">{x}</span>
@@ -104,8 +104,8 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
             )}
           </ul>
 
-          <h2 className="mt-8 text-[1.15rem] font-bold">ข้อตกลง</h2>
-          <dl className="mt-3 divide-y divide-line-2 border-y border-line-2 text-[15px]">
+          <h2 className="mt-8 text-lg font-bold">ข้อตกลง</h2>
+          <dl className="mt-3 divide-y divide-line-2 border-y border-line-2 text-base">
             <Term k="ส่งร่างแรก">
               ภายใน {deal.days} วัน {deal.sendsProduct ? "นับจากวันที่ครีเอเตอร์ได้รับสินค้าจากคุณ" : "นับจากวันที่ชำระเงิน"}
             </Term>
@@ -116,10 +116,10 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
           </dl>
         </div>
 
-        <aside className="md:sticky md:top-24 md:self-start">
-          <div className="rounded-[18px] border border-line bg-white p-5 sm:p-6">
+        <aside className="md:sticky md:top-24 md:self-start low:static">
+          <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
             <h2 className="sr-only">ราคา</h2>
-            <dl className="space-y-1.5 text-[15px]">
+            <dl className="space-y-1.5 text-base">
               <div className="flex justify-between gap-4">
                 <dt className="text-ink-2">ราคางาน</dt>
                 <dd className="tnum">{baht(deal.price)}</dd>
@@ -136,14 +136,14 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
               </div>
               <div className="flex items-baseline justify-between gap-4 border-t border-line-2 pt-3 font-semibold">
                 <dt>รวมที่ต้องชำระ</dt>
-                <dd className="tnum text-[1.5rem] font-bold leading-tight">{baht(d.total)}</dd>
+                <dd className="tnum text-2xl font-bold leading-tight">{baht(d.total)}</dd>
               </div>
             </dl>
             <div className="mt-5">
               <Answer d={d} token={token} signedIn={signedIn} mine={mine} />
             </div>
           </div>
-          <p className="mt-4 flex items-start gap-2 px-1 text-[14px] leading-relaxed text-ink-2">
+          <p className="mt-4 flex items-start gap-2 px-1 text-sm leading-relaxed text-ink-2">
             <ShieldCheck size={17} className="mt-0.5 shrink-0 text-good" aria-hidden />
             ชำระเงิน ดูร่าง ขอแก้ และคุยกับครีเอเตอร์ในหน้าเดียวหลังกดรับ
           </p>
@@ -155,7 +155,7 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
 
 function Term({ k, children }: { k: string; children: ReactNode }) {
   return (
-    <div className="grid gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[120px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[120px_minmax(0,1fr)]">
       <dt className="text-ink-2">{k}</dt>
       <dd className="min-w-0 whitespace-pre-line break-words">{children}</dd>
     </div>
@@ -187,7 +187,7 @@ function Answer({ d, token, signedIn, mine }: { d: DealData; token: string; sign
       </ButtonLink>
     ) : (
       <>
-        <p className="text-[15px] leading-relaxed">ข้อเสนอนี้มีคนกดรับแล้ว{!signedIn && " ถ้าเป็นคุณ เข้าสู่ระบบด้วยบัญชีเดิมเพื่อเปิดงาน"}</p>
+        <p className="text-base leading-relaxed">ข้อเสนอนี้มีคนกดรับแล้ว{!signedIn && " ถ้าเป็นคุณ เข้าสู่ระบบด้วยบัญชีเดิมเพื่อเปิดงาน"}</p>
         {!signedIn && (
           <ButtonLink href={signInHref(`/deal/${token}`)} variant="line" className="mt-3 w-full">
             เข้าสู่ระบบ
@@ -195,11 +195,11 @@ function Answer({ d, token, signedIn, mine }: { d: DealData; token: string; sign
         )}
       </>
     );
-  if (deal.status === "cancelled") return <p className="text-[15px] leading-relaxed">ลิงก์นี้ปิดไปแล้ว ขอลิงก์ใหม่จาก {deal.creator.name} ได้</p>;
+  if (deal.status === "cancelled") return <p className="text-base leading-relaxed">ลิงก์นี้ปิดไปแล้ว ขอลิงก์ใหม่จาก {deal.creator.name} ได้</p>;
   if (mine)
     return (
       <>
-        <p className="text-[15px] leading-relaxed">นี่คือหน้าที่ลูกค้าจะเห็น ส่งลิงก์นี้ให้เขากดรับ</p>
+        <p className="text-base leading-relaxed">นี่คือหน้าที่ลูกค้าจะเห็น ส่งลิงก์นี้ให้เขากดรับ</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <CopyButton text={dealUrl(token)} label="คัดลอกลิงก์" variant="ink" />
           <ButtonLink href="/hub/deals" variant="line" size="sm">
@@ -220,7 +220,7 @@ function Answer({ d, token, signedIn, mine }: { d: DealData; token: string; sign
         </ButtonLink>
       )}
       <Problem className="mt-3">{err}</Problem>
-      <p className="mt-3 text-[13.5px] leading-relaxed text-ink-2">{signedIn ? "ยังไม่ตัดเงินตอนนี้ หน้าถัดไปมีข้อตกลงให้อ่านอีกครั้งก่อนชำระ" : "ใช้บัญชี Google หรืออีเมลได้ เข้าแล้วจะกลับมาที่หน้านี้"} ลิงก์ใช้ได้ถึง {thDate(deal.expiresAt)}</p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-2">{signedIn ? "ยังไม่ตัดเงินตอนนี้ หน้าถัดไปมีข้อตกลงให้อ่านอีกครั้งก่อนชำระ" : "ใช้บัญชี Google หรืออีเมลได้ เข้าแล้วจะกลับมาที่หน้านี้"} ลิงก์ใช้ได้ถึง {thDate(deal.expiresAt)}</p>
     </>
   );
 }

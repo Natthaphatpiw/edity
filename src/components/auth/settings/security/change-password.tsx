@@ -149,7 +149,7 @@ function SetPassword({ className }: { className?: string }) {
 
   return (
     <div>
-      <h2 className="mb-3 text-[15px] font-semibold">
+      <h2 className="mb-3 text-base font-semibold">
         {localization.settings.changePassword}
       </h2>
 
@@ -255,7 +255,7 @@ function ChangePasswordForm({
 
   return (
     <div>
-      <h2 className="mb-3 text-[15px] font-semibold">
+      <h2 className="mb-3 text-base font-semibold">
         {localization.settings.changePassword}
       </h2>
 

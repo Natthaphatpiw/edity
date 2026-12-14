@@ -321,7 +321,7 @@ export function Preview() {
     <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-ed-bg [&:fullscreen]:bg-n-900">
       <div ref={wrapRef} className="relative grid min-h-0 flex-1 place-items-center overflow-hidden">
         <div className="relative" style={{ width: box.w, height: box.h }}>
-          <canvas ref={canvasRef} className="block h-full w-full rounded-md bg-black shadow-object ring-1 ring-n-900/10" />
+          <canvas ref={canvasRef} role="img" aria-label="ภาพคลิปที่กำลังตัดต่อ" className="block h-full w-full rounded-md bg-black shadow-object ring-1 ring-n-900/10" />
           <div
             className={cx("absolute inset-0 touch-none", picking ? "cursor-crosshair" : "cursor-default")}
             onPointerDown={onPointerDown}
@@ -353,13 +353,13 @@ export function Preview() {
                   >
                     <div
                       data-handle="mask-size"
-                      className="absolute -bottom-3 -right-3 h-6 w-6 cursor-nwse-resize rounded-full border-2 border-n-900 bg-white shadow before:absolute before:-inset-2 before:content-[''] lg:-bottom-2 lg:-right-2 lg:h-4 lg:w-4"
+                      className="absolute -bottom-3 -right-3 h-6 w-6 cursor-nwse-resize rounded-full border-2 border-n-900 bg-white shadow before:absolute before:-inset-2 before:content-[''] mouse:-bottom-2 mouse:-right-2 mouse:h-4 mouse:w-4"
                     />
                   </div>
                 )}
                 <div
                   data-handle="scale"
-                  className="pointer-events-auto absolute -bottom-3 -right-3 h-6 w-6 cursor-nwse-resize rounded-full border-2 border-sky bg-white shadow lg:-bottom-2 lg:-right-2 lg:h-4 lg:w-4"
+                  className="pointer-events-auto absolute -bottom-3 -right-3 h-6 w-6 cursor-nwse-resize rounded-full border-2 border-sky bg-white shadow mouse:-bottom-2 mouse:-right-2 mouse:h-4 mouse:w-4"
                 />
               </div>
             )}
@@ -374,7 +374,7 @@ export function Preview() {
                   className="absolute right-0 border-l border-dashed border-bad/80 bg-bad/10"
                   style={{ top: "38%", bottom: "16%", width: "13%" }}
                 />
-                <span className="absolute left-2 top-[7%] rounded bg-bad px-1.5 text-[10px] text-white">เซฟโซน TikTok</span>
+                <span className="absolute left-2 top-[7%] rounded bg-bad px-1.5 text-xs text-white">เซฟโซน TikTok</span>
               </div>
             )}
           </div>
@@ -391,39 +391,45 @@ function PlayerBar({ playing, safe, setSafe, canSafe }: { playing: boolean; safe
   const full = useSyncExternalStore(subscribeFullscreen, () => !!document.fullscreenElement, () => false);
   const canFull = useSyncExternalStore(subscribeFullscreen, () => !!document.fullscreenEnabled, () => false);
   return (
-    <div className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1 border-t border-ed-line bg-ed-panel px-2 text-xs lg:h-11 lg:px-3">
-      <span className="whitespace-nowrap text-[12px] tabular-nums text-ed-text" aria-label="เวลาปัจจุบันและความยาวทั้งหมด">
-        {fmtTime(t, true)} <span className="text-ed-muted">/ {fmtTime(dur, true)}</span>
-      </span>
-      <div className="flex items-center gap-0.5">
-        <IconButton label="ถอยหนึ่งเฟรม" keys="←" onClick={() => stepFrames(-1)}>
-          <StepBack size={16} />
-        </IconButton>
-        <button
-          type="button"
-          aria-label={playing ? "หยุด" : "เล่น"}
-          title={playing ? "หยุด (Space)" : "เล่น (Space)"}
-          onClick={togglePlay}
-          className="mx-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ed-text text-white transition-colors hover:bg-n-700 active:scale-[0.96] lg:h-9 lg:w-9"
-        >
-          {playing ? <Pause size={16} /> : <Play size={16} className="translate-x-px" />}
-        </button>
-        <IconButton label="ไปข้างหน้าหนึ่งเฟรม" keys="→" onClick={() => stepFrames(1)}>
-          <StepForward size={16} />
-        </IconButton>
-      </div>
-      <div className="flex items-center justify-end gap-0.5">
-        <AspectSelect className="mr-1 hidden lg:block" />
-        {canSafe && (
-          <IconButton label="แสดงเซฟโซน TikTok" active={safe} onClick={() => setSafe(!safe)}>
-            <ShieldCheck size={16} />
-          </IconButton>
-        )}
-        {canFull && (
-          <IconButton label={full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"} keys="mod+shift+f" onClick={() => editorApi.toggleFullscreen?.()}>
-            {full ? <Minimize size={16} /> : <Maximize size={16} />}
-          </IconButton>
-        )}
+    <div className="@container shrink-0 border-t border-ed-line bg-ed-panel">
+      <div className="grid h-12 grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 text-xs mouse:h-11 mouse:px-3 @max-[17rem]:px-1">
+        <span className="whitespace-nowrap text-xs tabular-nums text-ed-text" aria-label="เวลาปัจจุบันและความยาวทั้งหมด">
+          {fmtTime(t, true)} <span className="text-ed-muted @max-[17rem]:hidden">/ {fmtTime(dur, true)}</span>
+        </span>
+        <div className="flex items-center gap-0.5">
+          <span className="@max-[17rem]:hidden">
+            <IconButton label="ถอยหนึ่งเฟรม" keys="←" onClick={() => stepFrames(-1)}>
+              <StepBack size={16} />
+            </IconButton>
+          </span>
+          <button
+            type="button"
+            aria-label={playing ? "หยุด" : "เล่น"}
+            title={playing ? "หยุด (Space)" : "เล่น (Space)"}
+            onClick={togglePlay}
+            className="mx-0.5 grid h-9 w-10 shrink-0 place-items-center rounded-full bg-ed-text text-white transition-colors hover:bg-n-700 active:scale-[0.96] pointer-coarse:h-11 mouse:w-9"
+          >
+            {playing ? <Pause size={16} /> : <Play size={16} className="translate-x-px" />}
+          </button>
+          <span className="@max-[17rem]:hidden">
+            <IconButton label="ไปข้างหน้าหนึ่งเฟรม" keys="→" onClick={() => stepFrames(1)}>
+              <StepForward size={16} />
+            </IconButton>
+          </span>
+        </div>
+        <div className="flex items-center justify-end gap-0.5">
+          <AspectSelect className="mr-1 hidden mouse:block" />
+          {canSafe && (
+            <IconButton label="แสดงเซฟโซน TikTok" active={safe} onClick={() => setSafe(!safe)}>
+              <ShieldCheck size={16} />
+            </IconButton>
+          )}
+          {canFull && (
+            <IconButton label={full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"} keys="mod+shift+f" onClick={() => editorApi.toggleFullscreen?.()}>
+              {full ? <Minimize size={16} /> : <Maximize size={16} />}
+            </IconButton>
+          )}
+        </div>
       </div>
     </div>
   );

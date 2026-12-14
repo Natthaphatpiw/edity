@@ -37,7 +37,7 @@ export function StylePacks() {
       ) : !data ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-busy>
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="aspect-[9/16] animate-pulse rounded-[16px] bg-n-100" />
+            <div key={i} className="aspect-[9/16] animate-pulse rounded-xl bg-n-100" />
           ))}
         </div>
       ) : others.length === 0 ? (
@@ -53,7 +53,7 @@ export function StylePacks() {
       {user && (
         <section aria-labelledby="my-packs" className="mt-14 border-t border-line-2 pt-8">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 id="my-packs" className="text-[1.15rem] font-bold">
+            <h2 id="my-packs" className="text-lg font-bold">
               สไตล์ที่ฉันแบ่งปัน
             </h2>
             <Button size="sm" variant="line" className="ml-auto" onClick={() => setEditing("new")}>
@@ -61,11 +61,11 @@ export function StylePacks() {
             </Button>
           </div>
           {made.length === 0 ? (
-            <p className="mt-2 text-[14.5px] text-ink-2">แจกฟรี หรือขาย {STYLE_PACK_PRICE.min} ถึง {STYLE_PACK_PRICE.max} บาท ได้รับ {100 - FEES.stylePackPct}% ของทุกยอดขาย</p>
+            <p className="mt-2 text-sm text-ink-2">แจกฟรี หรือขาย {STYLE_PACK_PRICE.min} ถึง {STYLE_PACK_PRICE.max} บาท ได้รับ {100 - FEES.stylePackPct}% ของทุกยอดขาย</p>
           ) : (
             <>
               {!!mine.data?.earningsNetThb && (
-                <p className="mt-1 text-[14.5px] text-ink-2">
+                <p className="mt-1 text-sm text-ink-2">
                   ได้รับจากการขายแล้ว <span className="tnum font-semibold text-ink">{baht(mine.data.earningsNetThb)}</span>
                 </p>
               )}
@@ -73,9 +73,9 @@ export function StylePacks() {
                 {made.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-medium">{p.title}</p>
-                      <p className="tnum text-[13.5px] text-ink-2">
-                        {p.price ? baht(p.price) : "ฟรี"} · มีคนใช้ {count(p.sales)} คน{p.status === "draft" ? " · ปิดการขายอยู่" : ""}
+                      <p className="truncate text-base font-medium">{p.title}</p>
+                      <p className="tnum text-sm text-ink-2">
+                        {p.price ? baht(p.price) : "ฟรี"} มีคนใช้ {count(p.sales)} คน{p.status === "draft" ? " ปิดการขายอยู่" : ""}
                       </p>
                     </div>
                     <Button size="sm" variant="quiet" onClick={() => setEditing(p)}>
@@ -122,7 +122,7 @@ function Sample({ url, label }: { url: string; label?: string }) {
         // eslint-disable-next-line @next/next/no-img-element -- a sample the author uploaded, served from the API
         <img src={url} alt="" className="h-full w-full object-cover" />
       )}
-      {label && <span className="absolute bottom-2 left-2 rounded-full bg-ink/70 px-2 py-0.5 text-[12px] text-white">{label}</span>}
+      {label && <span className="absolute bottom-2 left-2 rounded-full bg-ink/70 px-2 py-0.5 text-xs text-white">{label}</span>}
     </span>
   );
 }
@@ -146,12 +146,12 @@ function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
   };
   return (
     <li className="flex flex-col">
-      <div className={cn("grid aspect-[9/16] gap-0.5 overflow-hidden rounded-[16px] bg-n-50", p.sampleBefore && p.sampleAfter && "grid-cols-2")}>
+      <div className={cn("grid grid-cols-1 aspect-[9/16] gap-0.5 overflow-hidden rounded-xl bg-n-50", p.sampleBefore && p.sampleAfter && "grid-cols-2")}>
         {p.sampleBefore && p.sampleAfter && <Sample url={p.sampleBefore} label="ก่อน" />}
-        {p.sampleAfter ? <Sample url={p.sampleAfter} label={p.sampleBefore ? "หลัง" : undefined} /> : <p className="grid place-items-center p-5 text-center text-[14px] leading-relaxed text-ink-2">{p.summary || "ยังไม่มีคลิปตัวอย่าง"}</p>}
+        {p.sampleAfter ? <Sample url={p.sampleAfter} label={p.sampleBefore ? "หลัง" : undefined} /> : <p className="grid place-items-center p-5 text-center text-sm leading-relaxed text-ink-2">{p.summary || "ยังไม่มีคลิปตัวอย่าง"}</p>}
       </div>
-      <p className="mt-2.5 truncate text-[15px] font-semibold">{p.title}</p>
-      <p className="truncate text-[13.5px] text-ink-2">
+      <p className="mt-2.5 truncate text-base font-semibold">{p.title}</p>
+      <p className="truncate text-sm text-ink-2">
         {p.authorHandle ? (
           <Link href={`/hire/creators/${p.authorHandle}`} className="hover:underline">
             @{p.authorHandle}
@@ -159,9 +159,9 @@ function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
         ) : (
           p.authorName
         )}
-        {p.sales > 0 ? ` · ใช้แล้ว ${count(p.sales)} คน` : ""}
+        {p.sales > 0 && <span className="tnum ml-3">ใช้แล้ว {count(p.sales)} คน</span>}
       </p>
-      {p.description && <p className="mt-1 line-clamp-2 text-[13.5px] leading-relaxed text-ink-2">{p.description}</p>}
+      {p.description && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-2">{p.description}</p>}
       <div className="mt-auto pt-3">
         {p.owned ? (
           <ButtonLink href="/studio" variant="line" size="sm" className="w-full">
@@ -256,12 +256,12 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
         </>
       }
     >
-      <form id="pack-form" onSubmit={(e) => void send(e)} className="grid gap-5">
+      <form id="pack-form" onSubmit={(e) => void send(e)} className="grid grid-cols-1 gap-5">
         {!pack && (
           <div>
-            <p className="text-[14px] font-semibold">สไตล์ไหน</p>
+            <p className="text-sm font-semibold">สไตล์ไหน</p>
             {mem.data && own.length === 0 ? (
-              <p className="mt-1.5 text-[14.5px] text-ink-2">
+              <p className="mt-1.5 text-sm text-ink-2">
                 ยังไม่มีสไตล์ของตัวเอง{" "}
                 <Link href="/studio" className="font-medium text-sky-deep underline-offset-4 hover:underline">
                   ให้ Edity เรียนจากคลิปของคุณก่อน
@@ -297,7 +297,7 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
         <Clips label="คลิปตัวอย่างที่ตัดด้วยสไตล์นี้" hint={price > 0 ? "จำเป็นเมื่อตั้งราคา คนซื้อดูจากคลิปนี้" : undefined} clips={clips} value={after} onChange={setAfter} />
         {after && <Clips label="คลิปก่อนตัด" hint="ไม่บังคับ ใส่แล้วคนเห็นความต่างชัดขึ้น" clips={clips} value={before} onChange={setBefore} />}
         {pack && (
-          <label className="flex min-h-10 items-center gap-2.5 text-[14.5px]">
+          <label className="flex min-h-10 items-center gap-2.5 text-sm">
             <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} className="size-4 accent-[var(--ink)]" /> แสดงให้คนอื่นเห็น
           </label>
         )}
@@ -310,10 +310,10 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
 function Clips({ label, hint, clips, value, onChange }: { label: string; hint?: string; clips: CreatorVideo[]; value: string; onChange: (url: string) => void }) {
   return (
     <div>
-      <p className="text-[14px] font-semibold">{label}</p>
-      {hint && <p className="mt-0.5 text-[13px] text-ink-2">{hint}</p>}
+      <p className="text-sm font-semibold">{label}</p>
+      {hint && <p className="mt-0.5 text-sm text-ink-2">{hint}</p>}
       {clips.length === 0 ? (
-        <p className="mt-1.5 text-[14px] text-ink-2">
+        <p className="mt-1.5 text-sm text-ink-2">
           ยังไม่มีคลิปใน{" "}
           <Link href="/hub/videos" className="font-medium text-sky-deep underline-offset-4 hover:underline">
             คลังวิดีโอ
@@ -329,7 +329,7 @@ function Clips({ label, hint, clips, value, onChange }: { label: string; hint?: 
                 aria-label={v.title}
                 title={v.title}
                 onClick={() => onChange(value === v.url ? "" : v.url)}
-                className={cn("block aspect-[9/16] w-16 overflow-hidden rounded-[10px] bg-n-900 ring-offset-2", value === v.url ? "ring-2 ring-ink" : "opacity-80 hover:opacity-100")}
+                className={cn("block aspect-[9/16] w-16 overflow-hidden rounded-lg bg-n-900 ring-offset-2", value === v.url ? "ring-2 ring-ink" : "opacity-80 hover:opacity-100")}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- poster frame served from the API */}
                 {v.thumb ? <img src={v.thumb} alt="" className="h-full w-full object-cover" /> : <video src={`${v.url}#t=0.5`} muted preload="metadata" className="h-full w-full object-cover" />}

@@ -70,8 +70,10 @@ export function DailyChart<R extends { day: string }>({
   const band = rows.length ? plotW / rows.length : 0;
   const barW = Math.max(1, Math.min(24, band - GAP));
   const y = (v: number) => PAD.top + plotH - (v / max) * plotH;
-  const ticks = [0, max / 2, max];
   const fmtAxis = axisFormat ?? format;
+  // a middle line whose label rounds to the same number as an end would read "0, 1, 1"
+  const mid = fmtAxis(max / 2);
+  const ticks = mid === fmtAxis(0) || mid === fmtAxis(max) ? [0, max] : [0, max / 2, max];
   // a handful of day labels, evenly spread, always including the last day
   const every = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor(plotW / 64))));
 
@@ -91,16 +93,19 @@ export function DailyChart<R extends { day: string }>({
     else if (e.key === "Escape") setActive(null);
   };
 
+  // an empty frame with a 0 to 1 scale says nothing: say there is nothing yet
+  if (rows.length && Math.max(0, ...totals) === 0) return <p className="border-y border-line-2 py-6 text-sm text-ink-2">ยังไม่มีข้อมูลในช่วงนี้ กราฟจะขึ้นเมื่อมีวันแรกที่มีตัวเลข</p>;
+
   const a = active !== null ? rows[active] : null;
   const tipLeft = active !== null ? PAD.left + band * active + band / 2 : 0;
 
   return (
     <div>
       {series.length > 1 && (
-        <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2">
+        <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
           {series.map((s) => (
             <li key={s.key} className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: s.color }} />
+              <span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
               {s.label}
             </li>
           ))}
@@ -108,7 +113,7 @@ export function DailyChart<R extends { day: string }>({
       )}
       <div
         ref={box}
-        className="relative outline-none focus-visible:ring-2 focus-visible:ring-sky-deep/50 rounded-[8px]"
+        className="relative outline-none focus-visible:ring-2 focus-visible:ring-sky-deep/50 rounded-lg"
         style={{ height: H }}
         tabIndex={0}
         role="group"
@@ -123,7 +128,7 @@ export function DailyChart<R extends { day: string }>({
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--line-2)" strokeWidth={1} />
-                <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-ink-2 text-[11px] tnum">
+                <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-ink-2 text-xs tnum">
                   {fmtAxis(t)}
                 </text>
               </g>
@@ -153,7 +158,7 @@ export function DailyChart<R extends { day: string }>({
             })}
             {rows.map((r, i) =>
               i % every === (rows.length - 1) % every ? (
-                <text key={r.day} x={PAD.left + band * i + band / 2} y={H - 8} textAnchor="middle" className="fill-ink-2 text-[11px] tnum">
+                <text key={r.day} x={PAD.left + band * i + band / 2} y={H - 8} textAnchor="middle" className="fill-ink-2 text-xs tnum">
                   {dayLabel(r.day)}
                 </text>
               ) : null,
@@ -166,11 +171,11 @@ export function DailyChart<R extends { day: string }>({
         {a && (
           <div
             role="status"
-            className="pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-[10px] border border-line bg-white px-3 py-2 text-[13px] shadow-[0_6px_20px_rgba(15,30,45,0.10)]"
+            className="pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-lg border border-line bg-white px-3 py-2 text-sm shadow-lift"
             // beside the hovered day, on whichever side has room
             style={tipLeft > width / 2 ? { right: width - tipLeft + 10 } : { left: tipLeft + 10 }}
           >
-            <p className="text-[12px] text-ink-2">{new Date(`${a.day}T00:00:00`).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" })}</p>
+            <p className="text-xs text-ink-2">{new Date(`${a.day}T00:00:00`).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" })}</p>
             {series.map((s) => (
               <p key={s.key} className="mt-0.5 flex items-center gap-2">
                 <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: s.color }} />

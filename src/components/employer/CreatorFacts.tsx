@@ -8,7 +8,7 @@ import { SCORE_MIN_ORDERS, type CreatorCard } from "@/lib/api/types";
 import { baht } from "@/lib/util/format";
 import { topPlatform } from "@/components/market/CreatorCard";
 
-const tag = "inline-flex min-h-6 items-center rounded-full border border-line px-2.5 text-[12.5px] leading-none text-ink-2";
+const tag = "inline-flex min-h-6 items-center rounded-full border border-line px-2.5 text-xs leading-none text-ink-2";
 
 /** short facts from work finished on Edity */
 export function CreatorFacts({ c }: { c: CreatorCard }) {
@@ -54,9 +54,9 @@ export function FactsHelp() {
     ["ผู้ติดตามและยอดดู", "ครีเอเตอร์กรอกเอง เปิดช่องจริงดูก่อนจ้างทุกครั้ง"],
   ];
   return (
-    <details className="group text-[14px]">
+    <details className="group text-sm">
       <summary className="inline-flex min-h-10 cursor-pointer items-center text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink">ป้ายและตัวเลขเหล่านี้หมายถึงอะไร</summary>
-      <dl className="mt-1 grid gap-x-5 gap-y-2 rounded-[12px] bg-n-50 px-4 py-3.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
+      <dl className="mt-1 grid gap-x-5 gap-y-2 rounded-xl bg-n-50 px-4 py-3.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="font-semibold">{k}</dt>

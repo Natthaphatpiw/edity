@@ -296,7 +296,7 @@ export function QuickStudio() {
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/80 px-3 py-1 text-xs font-medium text-ink-2">
             ฟรี · ไม่ต้องติดตั้ง · ไม่มีลายน้ำ
           </span>
-          <h1 className="mt-4 text-[2.1rem] font-extrabold leading-[1.15] tracking-tight md:text-6xl">
+          <h1 className="mt-4 text-3xl font-extrabold leading-[1.15] tracking-tight md:text-6xl">
             อัปคลิป พิมพ์บอก
             <br />
             <span className="relative inline-block">
@@ -306,7 +306,7 @@ export function QuickStudio() {
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-ink-2 md:text-lg">AI ตัดเงียบ ใส่ซับไทย เฮดไลน์ เพลง และเอฟเฟกต์ให้เหมือนมือตัดต่อ ไม่ต้องเปิดโปรแกรมตัดต่อเลย</p>
 
-          <div className="mt-8 rounded-[1.75rem] border border-line bg-white p-3 text-left shadow-[0_20px_60px_-20px_rgba(20,20,30,0.25)] md:p-4">
+          <div className="mt-8 rounded-3xl border border-line bg-white p-3 text-left shadow-[0_20px_60px_-20px_rgba(20,20,30,0.25)] md:p-4">
             {/* upload */}
             <input
               ref={inputRef}
@@ -365,8 +365,8 @@ export function QuickStudio() {
                         setFiles((cur) => cur.map((x) => (x.id === f.id ? { ...x, duration: Number.isFinite(d) ? d : undefined } : x)));
                       }}
                     />
-                    <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] font-bold text-white">{i + 1}</span>
-                    {f.duration && <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[10px] text-white">{fmt(f.duration)}</span>}
+                    <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-xs font-bold text-white">{i + 1}</span>
+                    {f.duration && <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-xs text-white">{fmt(f.duration)}</span>}
                     {(f.audioCheck === "no-audio" || f.audioCheck === "too-quiet") && (
                       <span
                         title={f.audioCheck === "no-audio" ? "ไฟล์นี้ไม่มีเสียง" : `เสียงต้นฉบับเบามาก (${f.peakDb ?? "?"} dBFS)`}
@@ -493,7 +493,7 @@ export function QuickStudio() {
             >
               <Sparkles size={20} className="text-lime" /> ให้ AI ตัดต่อเลย
             </button>
-            <p className="mt-2 text-center text-[11px] text-ink-2">คลิปใช้เพื่อให้ AI วิเคราะห์เท่านั้น · ได้ไฟล์ MP4 ไม่มีลายน้ำ · แก้ต่อได้ทุกจุด</p>
+            <p className="mt-2 text-center text-xs text-ink-2">คลิปใช้เพื่อให้ AI วิเคราะห์เท่านั้น · ได้ไฟล์ MP4 ไม่มีลายน้ำ · แก้ต่อได้ทุกจุด</p>
           </div>
         </div>
       </section>
@@ -526,7 +526,7 @@ export function QuickStudio() {
               </div>
             ) : (
             <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-5 py-12">
-              <div className="relative aspect-[9/16] w-44 overflow-hidden rounded-[1.6rem] border-[6px] border-ink bg-ink shadow-xl">
+              <div className="relative aspect-[9/16] w-44 overflow-hidden rounded-3xl border-[6px] border-ink bg-ink shadow-xl">
                 {thumb ? <div className="h-full w-full bg-cover bg-center opacity-85" style={{ backgroundImage: `url(${thumb})` }} /> : <Film className="m-auto mt-24 text-white/40" />}
                 <div className="scan absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-lime/45 to-transparent" />
               </div>
@@ -545,11 +545,11 @@ export function QuickStudio() {
           {(phase === "done" || phase === "revising" || (phase === "rendering" && video)) && video && (
             <div className="mx-auto grid w-full max-w-5xl flex-1 gap-6 px-4 py-6 md:grid-cols-[minmax(0,420px)_1fr] md:py-10">
               <div className="relative mx-auto w-full max-w-[360px]">
-                <div className="overflow-hidden rounded-[1.8rem] border-[8px] border-ink bg-ink shadow-2xl" style={{ aspectRatio: `${ASPECT_SIZES[aspect].w}/${ASPECT_SIZES[aspect].h}` }}>
+                <div className="overflow-hidden rounded-3xl border-[8px] border-ink bg-ink shadow-2xl" style={{ aspectRatio: `${ASPECT_SIZES[aspect].w}/${ASPECT_SIZES[aspect].h}` }}>
                   <video key={video.url} src={video.url} controls playsInline autoPlay muted loop className="h-full w-full object-contain" />
                 </div>
                 {phase !== "done" && (
-                  <div className="absolute inset-0 grid place-items-center rounded-[1.8rem] bg-black/55 p-6 text-center text-white backdrop-blur-[2px]">
+                  <div className="absolute inset-0 grid place-items-center rounded-3xl bg-black/55 p-6 text-center text-white backdrop-blur-[2px]">
                     <div>
                       <LoaderCircle className="mx-auto animate-spin text-lime" size={32} />
                       <p className="mt-3 font-bold">{phase === "rendering" ? `กำลังสร้างวิดีโอใหม่ ${Math.round(render.p * 100)}%` : "กำลังปรับแต่งคลิป…"}</p>
@@ -563,9 +563,9 @@ export function QuickStudio() {
                 <p className="text-xs font-semibold uppercase tracking-wider text-lime-deep">เสร็จเรียบร้อย</p>
                 <h2 className="mt-1 text-2xl font-extrabold leading-snug md:text-3xl">คลิปพร้อมโพสต์แล้ว</h2>
                 {lastReply ? (
-                  <p className="mt-3 rounded-2xl bg-lime/30 px-4 py-3 text-[15px] leading-relaxed">{lastReply}</p>
+                  <p className="mt-3 rounded-2xl bg-lime/30 px-4 py-3 text-base leading-relaxed">{lastReply}</p>
                 ) : (
-                  result?.kind === "edit" && <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{result.script.summary}</p>
+                  result?.kind === "edit" && <p className="mt-3 text-base leading-relaxed text-ink-2">{result.script.summary}</p>
                 )}
                 {result?.kind === "edit" && result.preferences && (
                   <p className="mt-2 rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink-2">
@@ -621,7 +621,7 @@ export function QuickStudio() {
                     <PencilLine size={18} /> แก้ไขละเอียดใน Editor
                   </button>
                 </div>
-                <p className="mt-1.5 text-center text-[11px] text-ink-2 sm:text-left">
+                <p className="mt-1.5 text-center text-xs text-ink-2 sm:text-left">
                   {(video.size / 1024 / 1024).toFixed(1)} MB · {video.ext.toUpperCase()} · {ASPECT_SIZES[aspect].w}×{ASPECT_SIZES[aspect].h}
                 </p>
 
@@ -649,7 +649,7 @@ export function QuickStudio() {
                       disabled={phase !== "done"}
                       rows={2}
                       placeholder="เช่น ตัวหนังสือคำว่า น้ำหอมคุณภาพ ให้เล็กกว่านี้แล้วขยับมาตรงกลางหน่อย"
-                      className="min-h-[48px] flex-1 resize-none bg-transparent text-[15px] outline-none placeholder:text-ink-2/60"
+                      className="min-h-[48px] flex-1 resize-none bg-transparent text-base outline-none placeholder:text-ink-2/60"
                     />
                     <button
                       type="submit"

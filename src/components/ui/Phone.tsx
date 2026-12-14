@@ -22,14 +22,14 @@ export function Phone({
     <figure className={cn("flex flex-col gap-2", className)}>
       <div
         className={cn(
-          "relative overflow-hidden rounded-[18px] bg-n-900 shadow-object ring-1 ring-ink/80",
+          "relative overflow-hidden rounded-2xl bg-n-900 shadow-object ring-1 ring-ink/80",
           dim && "opacity-90",
         )}
         style={{ aspectRatio: ratio }}
       >
         {children}
       </div>
-      {label ? <figcaption className="px-0.5 text-[13px] leading-tight text-ink-2">{label}</figcaption> : null}
+      {label ? <figcaption className="px-0.5 text-sm leading-tight text-ink-2">{label}</figcaption> : null}
     </figure>
   );
 }

@@ -12,24 +12,24 @@ const td = "tnum py-2.5 pl-4 text-right first:pl-0 first:text-left";
 export function YearTables({ f, onPro }: { f: FinanceSummary; onPro: () => void }) {
   if (!f.isPro)
     return (
-      <section className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[16px] border border-line px-5 py-5">
+      <section className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line px-5 py-5">
         <div className="min-w-0 flex-1 basis-[300px]">
-          <h2 className="text-[1.05rem] font-bold">สรุปทั้งปีและเอกสารอยู่ในแพ็กเกจ Pro</h2>
-          <p className="mt-1 max-w-[60ch] text-[14.5px] text-ink-2">รายได้รายเดือน ลูกค้ารายไหนจ่ายเร็ว ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ เก็บใบ 50 ทวิ และไฟล์ Excel ไว้ใช้ตอนยื่นภาษี</p>
+          <h2 className="text-lg font-bold">สรุปทั้งปีและเอกสารอยู่ในแพ็กเกจ Pro</h2>
+          <p className="mt-1 max-w-[60ch] text-sm text-ink-2">รายได้รายเดือน ลูกค้ารายไหนจ่ายเร็ว ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ เก็บใบ 50 ทวิ และไฟล์ Excel ไว้ใช้ตอนยื่นภาษี</p>
         </div>
         <Button onClick={onPro}>ดูแพ็กเกจ Pro</Button>
       </section>
     );
   if (!f.byMonth.length && !f.byBrand.length) return null;
   return (
-    <div className="mt-10 grid gap-10 lg:grid-cols-2">
+    <div className="mt-10 grid gap-10 @3xl:grid-cols-2">
       {f.byMonth.length > 0 && (
         <section aria-labelledby="months-h" className="min-w-0">
-          <h2 id="months-h" className="text-[1.15rem] font-bold">
+          <h2 id="months-h" className="text-lg font-bold">
             เงินที่ได้รับรายเดือน
           </h2>
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full border-collapse text-[14.5px]">
+            <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-line">
                   <th scope="col" className={th}>เดือน</th>
@@ -54,11 +54,11 @@ export function YearTables({ f, onPro }: { f: FinanceSummary; onPro: () => void 
       )}
       {f.byBrand.length > 0 && (
         <section aria-labelledby="brands-h" className="min-w-0">
-          <h2 id="brands-h" className="text-[1.15rem] font-bold">
+          <h2 id="brands-h" className="text-lg font-bold">
             แยกตามลูกค้า
           </h2>
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full border-collapse text-[14.5px]">
+            <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-line">
                   <th scope="col" className={th}>ลูกค้า</th>
@@ -81,7 +81,7 @@ export function YearTables({ f, onPro }: { f: FinanceSummary; onPro: () => void 
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[13px] text-ink-2">จ่ายภายใน นับเฉลี่ยจากวันที่ลงคลิปถึงวันที่ได้รับเงิน</p>
+          <p className="mt-2 text-sm text-ink-2">จ่ายภายใน นับเฉลี่ยจากวันที่ลงคลิปถึงวันที่ได้รับเงิน</p>
         </section>
       )}
     </div>
@@ -96,12 +96,12 @@ export function Payouts({ f, hasAccount }: { f: FinanceSummary; hasAccount: bool
   if (!rows.length) return null;
   return (
     <section aria-labelledby="edity-h" className="mt-10">
-      <h2 id="edity-h" className="text-[1.15rem] font-bold">
+      <h2 id="edity-h" className="text-lg font-bold">
         เงินจาก Edity
       </h2>
-      <p className="mt-1 max-w-[66ch] text-[14px] text-ink-2">งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี {be(f.year)} รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน</p>
+      <p className="mt-1 max-w-[66ch] text-sm text-ink-2">งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี {be(f.year)} รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน</p>
       {!hasAccount && rows.some((p) => p.status === "pending") && (
-        <p className="mt-3 rounded-[12px] bg-warn-tint px-4 py-3 text-[14.5px]">
+        <p className="mt-3 rounded-xl bg-warn-tint px-4 py-3 text-sm">
           ใส่พร้อมเพย์หรือเลขบัญชีก่อน Edity จึงโอนให้ได้{" "}
           <a href="#issuer" className="font-semibold underline underline-offset-4">
             ไปใส่เลย
@@ -110,15 +110,15 @@ export function Payouts({ f, hasAccount }: { f: FinanceSummary; hasAccount: bool
       )}
       <ul className="mt-3 divide-y divide-line-2 border-y border-line-2">
         {rows.map((p) => (
-          <li key={p.id} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 py-3 text-[14.5px]">
+          <li key={p.id} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 py-3 text-sm">
             <span className="min-w-0 flex-1 basis-[220px]">
               <span className="block truncate font-medium">{p.label}</span>
-              <span className="tnum block text-[13.5px] text-ink-2">
+              <span className="tnum block text-sm text-ink-2">
                 ยอดเต็ม {baht(p.grossThb)} ค่าบริการ {baht(p.feeThb)}
                 {p.whtThb > 0 && ` ภาษีหัก ณ ที่จ่าย ${baht(p.whtThb)}`}
               </span>
             </span>
-            <span className="text-[13.5px] text-ink-2">
+            <span className="text-sm text-ink-2">
               {STATUS[p.status]}
               {p.paidAt && ` ${thDate(p.paidAt)}`}
             </span>

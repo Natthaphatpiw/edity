@@ -91,7 +91,7 @@ export function WaitingTips({ run, className }: { run: string | number; classNam
   return (
     <div className={cn("flex items-start gap-3", className)}>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium text-ink-2">
+        <p className="text-sm font-medium text-ink-2">
           เกร็ดระหว่างรอ{" "}
           <span className="tnum font-normal text-muted">
             {at + 1}/{tips.length}
@@ -99,7 +99,7 @@ export function WaitingTips({ run, className }: { run: string | number; classNam
         </p>
         <p
           aria-live="polite"
-          className={cn("mt-1 min-h-[3.3em] text-[15px] leading-[1.65] text-ink transition-opacity duration-300 ease-out motion-reduce:transition-none", shown ? "opacity-100" : "opacity-0")}
+          className={cn("mt-1 min-h-[3.3em] text-base leading-[1.65] text-ink transition-opacity duration-300 ease-out motion-reduce:transition-none", shown ? "opacity-100" : "opacity-0")}
         >
           {tips[at]}
         </p>
@@ -172,7 +172,7 @@ export function WaitBar({ value, elapsed, tone = "light", className }: { value: 
   const pct = Math.min(99, Math.round(value * 100));
   return (
     <div className={className}>
-      <div className={cn("tnum flex items-baseline justify-between text-[13px]", tone === "dark" ? "text-white/80" : "text-ink-2")}>
+      <div className={cn("tnum flex items-baseline justify-between text-sm", tone === "dark" ? "text-white/80" : "text-ink-2")}>
         <span className={cn("font-semibold", tone === "dark" ? "text-white" : "text-ink")}>{pct}%</span>
         <span>{elapsed}</span>
       </div>

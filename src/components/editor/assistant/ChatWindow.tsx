@@ -3,10 +3,10 @@
 /**
  * น้อง Edity's chat window. Not a dialog that takes the screen: the editor behind stays usable.
  * On a wide screen it floats and can be dragged by its title bar; on a phone it is a sheet
- * from the bottom. Three round buttons close it, fold it to its title bar, or enlarge it.
+ * from the bottom, and on a phone held sideways it takes the column beside the player.
  */
 import { useCallback, useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
-import { Maximize2, Minimize2, Minus, X } from "lucide-react";
+import { ChevronUp, Maximize2, Minimize2, Minus, X } from "lucide-react";
 import { AIChat } from "../AIChat";
 import { Mascot } from "@/components/mascot/Mascot";
 import { useAIChat } from "@/lib/ai/chat-store";
@@ -14,9 +14,7 @@ import { useAssistant, type Point } from "@/lib/editor/assistant-store";
 import { cn } from "@/lib/util/format";
 import { clampWindow, dock } from "./zone";
 
-// a fingertip gets a larger target than a mouse pointer
-const dot = "group/dot grid h-6 w-6 place-items-center rounded-full outline-none max-sm:h-10 max-sm:w-10 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10";
-const bead = "grid h-[15px] w-[15px] place-items-center rounded-full text-ink/0 transition-colors group-hover/dot:text-ink/75 group-focus-visible/dot:text-ink/75 group-focus-visible/dot:ring-2 group-focus-visible/dot:ring-ink group-focus-visible/dot:ring-offset-1";
+const tool = "grid size-8 place-items-center rounded-full text-ink-2 transition-colors hover:bg-n-100 hover:text-ink pointer-coarse:size-11";
 
 export function ChatWindow({ petRef }: { petRef: RefObject<HTMLButtonElement | null> }) {
   const open = useAssistant((s) => s.open);
@@ -125,11 +123,14 @@ export function ChatWindow({ petRef }: { petRef: RefObject<HTMLButtonElement | n
         "fixed z-[46] flex-col overflow-hidden border border-line bg-white shadow-lift outline-none",
         open ? "flex" : "hidden",
         // phone: a sheet from the bottom, above the editor's own bar
-        "max-sm:inset-x-0 max-sm:bottom-14 max-sm:rounded-t-[26px] max-sm:border-x-0 max-sm:border-b-0",
+        "max-sm:inset-x-0 max-sm:bottom-14 max-sm:rounded-t-3xl max-sm:border-x-0 max-sm:border-b-0",
         minimized ? "max-sm:h-auto" : big ? "max-sm:h-[calc(100dvh-7.5rem)]" : "max-sm:h-[66dvh]",
         // wider: a floating window
-        "sm:left-[var(--x,auto)] sm:top-[var(--y,60px)] sm:w-[var(--w)] sm:rounded-[26px]",
+        "sm:left-[var(--x,auto)] sm:top-[var(--y,60px)] sm:w-[var(--w)] sm:rounded-3xl",
         minimized ? "sm:h-auto" : "sm:h-[var(--h)]",
+        // a phone held sideways: the column beside the player, so the clip stays in view while talking about it
+        "short:inset-y-auto short:bottom-14 short:left-(--player) short:right-0 short:w-auto short:rounded-none short:border-y-0 short:border-r-0",
+        minimized ? "short:h-auto" : "short:h-[calc(100dvh-6.5rem)]",
         "transition-[opacity,transform] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none",
       )}
     >
@@ -138,27 +139,23 @@ export function ChatWindow({ petRef }: { petRef: RefObject<HTMLButtonElement | n
         onPointerMove={onPointerMove}
         onPointerUp={drop}
         onPointerCancel={drop}
-        className={cn("flex shrink-0 touch-none select-none items-center gap-2.5 bg-gradient-to-b from-sky-tint/70 to-white py-2.5 pl-3 pr-4 sm:cursor-grab sm:active:cursor-grabbing", !minimized && "border-b border-line-2")}
+        className={cn("flex shrink-0 touch-none select-none items-center gap-2.5 bg-white py-2.5 pl-3 pr-4 short:py-1 sm:cursor-grab sm:active:cursor-grabbing", !minimized && "border-b border-line-2")}
       >
-        <div className="flex shrink-0 items-center rounded-full bg-n-100 px-1.5 max-sm:px-0.5">
-          <button type="button" onClick={close} aria-label="ปิดแชต" title="ปิด (Esc)" className={dot}>
-            <span className={cn(bead, "bg-[#F4A3A0]")}>
-              <X size={10} strokeWidth={3} />
-            </span>
-          </button>
-          <button type="button" onClick={() => useAssistant.getState().setMinimized(!minimized)} aria-label={minimized ? "กางแชตออก" : "พับแชตเก็บ"} title={minimized ? "กางออก" : "พับเก็บ"} className={dot}>
-            <span className={cn(bead, "bg-[#F6D48C]")}>
-              <Minus size={10} strokeWidth={3} />
-            </span>
-          </button>
-          <button type="button" onClick={() => useAssistant.getState().setBig(!big)} aria-label={big ? "ย่อหน้าต่างแชต" : "ขยายหน้าต่างแชต"} title={big ? "ย่อ" : "ขยาย"} className={dot}>
-            <span className={cn(bead, "bg-[#9FDD95]")}>{big ? <Minimize2 size={9} strokeWidth={3} /> : <Maximize2 size={9} strokeWidth={3} />}</span>
-          </button>
-        </div>
         <Mascot size={34} action={busy ? "think" : "idle"} paused={!open || !busy} className="shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold leading-tight text-ink">น้อง Edity</p>
-          <p className="truncate text-[12px] leading-snug text-ink-2">ผู้ช่วย AI · {busy ? "กำลังทำตามที่ขอ" : "พิมพ์สั่งตัดต่อได้เลย"}</p>
+          <p className="truncate text-base font-semibold leading-tight text-ink">น้อง Edity</p>
+          <p className="truncate text-xs leading-snug text-ink-2">ผู้ช่วย AI {busy ? "กำลังทำตามที่ขอ" : "พิมพ์สั่งตัดต่อได้เลย"}</p>
+        </div>
+        <div className="-mr-1.5 flex shrink-0 items-center">
+          <button type="button" onClick={() => useAssistant.getState().setMinimized(!minimized)} aria-label={minimized ? "กางแชตออก" : "พับแชตเก็บ"} title={minimized ? "กางออก" : "พับเก็บ"} className={tool}>
+            {minimized ? <ChevronUp size={17} aria-hidden /> : <Minus size={17} aria-hidden />}
+          </button>
+          <button type="button" onClick={() => useAssistant.getState().setBig(!big)} aria-label={big ? "ย่อหน้าต่างแชต" : "ขยายหน้าต่างแชต"} title={big ? "ย่อ" : "ขยาย"} className={cn(tool, "short:hidden")}>
+            {big ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
+          </button>
+          <button type="button" onClick={close} aria-label="ปิดแชต" title="ปิด (Esc)" className={tool}>
+            <X size={17} aria-hidden />
+          </button>
         </div>
       </div>
       <div className={cn("min-h-0 flex-1", minimized && "hidden")}>

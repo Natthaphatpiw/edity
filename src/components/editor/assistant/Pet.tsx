@@ -15,7 +15,7 @@ import { useEditor } from "@/lib/editor/store";
 import { cn } from "@/lib/util/format";
 import { useSheetOpen } from "./sheets";
 import { CALM_MS, FIRST_TIP_AFTER_MS, TIP_GAP_MS, TIP_STAYS_MS, nextTip } from "./tips";
-import { clamp, home, zone } from "./zone";
+import { clamp, home, roam, zone } from "./zone";
 
 const SIZE = 68;
 const BOX = { w: SIZE + 12, h: Math.round((SIZE * 508) / 520) + 10 };
@@ -117,8 +117,9 @@ export function Pet({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | nu
     if (w.to === null) {
       if (t < w.next) return;
       const b = zone(wrap.current, BOX.w, BOX.h);
-      const lo = Math.max(b.left, spot.current.x - STRETCH);
-      const hi = Math.min(b.right, spot.current.x + STRETCH);
+      const reach = roam(wrap.current, STRETCH);
+      const lo = Math.max(b.left, spot.current.x - reach);
+      const hi = Math.min(b.right, spot.current.x + reach);
       const to = lo + Math.random() * (hi - lo);
       if (Math.abs(to - pos.current.x) < 22) {
         w.next = t + 1.5;
@@ -279,7 +280,7 @@ export function Pet({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | nu
   return (
     <div
       ref={wrap}
-      className={cn("group fixed left-0 top-0 z-[45] will-change-transform", (!placed || covered) && "invisible", exporting && "pointer-events-none")}
+      className={cn("group fixed left-0 top-0 z-[45] will-change-transform short:hidden", (!placed || covered) && "invisible", exporting && "pointer-events-none")}
       style={{ width: BOX.w, height: BOX.h } as CSSProperties}
     >
       {tipShown && (
@@ -287,10 +288,10 @@ export function Pet({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | nu
           role="status"
           style={{ left: tipShown.left, width: BUBBLE }}
           className={cn(
-            "absolute rounded-[18px] border border-line bg-white py-2.5 pl-3.5 pr-10 text-[13px] leading-[1.6] text-ink shadow-lift",
+            "absolute rounded-2xl border border-line bg-white py-2.5 pl-3.5 pr-10 text-sm leading-[1.6] text-ink shadow-lift",
             "transition-[opacity,transform] duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none",
             tipShown.below ? "top-full mt-2" : "bottom-full mb-2",
-            tipShown.below ? (tipShown.right ? "rounded-tr-[6px]" : "rounded-tl-[6px]") : tipShown.right ? "rounded-br-[6px]" : "rounded-bl-[6px]",
+            tipShown.below ? (tipShown.right ? "rounded-tr-md" : "rounded-tl-md") : tipShown.right ? "rounded-br-md" : "rounded-bl-md",
           )}
         >
           {tipShown.text}
@@ -303,7 +304,7 @@ export function Pet({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | nu
               useAssistant.getState().setTipsOff(true);
               setTip(null);
             }}
-            className="-mb-1.5 mt-0.5 flex min-h-8 items-center text-[12px] text-ink-2 underline underline-offset-2 hover:text-ink max-sm:min-h-10"
+            className="-mb-1.5 mt-0.5 flex min-h-8 items-center text-xs text-ink-2 underline underline-offset-2 hover:text-ink pointer-coarse:min-h-11"
           >
             ไม่ต้องแสดงเกร็ดอีก
           </button>
@@ -315,7 +316,7 @@ export function Pet({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | nu
         type="button"
         aria-label="น้อง Edity ผู้ช่วยตัดต่อ กดเพื่อเปิดแชต ลากหรือกดปุ่มลูกศรเพื่อย้าย"
         aria-expanded={open}
-        title="คลิกเพื่อคุยกับน้อง Edity · ลากเพื่อย้าย"
+        title="คลิกเพื่อคุยกับน้อง Edity ลากเพื่อย้าย"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={drop}
@@ -323,13 +324,13 @@ export function Pet({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | nu
         onClick={onClick}
         onKeyDown={onKeyDown}
         className={cn(
-          "grid h-full w-full touch-none select-none place-items-end justify-center rounded-[20px] outline-none",
+          "grid h-full w-full touch-none select-none place-items-end justify-center rounded-2xl outline-none",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
           dragging ? "cursor-grabbing" : "cursor-grab",
         )}
       >
         <span className={cn("block origin-bottom transition-transform duration-200 ease-out motion-reduce:transition-none", dragging ? "-translate-y-1 scale-105" : "group-hover:-translate-y-0.5")}>
-          <Mascot size={SIZE} action={action} facing={facing} paused={playing || exporting} className="drop-shadow-[0_6px_10px_rgb(22_25_29/0.18)]" />
+          <Mascot size={SIZE} action={action} facing={facing} paused={playing || exporting} className="[filter:drop-shadow(var(--sh-pet))]" />
         </span>
       </button>
 
@@ -341,7 +342,7 @@ export function Pet({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | nu
         className={cn(
           "group/away absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full transition-opacity duration-150",
           // a fingertip needs more room than the circle that is drawn
-          "max-sm:-right-3.5 max-sm:-top-3.5 max-sm:h-10 max-sm:w-10",
+          "max-sm:-right-3.5 max-sm:-top-3.5 pointer-coarse:h-11 pointer-coarse:w-11",
           "[@media(pointer:coarse)]:-right-3.5 [@media(pointer:coarse)]:-top-3.5 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10",
           "opacity-0 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
           dragging && "!opacity-0",

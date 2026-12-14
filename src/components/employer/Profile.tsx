@@ -106,14 +106,14 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
     }
   };
 
-  const seen = [f.name.trim() || "ยังไม่ได้ใส่ชื่อ", EMPLOYER_KINDS[f.kind], f.city.trim()].filter(Boolean).join(" · ");
+  const seen = [f.name.trim() || "ยังไม่ได้ใส่ชื่อ", EMPLOYER_KINDS[f.kind], f.city.trim()].filter(Boolean).join(", ");
 
   return (
     <form onSubmit={save} noValidate>
       <Group title="ร้านหรือแบรนด์" sub="ส่วนนี้ครีเอเตอร์เห็นบนประกาศงานของคุณ">
         <div>
-          <p className="text-[14px] font-semibold">
-            โลโก้หรือรูปร้าน <span className="ml-1 text-[12.5px] font-normal text-muted">ไม่บังคับ</span>
+          <p className="text-sm font-semibold">
+            โลโก้หรือรูปร้าน <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
           </p>
           <PicturePicker value={f.logo} onChange={(url) => set("logo", url)} userId={userId} shape="round" label="เลือกรูป" className="mt-2" />
         </div>
@@ -121,7 +121,7 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
           <input value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={60} autoComplete="organization" aria-invalid={!!fieldError.name} className={inputClass} />
         </Field>
         <div>
-          <p className="text-[14px] font-semibold">ประเภท</p>
+          <p className="text-sm font-semibold">ประเภท</p>
           <div className="mt-1.5">
             <Chips options={KIND_OPTIONS} value={[f.kind]} onChange={(v) => set("kind", v[0] ?? f.kind)} single label="ประเภทนายจ้าง" />
           </div>
@@ -131,8 +131,8 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
         </Field>
         <div>
           <p className="flex items-baseline gap-2">
-            <span className="text-[14px] font-semibold">หมวดสินค้า</span>
-            <span className="text-[12.5px] text-muted">ไม่บังคับ เลือกได้ไม่เกิน 4</span>
+            <span className="text-sm font-semibold">หมวดสินค้า</span>
+            <span className="text-xs text-muted">ไม่บังคับ เลือกได้ไม่เกิน 4</span>
           </p>
           <div className="mt-1.5">
             <Chips options={PRODUCT_OPTIONS} value={f.categories} onChange={(v) => set("categories", v)} max={4} label="หมวดสินค้า" />
@@ -156,7 +156,7 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
         <Field label="ชื่อผู้ติดต่อ" optional className="max-w-[420px]">
           <input value={f.contactName} onChange={(e) => set("contactName", e.target.value)} maxLength={60} autoComplete="name" className={inputClass} />
         </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="LINE ID" optional>
             <input value={f.contactLine} onChange={(e) => set("contactLine", e.target.value)} maxLength={60} autoCapitalize="none" className={inputClass} />
           </Field>
@@ -167,12 +167,12 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
       </Group>
 
       <div className="border-t border-line-2 pt-6">
-        <p className="text-[14px] text-ink-2">
+        <p className="text-sm text-ink-2">
           ครีเอเตอร์จะเห็นบนประกาศงาน: <span className="font-medium text-ink">{seen}</span>
           {saved && (
             <>
               {" "}
-              · ลงประกาศแล้ว <span className="tnum">{saved.jobsPosted}</span> งาน ·{" "}
+              ลงประกาศแล้ว <span className="tnum">{saved.jobsPosted}</span> งาน{" "}
               {saved.hires > 0 ? (
                 <>
                   จ้างผ่าน Edity แล้ว <span className="tnum">{saved.hires}</span> งาน
@@ -189,7 +189,7 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
           </Button>
           <SaveNote state={state} error={error} />
           {state === "saved" && (
-            <Link href="/employer/jobs/new" className="text-[14px] font-medium underline decoration-n-300 underline-offset-4 hover:decoration-ink">
+            <Link href="/employer/jobs/new" className="text-sm font-medium underline decoration-n-300 underline-offset-4 hover:decoration-ink">
               ลงประกาศงาน
             </Link>
           )}

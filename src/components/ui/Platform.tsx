@@ -20,7 +20,7 @@ export function PlatformIcon({ p, size = 16, className }: { p: Platform; size?: 
       title={PLATFORMS[p]}
       width={size}
       height={size}
-      className={cn("shrink-0 rounded-[4px]", className)}
+      className={cn("shrink-0 rounded-sm", className)}
     />
   );
 }

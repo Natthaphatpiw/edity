@@ -234,7 +234,7 @@ export function drawCover(spec: TemplateSpec) {
   const total = spec.slots.reduce((s, x) => s + x.duration, 0);
   ctx.font = `500 ${Math.round(w * 0.045)}px ${font}`;
   ctx.fillStyle = "rgba(22,25,29,0.6)";
-  ctx.fillText(`${spec.slots.length} ช่อง · ${Math.round(total)} วิ`, 50, y + 6);
+  ctx.fillText(`${spec.slots.length} ช่อง ${Math.round(total)} วิ`, 50, y + 6);
   // slot strip, widths follow each slot's length
   const top = h * 0.62;
   const bh = h * 0.2;

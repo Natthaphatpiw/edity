@@ -21,7 +21,7 @@ export function FeatureJob({ job, addon, onDone }: { job: Pick<JobPost, "id" | "
   const openCheckout = useCheckout((s) => s.openCheckout);
   if (job.status !== "open" || (!addon && !job.featured)) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
       {job.featured && job.featuredUntil && <span>ประกาศนี้อยู่บนสุดถึง {thDate(job.featuredUntil)} พร้อมป้ายโปรโมต</span>}
       {addon && (
         <>

@@ -37,7 +37,7 @@ export function CreditsSection({ user }: { user: User }) {
 
   return (
     <section id="credits" className="scroll-mt-32 pt-10" aria-labelledby="credits-h">
-      <h2 id="credits-h" className="text-[1.5rem] font-bold leading-tight">
+      <h2 id="credits-h" className="text-xl font-bold">
         เครดิต
       </h2>
       <p className="mt-1 max-w-[62ch] text-ink-2">
@@ -48,16 +48,16 @@ export function CreditsSection({ user }: { user: User }) {
         <div>
           {status === "trial" ? (
             <>
-              <p className="text-[2.25rem] font-bold leading-none">ทดลองใช้ฟรี</p>
-              <p className="mt-3 max-w-[40ch] text-[15px] text-ink-2">บัญชีนี้ใช้ AI ได้โดยไม่หักเครดิต ประวัติด้านข้างบอกว่าแต่ละงานจะใช้กี่เครดิตถ้าคิดตามปกติ</p>
+              <p className="text-3xl font-bold leading-none">ทดลองใช้ฟรี</p>
+              <p className="mt-3 max-w-[40ch] text-base text-ink-2">บัญชีนี้ใช้ AI ได้โดยไม่หักเครดิต ประวัติด้านข้างบอกว่าแต่ละงานจะใช้กี่เครดิตถ้าคิดตามปกติ</p>
             </>
           ) : (
             <>
               <p className="flex items-baseline gap-2">
-                <span className={cn("tnum text-[2.75rem] font-bold leading-none", credits <= 0 && "text-bad")}>{credits.toLocaleString("th-TH")}</span>
-                <span className="text-[15px] font-medium text-ink-2">เครดิตคงเหลือ</span>
+                <span className={cn("tnum text-4xl font-bold leading-none", credits <= 0 && "text-bad")}>{credits.toLocaleString("th-TH")}</span>
+                <span className="text-base font-medium text-ink-2">เครดิตคงเหลือ</span>
               </p>
-              <p className="mt-3 max-w-[40ch] text-[15px] text-ink-2">
+              <p className="mt-3 max-w-[40ch] text-base text-ink-2">
                 {status === "suspended"
                   ? "บัญชีนี้ถูกพักการใช้ AI ไว้ ติดต่อทีม Edity เพื่อเปิดใช้อีกครั้ง"
                   : credits <= 0
@@ -88,19 +88,19 @@ export function CreditsSection({ user }: { user: User }) {
           )}
 
           {t && (
-            <dl className="mt-7 max-w-[360px] divide-y divide-line-2 border-y border-line-2 text-[14px]">
+            <dl className="mt-7 max-w-[360px] divide-y divide-line-2 border-y border-line-2 text-sm">
               {(
                 [
                   ...(t.tiers
                     ? ([
                         [
                           user.plan === "pro" && sum?.proDiscountPct
-                            ? `ตัดคลิป (ละเอียดระดับโปร · ลด ${sum.proDiscountPct}%)`
-                            : "ตัดคลิป (โหมดละเอียดระดับโปร)",
+                            ? `ตัดคลิป โหมดละเอียด (ลด ${sum.proDiscountPct}%)`
+                            : "ตัดคลิป โหมดละเอียด",
                           t.tiers.pro.clip,
                         ],
-                        ["ตัดคลิป (โหมดสมดุล · ประหยัด)", t.tiers.balanced.clip],
-                        ["ตัดตามคลิปต้นแบบ (โปร / สมดุล)", `${t.tiers.pro.clipWithReference} / ${t.tiers.balanced.clipWithReference}`],
+                        ["ตัดคลิป โหมดสมดุล", t.tiers.balanced.clip],
+                        ["ตัดตามคลิปต้นแบบ ละเอียด / สมดุล", `${t.tiers.pro.clipWithReference} / ${t.tiers.balanced.clipWithReference}`],
                       ] as const)
                     : ([
                         ["ให้ AI ตัดคลิปหนึ่งคลิป", t.clip],
@@ -118,10 +118,10 @@ export function CreditsSection({ user }: { user: User }) {
               ))}
             </dl>
           )}
-          <p className="mt-3 max-w-[40ch] text-[13px] text-ink-2">ตัวเลขเป็นค่าโดยประมาณ คลิปยาวหรือคำสั่งละเอียดใช้มากกว่านี้ งานที่เริ่มแล้วจะทำจนจบแม้เครดิตจะหมดระหว่างทาง</p>
+          <p className="mt-3 max-w-[40ch] text-sm text-ink-2">ตัวเลขเป็นค่าโดยประมาณ คลิปยาวหรือคำสั่งละเอียดใช้มากกว่านี้ งานที่เริ่มแล้วจะทำจนจบแม้เครดิตจะหมดระหว่างทาง</p>
 
           {status === "suspended" && SUPPORT_URL && (
-            <p className="mt-6 text-[14px]">
+            <p className="mt-6 text-sm">
               <a href={SUPPORT_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center font-semibold text-ink underline underline-offset-4 hover:text-sky-deep">
                 ติดต่อทีม Edity
               </a>
@@ -130,17 +130,17 @@ export function CreditsSection({ user }: { user: User }) {
         </div>
 
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold">ประวัติการใช้</h3>
+          <h3 className="text-base font-semibold">ประวัติการใช้</h3>
           {loading && !rows ? (
             <div className="mt-4">
               <ListSkeleton rows={2} />
             </div>
           ) : error ? (
-            <p className="mt-3 text-[14px] text-bad">{error}</p>
+            <p className="mt-3 text-sm text-bad">{error}</p>
           ) : rows?.length ? (
             <ol className="mt-2 divide-y divide-line-2">
               {rows.map((r) => (
-                <li key={r.id} className="grid grid-cols-[84px_minmax(0,1fr)_auto] items-baseline gap-3 py-2.5 text-[14px]">
+                <li key={r.id} className="grid grid-cols-[84px_minmax(0,1fr)_auto] items-baseline gap-3 py-2.5 text-sm">
                   <span className="tnum text-muted">{thDate(r.at)}</span>
                   <span className="min-w-0 truncate">{r.what === "grant" ? (r.note ?? WHAT.grant) : (WHAT[r.what] ?? WHAT.other)}</span>
                   <span className={cn("tnum shrink-0 font-medium", r.credits > 0 ? "text-good" : r.free && "text-ink-2")}>
@@ -150,7 +150,7 @@ export function CreditsSection({ user }: { user: User }) {
               ))}
             </ol>
           ) : (
-            <p className="mt-3 text-[14px] text-ink-2">ยังไม่มีรายการ ให้ AI ตัดคลิปแรกแล้วจะเห็นว่าใช้ไปกี่เครดิต</p>
+            <p className="mt-3 text-sm text-ink-2">ยังไม่มีรายการ ให้ AI ตัดคลิปแรกแล้วจะเห็นว่าใช้ไปกี่เครดิต</p>
           )}
         </div>
       </div>
