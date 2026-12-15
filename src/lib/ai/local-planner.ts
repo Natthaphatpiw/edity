@@ -78,17 +78,17 @@ export function localBrief(prompt: string): CreativeBrief {
     captions: {
       enabled: true,
       mode: style === "kol-review" || style === "beauty-glam" ? "selective-focus" : "full-punchy",
-      preset: style === "teen-fast" ? "caption-bold-yellow" : "caption-punchy",
+      preset: style === "teen-fast" ? "caption-bold-yellow" : style === "kol-review" || style === "beauty-glam" ? "caption-kol-clean" : "caption-punchy",
       highlightKeywords: [product],
       maxCharsPerLine: 13,
     },
     overlays: {
-      titlePreset: style === "lemon8-minimal" ? "title-handwrite" : style === "beauty-glam" ? "title-luxury" : "title-tiktok",
-      productHeaderPreset: style === "beauty-glam" ? "product-luxury" : "product-header",
+      titlePreset: style === "lemon8-minimal" ? "editorial-title" : style === "beauty-glam" ? "editorial-title" : style === "kol-review" ? "kol-hook-yellow" : "title-tiktok",
+      productHeaderPreset: style === "beauty-glam" ? "editorial-tag" : "kol-card",
       showPrice: shop,
-      cta: shop ? "กดตะกร้าเลย 🛒" : "ตัวไหนน่าลอง เม้นต์บอกหน่อย 💬",
+      cta: shop ? "กดตะกร้าได้เลย" : "ตัวไหนน่าลอง เม้นต์บอกหน่อย",
     },
-    audio: { music, musicVolume: 0.12, sfxDensity: style === "lemon8-minimal" ? "none" : style === "honest-review" ? "low" : teen ? "high" : "medium" },
+    audio: { music, musicVolume: 0.1, sfxDensity: style === "lemon8-minimal" ? "none" : style === "honest-review" ? "low" : teen ? "medium" : "low" },
     visual: {
       filterPreset: style === "lemon8-minimal" ? "pastel" : style === "beauty-glam" || cat?.[1] === "น้ำหอม" ? "warm" : teen ? "vivid" : "bright",
       zoomFrequency: teen || shop ? "high" : style === "lemon8-minimal" ? "none" : "medium",
@@ -187,11 +187,8 @@ export function localPlan(brief: CreativeBrief, project: Project, signals: Recor
       t += (g.to - g.from) / g.speed;
     });
   }
-  const zoomGap = brief.visual.zoomFrequency === "high" ? 6 : brief.visual.zoomFrequency === "medium" ? 10 : brief.visual.zoomFrequency === "low" ? 16 : 0;
-  if (zoomGap) for (let z = 4; z < total - 3; z += zoomGap) ops.push({ ...base, tool: "zoom", why: "ซูมเน้นเพิ่มจังหวะ ไม่ให้ภาพนิ่งนาน", start: z, end: z + 1.8, scale: 1.18, focusX: 50, focusY: 42 });
-  if (brief.stylePreset === "beauty-glam" && total > 6) {
-    ops.push({ ...base, tool: "sticker", why: "ประกายตอนโชว์สินค้า", start: total * 0.45, end: total * 0.45 + 1.6, emoji: "✨", position: "upper", x: 78, size: 150, animationIn: "pop" });
-  }
+  const zoomGap = brief.visual.zoomFrequency === "high" ? 7 : brief.visual.zoomFrequency === "medium" ? 12 : brief.visual.zoomFrequency === "low" ? 18 : 0;
+  if (zoomGap) for (let z = 4; z < total - 3; z += zoomGap) ops.push({ ...base, tool: "zoom", why: "ซูมเน้นเพิ่มจังหวะ ไม่ให้ภาพนิ่งนาน", start: z, end: z + 1.8, scale: 1.12, focusX: 50, focusY: 42 });
   ops.push({
     ...base,
     tool: "text",

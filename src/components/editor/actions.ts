@@ -30,6 +30,7 @@ import {
   uid,
 } from "@/lib/editor/ops";
 import { importFile, libraryAsset } from "@/lib/editor/media";
+import { getAssetPrompt } from "@/lib/studio/intake";
 import { blobForAsset } from "@/lib/editor/persist";
 import { analyzeAudio } from "@/lib/editor/audio-analysis";
 import { clipTime, propAt, writeValues } from "@/lib/editor/keyframes";
@@ -67,18 +68,22 @@ export function ensureSignals(asset: MediaAsset) {
   });
 }
 
-export async function importFiles(files: FileList | File[], opts: { addToTimeline?: boolean } = {}) {
+export async function importFiles(files: FileList | File[], opts: { addToTimeline?: boolean; prompts?: (string | undefined)[] } = {}) {
   const errors: string[] = [];
-  for (const f of Array.from(files)) {
+  const arr = Array.from(files);
+  for (let i = 0; i < arr.length; i++) {
+    const f = arr[i];
     try {
       const asset = await importFile(f);
+      const userPrompt = (opts.prompts?.[i] ?? getAssetPrompt(f))?.trim() || undefined;
+      const withPrompt: MediaAsset = userPrompt ? { ...asset, userPrompt } : asset;
       st().commit((p) => {
-        let next = addAsset(p, asset);
+        let next = addAsset(p, withPrompt);
         const mainEmpty = clipsOnTrack(next, mainTrack(next).id).length === 0;
-        if (opts.addToTimeline || (mainEmpty && asset.kind !== "audio")) next = appendToMain(next, asset);
+        if (opts.addToTimeline || (mainEmpty && withPrompt.kind !== "audio")) next = appendToMain(next, withPrompt);
         return next;
       });
-      ensureSignals(asset);
+      ensureSignals(withPrompt);
     } catch (e) {
       errors.push((e as Error).message);
     }

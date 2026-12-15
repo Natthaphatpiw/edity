@@ -6,19 +6,42 @@
  * Used as the home page's working action and as the studio's compose step.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Film, ImagePlus, Layers, PencilLine, Plus, Upload, X } from "lucide-react";
+import { ArrowRight, Film, ImagePlus, Layers, MessageSquareText, PencilLine, Plus, Sparkles, Upload, X } from "lucide-react";
 import { cn } from "@/lib/util/format";
-import { DEFAULT_OPTIONS, PICTURE_ACCEPT, handOver, handOverOverlays, isPlaceablePicture, isVideo, shrinkPicture, type DeskMode, type DeskOptions, type Intake, type Platform } from "@/lib/studio/intake";
+import {
+  DEFAULT_OPTIONS,
+  PICTURE_ACCEPT,
+  handOver,
+  handOverOverlays,
+  isPlaceablePicture,
+  isVideo,
+  setAssetPrompt,
+  shrinkPicture,
+  type DeskMode,
+  type DeskOptions,
+  type Intake,
+  type Platform,
+  type StagedPicture,
+} from "@/lib/studio/intake";
 import { MAX_USER_OVERLAYS, MAX_USER_PICTURES, STYLE_PRESETS, type AITier, type StylePreset } from "@/lib/ai/contracts";
 import type { TierTypicalCredits } from "@/lib/api/types";
 import { aiStatus } from "@/lib/api/ai";
 import { useSession } from "@/lib/api/session";
-import { loadImageOptions } from "@/lib/ai/images";
 import { Note, type NoteTone } from "@/components/ui/Note";
 import { Phone } from "@/components/ui/Phone";
 import { SampleTag } from "@/components/ui/Marks";
 import { Button } from "@/components/ui/Button";
 import { useReducedMotion } from "@/components/mascot/motion";
+import { AssetPromptModal, type PromptModalItem } from "./AssetPromptModal";
+import { AIImageStudioModal } from "./AIImageStudioModal";
+
+interface AttachedAsset {
+  id: string;
+  file: File;
+  prompt: string;
+}
+
+const makeAttachId = () => `att_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
 /** what the user's own pictures add to an edit, in credits: base + each × pictures (GET /v1/ai/status) */
 type PictureCost = { base: number; each: number; max: number };
@@ -36,19 +59,19 @@ const WILL_READ = ["เฮดไลน์และซับวางตรงไ
 
 /** tap one instead of typing */
 const EXAMPLES = [
-  "ตัดรีวิวน้ำหอมให้วัยรุ่น เน้นว่ากลิ่นติดทน ขึ้นโน้ตกลิ่นทีละตัว",
-  "ทำคลิปขายของ ใส่ราคา 290 บาท ปิดท้ายชวนกดตะกร้า",
-  "ตัดเอ่อ อ่า กับช่วงเงียบออก ใส่ซับให้อ่านง่าย",
-  "รีวิวลิปหลายสี ขึ้นชื่อสีทุกครั้งที่เปลี่ยน ใส่เสียงป๊อปสนุก ๆ",
+  "ตัดรีวิวเครื่องสำอางสไตล์ KOL มือโปร ขึ้นการ์ดชื่อรุ่นด้านบนและโน้ตสั้นไร้กล่องด้านล่าง",
+  "ตัดคลิปบิวตี้/น้ำหอมแบบมินิมอลคลีน แค่ชื่อแบรนด์และรุ่น ไม่ต้องใส่เพลง",
+  "ตัดคลิปลิสต์ 5 ของใช้แล้วชอบ ขึ้นรายการรันข้อสะสม 1, 2, 3 ด้านล่าง",
+  "ทำคลิปขายของ TikTok Shop ใส่ราคา 290 บาท ปิดท้ายชวนกดตะกร้า",
 ];
 
 const VIBES: { id: StylePreset | null; label: string }[] = [
   { id: null, label: "ให้ Edity เลือกเอง" },
-  { id: "kol-review", label: "ป้ายยา KOL ไวรัล" },
-  { id: "beauty-glam", label: "บิวตี้ / น้ำหอมหรู" },
-  { id: "teen-fast", label: "วัยรุ่นเร็วปัง" },
+  { id: "kol-review", label: "รีวิว KOL มือโปร" },
+  { id: "beauty-glam", label: "บิวตี้คลีน Editorial" },
+  { id: "teen-fast", label: "วัยรุ่นจังหวะสนุก" },
   { id: "tiktok-shop", label: "ขายของ TikTok Shop" },
-  { id: "honest-review", label: "รีวิวจริงใจ" },
+  { id: "honest-review", label: "รีวิวจริงใจ / ลิสต์ข้อ" },
   { id: "lemon8-minimal", label: "Lemon8 มินิมอล" },
 ];
 
@@ -74,6 +97,7 @@ export function StyleDesk({
   compact,
   saved = [],
   initialBrief = "",
+  initialPictures,
 }: {
   onSubmit: (i: Intake) => void;
   /** "edit it myself": open the editor (with the chosen clips, if any) */
@@ -87,6 +111,8 @@ export function StyleDesk({
   saved?: SavedStyleChip[];
   /** text brought from another page (a script, a client's brief) */
   initialBrief?: string;
+  /** pictures handed off from the standalone AI Image Studio (/images) */
+  initialPictures?: StagedPicture[];
 }) {
   const [mode, setMode] = useState<DeskMode>(initialMode);
   // known only after the stored token was checked: no hint flashes for signed-in creators
@@ -104,13 +130,11 @@ export function StyleDesk({
   const still = useReducedMotion();
   const [opts, setOpts] = useState<DeskOptions>(DEFAULT_OPTIONS);
   const set = (patch: Partial<DeskOptions>) => setOpts((o) => ({ ...o, ...patch }));
-  const [imageReady, setImageReady] = useState<{ gemini: boolean; openai: boolean } | null>(null);
   useEffect(() => {
     let live = true;
     aiStatus()
       .then((s) => {
         if (!live) return;
-        setImageReady(s.images ? { gemini: s.images.gemini, openai: s.images.openai } : { gemini: s.configured, openai: false });
         if (s.credits) {
           const pictures = s.credits.typical.pictures;
           const overlays = s.credits.typical.overlays;
@@ -125,10 +149,7 @@ export function StyleDesk({
           });
         }
       })
-      .catch(() => undefined)
-      // the saved picture choice lives in this browser only: applied after hydration so the
-      // server's HTML (always the defaults) still matches
-      .finally(() => live && setOpts((o) => ({ ...o, ...pickImageOptions() })));
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -137,10 +158,19 @@ export function StyleDesk({
   const savedStyle = saved.find((x) => x.id === savedId) ?? null;
   const [reference, setReference] = useState<File | null>(null);
   const [footage, setFootage] = useState<File[]>([]);
-  const [pictures, setPictures] = useState<File[]>([]);
+  const [pictures, setPictures] = useState<AttachedAsset[]>(() =>
+    (initialPictures ?? []).slice(0, MAX_USER_PICTURES).map((p) => ({
+      id: makeAttachId(),
+      file: p.file,
+      prompt: p.prompt ?? "",
+    })),
+  );
   const [pictureNote, setPictureNote] = useState<string | null>(null);
-  const [overlays, setOverlays] = useState<File[]>([]);
+  const [overlays, setOverlays] = useState<AttachedAsset[]>([]);
   const [overlayNote, setOverlayNote] = useState<string | null>(null);
+  const [promptModal, setPromptModal] = useState<{ items: PromptModalItem[]; editing: boolean } | null>(null);
+  const [imageStudioOpen, setImageStudioOpen] = useState(false);
+
   const addOverlays = (files: File[]) => {
     const usable = files.filter(isVideo);
     const room = MAX_USER_OVERLAYS - overlays.length;
@@ -148,7 +178,14 @@ export function StyleDesk({
     if (usable.length < files.length) notes.push("ใส่ได้เฉพาะไฟล์วิดีโอ MP4, MOV หรือ WebM");
     if (usable.length > room) notes.push(`ใส่คลิปเสริมได้สูงสุด ${MAX_USER_OVERLAYS} คลิป`);
     const next = usable.slice(0, Math.max(0, room));
-    if (next.length) setOverlays((cur) => [...cur, ...next].slice(0, MAX_USER_OVERLAYS));
+    if (next.length) {
+      const added: AttachedAsset[] = next.map((file) => ({ id: makeAttachId(), file, prompt: "" }));
+      setOverlays((cur) => [...cur, ...added].slice(0, MAX_USER_OVERLAYS));
+      setPromptModal({
+        items: added.map((a) => ({ id: a.id, file: a.file, kind: "overlay", initialPrompt: "" })),
+        editing: false,
+      });
+    }
     setOverlayNote(notes.join(" ") || null);
   };
   const addPictures = async (files: File[]) => {
@@ -166,8 +203,40 @@ export function StyleDesk({
         notes.push((e as Error).message);
       }
     }
-    if (ready.length) setPictures((cur) => [...cur, ...ready].slice(0, MAX_USER_PICTURES));
+    if (ready.length) {
+      const added: AttachedAsset[] = ready.map((file) => ({ id: makeAttachId(), file, prompt: "" }));
+      setPictures((cur) => [...cur, ...added].slice(0, MAX_USER_PICTURES));
+      setPromptModal({
+        items: added.map((a) => ({ id: a.id, file: a.file, kind: "picture", initialPrompt: "" })),
+        editing: false,
+      });
+    }
     setPictureNote(notes.join(" ") || null);
+  };
+  const attachGeneratedPicture = (file: File) => {
+    if (pictures.length >= MAX_USER_PICTURES) {
+      setPictureNote(`ใส่ได้สูงสุด ${MAX_USER_PICTURES} รูป`);
+      setImageStudioOpen(false);
+      return;
+    }
+    const added: AttachedAsset = { id: makeAttachId(), file, prompt: "" };
+    setPictures((cur) => [...cur, added].slice(0, MAX_USER_PICTURES));
+    setPictureNote(null);
+    setImageStudioOpen(false);
+    setPromptModal({
+      items: [{ id: added.id, file: added.file, kind: "picture", initialPrompt: "" }],
+      editing: false,
+    });
+  };
+  const saveAssetPrompts = (updated: Record<string, string>) => {
+    if (!promptModal) return;
+    const ids = new Set(promptModal.items.map((x) => x.id));
+    if (promptModal.items[0]?.kind === "overlay") {
+      setOverlays((cur) => cur.map((item) => (ids.has(item.id) ? { ...item, prompt: updated[item.id] ?? "" } : item)));
+    } else {
+      setPictures((cur) => cur.map((item) => (ids.has(item.id) ? { ...item, prompt: updated[item.id] ?? "" } : item)));
+    }
+    setPromptModal(null);
   };
   const [brief, setBrief] = useState(initialBrief);
   const [hover, setHover] = useState<number | null>(null);
@@ -181,22 +250,25 @@ export function StyleDesk({
 
   const intake = (): Intake => ({
     ...opts,
-    // OpenAI only when this server has a key for it
-    imageProvider: opts.imageProvider === "openai" && imageReady && !imageReady.openai ? "gemini" : opts.imageProvider,
+    aiImages: false,
     mode,
     reference: mode === "reference" && !savedStyle ? reference : null,
     savedStyleId: mode === "reference" ? (savedStyle?.id ?? null) : null,
     footage,
-    pictures: pictures.length ? pictures : undefined,
-    overlays: overlays.length ? overlays : undefined,
+    pictures: pictures.length ? pictures.map((p) => p.file) : undefined,
+    picturePrompts: pictures.length ? pictures.map((p) => p.prompt) : undefined,
+    overlays: overlays.length ? overlays.map((o) => o.file) : undefined,
+    overlayPrompts: overlays.length ? overlays.map((o) => o.prompt) : undefined,
     brief: brief.trim(),
   });
   const submit = () => {
     if (mode === "reference" && !reference && !savedStyle) return flag("reference");
     if (!footage.length) return flag("footage");
     // only pictures & overlay clips handed over here are analyzed and placed by Edity (that costs credits)
-    handOver(pictures);
-    handOverOverlays(overlays);
+    handOver(pictures.map((p) => p.file));
+    handOverOverlays(overlays.map((o) => o.file));
+    pictures.forEach((p) => setAssetPrompt(p.file, p.prompt));
+    overlays.forEach((o) => setAssetPrompt(o.file, o.prompt));
     onSubmit(intake());
   };
   const flag = (what: "reference" | "footage") => {
@@ -207,7 +279,7 @@ export function StyleDesk({
   };
 
   // something in the folded part is in use: keep it open so it can be seen
-  const extras = opts.aiImages || pictures.length > 0 || overlays.length > 0;
+  const extras = pictures.length > 0 || overlays.length > 0;
   const showingSample = mode === "reference" && !reference && !savedStyle;
   const isProPlan = account?.plan === "pro";
   const proDiscountPct = isProPlan && cost?.proDiscountPct ? cost.proDiscountPct : 0;
@@ -578,17 +650,23 @@ export function StyleDesk({
         </div>
         <details className="mt-3" open={extras || undefined}>
           <summary className="inline-flex min-h-9 cursor-pointer list-none items-center text-sm font-medium text-ink pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
-            ใส่รูป คลิปรอง หรือให้ AI วาดภาพ
+            แนบรูปภาพ คลิปรอง หรือสร้างภาพด้วย AI
           </summary>
-          <div className="pb-1 pt-3">
-        <ImageSwitch opts={opts} set={set} ready={imageReady} />
+          <div className="pb-1 pt-2">
         <PictureTray
           pictures={pictures}
           note={pictureNote}
           cost={cost?.pictures}
-          onAdd={addPictures}
-          onRemove={(f) => {
-            setPictures((cur) => cur.filter((x) => x !== f));
+          onAdd={(fs) => void addPictures(fs)}
+          onOpenImageStudio={() => setImageStudioOpen(true)}
+          onEditPrompt={(item) =>
+            setPromptModal({
+              items: [{ id: item.id, file: item.file, kind: "picture", initialPrompt: item.prompt }],
+              editing: true,
+            })
+          }
+          onRemove={(id) => {
+            setPictures((cur) => cur.filter((x) => x.id !== id));
             setPictureNote(null);
           }}
         />
@@ -597,14 +675,36 @@ export function StyleDesk({
           note={overlayNote}
           cost={cost?.overlays}
           onAdd={addOverlays}
-          onRemove={(f) => {
-            setOverlays((cur) => cur.filter((x) => x !== f));
+          onEditPrompt={(item) =>
+            setPromptModal({
+              items: [{ id: item.id, file: item.file, kind: "overlay", initialPrompt: item.prompt }],
+              editing: true,
+            })
+          }
+          onRemove={(id) => {
+            setOverlays((cur) => cur.filter((x) => x.id !== id));
             setOverlayNote(null);
           }}
         />
           </div>
         </details>
       </div>
+
+      {promptModal && (
+        <AssetPromptModal
+          items={promptModal.items}
+          editing={promptModal.editing}
+          onSave={saveAssetPrompts}
+          onSkip={() => setPromptModal(null)}
+        />
+      )}
+
+      <AIImageStudioModal
+        open={imageStudioOpen}
+        remainingSlots={Math.max(0, MAX_USER_PICTURES - pictures.length)}
+        onAttachToClip={attachGeneratedPicture}
+        onClose={() => setImageStudioOpen(false)}
+      />
 
       {/* ---------------- brief + go ---------------- */}
       <div className={cn("mt-6 flex flex-col gap-3 sm:flex-row sm:items-center", compact ? "" : "max-w-[920px]")}>
@@ -702,59 +802,33 @@ function Segmented<T extends string | number>({
   );
 }
 
-/** AI-drawn pictures: off by default (each picture costs); free pictures are always allowed */
-function ImageSwitch({ opts, set, ready }: { opts: DeskOptions; set: (p: Partial<DeskOptions>) => void; ready: { gemini: boolean; openai: boolean } | null }) {
-  const id = useId();
-  const none = ready !== null && !ready.gemini && !ready.openai;
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <label htmlFor={id} className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm sm:min-h-0">
-        <span className="relative inline-flex">
-          <input
-            id={id}
-            type="checkbox"
-            role="switch"
-            checked={opts.aiImages}
-            disabled={none}
-            onChange={(e) => set({ aiImages: e.target.checked, imageProvider: opts.imageProvider === "openai" && ready && !ready.openai ? "gemini" : opts.imageProvider })}
-            className="peer sr-only"
-          />
-          <span className="h-6 w-10 rounded-full bg-n-300 transition-colors peer-checked:bg-sky-deep peer-focus-visible:shadow-[0_0_0_5px_var(--lime)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink peer-disabled:opacity-40" />
-          <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-object transition-transform peer-checked:translate-x-4" />
-        </span>
-        <span className="font-medium text-ink">ให้ AI วาดภาพประกอบได้</span>
-      </label>
-      {opts.aiImages && (
-        <Segmented<"gemini" | "openai">
-          label="ใช้"
-          value={opts.imageProvider}
-          onChange={(imageProvider) => set({ imageProvider })}
-          options={[
-            { v: "gemini", label: "Gemini", disabled: ready !== null && !ready.gemini, title: "Google Gemini" },
-            { v: "openai", label: "OpenAI", disabled: ready !== null && !ready.openai, title: ready?.openai ? "OpenAI GPT Image" : "ยังไม่ได้ตั้งค่า OpenAI บนเซิร์ฟเวอร์" },
-          ]}
-        />
-      )}
-      <span className="basis-full text-xs leading-snug text-muted">
-        {opts.aiImages
-          ? `ภาพที่ AI วาดใช้โควตา AI เพิ่มทุกภาพ${ready && !ready.openai ? " OpenAI ยังไม่ได้ตั้งค่าบนเซิร์ฟเวอร์" : ""}`
-          : "ปิดไว้ ถ้าคลิปต้องมีภาพประกอบ Edity จะหาจากคลังภาพที่ใช้ได้ฟรีแทน"}
-      </span>
-    </div>
-  );
-}
-
 /**
- * The user's own pictures for Edity to place in the clip. An optional extra: it sits with the
- * options, not in the steps. Pictures are scaled down in the browser before they go anywhere.
+ * The user's own pictures for Edity to place in the clip (uploaded or created via AI Image Studio).
+ * Each picture can carry an optional placement prompt; clicking a thumbnail edits its prompt.
  */
-function PictureTray({ pictures, note, cost, onAdd, onRemove }: { pictures: File[]; note: string | null; cost?: PictureCost; onAdd: (files: File[]) => void; onRemove: (f: File) => void }) {
+function PictureTray({
+  pictures,
+  note,
+  cost,
+  onAdd,
+  onOpenImageStudio,
+  onEditPrompt,
+  onRemove,
+}: {
+  pictures: AttachedAsset[];
+  note: string | null;
+  cost?: PictureCost;
+  onAdd: (files: File[]) => void;
+  onOpenImageStudio: () => void;
+  onEditPrompt: (item: AttachedAsset) => void;
+  onRemove: (id: string) => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const full = pictures.length >= MAX_USER_PICTURES;
   return (
     <div
-      className={cn("relative mt-4 rounded-xl outline-2 outline-offset-4 transition-[outline-color] duration-150", over ? "outline-sky-deep" : "outline-transparent")}
+      className={cn("relative mt-2 rounded-xl outline-2 outline-offset-4 transition-[outline-color] duration-150", over ? "outline-sky-deep" : "outline-transparent")}
       style={{ outlineStyle: "solid" }}
       onDragOver={(e) => {
         if (!Array.from(e.dataTransfer.types).includes("Files")) return;
@@ -780,29 +854,44 @@ function PictureTray({ pictures, note, cost, onAdd, onRemove }: { pictures: File
         }}
       />
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-        <span className="text-sm text-ink-2">รูปของคุณ</span>
+        <span className="text-sm font-medium text-ink-2">รูปภาพประกอบ</span>
         <span className="text-xs text-muted">ไม่บังคับ</span>
         <InfoDot label="เครดิตที่ใช้เมื่อให้ Edity วางรูป">
-          ให้ Edity อ่านและวางรูปให้ ใช้เครดิตมากกว่าตัดคลิปอย่างเดียว
+          ให้ Edity อ่านและวางรูปให้ตรงจังหวะคำพูด ใช้เครดิตมากกว่าตัดคลิปอย่างเดียว
           {cost ? ` เพิ่มราว ${pictureCredits(cost, 1)} เครดิตเมื่อใส่ 1 รูป และราว ${pictureCredits(cost, cost.max)} เครดิตเมื่อใส่ครบ ${cost.max} รูป` : ""}
-          <span className="mt-1.5 block text-ink-2">ถ้าอยากประหยัด ตัดคลิปก่อน แล้วเพิ่มรูปเองใน Editor ได้โดยไม่ใช้เครดิต</span>
+          <span className="mt-1.5 block text-ink-2">คุณสามารถพิมพ์คำสั่งบอกช่วงเวลาที่จะวางแต่ละรูปได้ หรือสร้างภาพใหม่ด้วย AI Image Studio ก่อนนำมาใส่</span>
         </InfoDot>
         {pictures.length > 0 && (
           <ul className="flex flex-wrap items-center gap-3 pl-1" aria-label="รูปที่ใส่ไว้">
-            {pictures.map((f) => (
-              <PictureThumb key={`${f.name}-${f.size}-${f.lastModified}`} file={f} onRemove={() => onRemove(f)} />
+            {pictures.map((item) => (
+              <PictureThumb
+                key={item.id}
+                item={item}
+                onEdit={() => onEditPrompt(item)}
+                onRemove={() => onRemove(item.id)}
+              />
             ))}
           </ul>
         )}
         {!full && (
-          <button
-            type="button"
-            onClick={() => input.current?.click()}
-            className="flex h-8 items-center gap-1.5 rounded-full border border-dashed border-n-400 bg-white px-3 text-sm font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink pointer-coarse:h-11"
-          >
-            <ImagePlus size={15} strokeWidth={1.8} aria-hidden />
-            {pictures.length ? "เพิ่มรูป" : "ใส่รูป"}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => input.current?.click()}
+              className="flex h-8 items-center gap-1.5 rounded-full border border-dashed border-n-400 bg-white px-3 text-sm font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink pointer-coarse:h-11"
+            >
+              <ImagePlus size={15} strokeWidth={1.8} aria-hidden />
+              {pictures.length ? "เพิ่มรูปจากเครื่อง" : "อัปโหลดรูป"}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenImageStudio}
+              className="flex h-8 items-center gap-1.5 rounded-full border border-ink/25 bg-n-50 px-3 text-sm font-medium text-ink transition-colors hover:border-ink hover:bg-white pointer-coarse:h-11"
+            >
+              <Sparkles size={14} strokeWidth={1.8} aria-hidden />
+              สร้างภาพด้วย AI
+            </button>
+          </>
         )}
         {pictures.length > 0 && (
           <span className="text-xs tabular-nums text-muted">
@@ -812,8 +901,8 @@ function PictureTray({ pictures, note, cost, onAdd, onRemove }: { pictures: File
       </div>
       <p className="mt-1.5 text-xs leading-snug text-muted">
         {pictures.length
-          ? `Edity จะอ่านรูปแล้ววางลงในคลิปตรงช่วงที่พูดถึง${cost ? ` ใช้เครดิตเพิ่มราว ${pictureCredits(cost, pictures.length)} เครดิต` : ""}`
-          : `รูปสินค้า รีวิว หรือป้ายโปร สูงสุด ${MAX_USER_PICTURES} รูป Edity จะวางลงในคลิปตรงช่วงที่พูดถึง`}
+          ? `แตะที่รูปเพื่อเพิ่มหรือแก้คำสั่งตำแหน่งที่อยากให้วาง · Edity จะวางลงตรงจังหวะที่สั่ง${cost ? ` (ใช้เครดิตเพิ่มราว ${pictureCredits(cost, pictures.length)} เครดิต)` : ""}`
+          : `อัปโหลดรูปสินค้า รีวิว หรือสร้างภาพด้วย AI สูงสุด ${MAX_USER_PICTURES} รูป พร้อมระบุคำสั่งจุดที่อยากให้วางได้`}
       </p>
       {note && (
         <p role="status" className="mt-1 text-xs leading-snug text-bad">
@@ -824,17 +913,31 @@ function PictureTray({ pictures, note, cost, onAdd, onRemove }: { pictures: File
   );
 }
 
-function PictureThumb({ file, onRemove }: { file: File; onRemove: () => void }) {
-  const url = useObjectUrl(file);
+function PictureThumb({ item, onEdit, onRemove }: { item: AttachedAsset; onEdit: () => void; onRemove: () => void }) {
+  const url = useObjectUrl(item.file);
+  const hasPrompt = item.prompt.trim().length > 0;
   return (
-    <li className="relative h-11 w-11" title={file.name}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {url && <img src={url} alt="" className="h-full w-full rounded-lg object-cover ring-1 ring-ink/20" />}
+    <li className="relative h-12 w-12" title={hasPrompt ? `${item.file.name} — คำสั่ง: ${item.prompt}` : `${item.file.name} (แตะเพื่อใส่คำสั่งตำแหน่ง)`}>
+      <button
+        type="button"
+        onClick={onEdit}
+        className="group relative block h-full w-full overflow-hidden rounded-lg ring-1 ring-ink/20 transition hover:ring-2 hover:ring-ink"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {url && <img src={url} alt="" className="h-full w-full object-cover" />}
+        <span
+          className={cn(
+            "absolute bottom-0.5 left-0.5 grid h-4 w-4 place-items-center rounded-full shadow-sm",
+            hasPrompt ? "bg-ink text-lime" : "bg-white/90 text-ink-2 opacity-80 group-hover:opacity-100",
+          )}
+        >
+          <MessageSquareText size={9} strokeWidth={2.4} />
+        </span>
+      </button>
       <button
         type="button"
         onClick={onRemove}
-        aria-label={`เอารูป ${file.name} ออก`}
-        // the dot is small, the place to tap is 40 px
+        aria-label={`เอารูป ${item.file.name} ออก`}
         className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-ink text-white before:absolute before:-inset-2.5 before:content-[''] hover:bg-n-700"
       >
         <X size={11} strokeWidth={2.6} aria-hidden />
@@ -846,7 +949,21 @@ function PictureThumb({ file, onRemove }: { file: File; onRemove: () => void }) 
 /**
  * Secondary overlay video clips (B-roll / PiP) for Edity to analyze and layer over or splice into the main clip.
  */
-function OverlayTray({ overlays, note, cost, onAdd, onRemove }: { overlays: File[]; note: string | null; cost?: PictureCost; onAdd: (files: File[]) => void; onRemove: (f: File) => void }) {
+function OverlayTray({
+  overlays,
+  note,
+  cost,
+  onAdd,
+  onEditPrompt,
+  onRemove,
+}: {
+  overlays: AttachedAsset[];
+  note: string | null;
+  cost?: PictureCost;
+  onAdd: (files: File[]) => void;
+  onEditPrompt: (item: AttachedAsset) => void;
+  onRemove: (id: string) => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const full = overlays.length >= MAX_USER_OVERLAYS;
@@ -878,7 +995,7 @@ function OverlayTray({ overlays, note, cost, onAdd, onRemove }: { overlays: File
         }}
       />
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-        <span className="text-sm text-ink-2">คลิปฟุตเทจรอง (B-roll / ซ้อนจอ)</span>
+        <span className="text-sm font-medium text-ink-2">คลิปฟุตเทจรอง (B-roll / ซ้อนจอ)</span>
         <span className="text-xs text-muted">ไม่บังคับ</span>
         <InfoDot label="เครดิตที่ใช้เมื่อให้ Edity วิเคราะห์และวางคลิปฟุตเทจรอง">
           การวิเคราะห์และวางคลิปฟุตเทจรองใช้เครดิตมากกว่าตัดคลิปหลักอย่างเดียว เพราะ AI ต้องดูเนื้อหาในคลิปรองเพื่อจับจังหวะให้ตรงคำพูด
@@ -887,8 +1004,13 @@ function OverlayTray({ overlays, note, cost, onAdd, onRemove }: { overlays: File
         </InfoDot>
         {overlays.length > 0 && (
           <ul className="flex flex-wrap items-center gap-3 pl-1" aria-label="คลิปรองที่ใส่ไว้">
-            {overlays.map((f) => (
-              <OverlayThumb key={`${f.name}-${f.size}-${f.lastModified}`} file={f} onRemove={() => onRemove(f)} />
+            {overlays.map((item) => (
+              <OverlayThumb
+                key={item.id}
+                item={item}
+                onEdit={() => onEditPrompt(item)}
+                onRemove={() => onRemove(item.id)}
+              />
             ))}
           </ul>
         )}
@@ -910,8 +1032,8 @@ function OverlayTray({ overlays, note, cost, onAdd, onRemove }: { overlays: File
       </div>
       <p className="mt-1.5 text-xs leading-snug text-muted">
         {overlays.length
-          ? `Edity จะดูคลิปรองแล้วถามว่าจะวางซ้อนในเฟรมเดียวกัน (PiP) หรือสลับเต็มจอช่วงไหน ใช้เครดิตเพิ่มขึ้น${cost ? `ราว ${pictureCredits(cost, overlays.length)} เครดิต` : ""}`
-          : `คลิปสาธิต คลิปสินค้า หรือ B-roll สูงสุด ${MAX_USER_OVERLAYS} คลิป สำหรับวางซ้อนในเฟรมเดียวกันหรือสลับเต็มจอ (ใช้เครดิตเพิ่มจากคลิปหลัก)`}
+          ? `แตะที่คลิปรองเพื่อเพิ่มหรือแก้คำสั่งตำแหน่งวาง · ใช้เครดิตเพิ่ม${cost ? `ราว ${pictureCredits(cost, overlays.length)} เครดิต` : "จากคลิปหลัก"}`
+          : `คลิปสาธิต คลิปสินค้า หรือ B-roll สูงสุด ${MAX_USER_OVERLAYS} คลิป พร้อมระบุคำสั่งช่วงเวลาและวิธีวางได้ (ใช้เครดิตเพิ่มจากคลิปหลัก)`}
       </p>
       {note && (
         <p role="status" className="mt-1 text-xs leading-snug text-bad">
@@ -922,15 +1044,30 @@ function OverlayTray({ overlays, note, cost, onAdd, onRemove }: { overlays: File
   );
 }
 
-function OverlayThumb({ file, onRemove }: { file: File; onRemove: () => void }) {
-  const url = useObjectUrl(file);
+function OverlayThumb({ item, onEdit, onRemove }: { item: AttachedAsset; onEdit: () => void; onRemove: () => void }) {
+  const url = useObjectUrl(item.file);
+  const hasPrompt = item.prompt.trim().length > 0;
   return (
-    <li className="relative h-11 w-16" title={file.name}>
-      {url && <video src={`${url}#t=0.3`} muted playsInline preload="metadata" className="h-full w-full rounded-lg bg-n-900 object-cover ring-1 ring-ink/20" />}
+    <li className="relative h-12 w-16" title={hasPrompt ? `${item.file.name} — คำสั่ง: ${item.prompt}` : `${item.file.name} (แตะเพื่อใส่คำสั่งตำแหน่ง)`}>
+      <button
+        type="button"
+        onClick={onEdit}
+        className="group relative block h-full w-full overflow-hidden rounded-lg bg-n-900 ring-1 ring-ink/20 transition hover:ring-2 hover:ring-ink"
+      >
+        {url && <video src={`${url}#t=0.3`} muted playsInline preload="metadata" className="h-full w-full object-cover" />}
+        <span
+          className={cn(
+            "absolute bottom-0.5 left-0.5 grid h-4 w-4 place-items-center rounded-full shadow-sm",
+            hasPrompt ? "bg-ink text-lime" : "bg-white/90 text-ink-2 opacity-80 group-hover:opacity-100",
+          )}
+        >
+          <MessageSquareText size={9} strokeWidth={2.4} />
+        </span>
+      </button>
       <button
         type="button"
         onClick={onRemove}
-        aria-label={`เอาคลิปรอง ${file.name} ออก`}
+        aria-label={`เอาคลิปรอง ${item.file.name} ออก`}
         className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-ink text-white before:absolute before:-inset-2.5 before:content-[''] hover:bg-n-700"
       >
         <X size={11} strokeWidth={2.6} aria-hidden />
@@ -977,11 +1114,6 @@ function InfoDot({ label, children }: { label: string; children: ReactNode }) {
     </span>
   );
 }
-
-const pickImageOptions = () => {
-  const o = loadImageOptions();
-  return { aiImages: o.aiImages, imageProvider: o.provider };
-};
 
 function DropPhone({
   children,

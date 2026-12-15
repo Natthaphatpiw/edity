@@ -33,26 +33,46 @@ export interface Intake extends DeskOptions {
   footage: File[];
   /** the user's own pictures for Edity to place in the clip (optional, costs extra credits to read) */
   pictures?: File[];
+  /** optional placement/usage prompt per picture (parallel index to `pictures`, persisted through IndexedDB park) */
+  picturePrompts?: string[];
   /** secondary overlay video clips / B-roll / PiP for Edity to place (optional, costs extra credits to analyze) */
   overlays?: File[];
+  /** optional placement/usage prompt per overlay clip (parallel index to `overlays`) */
+  overlayPrompts?: string[];
   brief: string;
   /** "edit it myself": open the footage in the editor instead of the AI studio */
   manual?: boolean;
 }
 
+export interface StagedPicture {
+  file: File;
+  prompt?: string;
+}
+
 interface IntakeState {
   pending: Intake | null;
+  /** pictures sent from the standalone /images page to pre-populate the Studio composer */
+  stagedPictures: StagedPicture[];
   park: (i: Intake) => void;
   take: () => Intake | null;
+  stagePictures: (pics: StagedPicture[]) => void;
+  takeStagedPictures: () => StagedPicture[];
 }
 
 export const useIntake = create<IntakeState>((set, get) => ({
   pending: null,
+  stagedPictures: [],
   park: (pending) => set({ pending }),
   take: () => {
     const p = get().pending;
     set({ pending: null });
     return p;
+  },
+  stagePictures: (stagedPictures) => set({ stagedPictures }),
+  takeStagedPictures: () => {
+    const pics = get().stagedPictures;
+    set({ stagedPictures: [] });
+    return pics;
   },
 }));
 
@@ -74,6 +94,7 @@ export const PICTURE_SIDE = 1600;
 
 const handed = new WeakSet<Blob>();
 const handedOverlaySet = new WeakSet<Blob>();
+const assetPrompts = new WeakMap<Blob, string>();
 /**
  * Marks pictures as given to Edity to place in this clip. Only these are read by the picture
  * reader (which costs credits); a picture dropped into the editor on its own never is.
@@ -84,6 +105,14 @@ export const handedOver = (b: Blob | null | undefined) => !!b && handed.has(b);
 /** Marks secondary overlay video clips as given to Edity to analyze and place (PiP / cutaway / split). */
 export const handOverOverlays = (files: File[]) => files.forEach((f) => handedOverlaySet.add(f));
 export const handedOverlay = (b: Blob | null | undefined) => !!b && handedOverlaySet.has(b);
+
+/** Stores/reads the optional placement prompt attached to an uploaded picture or secondary overlay video. */
+export const setAssetPrompt = (b: Blob, prompt?: string) => {
+  const clean = prompt?.trim();
+  if (clean) assetPrompts.set(b, clean.slice(0, 300));
+  else assetPrompts.delete(b);
+};
+export const getAssetPrompt = (b: Blob | null | undefined): string | undefined => (b ? assetPrompts.get(b) : undefined);
 
 /**
  * Scales a picture down to PICTURE_SIDE on its long side. A picture that is already small

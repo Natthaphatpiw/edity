@@ -6,7 +6,7 @@
  * times onto the final timeline.
  */
 import { IMAGE_FRAMES, LOOP_MOTIONS, OVERLAY_LAYOUTS, type EditScript, type OverlayLayout, type PictureLayout, type PlanOp, type PlanSegment, type TimedText, type VideoUnderstanding } from "./contracts";
-import { FACE_BOX, LAYOUT_RULES, boxOf, layoutFor, placeCard, placePicture, secondsFor, shapeFor, type Busy, type Placement } from "./picture-layout";
+import { FACE_BOX, LAYOUT_RULES, boxOf, layoutFor, placeCard, placeCenterPop, placePicture, secondsFor, shapeFor, type Busy, type Placement } from "./picture-layout";
 import type { AnimationType, AspectRatio, AudioClip, Clip, ClipAnimation, EffectKind, ImageFrame, LoopMotion, LoopMotionType, MediaAsset, Project, TextClip, TransitionType, VideoClip } from "../editor/types";
 import { ASPECT_SIZES } from "../editor/types";
 import { addAsset, addClip, makeAudioClip, makeVideoClip, mainTrack, pruneTracks, uid } from "../editor/ops";
@@ -34,9 +34,10 @@ const motionOf = (type: LoopMotionType, amount?: number): LoopMotion => ({ type,
 
 /**
  * Strips decorative emoji spam from AI-generated video text while keeping rare semantic icons
- * (❤️, ⭐, 🎄, etc., at most 1 per text). Punctuation like !!!, ?!, >,<, .. is preserved.
+ * (e.g. single thematic icon beside item numbers like "01 : 💧" or ❤️/⭐/🎄, at most 1 per text).
+ * Expressive punctuation like !!!, ?!, >,<, .., *note*, #tag is preserved.
  */
-const ALLOWED_SEMANTIC_EMOJI = new Set(["❤", "❤️", "♥", "⭐", "★", "🎄", "🎁", "🎂"]);
+const ALLOWED_SEMANTIC_EMOJI = new Set(["❤", "❤️", "♥", "⭐", "★", "✦", "💧", "🌤", "🌤️", "💎", "✨", "🎄", "🎁", "🎂"]);
 const EMOJI_TOKEN_RE = /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu;
 function sanitizeVideoText(text: string): string {
   let kept = 0;
@@ -508,14 +509,16 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
     return { y: wantedY, start, end: clampedEnd };
   };
 
-  const defaultMotion = (presetId: string): LoopMotionType | null =>
-    presetId === "keyword-pop" ? "float" : presetId === "badge-note" ? "sway" : presetId.startsWith("verdict") ? "pulse" : presetId === "cta-basket" ? "pulse" : null;
+  /** Real Thai KOL editors keep text steady after entrance; never force cheesy float/sway/pulse idle loops by default. */
+  const defaultMotion = (): LoopMotionType | null => null;
   const defaultAnimIn = (presetId: string, role: TextClip["role"]): ClipAnimation | undefined => {
-    if (presetId === "product-luxury") return { type: "tracking-in", duration: 0.45 };
-    if (presetId === "keyword-pop") return { type: "letter-pop", duration: 0.36 };
-    if (presetId === "caption-punchy") return { type: "pop", duration: 0.14 };
+    if (presetId === "product-luxury" || presetId === "editorial-title") return { type: "fade", duration: 0.24 };
+    if (presetId === "editorial-tag" || presetId === "kol-card" || presetId === "product-header") return { type: "fade", duration: 0.2 };
+    if (presetId === "kol-note" || presetId === "kol-list") return { type: "fade", duration: 0.18 };
+    if (presetId === "kol-hook-yellow" || presetId === "keyword-pop") return { type: "pop", duration: 0.18 };
+    if (presetId === "caption-punchy") return { type: "pop", duration: 0.12 };
     if (role === "caption") return undefined;
-    return { type: "pop", duration: 0.28 };
+    return { type: "fade", duration: 0.2 };
   };
 
   /** how many times each role has been placed (to alternate tilt like the reference) */
@@ -551,30 +554,35 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
     if (op.background) style.background = op.background === "none" ? null : op.background;
     if (typeof op.underline === "boolean") style.underline = op.underline;
     if (isNum(op.arc)) style.arc = Math.abs(op.arc) >= 3 ? clamp(op.arc, -120, 120) : undefined;
-    // "none" is what the style reader answers when it could not see the entrance (measured: it says
-    // so for most animated text), and the planner copies it. Treat it as "not chosen", so the text
-    // gets the reference's entrance for that role, or the preset's own, and never just appears.
+    // Smart side-edge alignment for 3-zone editorial top headers (e.g. Brand left x<=26, Model right x>=74)
+    if (op.position === "custom" && isNum(op.x)) {
+      if (op.x <= 26) style.align = "left";
+      else if (op.x >= 74) style.align = "right";
+    }
+    // Only apply explicit animationIn, reference animation, or crisp preset default
     const opIn = op.animationIn && op.animationIn !== "none" ? op.animationIn : undefined;
     const animIn = opIn ?? (rs && rs.animationIn !== "none" && ANIMATION_LABELS[rs.animationIn] ? rs.animationIn : undefined);
     const animOut = op.animationOut ?? (rs && rs.animationOut !== "none" && ANIMATION_LABELS[rs.animationOut] ? rs.animationOut : undefined);
     const animInDur =
       animIn === "tracking-in" || animIn === "rise-blur"
-        ? 0.45
+        ? 0.34
         : animIn === "letter-pop" || animIn === "word-pop" || animIn === "wave"
-          ? 0.4
+          ? 0.3
           : animIn === "typewriter"
-            ? clamp(text.length * 0.045, 0.35, 1.1)
+            ? clamp(text.length * 0.04, 0.3, 0.95)
             : animIn === "swing" || animIn === "drop" || animIn === "elastic" || animIn === "scale-bounce"
-              ? 0.55
+              ? 0.4
               : animIn === "stamp" || animIn === "glitch-in" || animIn === "shake-in"
-                ? 0.32
-                : presetId === "caption-punchy"
-                  ? 0.14
-                  : 0.28;
-    const refTilt = rs && rs.rotation ? clamp(Math.abs(rs.rotation), 0, 20) * (rs.rotationVaries && nth % 2 ? -1 : 1) : 0;
-    const rot = isNum(op.rotation) ? clamp(op.rotation, -25, 25) : refTilt;
-    // never dead still: kinetic words breathe a little unless the reference shows them still
-    const motionType = isMotion(op.motion) ? op.motion : rs ? (isMotion(rs.motion) ? rs.motion : null) : defaultMotion(presetId);
+                ? 0.26
+                : animIn === "pop"
+                  ? 0.18
+                  : presetId === "caption-punchy"
+                    ? 0.12
+                    : 0.22;
+    const refTilt = rs && rs.rotation ? clamp(Math.abs(rs.rotation), 0, 14) * (rs.rotationVaries && nth % 2 ? -1 : 1) : 0;
+    const rot = isNum(op.rotation) ? clamp(op.rotation, -20, 20) : refTilt;
+    // Steady by default like real CapCut/Premiere Thai KOL edits; idle motion only when explicitly requested or in StyleDNA
+    const motionType = isMotion(op.motion) ? op.motion : rs ? (isMotion(rs.motion) ? rs.motion : null) : defaultMotion();
     return {
       id: uid("clp"),
       type: "text",
@@ -586,9 +594,9 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
       style,
       highlights,
       transform: { ...DEFAULT_TRANSFORM, x: placeX(op), y: placeY(op, defY), rotation: rot },
-      animationIn: animIn ? { type: animIn as AnimationType, duration: animInDur } : defaultAnimIn(presetId, preset.role),
-      animationOut: animOut ? { type: animOut as AnimationType, duration: 0.2 } : preset.role === "caption" ? undefined : { type: "fade", duration: 0.16 },
-      motion: motionType ? motionOf(motionType, presetId === "keyword-pop" && !isMotion(op.motion) ? 0.22 : undefined) : undefined,
+      animationIn: op.animationIn === "none" ? undefined : animIn ? { type: animIn as AnimationType, duration: animInDur } : defaultAnimIn(presetId, preset.role),
+      animationOut: animOut ? { type: animOut as AnimationType, duration: 0.18 } : preset.role === "caption" ? undefined : { type: "fade", duration: 0.14 },
+      motion: motionType ? motionOf(motionType, presetId === "keyword-pop" && !isMotion(op.motion) ? 0.18 : undefined) : undefined,
       aiNote: op.why || "ข้อความจาก AI",
     };
   };
@@ -651,18 +659,27 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
         if (tKey.length >= 3 && placed.some((b) => !b.fixed && b.textKey && (b.textKey === tKey || (tKey.length >= 6 && (b.textKey.includes(tKey) || tKey.includes(b.textKey)))) && overlapsTime(r.start, Math.max(r.end, r.start + 0.6), b.start, b.end))) {
           break;
         }
-        const presetId = op.preset && TEXT_PRESETS[op.preset] ? op.preset : "title-tiktok";
+        const presetId = op.preset && TEXT_PRESETS[op.preset] ? op.preset : "kol-note";
         const chars = cleanText.replace(/\s+/g, "").length;
         const isKinetic = presetId === "keyword-pop" || presetId === "verdict-yes" || presetId === "verdict-no";
         const rawDur = r.end - r.start;
         // Respect LLM's explicit timing when already reasonable; only enforce a readable minimum when too short
         const floorDur = isKinetic ? clamp(0.48 + chars * 0.035, 0.55, 1.1) : clamp(0.95 + chars * 0.035, 1.0, 2.2);
         const end = Math.min(total, rawDur >= floorDur ? r.end : r.start + floorDur);
-        const defY = presetId.startsWith("cta") ? POSITIONS.bottom : presetId === "price-tag" ? 0.58 : presetId === "badge-note" ? POSITIONS.upper : POSITIONS.top;
+        const defY =
+          presetId.startsWith("cta")
+            ? POSITIONS.bottom
+            : presetId === "price-tag"
+              ? 0.62
+              : presetId === "kol-note" || presetId === "kol-list"
+                ? POSITIONS.lower
+                : presetId === "badge-note"
+                  ? POSITIONS.upper
+                  : POSITIONS.top;
         const wantedX = placeX(op);
         const wantedY = placeY(op, defY);
         const resolved = resolvePlacement(r.start, end, wantedX, wantedY, presetId);
-        const clip = textClip(op, cleanText, resolved.start, resolved.end, "title-tiktok", resolved.y, op.highlights);
+        const clip = textClip(op, cleanText, resolved.start, resolved.end, presetId, resolved.y, op.highlights);
         clip.transform.y = resolved.y;
         p = addClip(p, clip);
         placed.push({ clipId: clip.id, start: clip.start, end: clip.start + clip.duration, x: clip.transform.x, y: clip.transform.y, preset: presetId, textKey: tKey });
@@ -723,10 +740,10 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
         placedSfxTimes.push(start);
         const asset = libraryAssetFromItem(item);
         p = addAsset(p, asset);
-        const recVol = item.meta?.recommendedVolume ?? 0.48;
+        const recVol = Math.min(0.42, (item.meta?.recommendedVolume ?? 0.45) * 0.85);
         const clip = makeAudioClip(asset, start, {
           role: "sfx",
-          volume: isNum(op.volume) ? clamp(op.volume, 0, 1.0) : recVol,
+          volume: isNum(op.volume) ? clamp(op.volume, 0, 0.65) : recVol,
           fadeIn: 0.006,
           fadeOut: Math.min(0.05, item.duration * 0.2),
         }) as Omit<AudioClip, "trackId">;
@@ -908,25 +925,32 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
           ? shape.cover
             ? { x: 0.5, y: 0.5, width: 1, height: 1, clear: true, side: "centre" }
             : placeCard(shape.aspect, fa, Math.min(0.86, ...captions.filter((c) => overlapsTime(o.start, o.end, c.start, c.end)).map((c) => c.y0 - 0.01)))
-          : placePicture({
-              layout,
-              aspect: shape.aspect,
-              frameAspect: fa,
-              start: o.start,
-              end: o.end,
-              busy: [...faces(o.start, o.end), ...captions, ...texts, ...pictures],
-              nth: i,
-              wantX: op.position === "custom" && isNum(op.x) ? clamp(op.x / 100, 0.1, 0.9) : undefined,
-              wantY,
-              wantWidth: isNum(op.scale) && op.scale > 0.05 ? (op.scale > 1.5 ? op.scale / 100 : op.scale) : undefined,
-            });
+          : layout === "center"
+            ? placeCenterPop(
+                shape.aspect,
+                fa,
+                Math.min(0.82, ...captions.filter((c) => overlapsTime(o.start, o.end, c.start, c.end)).map((c) => c.y0 - 0.02)),
+                wantY,
+              )
+            : placePicture({
+                layout,
+                aspect: shape.aspect,
+                frameAspect: fa,
+                start: o.start,
+                end: o.end,
+                busy: [...faces(o.start, o.end), ...captions, ...texts, ...pictures],
+                nth: i,
+                wantX: op.position === "custom" && isNum(op.x) ? clamp(op.x / 100, 0.1, 0.9) : undefined,
+                wantY,
+                wantWidth: isNum(op.scale) && op.scale > 0.05 ? (op.scale > 1.5 ? op.scale / 100 : op.scale) : undefined,
+              });
       pictures.push({ ...boxOf(spot), start: o.start, end: o.end, what: "picture" });
       // scale 1 = the picture fitted inside the frame
       const fitted = Math.min(1, shape.aspect / fa);
-      const framed: ImageFrame = shape.cover ? "none" : op.frame && op.frame !== "none" ? (op.frame as ImageFrame) : layout === "side" || layout === "sticker" ? "outline" : "shadow";
+      const framed: ImageFrame = shape.cover ? "none" : op.frame && op.frame !== "none" ? (op.frame as ImageFrame) : layout === "center" ? "rounded" : layout === "side" || layout === "sticker" ? "outline" : "rounded";
       const asked = op.animationIn && op.animationIn !== "none" && ANIMATION_LABELS[op.animationIn] ? op.animationIn : undefined;
-      const animIn = asked ?? (layout === "full" ? "fade" : layout === "side" ? (spot.side === "left" ? "slide-right" : "slide-left") : "pop");
-      const tilt = layout === "side" ? 3 : layout === "sticker" ? 6 : 0;
+      const animIn = asked ?? (layout === "full" ? "fade" : layout === "center" ? "pop" : layout === "side" ? (spot.side === "left" ? "slide-right" : "slide-left") : "pop");
+      const tilt = layout === "sticker" ? 4 : 0;
       p = addClip(p, {
         id: uid("clp"),
         type: "image",
@@ -945,8 +969,8 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
         filter: { ...DEFAULT_FILTER },
         frame: framed,
         crop: shape.crop,
-        motion: isMotion(op.motion) ? motionOf(op.motion, 0.22) : layout === "sticker" ? motionOf("float", 0.2) : undefined,
-        animationIn: { type: animIn as AnimationType, duration: animIn === "fade" ? 0.22 : animIn === "swing" || animIn === "drop" ? 0.6 : 0.32 },
+        motion: isMotion(op.motion) ? motionOf(op.motion, 0.2) : undefined,
+        animationIn: { type: animIn as AnimationType, duration: animIn === "fade" ? 0.2 : animIn === "pop" ? 0.22 : animIn === "swing" || animIn === "drop" ? 0.45 : 0.26 },
         animationOut: { type: (op.animationOut && ANIMATION_LABELS[op.animationOut] ? op.animationOut : "fade") as AnimationType, duration: 0.2 },
         aiNote: op.why || "รูปของคุณ",
       });

@@ -29,8 +29,6 @@ import {
   type ClarifyPayload,
   type CreativeBrief,
   type EditScript,
-  type IllustrationPrefs,
-  type ImageLook,
   type OverlayClipInfo,
   type PictureInfo,
   type PlannerAssessment,
@@ -47,7 +45,6 @@ import { ApiError, aiBlocked, api, getToken, needsSignIn, outOfCredits } from ".
 import { aiStatus, runAI, type AIStatus } from "../api/ai";
 import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
-import { fulfillImages, loadImageOptions, type ImageOptions } from "./images";
 import { forPlanner, handedPictures, readPictures, settleUserPictures } from "./pictures";
 import { forPlannerOverlays, handedOverlays, readOverlays, settleUserOverlays } from "./overlays";
 import { checkPlan } from "./plan-check";
@@ -130,30 +127,6 @@ export { aiStatus, type AIStatus };
  * the real reason behind a worse clip.
  */
 const stopsRun = (e: unknown) => (e as Error).name === "AbortError" || needsSignIn(e) || outOfCredits(e) || aiBlocked(e);
-
-/** the questions step's illustration answers, read directly (look ids or "none" or "__custom__", then how often) */
-function illustrationsFromAnswer(answers: ClarifyAnswers, customAnswers?: Record<string, string>, prev?: IllustrationPrefs): IllustrationPrefs | undefined {
-  const pick = (k: string) => (Array.isArray(answers[k]) ? (answers[k] as string[])[0] : undefined);
-  const id = pick("q_illustrations");
-  if (!id) return prev;
-  if (id === "none") return { use: false, look: prev?.look ?? "photo-cutout", frame: "none", density: "few", subjects: [] };
-  const isCustom = id === "__custom__";
-  const customNote = isCustom ? (customAnswers?.q_illustrations ?? "").trim() : "";
-  if (isCustom && !customNote) return prev;
-  const look: ImageLook = isCustom ? (prev?.look ?? "realistic") : (id as ImageLook);
-  const frame: IllustrationPrefs["frame"] = look === "painting" ? "torn" : look === "realistic" ? "polaroid" : "outline";
-  const d = pick("q_illustration_density");
-  const density: IllustrationPrefs["density"] = d === "few" || d === "some" || d === "many" ? d : (prev?.density ?? "some");
-  return { use: true, look, frame: prev?.use && prev.frame !== "none" ? prev.frame : frame, density, subjects: prev?.subjects ?? [] };
-}
-
-/** who makes this run's pictures, when the creator picked a source in the questions step */
-function imageOptionsFromAnswer(answers: ClarifyAnswers, base: ImageOptions): ImageOptions {
-  const src = Array.isArray(answers.q_illustration_source) ? answers.q_illustration_source[0] : undefined;
-  if (src === "library") return { ...base, aiImages: false };
-  if (src === "gemini" || src === "openai") return { aiImages: true, provider: src };
-  return base;
-}
 
 /**
  * One AI stage on the backend: a queued job when the backend has the queue on, else a direct
@@ -469,9 +442,7 @@ export async function runAIEdit(
   const followUp = loadMemory()?.key === key && !opts.reference;
   const userPrompt = prompt.trim();
   if (!userPrompt && !opts.reference) throw new Error("พิมพ์บอกสิ่งที่อยากได้ หรือใส่คลิปตัวอย่างก่อน");
-  const stepIds: StepId[] = ["signals", ...(opts.reference ? (["style"] as StepId[]) : []), "refine", "analyze", "clarify", "plan", "review", "images", "apply"];
-  let imageOptions = loadImageOptions();
-  let imageAssets: MediaAsset[] = [];
+  const stepIds: StepId[] = ["signals", ...(opts.reference ? (["style"] as StepId[]) : []), "refine", "analyze", "clarify", "plan", "review", "apply"];
   stepIds.forEach((id) => step(id, "pending"));
 
   const status = opts.forceLocal ? { configured: false, models: {} } : await aiStatus();
@@ -707,9 +678,10 @@ export async function runAIEdit(
 
     // 1.8 — LLM2 Assess ↔ LLM_tool Interactive Clarification (before final planning)
     const u = compact(understanding);
-    const hasAttachedMedia = !!(userPictures?.length || userOverlays?.length);
-    if (style && !userPrompt && !hasAttachedMedia && !followUp) {
-      // only a reference clip with no prompt and no attached media: its style answers what the Q&A would ask
+    const hasUnpromptedMedia =
+      !!userPictures?.some((p) => !p.userPrompt?.trim()) || !!userOverlays?.some((o) => !o.userPrompt?.trim());
+    if (style && !userPrompt && !hasUnpromptedMedia && !followUp) {
+      // only a reference clip with no prompt and no ambiguous attached media: its style answers what the Q&A would ask
       preferences = styleToPreferences(style);
       step("clarify", "skipped", "ใช้สไตล์จากคลิปตัวอย่างแทนการถามคำถาม");
     } else if (understanding && opts.askUser && !opts.skipClarify && !followUp) {
@@ -722,9 +694,7 @@ export async function runAIEdit(
             brief,
             understanding: u,
             styleReference,
-            askIllustrations: !style,
-            aiImages: imageOptions.aiImages,
-            imageProvider: imageOptions.provider,
+            askIllustrations: false,
             userPictures,
             userOverlays,
             tier,
@@ -739,7 +709,6 @@ export async function runAIEdit(
             videoSummary: cl.assessment?.videoInsightSummary || understanding.map((x) => x.summary).join(" "),
           });
           abortCheck();
-          imageOptions = imageOptionsFromAnswer(ans.answers, imageOptions);
           step("clarify", "running", "กำลังสรุปความต้องการส่งให้ทีมวางแผนตัดต่อ…");
           try {
             const syn = await post<{ preferences: UserPreferences }>(
@@ -757,7 +726,7 @@ export async function runAIEdit(
               },
               signal,
             );
-            preferences = { ...syn.preferences, illustrations: illustrationsFromAnswer(ans.answers, ans.customAnswers, syn.preferences.illustrations) };
+            preferences = { ...syn.preferences, illustrations: undefined };
             step("clarify", "done", preferences.summaryForUser);
           } catch (e) {
             if (stopsRun(e)) throw e;
@@ -790,7 +759,8 @@ export async function runAIEdit(
               summaryForUser: picked.join(", ") || "ใช้ค่าแนะนำ",
               summaryForPlanner: `${picked.join(" | ")}${ans.extraNote ? ` | เพิ่มเติม: ${ans.extraNote}` : ""}`,
               captionMode: brief.captions.mode,
-              textEnergy: "balanced-kol",
+              textArchetype: brief.stylePreset === "beauty-glam" || brief.stylePreset === "lemon8-minimal" ? "editorial-clean" : "kol-pro",
+              textEnergy: brief.stylePreset === "beauty-glam" || brief.stylePreset === "lemon8-minimal" ? "minimal-clean" : "balanced-kol",
               sfxIntensityPct: sfxPct,
               sfxStyle,
               textSfxSync,
@@ -799,7 +769,6 @@ export async function runAIEdit(
               pacingStyle,
               keepFunnyMoments: true,
               directives: picked,
-              illustrations: illustrationsFromAnswer(ans.answers, ans.customAnswers),
             };
             step("clarify", "done", preferences.summaryForUser);
           }
@@ -833,7 +802,6 @@ export async function runAIEdit(
               preferences: preferences ?? undefined,
               request: followUp ? prompt : undefined,
               styleReference,
-              imageOptions,
               userPictures,
               userOverlays,
               tier,
@@ -857,7 +825,7 @@ export async function runAIEdit(
 
     // 3 — LLM3 review (+ one repair round driven by the deterministic validator)
     step("review", "running");
-    // Always run deterministic checkPlan so review gets concrete findings (over-cutting, sparse text/SFX, missing images, duplicate titles)
+    // Always run deterministic checkPlan so review gets concrete findings (over-cutting, sparse/AI-slop text, duplicate titles, missing user media)
     const draftCheck = draft
       ? checkPlan(draft, {
           understanding,
@@ -865,7 +833,9 @@ export async function runAIEdit(
           brief,
           errors: validateScript(draft, ensureOnMain(project, assets)).errors,
           pictureIds: userPictures?.map((x) => x.id),
+          promptedPictureIds: userPictures?.filter((x) => !!x.userPrompt?.trim()).map((x) => x.id),
           overlayIds: userOverlays?.map((x) => x.id),
+          promptedOverlayIds: userOverlays?.filter((x) => !!x.userPrompt?.trim()).map((x) => x.id),
         })
       : null;
     const reviewPolicy = status.reviewByTier?.[tier] ?? status.review ?? (tier === "balanced" ? "auto" : "always");
@@ -885,7 +855,6 @@ export async function runAIEdit(
               preferences: preferences ?? undefined,
               errors: draftCheck?.findings.length ? draftCheck.findings : undefined,
               styleReference,
-              imageOptions,
               userPictures,
               userOverlays,
               tier,
@@ -913,7 +882,6 @@ export async function runAIEdit(
               preferences: preferences ?? undefined,
               errors: v.errors,
               styleReference,
-              imageOptions,
               userPictures,
               userOverlays,
               tier,
@@ -949,32 +917,9 @@ export async function runAIEdit(
     script = settleUserOverlays(script, ownOverlays.map((a) => ({ id: a.id, name: a.name, duration: a.duration, info: overlayNotes.get(a.id) ?? a.overlay })), understanding).script;
   }
 
-  // 3.5 — the image tool: find or draw every picture the plan asked for (the user's own are already in the project)
-  const wantsImages = !!(preferences?.illustrations?.use || style?.illustrations?.used);
-  const imageOps = script.ops.filter((o) => o.tool === "image" && !o.pictureId);
-  if (!imageOps.length) step("images", "skipped", wantsImages ? "แผนนี้ไม่มีจุดที่ต้องใช้ภาพ" : "ไม่ได้ใส่ภาพประกอบ");
-  else if (!wantsImages || mode === "local") {
+  // 3.5 — strip any stray non-user image ops (users now generate/pick images via the standalone AI Image Studio and attach them explicitly)
+  if (script.ops.some((o) => o.tool === "image" && !o.pictureId)) {
     script = { ...script, ops: script.ops.filter((o) => o.tool !== "image" || !!o.pictureId) };
-    step("images", "skipped", "ไม่ได้ใส่ภาพประกอบ");
-  } else {
-    step("images", "running", imageOptions.aiImages ? "ให้ AI วาดภาพ และหาภาพจากคลังภาพฟรี" : "หาภาพจากคลังภาพที่ใช้ได้ฟรี", { done: 0, total: imageOps.length });
-    const r = await fulfillImages(script.ops, {
-      ...imageOptions,
-      aspect: script.aspectRatio,
-      signal,
-      onProgress: (done, total) => step("images", "running", `ได้ภาพแล้ว ${done}/${total}`, { done, total }),
-    });
-    script = { ...script, ops: r.ops };
-    imageAssets = r.assets;
-    if (r.failed.length) {
-      warnings.push(`หาภาพประกอบไม่ได้ ${r.failed.length} ภาพ ข้ามไปก่อน`);
-      fallbackReasons.push(...r.failed.map((f) => `ภาพประกอบ: ${f}`));
-    }
-    step(
-      "images",
-      r.assets.length ? "done" : "error",
-      r.assets.length ? [r.found ? `${r.found} ภาพจากคลังภาพฟรี` : "", r.generated ? `AI วาด ${r.generated} ภาพ` : ""].filter(Boolean).join(", ") : "หาภาพไม่ได้ ตัดต่อโดยไม่มีภาพประกอบ",
-    );
   }
   abortCheck();
 
@@ -993,7 +938,7 @@ export async function runAIEdit(
           })),
         }
       : current;
-  const base = imageAssets.length ? { ...onMain, assets: [...onMain.assets, ...imageAssets.filter((a) => !onMain.assets.some((x) => x.id === a.id))] } : onMain;
+  const base = onMain;
   const v = validateScript(script, base);
   if (!v.script.segments.length) throw new Error("แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้: " + v.errors.join(", "));
   const out = compileScript(base, v.script, understanding, style);

@@ -27,6 +27,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** width = share of the frame width; seconds = how long the picture stays */
 export const LAYOUT_RULES: Record<PictureLayout, { width: number; minWidth: number; minSeconds: number; maxSeconds: number; seconds: number }> = {
   full: { width: 1, minWidth: 1, minSeconds: 1.5, maxSeconds: 4, seconds: 2.6 },
+  center: { width: 0.56, minWidth: 0.44, minSeconds: 1.4, maxSeconds: 3.5, seconds: 2.0 },
   pip: { width: 0.42, minWidth: 0.3, minSeconds: 2, maxSeconds: 6, seconds: 3 },
   side: { width: 0.34, minWidth: 0.26, minSeconds: 2, maxSeconds: 6, seconds: 3 },
   sticker: { width: 0.22, minWidth: 0.16, minSeconds: 1.2, maxSeconds: 5, seconds: 2.5 },
@@ -46,8 +47,8 @@ export function layoutFor(want: unknown, info?: PictureInfo | null): PictureLayo
   const asked = isLayout(want) ? want : undefined;
   if (!info) return asked ?? "pip";
   const heavy = isTextHeavy(info);
-  if (!asked) return heavy ? "full" : info.kind === "logo" && info.readsSmall ? "sticker" : "pip";
-  if (heavy && asked !== "full" && (asked !== "pip" || info.text.replace(/\s/g, "").length > 24)) return "full";
+  if (!asked) return heavy ? "full" : info.kind === "logo" && info.readsSmall ? "sticker" : info.kind === "person" ? "center" : "pip";
+  if (heavy && asked !== "full" && asked !== "center" && (asked !== "pip" || info.text.replace(/\s/g, "").length > 24)) return "full";
   if (asked === "sticker" && !info.readsSmall) return "pip";
   return asked;
 }
@@ -62,7 +63,7 @@ export function secondsFor(layout: PictureLayout, wanted: number | undefined, in
 }
 
 /** widest and narrowest picture shape (width / height) each layout shows without cropping */
-const SHAPES: Record<Exclude<PictureLayout, "full">, [number, number]> = {
+const SHAPES: Record<Exclude<PictureLayout, "full" | "center">, [number, number]> = {
   pip: [0.75, 1.6],
   side: [0.66, 1.34],
   sticker: [0.75, 1.34],
@@ -115,6 +116,12 @@ export function shapeFor(layout: PictureLayout, width: number, height: number, f
     if (fills) return { aspect: frameAspect, crop: kept > 0.985 ? undefined : cropTo(a, frameAspect, fx, isTextHeavy(info) ? 50 : fy), cover: true };
     return { aspect: a, cover: false };
   }
+  if (layout === "center") {
+    // Center pop-up card (like @brinkkty reference portrait / @12thstm before-after): crisp near-square/4:5 framing
+    if (isTextHeavy(info) || (a >= 0.72 && a <= 1.4)) return { aspect: a, cover: false };
+    const target = a < 0.72 ? 0.75 : 1.35;
+    return { aspect: target, crop: cropTo(a, target, fx, fy), cover: false };
+  }
   const [lo, hi] = SHAPES[layout];
   if (isTextHeavy(info) || (a >= lo && a <= hi)) return { aspect: a, cover: false };
   const target = a < lo ? lo : hi;
@@ -135,7 +142,7 @@ const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(
 const together = (start: number, end: number, b: Busy) => start < b.end - 0.04 && end > b.start + 0.04;
 const WEIGHT = { face: 1, captions: 0.9, text: 0.8 } as const;
 /** where each layout likes to sit (centre y), before anything is in the way */
-const HOME_Y: Record<Exclude<PictureLayout, "full">, number> = { pip: 0.3, side: 0.42, sticker: 0.24 };
+const HOME_Y: Record<Exclude<PictureLayout, "full" | "center">, number> = { pip: 0.3, side: 0.42, sticker: 0.24 };
 
 export interface Placement {
   /** centre, shares of the frame */
@@ -156,7 +163,7 @@ export interface Placement {
  * never share a spot.
  */
 export function placePicture(o: {
-  layout: Exclude<PictureLayout, "full">;
+  layout: Exclude<PictureLayout, "full" | "center">;
   aspect: number;
   /** frame width / height */
   frameAspect: number;
@@ -218,6 +225,20 @@ export function placeCard(aspect: number, frameAspect: number, bottom = 0.86): P
   const width = Math.min(0.92, ((bottom - top) * aspect) / frameAspect);
   const height = (width * frameAspect) / aspect;
   return { x: 0.5, y: clamp(0.45, top + height / 2, bottom - height / 2), width, height, clear: true, side: "centre" };
+}
+
+/**
+ * A `center` pop-up card (like real Thai KOL celebrity/mood/before-after photo pop-ups):
+ * crisp centered card (~56% width) placed slightly below center or center, clear of top headers and captions.
+ */
+export function placeCenterPop(aspect: number, frameAspect: number, bottom = 0.82, wantY?: number): Placement {
+  const top = 0.22;
+  const maxW = 0.58;
+  const maxH = Math.min(0.42, Math.max(0.22, bottom - top));
+  const width = Math.min(maxW, (maxH * aspect) / frameAspect);
+  const height = (width * frameAspect) / aspect;
+  const targetY = wantY ?? 0.54;
+  return { x: 0.5, y: clamp(targetY, top + height / 2, Math.max(top + height / 2, bottom - height / 2)), width, height, clear: true, side: "centre" };
 }
 
 /** the box a placement takes, for the next picture to keep away from */

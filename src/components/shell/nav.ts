@@ -1,4 +1,4 @@
-import { Clapperboard, LayoutTemplate, Megaphone, NotebookTabs, UsersRound, type LucideIcon } from "lucide-react";
+import { Clapperboard, LayoutTemplate, Megaphone, NotebookTabs, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
 
 /**
  * `apart` marks a link that leaves the site for a workspace with its own shell (Creator Hub):
@@ -6,6 +6,7 @@ import { Clapperboard, LayoutTemplate, Megaphone, NotebookTabs, UsersRound, type
  */
 export const NAV: { href: string; label: string; short: string; icon: LucideIcon; apart?: boolean }[] = [
   { href: "/studio", label: "ตัดคลิป", short: "ตัดคลิป", icon: Clapperboard },
+  { href: "/images", label: "สร้างภาพ AI", short: "ภาพ AI", icon: Sparkles },
   { href: "/templates", label: "เทมเพลต", short: "เทมเพลต", icon: LayoutTemplate },
   { href: "/hire", label: "จ้างครีเอเตอร์", short: "จ้าง", icon: UsersRound },
   { href: "/jobs", label: "งานจากแบรนด์", short: "งาน", icon: Megaphone },

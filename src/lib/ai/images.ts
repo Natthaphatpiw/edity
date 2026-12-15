@@ -11,7 +11,7 @@ import { api } from "../api/client";
 import { putBlob, blobCache } from "../editor/persist";
 import { uid } from "../editor/ops";
 import type { ImageCredit, MediaAsset } from "../editor/types";
-import type { ImageLook, ImageProvider, PlanOp } from "./contracts";
+import type { ImageLook, ImageProvider, ImageStudioAspect, ImageStudioStyle, PlanOp } from "./contracts";
 
 export interface ImageOptions {
   /** the creator allowed AI-made pictures (costs per picture) */
@@ -20,7 +20,17 @@ export interface ImageOptions {
 }
 
 interface ImageResponse {
-  image: { data: string; mimeType: string; width?: number; height?: number; transparent: boolean; whiteBackground?: boolean; credit: ImageCredit; model?: string };
+  image: {
+    data: string;
+    mimeType: string;
+    width?: number;
+    height?: number;
+    transparent: boolean;
+    whiteBackground?: boolean;
+    credit: ImageCredit;
+    model?: string;
+    enhancedPrompt?: string;
+  };
 }
 
 /** most pictures a single edit may add, and how many of them may be AI-drawn */
@@ -93,12 +103,34 @@ export async function requestPicture(o: {
   source: "library" | ImageProvider;
   text: string;
   look: ImageLook;
+  style?: ImageStudioStyle;
+  aspect?: ImageStudioAspect | string;
+  enhance?: boolean;
   signal?: AbortSignal;
 }): Promise<Picture> {
   const body =
-    o.source === "library" ? { mode: "search", query: o.text, look: o.look } : { mode: "generate", provider: o.source, prompt: o.text, look: o.look, aspect: "1:1" };
+    o.source === "library"
+      ? { mode: "search", query: o.text, look: o.look }
+      : {
+          mode: "generate",
+          provider: o.source,
+          prompt: o.text,
+          look: o.look,
+          ...(o.style ? { style: o.style } : {}),
+          aspect: o.aspect ?? "1:1",
+          enhance: o.enhance ?? true,
+        };
   const r = await api<ImageResponse>("/v1/ai/image", { body, signal: o.signal });
   return { ...r.image, generated: o.source !== "library" };
+}
+
+/** converts a generated/searched Picture into a ready-to-download or attachable File (with white-cutout cleanup if needed) */
+export async function pictureToFile(pic: Picture, name: string): Promise<{ file: File; width: number; height: number; previewUrl: string }> {
+  const raw = b64ToBlob(pic.data, pic.mimeType);
+  const ready = await prepare(raw, { cutout: !!pic.whiteBackground, max: 1400 });
+  const safeName = (name || pic.credit.title || "edity-ai-image").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 48) || "edity-ai-image";
+  const file = new File([ready.blob], `${safeName}.webp`, { type: "image/webp" });
+  return { file, width: ready.width, height: ready.height, previewUrl: URL.createObjectURL(file) };
 }
 
 async function fetchPicture(op: PlanOp, o: ImageOptions & { aspect: string; allowGenerate: boolean; signal?: AbortSignal }) {

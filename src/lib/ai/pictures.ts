@@ -79,12 +79,36 @@ export async function readPictures(assets: MediaAsset[], about: string, signal?:
   if (!encoded.length) return out;
   const res = await runAI<{ pictures: (PictureInfo & { id: string; read: boolean })[] }>(
     "pictures",
-    { pictures: encoded.map(({ a, img }) => ({ id: a.id, name: a.name, width: img.width, height: img.height, data: img.data, mimeType: img.mimeType })), about: about.slice(0, 400), ...(tier ? { tier } : {}) },
+    {
+      pictures: encoded.map(({ a, img }) => ({
+        id: a.id,
+        name: a.name,
+        width: img.width,
+        height: img.height,
+        data: img.data,
+        mimeType: img.mimeType,
+        ...(a.userPrompt?.trim() ? { userPrompt: a.userPrompt.trim().slice(0, 300) } : {}),
+      })),
+      about: about.slice(0, 400),
+      ...(tier ? { tier } : {}),
+    },
     signal,
   );
   for (const p of res.pictures ?? []) {
-    if (!encoded.some((e) => e.a.id === p.id)) continue;
-    const info: PictureInfo = { description: p.description, shows: p.shows, text: p.text, kind: p.kind, orientation: p.orientation, readsSmall: p.readsSmall, focusX: p.focusX, focusY: p.focusY };
+    const match = encoded.find((e) => e.a.id === p.id);
+    if (!match) continue;
+    const up = match.a.userPrompt?.trim() || p.userPrompt?.trim() || undefined;
+    const info: PictureInfo = {
+      description: p.description,
+      shows: p.shows,
+      text: p.text,
+      kind: p.kind,
+      orientation: p.orientation,
+      readsSmall: p.readsSmall,
+      focusX: p.focusX,
+      focusY: p.focusY,
+      ...(up ? { userPrompt: up } : {}),
+    };
     readCache.set(p.id, info);
     out.set(p.id, info);
   }
@@ -94,9 +118,24 @@ export async function readPictures(assets: MediaAsset[], about: string, signal?:
 /** the pictures as the planner sees them (the crop focus stays with the compiler) */
 export function forPlanner(assets: MediaAsset[], notes: Map<string, PictureInfo>): (Omit<UserPicture, "focusX" | "focusY">)[] {
   return assets.flatMap((a) => {
-    const n = notes.get(a.id);
+    const n = notes.get(a.id) ?? a.picture;
+    const up = a.userPrompt?.trim() || n?.userPrompt?.trim() || undefined;
     if (!n) return [];
-    return [{ id: a.id, name: a.name, width: a.width ?? 0, height: a.height ?? 0, description: n.description, shows: n.shows, text: n.text, kind: n.kind, orientation: n.orientation, readsSmall: n.readsSmall }];
+    return [
+      {
+        id: a.id,
+        name: a.name,
+        width: a.width ?? 0,
+        height: a.height ?? 0,
+        description: n.description,
+        shows: n.shows,
+        text: n.text,
+        kind: n.kind,
+        orientation: n.orientation,
+        readsSmall: n.readsSmall,
+        ...(up ? { userPrompt: up } : {}),
+      },
+    ];
   });
 }
 
@@ -167,8 +206,8 @@ export function settleUserPictures(input: EditScript, pictures: { id: string; na
     const taken = ops.filter(isOwn).map((o) => ({ assetId: o.assetId, ...spanOf(o) }));
     const free = (assetId: string, start: number) => !taken.some((t) => t.assetId === assetId && start < t.end + 0.3 && start + seconds > t.start - 0.3);
     const inKept = (assetId: string, t: number) => kept.some((g) => g.assetId === assetId && t >= g.from - 0.05 && t <= g.to - 0.4);
-    // 1) the spoken line its notes match best
-    const notes = pic.info ? `${pic.info.text} ${pic.info.description} ${pic.info.shows}` : "";
+    // 1) the spoken line its userPrompt or notes match best
+    const notes = pic.info ? `${pic.info.userPrompt ?? ""} ${pic.info.text} ${pic.info.description} ${pic.info.shows}` : "";
     let best: { assetId: string; start: number; score: number } | null = null;
     if (notes.trim())
       for (const u of understanding ?? [])

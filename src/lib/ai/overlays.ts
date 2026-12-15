@@ -70,13 +70,16 @@ export async function readOverlays(
           width: a.width,
           height: a.height,
           about: about.slice(0, 400),
+          ...(a.userPrompt?.trim() ? { userPrompt: a.userPrompt.trim().slice(0, 300) } : {}),
           ...(tier ? { tier } : {}),
         },
         signal,
       );
       if (res?.overlay) {
-        readCache.set(a.id, res.overlay);
-        out.set(a.id, res.overlay);
+        const up = a.userPrompt?.trim() || res.overlay.userPrompt?.trim() || undefined;
+        const merged: OverlayClipInfo = { ...res.overlay, ...(up ? { userPrompt: up } : {}) };
+        readCache.set(a.id, merged);
+        out.set(a.id, merged);
       }
     }),
   );
@@ -86,6 +89,7 @@ export async function readOverlays(
 export function forPlannerOverlays(assets: MediaAsset[], notes: Map<string, OverlayClipInfo>): UserOverlay[] {
   return assets.flatMap((a) => {
     const n = notes.get(a.id) ?? a.overlay;
+    const up = a.userPrompt?.trim() || n?.userPrompt?.trim() || undefined;
     if (!n) {
       return [
         {
@@ -101,10 +105,11 @@ export function forPlannerOverlays(assets: MediaAsset[], notes: Map<string, Over
           orientation: (a.width ?? 0) > (a.height ?? 0) * 1.15 ? "landscape" : (a.height ?? 0) > (a.width ?? 0) * 1.15 ? "portrait" : "square",
           suggestedPlacement: "pip",
           suggestedMoment: "",
+          ...(up ? { userPrompt: up } : {}),
         },
       ];
     }
-    return [{ id: a.id, name: a.name, duration: a.duration, width: a.width ?? 0, height: a.height ?? 0, ...n }];
+    return [{ id: a.id, name: a.name, duration: a.duration, width: a.width ?? 0, height: a.height ?? 0, ...n, ...(up ? { userPrompt: up } : {}) }];
   });
 }
 
@@ -178,7 +183,7 @@ export function settleUserOverlays(
     const taken = ops.filter(isUserOverlayOp).map((o) => ({ assetId: o.assetId, ...spanOf(o) }));
     const free = (assetId: string, start: number) => !taken.some((t) => t.assetId === assetId && start < t.end + 0.4 && start + seconds > t.start - 0.4);
     const inKept = (assetId: string, t: number) => kept.some((g) => g.assetId === assetId && t >= g.from - 0.05 && t <= g.to - 0.5);
-    const notes = ov.info ? `${ov.info.description} ${ov.info.shows} ${ov.info.suggestedMoment}` : "";
+    const notes = ov.info ? `${ov.info.userPrompt ?? ""} ${ov.info.description} ${ov.info.shows} ${ov.info.suggestedMoment}` : "";
     let best: { assetId: string; start: number; score: number } | null = null;
     if (notes.trim()) {
       for (const u of understanding ?? []) {
