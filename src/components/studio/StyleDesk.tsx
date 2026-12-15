@@ -6,7 +6,7 @@
  * Used as the home page's working action and as the studio's compose step.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Film, ImagePlus, Layers, MessageSquareText, PencilLine, Plus, Sparkles, Upload, X } from "lucide-react";
+import { ArrowRight, Film, ImagePlus, Images, Layers, MessageSquareText, PencilLine, Plus, Upload, X } from "lucide-react";
 import { cn } from "@/lib/util/format";
 import {
   DEFAULT_OPTIONS,
@@ -888,7 +888,7 @@ function PictureTray({
               onClick={onOpenImageStudio}
               className="flex h-8 items-center gap-1.5 rounded-full border border-ink/25 bg-n-50 px-3 text-sm font-medium text-ink transition-colors hover:border-ink hover:bg-white pointer-coarse:h-11"
             >
-              <Sparkles size={14} strokeWidth={1.8} aria-hidden />
+              <Images size={14} strokeWidth={1.8} aria-hidden />
               สร้างภาพด้วย AI
             </button>
           </>
@@ -901,7 +901,7 @@ function PictureTray({
       </div>
       <p className="mt-1.5 text-xs leading-snug text-muted">
         {pictures.length
-          ? `แตะที่รูปเพื่อเพิ่มหรือแก้คำสั่งตำแหน่งที่อยากให้วาง · Edity จะวางลงตรงจังหวะที่สั่ง${cost ? ` (ใช้เครดิตเพิ่มราว ${pictureCredits(cost, pictures.length)} เครดิต)` : ""}`
+          ? `แตะที่รูปเพื่อบอกว่าอยากให้วางตรงไหน Edity จะวางลงตรงจังหวะที่สั่ง${cost ? ` (ใช้เครดิตเพิ่มราว ${pictureCredits(cost, pictures.length)} เครดิต)` : ""}`
           : `อัปโหลดรูปสินค้า รีวิว หรือสร้างภาพด้วย AI สูงสุด ${MAX_USER_PICTURES} รูป พร้อมระบุคำสั่งจุดที่อยากให้วางได้`}
       </p>
       {note && (
@@ -1032,7 +1032,7 @@ function OverlayTray({
       </div>
       <p className="mt-1.5 text-xs leading-snug text-muted">
         {overlays.length
-          ? `แตะที่คลิปรองเพื่อเพิ่มหรือแก้คำสั่งตำแหน่งวาง · ใช้เครดิตเพิ่ม${cost ? `ราว ${pictureCredits(cost, overlays.length)} เครดิต` : "จากคลิปหลัก"}`
+          ? `แตะที่คลิปรองเพื่อบอกว่าอยากให้วางช่วงไหน ใช้เครดิตเพิ่ม${cost ? `ราว ${pictureCredits(cost, overlays.length)} เครดิต` : "จากคลิปหลัก"}`
           : `คลิปสาธิต คลิปสินค้า หรือ B-roll สูงสุด ${MAX_USER_OVERLAYS} คลิป พร้อมระบุคำสั่งช่วงเวลาและวิธีวางได้ (ใช้เครดิตเพิ่มจากคลิปหลัก)`}
       </p>
       {note && (

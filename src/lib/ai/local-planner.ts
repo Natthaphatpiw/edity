@@ -78,12 +78,13 @@ export function localBrief(prompt: string): CreativeBrief {
     captions: {
       enabled: true,
       mode: style === "kol-review" || style === "beauty-glam" ? "selective-focus" : "full-punchy",
-      preset: style === "teen-fast" ? "caption-bold-yellow" : style === "kol-review" || style === "beauty-glam" ? "caption-kol-clean" : "caption-punchy",
+      preset: style === "teen-fast" ? "caption-punchy" : style === "lemon8-minimal" ? "caption-minimal" : "caption-kol-clean",
       highlightKeywords: [product],
       maxCharsPerLine: 13,
     },
     overlays: {
-      titlePreset: style === "lemon8-minimal" ? "editorial-title" : style === "beauty-glam" ? "editorial-title" : style === "kol-review" ? "kol-hook-yellow" : "title-tiktok",
+      // the reference hooks are white (or a pastel highlight); yellow is kept for short emphasis words
+      titlePreset: style === "lemon8-minimal" || style === "beauty-glam" ? "editorial-title" : "title-tiktok",
       productHeaderPreset: style === "beauty-glam" ? "editorial-tag" : "kol-card",
       showPrice: shop,
       cta: shop ? "กดตะกร้าได้เลย" : "ตัวไหนน่าลอง เม้นต์บอกหน่อย",
@@ -171,11 +172,11 @@ export function localPlan(brief: CreativeBrief, project: Project, signals: Recor
     text: brief.hook.titleIdeas[0],
     preset: brief.overlays.titlePreset,
     position: "top",
-    animationIn: brief.stylePreset === "lemon8-minimal" ? "fade" : "pop",
+    animationIn: brief.stylePreset === "teen-fast" ? "pop" : "fade",
     highlights: [brief.product.name],
   });
   if (brief.compliance.disclosure) {
-    ops.push({ ...base, tool: "text", why: "เปิดเผยว่าเป็นโฆษณา (กฎ สคบ./แพลตฟอร์ม)", start: 0, end: Math.min(4, total), text: "#โฆษณา", preset: "label-chip", position: "custom", x: 18, y: 9 });
+    ops.push({ ...base, tool: "text", why: "เปิดเผยว่าเป็นโฆษณา (กฎ สคบ./แพลตฟอร์ม)", start: 0, end: Math.min(4, total), text: "#โฆษณา", preset: "corner-tag", position: "custom", x: 78, y: 10 });
   }
   if (brief.audio.music && brief.audio.music !== "none") ops.push({ ...base, tool: "music", why: "เพลงประกอบตามอารมณ์คลิป ลดเสียงอัตโนมัติตอนพูด", start: 0, end: total, soundId: brief.audio.music, volume: brief.audio.musicVolume, duck: true });
   if (brief.audio.sfxDensity !== "none") {

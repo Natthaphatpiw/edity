@@ -5,7 +5,7 @@
  * attached thumbnail to edit its note). Lets the user optionally specify where & how Edity
  * should place each asset — or skip with one click so AI chooses automatically.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Film, ImageIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
@@ -17,6 +17,7 @@ export interface PromptModalItem {
 }
 
 const PHOTO_HINTS = [
+  { label: "รูปสินค้าใหญ่แล้วย่อเกาะมุม", snippet: "ขึ้นใหญ่กลางจอแล้วย่อเกาะมุมค้างไว้ตอนพูดถึงสินค้านี้" },
   { label: "ป๊อปกลางจอ", snippet: "วางป๊อปกลางจอชั่วครู่" },
   { label: "กรอบมุมจอ (PiP)", snippet: "วางกรอบมุมจอไม่บังหน้า" },
   { label: "ขึ้นเต็มจอชั่วครู่", snippet: "ขึ้นเต็มจอชั่วครู่ให้เห็นชัด" },
@@ -44,12 +45,18 @@ export function AssetPromptModal({
     Object.fromEntries(items.map((it) => [it.id, it.initialPrompt ?? ""])),
   );
 
-  // Create & revoke object URLs cleanly for previews
-  const previews = useMemo(
-    () => items.map((it) => ({ id: it.id, url: URL.createObjectURL(it.file) })),
-    [items],
-  );
-  useEffect(() => () => previews.forEach((p) => URL.revokeObjectURL(p.url)), [previews]);
+  // previews: revoked a moment after unmount, and kept when React dev mode mounts the same list again
+  const previews = useMemo(() => items.map((it) => ({ id: it.id, url: URL.createObjectURL(it.file) })), [items]);
+  const pendingRevoke = useRef<{ list: typeof previews; timer: number } | null>(null);
+  useEffect(() => {
+    if (pendingRevoke.current?.list === previews) {
+      window.clearTimeout(pendingRevoke.current.timer);
+      pendingRevoke.current = null;
+    }
+    return () => {
+      pendingRevoke.current = { list: previews, timer: window.setTimeout(() => previews.forEach((p) => URL.revokeObjectURL(p.url)), 0) };
+    };
+  }, [previews]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,7 +73,7 @@ export function AssetPromptModal({
     setValues((cur) => {
       const prev = (cur[id] ?? "").trim();
       if (prev.includes(snippet)) return cur;
-      return { ...cur, [id]: prev ? `${prev} · ${snippet}` : snippet };
+      return { ...cur, [id]: prev ? `${prev} ${snippet}` : snippet };
     });
   };
 
@@ -82,7 +89,7 @@ export function AssetPromptModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="asset-prompt-title"
@@ -117,7 +124,7 @@ export function AssetPromptModal({
             type="button"
             onClick={onSkip}
             aria-label="ปิดหน้าต่าง"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-n-100 hover:text-ink"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-n-100 hover:text-ink pointer-coarse:h-11 pointer-coarse:w-11"
           >
             <X size={18} />
           </button>
@@ -175,7 +182,7 @@ export function AssetPromptModal({
                       key={h.label}
                       type="button"
                       onClick={() => appendHint(it.id, h.snippet)}
-                      className="rounded-full border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink"
+                      className="rounded-full border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink pointer-coarse:min-h-11"
                     >
                       + {h.label}
                     </button>
@@ -190,9 +197,9 @@ export function AssetPromptModal({
           <button
             type="button"
             onClick={onSkip}
-            className="min-h-10 rounded-full px-4 py-2 text-sm font-medium text-ink-2 hover:bg-n-100 hover:text-ink"
+            className="min-h-10 rounded-full px-4 py-2 text-sm font-medium text-ink-2 hover:bg-n-100 hover:text-ink pointer-coarse:min-h-11"
           >
-            {editing ? "ยกเลิก" : "ข้าม (ให้ AI เลือกให้)"}
+            {editing ? "ยกเลิก" : "ข้าม ให้ AI เลือกช่วงเอง"}
           </button>
           <Button type="submit" size="md">
             {editing ? "บันทึกคำสั่ง" : "เสร็จสิ้น"}

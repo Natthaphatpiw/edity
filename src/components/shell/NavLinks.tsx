@@ -60,7 +60,8 @@ function BottomNavView({ path }: { path: string }) {
       aria-label="เมนูหลัก"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden"
     >
-      <ul className="grid grid-cols-5">
+      {/* one column per link, so a new link never drops to a second row */}
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(0, 1fr))` }}>
         {NAV.map((n) => {
           const on = isActive(path, n.href);
           const Icon = n.icon;
@@ -69,9 +70,9 @@ function BottomNavView({ path }: { path: string }) {
               <Link
                 href={n.href}
                 aria-current={on ? "page" : undefined}
-                className={cn("flex min-h-14 flex-col items-center justify-center gap-px text-xs font-medium short:min-h-11 short:flex-row short:gap-1", on ? "text-ink" : "text-ink-2")}
+                className={cn("flex min-h-14 flex-col items-center justify-center gap-px whitespace-nowrap text-xs font-medium short:min-h-11 short:flex-row short:gap-1", on ? "text-ink" : "text-ink-2")}
               >
-                <span className={cn("relative grid h-7 w-11 place-items-center rounded-full short:w-8", on && "bg-lime-tint")}>
+                <span className={cn("relative grid h-7 w-11 max-w-full place-items-center rounded-full short:w-8", on && "bg-lime-tint")}>
                   <Icon size={19} strokeWidth={on ? 2.2 : 1.8} />
                   {n.href === "/hub" && <WaitingCount side="hub" className="absolute -right-1 -top-1 ring-2 ring-white" />}
                 </span>

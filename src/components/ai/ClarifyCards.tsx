@@ -11,13 +11,14 @@
  */
 import { useMemo, useState } from "react";
 import { Ban, Check, PencilLine } from "lucide-react";
-import type { ClarifyRequest } from "@/lib/ai/pipeline-client";
+import type { ClarifyRequest, ConfirmProduct } from "@/lib/ai/pipeline-client";
+import { typedAccents, typedAccentsLabel } from "@/lib/editor/accents";
 import type { ClarifyAnswers, ClarifyCondition, ClarifyOption, ClarifyQuestion, ClarifySliderConfig, ClarifySliderZone } from "@/lib/ai/contracts";
 
 interface Props {
   request: ClarifyRequest;
   theme: "light" | "dark";
-  onSubmit: (answers: ClarifyAnswers, extraNote?: string, customAnswers?: Record<string, string>) => void;
+  onSubmit: (answers: ClarifyAnswers, extraNote?: string, customAnswers?: Record<string, string>, products?: ConfirmProduct[]) => void;
   onSkip: () => void;
 }
 
@@ -110,6 +111,8 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
   const [customOpen, setCustomOpen] = useState<Record<string, boolean>>({});
   const [extraNote, setExtraNote] = useState("");
   const [showNote, setShowNote] = useState(false);
+  const [products, setProducts] = useState<ConfirmProduct[]>(() => request.products ?? []);
+  const setProduct = (key: string, p: Partial<ConfirmProduct>) => setProducts((cur) => cur.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
   const selectSingle = (qId: string, optionId: string) => {
     setAnswers((cur) => ({ ...cur, [qId]: [optionId] }));
@@ -159,8 +162,9 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
         if (q.inputType === "multi" && typed) custom[q.id] = typed;
       }
     }
-    onSubmit(out, extraNote, Object.keys(custom).length ? custom : undefined);
+    onSubmit(out, extraNote, Object.keys(custom).length ? custom : undefined, products.length ? products : undefined);
   };
+  const onlyProducts = !clarify.questions.length && products.length > 0;
   const introText = cleanCopy(clarify.intro) || "ปรับแต่งสไตล์ที่ต้องการแล้วกดเริ่มได้เลย";
   const summaryText = cleanCopy(videoSummary);
 
@@ -169,11 +173,13 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
       {/* Header */}
       <div className={light ? "text-left" : "space-y-1"}>
         {light ? (
-          <h2 className="text-2xl font-bold leading-snug">ขอถามก่อนตัด {shown.length} ข้อ</h2>
+          <h2 className="text-2xl font-bold leading-snug">{onlyProducts ? "ตรวจชื่อสินค้าก่อนตัด" : `ขอถามก่อนตัด ${shown.length} ข้อ`}</h2>
         ) : (
-          <p className="text-xs font-semibold text-ed-accent">ปรับแต่งสไตล์ {shown.length} ข้อ</p>
+          <p className="text-xs font-semibold text-ed-accent">{onlyProducts ? "ตรวจชื่อสินค้าก่อนตัด" : `ปรับแต่งสไตล์ ${shown.length} ข้อ`}</p>
         )}
-        <p className={light ? "mt-1 text-sm text-ink-2" : "text-xs leading-snug text-ed-text/90"}>{introText}</p>
+        <p className={light ? "mt-1 text-sm text-ink-2" : "text-xs leading-snug text-ed-text/90"}>
+          {onlyProducts ? "ชื่อเหล่านี้จะขึ้นบนคลิป แก้ให้ถูกก่อนได้เลย ถ้าถูกแล้วกดเริ่มตัดต่อ" : introText}
+        </p>
       </div>
 
       {summaryText && (
@@ -282,6 +288,10 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
         ))}
       </div>
 
+      {products.length > 0 && (
+        <ProductConfirm products={products} light={light} onChange={setProduct} />
+      )}
+
       {/* Optional note toggle */}
       <div className={light ? "mt-4 text-left" : ""}>
         {!showNote ? (
@@ -333,6 +343,65 @@ export function ClarifyCards({ request, theme, onSubmit, onSkip }: Props) {
         </button>
       </div>
     </div>
+  );
+}
+
+/* ---------------- 0. The products the reader named: brand and name go on screen, so they are checked first ---------------- */
+function ProductConfirm({ products, light, onChange }: { products: ConfirmProduct[]; light: boolean; onChange: (key: string, p: Partial<ConfirmProduct>) => void }) {
+  const field = light
+    ? "w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-ink pointer-coarse:min-h-11"
+    : "w-full min-w-0 rounded-lg border border-ed-line bg-black/30 px-2.5 py-1.5 text-xs text-white outline-none focus:border-ed-accent";
+  const at = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  return (
+    <section className={light ? "mt-5 rounded-2xl border border-line bg-white p-4 text-left" : "rounded-xl border border-ed-line bg-black/25 p-2.5"}>
+      <h3 className={light ? "text-sm font-semibold text-ink" : "text-xs font-semibold text-white"}>ชื่อสินค้าที่ AI อ่านได้</h3>
+      <p className={light ? "mt-0.5 text-xs text-ink-2" : "text-xs text-ed-muted"}>
+        แก้ชื่อแบรนด์ ชื่อรุ่น หรือเบอร์สีให้ตรงกับของจริง ชื่อที่นี่คือชื่อที่จะขึ้นบนคลิป
+      </p>
+      <ul className={light ? "mt-3 space-y-2.5" : "mt-2 space-y-2"}>
+        {products.map((p) => (
+          <li key={p.key} className="grid grid-cols-1 gap-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:items-center">
+            <label className="sr-only" htmlFor={`brand-${p.key}`}>
+              แบรนด์
+            </label>
+            <input id={`brand-${p.key}`} value={p.brand} placeholder="แบรนด์" onChange={(e) => onChange(p.key, { brand: e.target.value.normalize("NFC") })} className={field} />
+            <label className="sr-only" htmlFor={`name-${p.key}`}>
+              ชื่อรุ่นและเบอร์สี
+            </label>
+            <input
+              id={`name-${p.key}`}
+              value={p.name}
+              placeholder="ชื่อรุ่น เบอร์สี"
+              onChange={(e) => onChange(p.key, { name: e.target.value.normalize("NFC") })}
+              className={field}
+            />
+            <span className={light ? "text-xs tabular-nums text-muted" : "text-xs tabular-nums text-ed-muted"}>นาที {at(p.at)}</span>
+            <AccentFix brand={p.brand} name={p.name} light={light} onFix={(fix) => onChange(p.key, fix)} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** a name typed as "Cle' de Peau" on a Thai keyboard: one tap puts the mark on the letter */
+function AccentFix({ brand, name, light, onFix }: { brand: string; name: string; light: boolean; onFix: (p: { brand: string; name: string }) => void }) {
+  const b = typedAccents(brand);
+  const n = typedAccents(name);
+  const pairs = [...b.pairs, ...n.pairs];
+  if (!pairs.length) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onFix({ brand: b.result, name: n.result })}
+      className={
+        light
+          ? "justify-self-start rounded-lg border border-line px-3 py-1.5 text-left text-xs text-ink hover:border-ink pointer-coarse:min-h-11 sm:col-span-3"
+          : "justify-self-start rounded-md border border-ed-accent px-2 py-1 text-left text-xs text-white pointer-coarse:min-h-11 sm:col-span-3"
+      }
+    >
+      เปลี่ยน {typedAccentsLabel(pairs)}
+    </button>
   );
 }
 

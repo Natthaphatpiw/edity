@@ -6,6 +6,8 @@
  * Pure: no project, no DOM.
  */
 import type { CreativeBrief, EditScript, PlanOp, UserPreferences, VideoUnderstanding } from "./contracts";
+import { PRODUCT_PRESET_IDS } from "../editor/presets";
+import { safeAreaFor, safeBox, surfaceFor } from "./catalog";
 
 export interface PlanCheck {
   /** what a reviewer has to fix (Thai, written for the review model) */
@@ -140,9 +142,9 @@ export function checkPlan(
   // 5. Text coverage, taste/restraint (anti-AI-slop), deduplication & emoji restraint
   const texts = ops.filter((x) => x.tool === "text" && x.text);
   const products = (o.understanding ?? []).flatMap((u) => u.products ?? []);
-  const PRODUCT_PRESETS = new Set(["kol-card", "editorial-tag", "product-header", "product-luxury"]);
+  const PRODUCT_PRESETS = new Set<string>(PRODUCT_PRESET_IDS);
   if (products.length && mode !== "none" && !texts.some((t) => PRODUCT_PRESETS.has(t.preset ?? ""))) {
-    findings.push(`คลิปมีสินค้า ${products.length} ชิ้น แต่ไม่มีหัวข้อสินค้า (kol-card / editorial-tag / product-header / product-luxury)`);
+    findings.push(`คลิปมีสินค้า ${products.length} ชิ้น แต่ไม่มีหัวข้อสินค้า (kol-card / editorial-tag)`);
   }
   if (o.brief?.compliance.disclosure && !texts.some((t) => /โฆษณา|สนับสนุน|sponsored|#ad\b/i.test(t.text!))) {
     findings.push("บรีฟให้เปิดเผยโฆษณา แต่ไม่มีข้อความ #โฆษณา / ได้รับการสนับสนุน");
@@ -259,6 +261,24 @@ export function checkPlan(
     if (ovs.some((x) => !o.overlayIds!.includes(x.overlayId!))) findings.push("มี op overlay ที่อ้าง overlayId ซึ่งไม่อยู่ใน userOverlays");
     for (const x of ovs) if (x.timeRef === "source" && !kept(x.assetId, x.start)) findings.push(`คลิปรอง ${x.overlayId} วางที่ ${f1(x.start)}s ซึ่งถูกตัดออกจากคลิป`);
   }
+
+  // safe zone: text and stickers the plan pins by hand must not sit under the platform's own buttons
+  const area = safeBox(safeAreaFor(o.brief?.platform, surfaceFor(o.brief), script.aspectRatio));
+  const under = ops.filter(
+    (x) =>
+      (x.tool === "text" || x.tool === "sticker") &&
+      x.position === "custom" &&
+      ((typeof x.y === "number" && (x.y / 100 > area.yMax || x.y / 100 < area.yMin)) ||
+        (typeof x.x === "number" && typeof x.y === "number" && x.y / 100 > area.rightFrom && x.x / 100 > area.xMax) ||
+        (area.corner && typeof x.x === "number" && typeof x.y === "number" && x.x / 100 < area.corner.x1 && x.y / 100 < area.corner.y1)),
+  );
+  if (under.length)
+    findings.push(
+      `ข้อความ/สติกเกอร์ ${under.length} ชิ้นวางทับปุ่มของแอป (${under
+        .slice(0, 3)
+        .map((x) => `"${(x.text ?? x.emoji ?? "").slice(0, 16)}" x${x.x} y${x.y}`)
+        .join(", ")}) ให้ y อยู่ระหว่าง ${Math.round(area.yMin * 100)}–${Math.round(area.yMax * 100)} และไม่ชิดขวาล่างหรือซ้ายบน`,
+    );
 
   return { findings: [...new Set(findings)], warnings: [...new Set(warnings)].slice(0, 4) };
 }

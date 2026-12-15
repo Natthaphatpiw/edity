@@ -6,7 +6,7 @@
  * Texts, SFX, stickers and music land at their slot-relative times.
  */
 import { addAsset, addClip, createProject, mainTrack, makeAudioClip, makeImageClip, makeVideoClip, uid } from "@/lib/editor/ops";
-import { DEFAULT_TRANSFORM, FILTER_PRESETS, TEXT_PRESETS, ANIMATION_LABELS, TRANSITION_LABELS } from "@/lib/editor/presets";
+import { DEFAULT_TRANSFORM, FILTER_PRESETS, ANIMATION_LABELS, TRANSITION_LABELS, textPreset } from "@/lib/editor/presets";
 import { ASPECT_SIZES, type AnimationType, type ImageClip, type MediaAsset, type Project, type TransitionType, type VideoClip, type ZoomKey } from "@/lib/editor/types";
 import { MUSIC_LIBRARY, SFX_LIBRARY, resolveSfxId } from "@/lib/library/catalog";
 import { libraryAssetFromItem } from "@/lib/ai/library-asset";
@@ -133,7 +133,7 @@ export function compileTemplate(spec: TemplateSpec, name = spec.title): Project 
   const at = (slot: number, offset: number) => Math.min(Math.max(0, (starts[slot] ?? 0) + Math.max(0, offset)), Math.max(0, total - 0.3));
 
   for (const tx of spec.texts) {
-    const preset = TEXT_PRESETS[tx.preset] ?? TEXT_PRESETS["title-tiktok"];
+    const preset = textPreset(tx.preset);
     const start = at(tx.slot, tx.offset);
     const anim = (ANIMATION_LABELS[tx.animationIn] ? tx.animationIn : "pop") as AnimationType;
     p = addClip(p, {

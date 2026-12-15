@@ -19,11 +19,17 @@ import {
   Type,
   Upload,
   Loader2,
+  MessageSquareText,
 } from "lucide-react";
+import type { MediaAsset } from "@/lib/editor/types";
+import { blobForAsset } from "@/lib/editor/persist";
+import { mainTrack } from "@/lib/editor/ops";
+import { handOver, handOverOverlays } from "@/lib/studio/intake";
+import { AssetPromptModal, type PromptModalItem } from "@/components/studio/AssetPromptModal";
 import { useEditor } from "@/lib/editor/store";
 import type { EffectKind, TransitionType } from "@/lib/editor/types";
 import { useAssistant } from "@/lib/editor/assistant-store";
-import { EFFECT_LABELS, FILTER_PRESETS, STICKER_SET, TEXT_PRESETS, TRANSITION_LABELS } from "@/lib/editor/presets";
+import { EFFECT_LABELS, FILTER_PRESETS, STICKER_SET, TEXT_PRESETS, TRANSITION_LABELS, textPreset } from "@/lib/editor/presets";
 import { MUSIC_LIBRARY, SFX_LIBRARY, type LibraryItem } from "@/lib/library/catalog";
 import { previewSound, stopPreview } from "@/lib/editor/playback";
 import { soundToItem, useSounds } from "@/lib/library/online";
@@ -157,6 +163,32 @@ function MediaTab() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string[]>([]);
   const [over, setOver] = useState(false);
+  const [asking, setAsking] = useState<{ asset: MediaAsset; item: PromptModalItem; items: PromptModalItem[] } | null>(null);
+  const [told, setTold] = useState<string | null>(null);
+  const project = useEditor((s) => s.project);
+  const onMain = useMemo(() => {
+    const main = mainTrack(project);
+    return new Set(project.clips.filter((c) => c.trackId === main.id && c.type === "video").map((c) => (c as { assetId: string }).assetId));
+  }, [project]);
+
+  /** opens the "where should this go" note for a picture or a second clip already in the library */
+  const askPlacement = async (a: MediaAsset) => {
+    const blob = await blobForAsset(a.id, a.url).catch(() => null);
+    if (!blob) return;
+    const file = blob instanceof File ? blob : new File([blob], a.name, { type: blob.type });
+    const item: PromptModalItem = { id: a.id, file, kind: a.kind === "video" ? "overlay" : "picture", initialPrompt: a.userPrompt };
+    setAsking({ asset: a, item, items: [item] });
+  };
+  const savePlacement = (prompts: Record<string, string>) => {
+    if (!asking) return;
+    const { asset, item } = asking;
+    const note = prompts[asset.id]?.trim();
+    // a note marks the file as given to Edity to place: the next request reads and places it
+    if (note) (item.kind === "overlay" ? handOverOverlays : handOver)([item.file]);
+    useEditor.getState().commit((p) => ({ ...p, assets: p.assets.map((x) => (x.id === asset.id ? { ...x, userPrompt: note || undefined } : x)) }));
+    setTold(note ? asset.id : null);
+    setAsking(null);
+  };
 
   const handle = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -260,6 +292,21 @@ function MediaTab() {
                   {audioIssue === "no-audio" ? "ไม่มีเสียง" : "เสียงเบามาก"}
                 </span>
               )}
+              {(a.kind === "image" || (a.kind === "video" && !onMain.has(a.id))) && (
+                <button
+                  type="button"
+                  aria-label={a.userPrompt ? `แก้คำสั่งวาง ${a.name}` : `บอก AI ว่าจะวาง ${a.name} ตรงไหน`}
+                  title={a.userPrompt ? `สั่งไว้: ${a.userPrompt}` : "บอก AI ว่าจะวางตรงไหน"}
+                  onClick={() => void askPlacement(a)}
+                  className={cx(
+                    "absolute bottom-8 right-1 grid h-7 w-10 place-items-center rounded-full shadow-object transition pointer-coarse:h-11",
+                    a.userPrompt ? "bg-ed-accent text-white" : "bg-white text-ed-text ring-1 ring-ed-line hover:bg-ed-panel-2",
+                    !a.userPrompt && "mouse:w-7 mouse:opacity-0 mouse:focus-visible:opacity-100 mouse:group-hover:opacity-100",
+                  )}
+                >
+                  <MessageSquareText size={14} />
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={`เพิ่ม ${a.name} ลงไทม์ไลน์`}
@@ -272,6 +319,12 @@ function MediaTab() {
           );
         })}
       </div>
+      {told && (
+        <p role="status" className="px-4 pb-4 text-xs leading-relaxed text-ed-muted">
+          บันทึกคำสั่งแล้ว พิมพ์บอกน้อง Edity ว่า “วางรูปที่สั่งไว้ให้หน่อย” แล้ว AI จะวางให้ตามที่บอก
+        </p>
+      )}
+      {asking && <AssetPromptModal items={asking.items} editing={!!asking.asset.userPrompt} onSave={savePlacement} onSkip={() => setAsking(null)} />}
     </div>
   );
 }
@@ -325,7 +378,7 @@ function TextTab() {
 function CaptionsTab() {
   const captions = useEditor((s) => s.project.clips.filter((c) => c.type === "text" && c.role === "caption").length);
   const applyStyle = (presetId: string) => {
-    const preset = TEXT_PRESETS[presetId];
+    const preset = textPreset(presetId, "caption-kol-clean");
     useEditor.getState().commit((p) => ({
       ...p,
       clips: p.clips.map((c) => (c.type === "text" && c.role === "caption" ? { ...c, style: { ...preset.style } } : c)),
@@ -345,7 +398,7 @@ function CaptionsTab() {
         <p className="text-xs leading-relaxed text-ed-muted">พิมพ์บอกน้อง Edity ได้เลย เช่น “ทำซับให้หน่อย ขาวขอบดำ เน้นคำว่า ติดทน”</p>
         <button
           type="button"
-          onClick={() => addText("caption-classic")}
+          onClick={() => addText("caption-kol-clean")}
           className={cx(btn.line, "h-10 w-full")}
         >
           <Plus size={14} /> เพิ่มซับเอง 1 บรรทัด

@@ -34,7 +34,7 @@ import { getAssetPrompt } from "@/lib/studio/intake";
 import { blobForAsset } from "@/lib/editor/persist";
 import { analyzeAudio } from "@/lib/editor/audio-analysis";
 import { clipTime, propAt, writeValues } from "@/lib/editor/keyframes";
-import { DEFAULT_FILTER, DEFAULT_TRANSFORM, FILTER_PRESETS, MOTION_DEFAULTS, TEXT_PRESETS } from "@/lib/editor/presets";
+import { DEFAULT_FILTER, DEFAULT_TRANSFORM, FILTER_PRESETS, MOTION_DEFAULTS, textPreset } from "@/lib/editor/presets";
 import {
   ASPECT_SIZES,
   clipEnd,
@@ -188,8 +188,8 @@ export function addLibraryItem(item: LibraryItem, at?: number) {
 }
 
 export function newTextClip(presetId: string, text: string, start: number, duration = 3): Omit<TextClip, "trackId"> {
-  const preset = TEXT_PRESETS[presetId] ?? TEXT_PRESETS["title-tiktok"];
-  const y = preset.role === "caption" ? 0.72 : preset.role === "cta" ? 0.8 : preset.role === "price" ? 0.62 : 0.2;
+  const preset = textPreset(presetId);
+  const y = preset.role === "caption" ? 0.64 : preset.role === "cta" ? 0.8 : preset.role === "price" ? 0.62 : 0.2;
   return {
     id: uid("clp"),
     type: "text",
@@ -200,13 +200,13 @@ export function newTextClip(presetId: string, text: string, start: number, durat
     duration,
     style: { ...preset.style },
     transform: { ...DEFAULT_TRANSFORM, y },
-    animationIn: { type: preset.role === "caption" ? "none" : "pop", duration: 0.35 },
+    animationIn: { type: preset.role === "caption" ? "none" : "fade", duration: 0.2 },
   };
 }
 
 export function addText(presetId: string, text?: string) {
   const s = st();
-  const preset = TEXT_PRESETS[presetId];
+  const preset = textPreset(presetId);
   const clip = newTextClip(presetId, text ?? (preset?.role === "caption" ? "พิมพ์ซับตรงนี้" : preset?.label ?? "ข้อความ"), s.currentTime);
   s.commit((p) => addClip(p, clip), { select: [clip.id] });
 }

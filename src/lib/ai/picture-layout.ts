@@ -28,6 +28,8 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const LAYOUT_RULES: Record<PictureLayout, { width: number; minWidth: number; minSeconds: number; maxSeconds: number; seconds: number }> = {
   full: { width: 1, minWidth: 1, minSeconds: 1.5, maxSeconds: 4, seconds: 2.6 },
   center: { width: 0.56, minWidth: 0.44, minSeconds: 1.4, maxSeconds: 3.5, seconds: 2.0 },
+  // big in the middle for a beat, then parked small in a top corner while the product is talked about
+  packshot: { width: 0.6, minWidth: 0.24, minSeconds: 3, maxSeconds: 14, seconds: 6 },
   pip: { width: 0.42, minWidth: 0.3, minSeconds: 2, maxSeconds: 6, seconds: 3 },
   side: { width: 0.34, minWidth: 0.26, minSeconds: 2, maxSeconds: 6, seconds: 3 },
   sticker: { width: 0.22, minWidth: 0.16, minSeconds: 1.2, maxSeconds: 5, seconds: 2.5 },
@@ -37,6 +39,22 @@ export const LAYOUT_RULES: Record<PictureLayout, { width: number; minWidth: numb
 const TEXT_HEAVY: PictureKind[] = ["screenshot", "chart", "document", "promo", "before-after"];
 export const isTextHeavy = (info?: Pick<PictureInfo, "kind" | "text"> | null) => !!info && TEXT_HEAVY.includes(info.kind);
 
+/**
+ * The layout a creator's own note asks for, in their words ("ป๊อปกลางจอ", "มุมจอ", "เต็มจอ",
+ * "ใหญ่แล้วย่อไปมุม"). Undefined when the note says nothing about how the picture sits.
+ */
+export function layoutFromWords(note?: string): PictureLayout | undefined {
+  const t = (note ?? "").toLowerCase();
+  if (!t.trim()) return undefined;
+  if (/ย่อ.{0,12}(มุม|เกาะ|ค้าง)|แพ็คช็อต|packshot|ใหญ่.{0,10}แล้ว.{0,6}(ย่อ|เล็ก)/.test(t)) return "packshot";
+  if (/เต็มจอ|full ?screen|ทั้งจอ/.test(t)) return "full";
+  if (/สติ(ก|๊ก)เกอร์|sticker|โลโก้เล็ก/.test(t)) return "sticker";
+  if (/ข้างจอ|ด้านข้าง|ซ้ายจอ|ขวาจอ|side/.test(t)) return "side";
+  if (/มุมจอ|มุมบน|มุมล่าง|จอเล็ก|pip|กรอบเล็ก/.test(t)) return "pip";
+  if (/กลางจอ|ป๊อป|pop|center|ตรงกลาง/.test(t)) return "center";
+  return undefined;
+}
+
 export const isLayout = (v: unknown): v is PictureLayout => typeof v === "string" && (PICTURE_LAYOUTS as readonly string[]).includes(v);
 
 /**
@@ -44,10 +62,11 @@ export const isLayout = (v: unknown): v is PictureLayout => typeof v === "string
  * that way: a screenshot is never a sticker, and a sticker must work at a fifth of the width.
  */
 export function layoutFor(want: unknown, info?: PictureInfo | null): PictureLayout {
-  const asked = isLayout(want) ? want : undefined;
+  const asked = (isLayout(want) ? want : undefined) ?? layoutFromWords(info?.userPrompt);
   if (!info) return asked ?? "pip";
   const heavy = isTextHeavy(info);
-  if (!asked) return heavy ? "full" : info.kind === "logo" && info.readsSmall ? "sticker" : info.kind === "person" ? "center" : "pip";
+  if (!asked) return heavy ? "full" : info.kind === "logo" && info.readsSmall ? "sticker" : info.kind === "person" ? "center" : info.kind === "product" ? "packshot" : "pip";
+  if (asked === "packshot" && heavy) return "full";
   if (heavy && asked !== "full" && asked !== "center" && (asked !== "pip" || info.text.replace(/\s/g, "").length > 24)) return "full";
   if (asked === "sticker" && !info.readsSmall) return "pip";
   return asked;
@@ -63,7 +82,7 @@ export function secondsFor(layout: PictureLayout, wanted: number | undefined, in
 }
 
 /** widest and narrowest picture shape (width / height) each layout shows without cropping */
-const SHAPES: Record<Exclude<PictureLayout, "full" | "center">, [number, number]> = {
+const SHAPES: Record<Exclude<PictureLayout, "full" | "center" | "packshot">, [number, number]> = {
   pip: [0.75, 1.6],
   side: [0.66, 1.34],
   sticker: [0.75, 1.34],
@@ -116,7 +135,7 @@ export function shapeFor(layout: PictureLayout, width: number, height: number, f
     if (fills) return { aspect: frameAspect, crop: kept > 0.985 ? undefined : cropTo(a, frameAspect, fx, isTextHeavy(info) ? 50 : fy), cover: true };
     return { aspect: a, cover: false };
   }
-  if (layout === "center") {
+  if (layout === "center" || layout === "packshot") {
     // Center pop-up card (like @brinkkty reference portrait / @12thstm before-after): crisp near-square/4:5 framing
     if (isTextHeavy(info) || (a >= 0.72 && a <= 1.4)) return { aspect: a, cover: false };
     const target = a < 0.72 ? 0.75 : 1.35;
@@ -135,14 +154,14 @@ export const FACE_BOX: Record<"top" | "middle" | "bottom", Box> = {
   bottom: { x0: 0.25, x1: 0.75, y0: 0.5, y1: 0.84 },
 };
 
-/** a picture's box must stay inside this: clear of the app's own top bar and bottom caption */
-export const PICTURE_AREA = { x0: 0.05, x1: 0.95, y0: 0.09, y1: 0.8, lowerX1: 0.87 };
+/** where a picture may sit on a TikTok Shop clip: clear of the top bar, the button column and the basket block */
+export const PICTURE_AREA = { x0: 0.08, x1: 0.95, y0: 0.09, y1: 0.74, lowerX1: 0.855 };
 
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 const together = (start: number, end: number, b: Busy) => start < b.end - 0.04 && end > b.start + 0.04;
 const WEIGHT = { face: 1, captions: 0.9, text: 0.8 } as const;
 /** where each layout likes to sit (centre y), before anything is in the way */
-const HOME_Y: Record<Exclude<PictureLayout, "full" | "center">, number> = { pip: 0.3, side: 0.42, sticker: 0.24 };
+const HOME_Y: Record<Exclude<PictureLayout, "full" | "center" | "packshot">, number> = { pip: 0.3, side: 0.42, sticker: 0.24 };
 
 export interface Placement {
   /** centre, shares of the frame */
@@ -163,7 +182,7 @@ export interface Placement {
  * never share a spot.
  */
 export function placePicture(o: {
-  layout: Exclude<PictureLayout, "full" | "center">;
+  layout: Exclude<PictureLayout, "full" | "center" | "packshot">;
   aspect: number;
   /** frame width / height */
   frameAspect: number;
@@ -231,7 +250,7 @@ export function placeCard(aspect: number, frameAspect: number, bottom = 0.86): P
  * A `center` pop-up card (like real Thai KOL celebrity/mood/before-after photo pop-ups):
  * crisp centered card (~56% width) placed slightly below center or center, clear of top headers and captions.
  */
-export function placeCenterPop(aspect: number, frameAspect: number, bottom = 0.82, wantY?: number): Placement {
+export function placeCenterPop(aspect: number, frameAspect: number, bottom = PICTURE_AREA.y1, wantY?: number): Placement {
   const top = 0.22;
   const maxW = 0.58;
   const maxH = Math.min(0.42, Math.max(0.22, bottom - top));
@@ -239,6 +258,21 @@ export function placeCenterPop(aspect: number, frameAspect: number, bottom = 0.8
   const height = (width * frameAspect) / aspect;
   const targetY = wantY ?? 0.54;
   return { x: 0.5, y: clamp(targetY, top + height / 2, Math.max(top + height / 2, bottom - height / 2)), width, height, clear: true, side: "centre" };
+}
+
+/**
+ * A product packshot as the reference clips use it: shown big in the middle while the product is
+ * introduced, then parked small in a top corner for as long as it is talked about. The corner is
+ * the top right unless asked otherwise (TikTok keeps a floating button at the top left).
+ */
+export function placePackshot(aspect: number, frameAspect: number, bottom = PICTURE_AREA.y1, wantX?: number, area = PICTURE_AREA): { big: Placement; parked: Placement } {
+  const big = placeCenterPop(aspect, frameAspect, bottom, 0.46);
+  const width = clamp(0.24 * Math.sqrt(Math.max(0.5, Math.min(1.6, aspect))), 0.2, 0.3);
+  const height = (width * frameAspect) / aspect;
+  const left = wantX !== undefined && wantX < 0.5;
+  const x = left ? area.x0 + 0.03 + width / 2 : area.x1 - 0.03 - width / 2;
+  const y = area.y0 + 0.02 + height / 2;
+  return { big, parked: { x, y, width, height, clear: true, side: left ? "left" : "right" } };
 }
 
 /** the box a placement takes, for the next picture to keep away from */

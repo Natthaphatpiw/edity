@@ -61,7 +61,7 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
 const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 const easeOutBack = (p: number) => {
-  const c1 = 1.22,
+  const c1 = 1.70158,
     c3 = c1 + 1;
   return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
 };
@@ -130,8 +130,8 @@ function applyAnim(s: AnimState, a: ClipAnimation | undefined, p: number, W: num
       s.alpha *= e;
       break;
     case "pop":
-      s.scale *= dir === "in" ? Math.max(0.01, 0.72 + 0.28 * easeOutBack(cp)) : 0.85 + 0.15 * e;
-      s.alpha *= Math.min(1, cp * 3.5);
+      s.scale *= dir === "in" ? Math.max(0.01, 0.3 + 0.7 * easeOutBack(cp)) : 0.5 + 0.5 * e;
+      s.alpha *= Math.min(1, cp * 3);
       break;
     case "letter-pop":
       if (dir === "in") s.letterPop = cp;
@@ -942,7 +942,7 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
   const setLineFont = (lineIdx: number) => {
     const scLine = scaleForPara(lineIdx);
     const sz = baseSize * scLine;
-    const wt = lineIdx === 0 || scLine === 1 ? st.weight : lineIdx === 1 ? Math.max(400, st.weight - 150) : Math.max(400, st.weight - 250);
+    const wt = lineIdx === 0 || scLine === 1 ? st.weight : Math.max(400, st.weight - 200);
     ctx.font = `${st.italic ? "italic " : ""}${wt} ${sz}px ${family}`;
     return sz;
   };
@@ -1011,28 +1011,21 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
       ctx.save();
       ctx.lineJoin = "round";
       ctx.miterLimit = 2;
-      ctx.lineWidth = st.strokeWidth * lineScale * k * 1.65;
+      // the stroke is centred on the outline and the fill covers its inner half: ×2 shows strokeWidth px
+      ctx.lineWidth = st.strokeWidth * lineScale * k * 2;
       ctx.strokeStyle = st.strokeColor;
       if (st.shadow) {
-        ctx.shadowColor = "rgba(0,0,0,0.34)";
-        ctx.shadowBlur = 10 * k;
-        ctx.shadowOffsetY = 3 * k;
+        ctx.shadowColor = "rgba(0,0,0,0.48)";
+        ctx.shadowBlur = 12 * k;
+        ctx.shadowOffsetY = 4 * k;
       }
       ctx.strokeText(txt, x, y);
       ctx.restore();
     }
     if (st.shadow && st.strokeWidth <= 0) {
-      // Soft two-tier editorial readability: subtle contact shadow + wide ambient lift (like real Thai beauty edits)
-      ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.44)";
-      ctx.shadowBlur = 18 * k;
-      ctx.shadowOffsetY = 3 * k;
-      ctx.fillStyle = hl ? st.highlightColor : st.color;
-      ctx.fillText(txt, x, y);
-      ctx.restore();
-      ctx.shadowColor = "rgba(0,0,0,0.36)";
-      ctx.shadowBlur = 4 * k;
-      ctx.shadowOffsetY = 1.5 * k;
+      ctx.shadowColor = "rgba(0,0,0,0.58)";
+      ctx.shadowBlur = 14 * k;
+      ctx.shadowOffsetY = 4 * k;
     }
     ctx.fillStyle = hl ? st.highlightColor : st.color;
     ctx.fillText(txt, x, y);

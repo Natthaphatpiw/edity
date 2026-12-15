@@ -38,6 +38,7 @@ import {
 } from "./contracts";
 import { chunkWindows, compact, mergeChunks } from "./merge";
 import { compileScript, validateScript, type CompileStats } from "./compiler";
+import { surfaceFor } from "./catalog";
 import { localBrief, localPlan } from "./local-planner";
 import { applyPatches, timelineContext } from "./revise";
 import { styleToPreferences, type StyleDNA } from "./reference";
@@ -85,15 +86,57 @@ export const STEP_TAGS: Partial<Record<StepId, string>> = {
   revise: "AI",
 };
 
+/** a product the video reader named, shown to the creator to confirm or correct before the cut */
+export interface ConfirmProduct {
+  key: string;
+  brand: string;
+  name: string;
+  /** seconds into the source where it is first talked about */
+  at: number;
+}
+
 export interface ClarifyRequest {
   clarify: ClarifyPayload;
   videoSummary: string;
+  /** products read from the footage: brand and name get burned into the video, so the creator checks them */
+  products?: ConfirmProduct[];
 }
 export interface ClarifyResponse {
   answers: ClarifyAnswers;
   extraNote?: string;
   customAnswers?: Record<string, string>;
+  /** the products as the creator confirmed or corrected them */
+  products?: ConfirmProduct[];
   skipped?: boolean;
+}
+
+const productKey = (brand: string, name: string) => `${brand}|${name}`.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** the products the reader named, once each, in the order they come up */
+export function productsToConfirm(u: VideoUnderstanding | null): ConfirmProduct[] {
+  const out = new Map<string, ConfirmProduct>();
+  for (const a of u ?? [])
+    for (const p of a.products ?? []) {
+      const brand = (p.brand ?? "").trim(),
+        name = (p.name ?? "").trim();
+      if (!brand && !name) continue;
+      const key = productKey(brand, name);
+      if (!out.has(key)) out.set(key, { key, brand, name, at: p.start });
+    }
+  return [...out.values()].slice(0, 12);
+}
+
+/** writes the creator's corrections back into what the reader saw, so every later stage uses them */
+export function applyProductFixes(u: VideoUnderstanding | null, fixes: ConfirmProduct[] | undefined): VideoUnderstanding | null {
+  if (!u || !fixes?.length) return u;
+  const byKey = new Map(fixes.map((f) => [f.key, f]));
+  return u.map((a) => ({
+    ...a,
+    products: (a.products ?? []).map((p) => {
+      const f = byKey.get(productKey(p.brand ?? "", p.name ?? ""));
+      return f ? { ...p, brand: f.brand.trim().slice(0, 60), name: f.name.trim().slice(0, 100) } : p;
+    }),
+  }));
 }
 
 /** a clip the creator edited before; either a file to read now or a style already read/saved */
@@ -677,7 +720,16 @@ export async function runAIEdit(
     const userOverlays = plannedOverlays.length ? plannedOverlays : undefined;
 
     // 1.8 — LLM2 Assess ↔ LLM_tool Interactive Clarification (before final planning)
-    const u = compact(understanding);
+    let u = compact(understanding);
+    // product names get burned into the video: the creator checks what the reader heard and saw
+    const toConfirm = productsToConfirm(understanding);
+    let productsAsked = false;
+    const takeProducts = (fixed?: ConfirmProduct[]) => {
+      productsAsked = true;
+      if (!fixed?.length) return;
+      understanding = applyProductFixes(understanding, fixed);
+      u = compact(understanding);
+    };
     const hasUnpromptedMedia =
       !!userPictures?.some((p) => !p.userPrompt?.trim()) || !!userOverlays?.some((o) => !o.userPrompt?.trim());
     if (style && !userPrompt && !hasUnpromptedMedia && !followUp) {
@@ -707,8 +759,10 @@ export async function runAIEdit(
           const ans = await opts.askUser({
             clarify: cl.clarify,
             videoSummary: cl.assessment?.videoInsightSummary || understanding.map((x) => x.summary).join(" "),
+            products: toConfirm.length ? toConfirm : undefined,
           });
           abortCheck();
+          takeProducts(ans.products);
           step("clarify", "running", "กำลังสรุปความต้องการส่งให้ทีมวางแผนตัดต่อ…");
           try {
             const syn = await post<{ preferences: UserPreferences }>(
@@ -786,6 +840,14 @@ export async function runAIEdit(
       step("clarify", "skipped", followUp && preferences ? "ใช้ความต้องการเดิมที่คุณเลือกไว้" : "ใช้ค่าเริ่มต้นจากคำสั่ง");
     }
     abortCheck();
+    // the questions were skipped, but the product names still need a look before they go on screen
+    if (!productsAsked && toConfirm.length && understanding && opts.askUser && !opts.skipClarify && !followUp) {
+      step("clarify", "running", `รอคุณตรวจชื่อสินค้า ${toConfirm.length} ชิ้น`);
+      const ans = await opts.askUser({ clarify: { intro: "", questions: [] }, videoSummary: "", products: toConfirm });
+      abortCheck();
+      takeProducts(ans.products);
+      step("clarify", "done", "ยืนยันชื่อสินค้าแล้ว");
+    }
 
     // 2 — LLM2 plan (no understanding → nothing for Gemini to plan from; the local planner uses silences)
     step("plan", "running");
@@ -941,7 +1003,7 @@ export async function runAIEdit(
   const base = onMain;
   const v = validateScript(script, base);
   if (!v.script.segments.length) throw new Error("แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้: " + v.errors.join(", "));
-  const out = compileScript(base, v.script, understanding, style);
+  const out = compileScript(base, v.script, understanding, style, { platform: brief.platform, surface: surfaceFor(brief) });
   warnings.push(...v.warnings, ...out.warnings);
   useEditor.getState().commit(() => out.project, { select: [] });
   useEditor.getState().setTime(0);

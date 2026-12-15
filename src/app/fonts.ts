@@ -25,13 +25,13 @@ export const notoSansThai = Noto_Sans_Thai({
   variable: "--font-noto-thai",
   display: "swap",
 });
-const kanit = Kanit({ subsets: ["thai", "latin"], weight: ["400", "600", "800"], display: "swap" });
-const prompt = Prompt({ subsets: ["thai", "latin"], weight: ["400", "600", "800"], display: "swap" });
+const kanit = Kanit({ subsets: ["thai", "latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
+const prompt = Prompt({ subsets: ["thai", "latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 const mitr = Mitr({ subsets: ["thai", "latin"], weight: ["400", "600"], display: "swap" });
 export const itim = Itim({ subsets: ["thai", "latin"], weight: ["400"], variable: "--font-itim", display: "swap" });
 const sriracha = Sriracha({ subsets: ["thai", "latin"], weight: ["400"], display: "swap" });
 const chakraPetch = Chakra_Petch({ subsets: ["thai", "latin"], weight: ["400", "600", "700"], display: "swap" });
-const pridi = Pridi({ subsets: ["thai", "latin"], weight: ["400", "600"], display: "swap" });
+const pridi = Pridi({ subsets: ["thai", "latin"], weight: ["400", "500", "600", "700"], display: "swap" });
 
 const FAMILY: Record<VideoFontKey, string> = {
   "noto-sans-thai": notoSansThai.style.fontFamily,
