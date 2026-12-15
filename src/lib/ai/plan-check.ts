@@ -6,7 +6,7 @@
  * Pure: no project, no DOM.
  */
 import type { CreativeBrief, EditScript, PlanOp, UserPreferences, VideoUnderstanding } from "./contracts";
-import { PRODUCT_PRESET_IDS } from "../editor/presets";
+import { PRODUCT_PRESET_IDS, presetIdOf } from "../editor/presets";
 import { safeAreaFor, safeBox, surfaceFor } from "./catalog";
 
 export interface PlanCheck {
@@ -26,6 +26,17 @@ const normKey = (s: string) =>
     .trim();
 const ALLOWED_EMOJI = new Set(["❤", "❤️", "♥", "⭐", "★", "✦", "💧", "🌤", "🌤️", "💎", "✨", "🎄", "🎁", "🎂"]);
 const EMOJI_RE = /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu;
+
+/** words that say the speaker is not sure of a fact (opinions like "รู้สึกว่าติดทน" are theirs to state) */
+const HEDGE = /ไม่แน่ใจ|ไม่ชัวร์|ไม่มั่นใจ|น่าจะ|เหมือนจะ|เห็นผ่าน|ถ้าจำไม่ผิด|จำไม่ได้ว่า|ได้ยินมาว่า|มั้ง|(?:รู้สึก|คิด)ว่า(?:เขา|มัน|แบรนด์|ทางร้าน)?จะมี/;
+/** how a short text can carry that doubt */
+const HEDGED_TEXT = /น่าจะ|เหมือนจะ|มั้ง|ไม่ชัวร์|ไม่แน่ใจ|เห็นผ่าน|ถ้าจำไม่ผิด|รึเปล่า|หรือเปล่า|ไหมนะ|\?/;
+
+let segmenter: Intl.Segmenter | null = null;
+const wordsOf = (s: string) => {
+  segmenter ??= new Intl.Segmenter("th", { granularity: "word" });
+  return [...segmenter.segment(s.toLowerCase())].filter((w) => w.isWordLike && w.segment.length > 1).map((w) => w.segment);
+};
 
 export function checkPlan(
   script: EditScript,
@@ -62,16 +73,18 @@ export function checkPlan(
   const tlStartOf = (op: PlanOp): number | null => {
     if (op.timeRef === "timeline") return Math.max(0, Math.min(keptSeconds, op.start));
     if (op.timeRef === "end") return Math.max(0, keptSeconds - op.start);
+    return sourceToTimeline(op.assetId, op.start, 0.2).at(-1) ?? null;
+  };
+  /** every time a source moment plays (twice when it also opens the clip) */
+  function sourceToTimeline(assetId: string, t: number, tol = 0): number[] {
+    const out: number[] = [];
     let cursor = 0;
     for (const g of segs) {
-      const d = (g.to - g.from) / (g.speed || 1);
-      if (g.assetId === op.assetId && op.start >= g.from - 0.2 && op.start <= g.to + 0.2) {
-        return cursor + Math.max(0, (op.start - g.from) / (g.speed || 1));
-      }
-      cursor += d;
+      if (g.assetId === assetId && t >= g.from - tol && t <= g.to + tol) out.push(cursor + Math.max(0, (t - g.from) / (g.speed || 1)));
+      cursor += (g.to - g.from) / (g.speed || 1);
     }
-    return null;
-  };
+    return out;
+  }
 
   // 1. Pacing & Over-cutting protection
   if (origSeconds >= 10 && targetSec === 0) {
@@ -206,6 +219,71 @@ export function checkPlan(
   });
   if (badEmojiTexts.length >= 2) {
     findings.push(`มีข้อความใส่อีโมจิประดับ ${badEmojiTexts.length} ชิ้น (เช่น "${badEmojiTexts[0].text!.slice(0, 24)}") — ให้เอาอีโมจิออกแล้วใช้ !!!, ?!, >,< หรือ *คำเน้น* แทน`);
+  }
+
+  // 5.1 Every note written and drawn the same way reads as subtitles, not as a person teasing along
+  const isMinimalText = p?.textArchetype === "editorial-clean" || p?.textEnergy === "minimal-clean";
+  const notes = texts.filter((t) => ["kol-note", "kol-aside"].includes(presetIdOf(t.preset) ?? ""));
+  if (notes.length >= 6 && !isMinimalText) {
+    const asides = notes.filter((t) => presetIdOf(t.preset) === "kol-aside" || /^[#(]/.test(t.text!.trim()) || (!!t.color && !/^#(?:f{3}|f{6})$/i.test(t.color)));
+    const want = Math.ceil(notes.length * (p?.textEnergy === "lively-kinetic" ? 0.35 : 0.2));
+    if (asides.length < want) {
+      findings.push(
+        `โน้ต ${notes.length} ชิ้นหน้าตาและน้ำเสียงเหมือนกันเกือบหมด อ่านแล้วเหมือนซับสรุปสเปก — คงจำนวนและเวลาเดิมไว้ แต่เขียนใหม่อย่างน้อย ${want} ชิ้นให้เป็นเสียงเพื่อนแซว (kol-aside ลายมือเหลือง, "#แฮชแท็ก" ชมพู หรือ "(วงเล็บแซว)") จากสิ่งที่พูดหรือเห็นจริงช่วงนั้น`,
+      );
+    }
+  }
+
+  // 5.2 On-screen facts the speaker was not sure of
+  for (const t of texts) {
+    if (t.timeRef !== "source" || HEDGED_TEXT.test(t.text!) || isProductText(t)) continue;
+    const lines = (o.understanding ?? []).find((u) => u.assetId === t.assetId)?.transcript ?? [];
+    const { start, end } = span(t);
+    const near = lines.filter((l) => l.end > start + 0.3 && l.start < end - 0.3);
+    const doubt = near.find((l) => HEDGE.test(l.text));
+    if (!doubt) continue;
+    // the doubt covers its own sentence and the one it runs into
+    const i = lines.indexOf(doubt);
+    const said = new Set(wordsOf([doubt, lines[i + 1]].filter((l) => l && Math.abs(l.start - doubt.start) < 4).map((l) => l!.text).join(" ")));
+    const mine = wordsOf(t.text!);
+    const shared = mine.filter((w) => said.has(w) || [...said].some((s) => s.includes(w) || w.includes(s))).length;
+    if (shared < Math.max(1, mine.length * 0.34)) continue;
+    findings.push(`"${t.text!.replace(/\n/g, " ").slice(0, 40)}" ขึ้นจอเป็นข้อเท็จจริง แต่ผู้พูดยังไม่แน่ใจ ("${doubt.text.slice(0, 50)}" ที่ ${f1(doubt.start)}s) — ใส่คำเผื่อไว้ เช่น "น่าจะมี…" "(ไม่ชัวร์นะ)" หรือลบออก`);
+    warnings.unshift(`ผู้พูดไม่แน่ใจเรื่องนี้ในคลิป: "${doubt.text.slice(0, 60)}" เช็กให้ชัวร์ก่อนโพสต์`);
+  }
+  function isProductText(t: PlanOp) {
+    return PRODUCT_PRESETS.has(presetIdOf(t.preset) ?? "");
+  }
+
+  // 5.3 Slow opening while a strong moment sits further in
+  const inOrder = segs.every((g, i) => i === 0 || g.assetId !== segs[i - 1].assetId || g.from >= segs[i - 1].from);
+  if (inOrder && keptSeconds >= 20 && tightness > 10) {
+    const firstSeen = (o.understanding ?? []).flatMap((u) => [
+      ...(u.scenes ?? []).filter((s) => s.productVisible).map((s) => ({ assetId: u.assetId, t: s.start })),
+      ...(u.highlights ?? []).filter((h) => h.score >= 0.75).map((h) => ({ assetId: u.assetId, t: h.start })),
+    ]);
+    const firstStrong = Math.min(...firstSeen.flatMap((x) => sourceToTimeline(x.assetId, x.t, 0.6)), Infinity);
+    const hooks = (o.understanding ?? [])
+      .flatMap((u) => (u.highlights ?? []).filter((h) => h.hook && h.score >= 0.8).map((h) => ({ ...h, assetId: u.assetId, lines: u.transcript ?? [] })))
+      .filter((h) => (sourceToTimeline(h.assetId, (h.start + h.end) / 2)[0] ?? 0) > 5)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 2)
+      .map((h) => {
+        // whole sentences only, so the opening does not start or stop mid-word
+        const said = h.lines.filter((l) => (l.start + l.end) / 2 > h.start - 0.2 && (l.start + l.end) / 2 < h.end + 0.2);
+        const from = said.length ? said[0].start - 0.08 : h.start;
+        const to = Math.max(said.length ? said[said.length - 1].end + 0.1 : h.end, from + 1);
+        // a long moment opens with its last words, where the point is
+        const last = said.filter((l) => to - l.start <= 3.2)[0];
+        return { from: to - from > 3.4 && last ? last.start - 0.08 : from, to: Math.min(to, (to - from > 3.4 && last ? last.start - 0.08 : from) + 3.4), why: h.why };
+      });
+    if (firstStrong > 4 && hooks.length) {
+      findings.push(
+        `เปิดคลิปช้า: กว่าจะเห็นของหรือจังหวะเด่นต้องรอถึงวินาทีที่ ${f1(firstStrong)} — ให้เพิ่ม segment สั้น 1 ช่วงไว้หน้าสุดเป็นช็อตเปิด แล้วเล่นทุกอย่างตามลำดับเดิมต่อ (ช่วงเดิมยังอยู่ครบ) เลือกจาก ${hooks
+          .map((h) => `${h.from.toFixed(2)}–${h.to.toFixed(2)}s (${h.why.slice(0, 50)})`)
+          .join(" หรือ ")}`,
+      );
+    }
   }
 
   // 6. SFX coverage across the full clip (recalibrated to real Thai KOL restraint)

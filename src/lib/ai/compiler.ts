@@ -15,6 +15,8 @@ import { roleOfPreset, type StyleDNA } from "./reference";
 import { FONT_META } from "../editor/font-meta";
 import { findLibraryItem, resolveSfxId } from "../library/catalog";
 import { libraryAssetFromItem } from "./library-asset";
+import { isProductCard, settleCards } from "./cards";
+import { frameEntries, keepOnScreen, zoomCentre } from "./framing";
 import { POSITIONS, SAFE_ZONE, captionYFor, safeAreaFor, safeBox, type SafeArea, type SafeSurface } from "./catalog";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -357,10 +359,11 @@ function snapSegmentsToSilences(segments: PlanSegment[], understanding: VideoUnd
       }
     }
     // 2) Protect spoken sentences: if an edge cuts inside a transcript line, expand slightly to its boundary
+    // a neighbour only limits this piece when it comes next in the footage too (a cold open is taken from later on)
     const prev = segments[idx - 1];
     const next = segments[idx + 1];
-    const minFrom = prev && prev.assetId === g.assetId ? Math.max(0, prev.to) : 0;
-    const maxTo = next && next.assetId === g.assetId ? Math.min(u.duration, next.from) : u.duration;
+    const minFrom = prev && prev.assetId === g.assetId && prev.to <= g.from + 0.05 ? Math.max(0, prev.to) : 0;
+    const maxTo = next && next.assetId === g.assetId && next.from >= g.to - 0.05 ? Math.min(u.duration, next.from) : u.duration;
     if (!snappedFrom) {
       const hit = lines.find((l) => from > l.start + 0.08 && from < l.end - 0.12 && from - l.start <= LINE_TOL);
       if (hit) from = Math.max(minFrom, hit.start - PAD);
@@ -378,7 +381,12 @@ export function compileScript(
   script: EditScript,
   understanding: VideoUnderstanding | null,
   style?: StyleDNA | null,
-  where?: { platform?: string; surface?: SafeSurface },
+  where?: {
+    platform?: string;
+    surface?: SafeSurface;
+    /** the user asked for the product name to stay up the whole time */
+    holdCards?: boolean;
+  },
 ): { project: Project; stats: CompileStats; warnings: string[] } {
   const warnings: string[] = [];
   let p: Project = { ...base, aspectRatio: script.aspectRatio };
@@ -410,6 +418,20 @@ export function compileScript(
     t += c.duration;
   }
   const total = t;
+
+  // slide the window on footage wider than the frame so what is held out to one side is not cut off
+  const size = ASPECT_SIZES[script.aspectRatio];
+  const frameAspect = size.w / size.h;
+  const aspectOf = (id: string) => {
+    const a = p.assets.find((x) => x.id === id);
+    return a?.width && a.height ? a.width / a.height : null;
+  };
+  const framings = frameEntries(entries, aspectOf, frameAspect, understanding);
+  framings.forEach((f, i) => {
+    if (!f) return;
+    mainClips[i].transform = { ...mainClips[i].transform, x: f.x };
+    if (f.keys) mainClips[i].keys = { x: f.keys };
+  });
   p = { ...p, clips: [...p.clips, ...mainClips] };
   const stats: CompileStats = {
     originalDuration,
@@ -426,10 +448,42 @@ export function compileScript(
     overlays: 0,
   };
   const safe = safeAreaFor(where?.platform, where?.surface, script.aspectRatio);
-  p = applyOps(p, script.ops, { entries, total, mainId: main.id, understanding, defaultAssetId: script.segments[0]?.assetId ?? "", style, safe }, stats, warnings);
+  const closeups = closeupSpans(entries, total, understanding);
+  const map = mapper(entries);
+  const ops = settleCards(script.ops, {
+    toTimeline: (op) => opSpans(op, map, total).at(-1) ?? null,
+    closeups,
+    cuts: entries.map((e) => e.tlStart),
+    hold: where?.holdCards,
+  });
+  const keepAt = (at: number) => keepOnScreen(at, entries, framings, aspectOf, frameAspect, understanding);
+  p = applyOps(p, ops, { entries, total, mainId: main.id, understanding, defaultAssetId: script.segments[0]?.assetId ?? "", style, safe, closeups, keepAt }, stats, warnings);
   return { project: pruneTracks(p), stats, warnings };
 }
 
+/** where an op falls on the timeline: one span per time its moment plays */
+function opSpans(op: PlanOp, map: ReturnType<typeof mapper>, total: number): { start: number; end: number }[] {
+  if (op.timeRef === "timeline" || op.timeRef === "end") {
+    const at = (v: number) => clamp(op.timeRef === "end" ? total - v : v, 0, total);
+    const s = at(op.start),
+      e = at(op.end);
+    return e - s > 0.05 ? [{ start: s, end: e }] : [];
+  }
+  return map.range(op.assetId, op.start, Math.max(op.end, op.start + 0.1));
+}
+
+/**
+ * Stretches where the product fills the picture, on the timeline. Footage that is mostly close-up
+ * (hands only) counts as none: text has to live over it.
+ */
+function closeupSpans(entries: MapEntry[], total: number, understanding: VideoUnderstanding | null): { start: number; end: number }[] {
+  const map = mapper(entries);
+  const out = (understanding ?? [])
+    .flatMap((u) => (u.scenes ?? []).filter((sc) => sc.shot === "product-closeup" || sc.shot === "demo").flatMap((sc) => map.range(u.assetId, sc.start, sc.end)))
+    .filter((r) => r.end - r.start >= 0.9)
+    .sort((a, b) => a.start - b.start);
+  return out.reduce((s, r) => s + r.end - r.start, 0) > total * 0.5 ? [] : out;
+}
 
 export interface OpContext {
   entries: MapEntry[];
@@ -441,7 +495,16 @@ export interface OpContext {
   style?: StyleDNA | null;
   /** the platform's own buttons and captions: nothing the AI adds may sit under them */
   safe?: SafeArea;
+  /** stretches where the product fills the picture: titles step down from it */
+  closeups?: { start: number; end: number }[];
+  /** what has to stay visible at a moment, in frame shares (a zoom must not push it out) */
+  keepAt?: (t: number) => { a: number; b: number } | null;
 }
+
+/** accents for short notes, read off the reference clips (the pink one has a white edge there) */
+const NOTE_PINK = { color: "#ff4d88", strokeColor: "#ffffff", strokeWidth: 4, highlightColor: "#ff4d88" };
+const NOTE_YELLOW = "#ffe34d";
+const STARRED = /^\*[^*]+\*$/;
 
 const MARKS = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g; // Thai marks sit above or below a letter and take no width
 
@@ -515,19 +578,7 @@ function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: Com
   const main = { id: ctx.mainId };
   const map = mapper(entries);
 
-  const timeRange = (op: PlanOp): { start: number; end: number }[] => {
-    if (op.timeRef === "timeline") {
-      const s = clamp(op.start, 0, total),
-        e = clamp(op.end, 0, total);
-      return e - s > 0.05 ? [{ start: s, end: e }] : [];
-    }
-    if (op.timeRef === "end") {
-      const s = clamp(total - op.start, 0, total),
-        e = clamp(total - op.end, 0, total);
-      return e - s > 0.05 ? [{ start: s, end: e }] : [];
-    }
-    return map.range(op.assetId, op.start, Math.max(op.end, op.start + 0.1));
-  };
+  const timeRange = (op: PlanOp) => opSpans(op, map, total);
   /** last (main-flow) occurrence for one-off overlays */
   const primary = (op: PlanOp) => {
     const r = timeRange(op);
@@ -575,6 +626,13 @@ function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: Com
         }
       }
     }
+    // 2b) The same spot handed over with a short overlap: end the earlier one sooner instead of moving the new one away
+    for (const b of placed) {
+      if (b.fixed || !b.clipId || b.end <= start || b.end - start > 0.4 || start - b.start < 0.9) continue;
+      if (Math.abs(b.y - wantedY) >= 0.115 || (!b.fullWidth && Math.abs(b.x - wantedX) >= 0.34)) continue;
+      b.end = start - 0.03;
+      p = { ...p, clips: p.clips.map((c) => (c.id === b.clipId ? { ...c, duration: Math.max(0.2, b.end - c.start) } : c)) };
+    }
     // 3) True 2D collision check (left/right split badges at x=28 & x=70 don't collide with each other)
     // a corner tag is a small label at the frame edge: it stays where it was put and only meets what sits right on it
     const tiny = (id?: string) => id === "corner-tag";
@@ -588,7 +646,9 @@ function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: Com
             : Math.abs(b.y - y) < 0.115 && (b.fullWidth || Math.abs(b.x - wantedX) < 0.34)),
       );
     if (!hits(wantedY)) return { y: wantedY, start, end: clampedEnd };
-    const candidates = hasCaptions ? [POSITIONS.top, POSITIONS.upper, 0.21, 0.33, 0.57] : [POSITIONS.top, POSITIONS.upper, 0.21, 0.62, POSITIONS.lower];
+    // a note with its spot taken moves up a line first; everything else looks for room at the top
+    const nearby = wantedY >= 0.6 && !hasCaptions ? [wantedY - 0.12] : [];
+    const candidates = hasCaptions ? [POSITIONS.top, POSITIONS.upper, 0.21, 0.33, 0.57] : [...nearby, POSITIONS.top, POSITIONS.upper, 0.21, POSITIONS.lower];
     for (const cy of candidates) if (!hits(cy)) return { y: cy, start, end: clampedEnd };
     return { y: wantedY, start, end: clampedEnd };
   };
@@ -603,11 +663,15 @@ function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: Com
     if (presetId === "corner-tag") return undefined;
     if (presetId === "editorial-title" || presetId === "editorial-tag" || presetId === "kol-card") return { type: "fade", duration: 0.22 };
     if (presetId === "kol-note" || presetId === "kol-list") return { type: "fade", duration: 0.16 };
-    if (presetId === "kol-hook-yellow" || presetId === "keyword-pop" || presetId === "verdict-yes" || presetId === "verdict-no") return { type: "pop", duration: 0.16 };
+    if (presetId === "kol-aside" || presetId === "kol-hook-yellow" || presetId === "keyword-pop" || presetId === "verdict-yes" || presetId === "verdict-no") return { type: "pop", duration: 0.16 };
     if (presetId === "caption-punchy") return { type: "pop", duration: 0.12 };
     if (role === "caption") return undefined;
     return { type: "fade", duration: 0.2 };
   };
+
+  // when most notes are wrapped in *…* the mark says nothing, and colouring them all is one more monotone
+  const noteTexts = ops.filter((o) => o.tool === "text" && presetIdOf(o.preset) === "kol-note" && o.text);
+  const starsAreAccents = noteTexts.filter((o) => STARRED.test(o.text!.trim())).length <= Math.max(1, noteTexts.length * 0.34);
 
   /** how many times each role has been placed (to alternate tilt like the reference) */
   const roleCount = new Map<string, number>();
@@ -636,6 +700,13 @@ function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: Com
       if (rs.underline) style.underline = true;
       if (isNum(rs.arc) && Math.abs(rs.arc) >= 3) style.arc = clamp(rs.arc, -120, 120);
     }
+    // notes are coloured by how they are written, the way the reference clips do it: #tags pink, *asides* and (asides) yellow
+    if (presetId === "kol-note" && !rs && !op.color) {
+      if (/^#/.test(text)) Object.assign(style, NOTE_PINK);
+      else if (/^\([^)]+\)$/.test(text) || (starsAreAccents && STARRED.test(text))) style.color = NOTE_YELLOW;
+    }
+    // the category line of a product card reads as its own layer
+    const category = presetId === "kol-card" ? text.split("\n").find((l) => /^\*[^*]+\*$/.test(l.trim())) : undefined;
     if (op.font && op.font in FONT_META) style.font = op.font;
     if (isNum(op.size)) style.size = clamp(op.size, 20, 220);
     if (op.color) style.color = op.color;
@@ -670,7 +741,9 @@ function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: Com
                     ? 0.12
                     : 0.22;
     const refTilt = rs && rs.rotation ? clamp(Math.abs(rs.rotation), 0, 14) * (rs.rotationVaries && nth % 2 ? -1 : 1) : 0;
-    const rot = isNum(op.rotation) ? clamp(op.rotation, -20, 20) : refTilt;
+    // a handwritten aside always leans a little, left and right in turn (plans answer 0 for "not chosen")
+    const lean = presetId === "kol-aside" && !op.rotation && !refTilt ? (nth % 2 ? 3 : -3) : 0;
+    const rot = lean || (isNum(op.rotation) ? clamp(op.rotation, -20, 20) : refTilt);
     // Steady by default like real CapCut/Premiere Thai KOL edits; idle motion only when explicitly requested or in StyleDNA
     const motionType = isMotion(op.motion) ? op.motion : rs ? (isMotion(rs.motion) ? rs.motion : null) : defaultMotion();
     return {
@@ -682,7 +755,7 @@ function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: Com
       start,
       duration: Math.max(0.2, end - start),
       style,
-      highlights,
+      highlights: category ? [...new Set([...(highlights ?? []), category])] : highlights,
       transform: { ...DEFAULT_TRANSFORM, x: placeX(op), y: placeY(op, defY), rotation: rot },
       animationIn: animIn ? { type: animIn as AnimationType, duration: animInDur } : defaultAnimIn(presetId, preset.role),
       animationOut: animOut ? { type: animOut as AnimationType, duration: 0.18 } : preset.role === "caption" ? undefined : { type: "fade", duration: 0.14 },
@@ -760,14 +833,17 @@ function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: Com
           presetId.startsWith("cta")
             ? POSITIONS.bottom
             : presetId === "price-tag"
-              ? 0.62
-              : presetId === "kol-note" || presetId === "kol-list"
+              ? POSITIONS.lower
+              : presetId === "kol-note" || presetId === "kol-aside" || presetId === "kol-list"
                 ? POSITIONS.lower
                 : presetId === "keyword-pop" || presetId === "kol-hook-yellow" || presetId === "verdict-yes" || presetId === "verdict-no"
                   ? POSITIONS.upper
                   : POSITIONS.top;
         const wantedX = placeX(op);
-        const wantedY = placeY(op, defY);
+        const askedY = placeY(op, defY);
+        // a title over a close-up would cover the product itself: it goes under it instead
+        const covered = askedY < 0.4 && op.position !== "custom" && !isProductCard(op) && (ctx.closeups ?? []).reduce((s, c) => s + Math.max(0, Math.min(end, c.end) - Math.max(r.start, c.start)), 0) > (end - r.start) * 0.5;
+        const wantedY = covered ? POSITIONS.lower : askedY;
         const resolved = resolvePlacement(r.start, end, wantedX, wantedY, presetId);
         const clip = textClip(op, cleanText, resolved.start, resolved.end, presetId, resolved.y, op.highlights);
         clip.transform.y = resolved.y;
@@ -863,9 +939,10 @@ function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: Com
       }
       case "zoom": {
         const scale = clamp(op.scale ?? 1.2, 1.02, 2);
-        const fx = isNum(op.focusX) ? clamp(op.focusX / 100, 0, 1) : 0.5;
+        const wantX = isNum(op.focusX) ? clamp(op.focusX / 100, 0, 1) : 0.5;
         const fy = isNum(op.focusY) ? clamp(op.focusY / 100, 0, 1) : 0.42;
         for (const r of op.timeRef === "source" ? timeRange(op) : [primary(op)].filter(Boolean) as { start: number; end: number }[]) {
+          const fx = zoomCentre(wantX, scale, ctx.keepAt?.((r.start + r.end) / 2) ?? null);
           p = {
             ...p,
             clips: p.clips.map((c) => {

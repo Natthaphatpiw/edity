@@ -49,6 +49,7 @@ import { rememberEdit, rememberRequest } from "../api/session";
 import { forPlanner, handedPictures, readPictures, settleUserPictures } from "./pictures";
 import { forPlannerOverlays, handedOverlays, readOverlays, settleUserOverlays } from "./overlays";
 import { checkPlan } from "./plan-check";
+import { holdWish } from "./cards";
 
 export type StepId = "signals" | "style" | "refine" | "analyze" | "clarify" | "plan" | "review" | "images" | "apply" | "revise" | "render";
 export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
@@ -427,6 +428,8 @@ type Memory = {
   preferences?: UserPreferences | null;
   style?: StyleDNA | null;
   tier?: AITier;
+  /** the user asked for the product name to stay up: a follow-up cut keeps that */
+  holdCards?: boolean;
 };
 const MEMORY_KEY = "edity:ai-memory";
 let memory: Memory | null = null;
@@ -589,6 +592,9 @@ export async function runAIEdit(
   const effectivePrompt =
     userPrompt || (style ? `ตัดคลิปนี้ให้เหมือนสไตล์คลิปตัวอย่างของฉัน: ${style.summary}` : "ตัดคลิปให้กระชับ ใส่ซับ พร้อมลง TikTok");
   const styleReference = style ?? undefined;
+
+  /** everything the user typed about this cut, for the few wishes the compiler itself has to respect */
+  let typed = userPrompt;
 
   let brief: CreativeBrief;
   let understanding: VideoUnderstanding | null = null;
@@ -763,6 +769,7 @@ export async function runAIEdit(
           });
           abortCheck();
           takeProducts(ans.products);
+          typed = [typed, ...Object.values(ans.customAnswers ?? {}), ans.extraNote ?? ""].join("\n");
           step("clarify", "running", "กำลังสรุปความต้องการส่งให้ทีมวางแผนตัดต่อ…");
           try {
             const syn = await post<{ preferences: UserPreferences }>(
@@ -1003,14 +1010,19 @@ export async function runAIEdit(
   const base = onMain;
   const v = validateScript(script, base);
   if (!v.script.segments.length) throw new Error("แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้: " + v.errors.join(", "));
-  const out = compileScript(base, v.script, understanding, style, { platform: brief.platform, surface: surfaceFor(brief) });
+  const holdCards = holdWish(typed) ?? ((followUp && memory?.holdCards) || false);
+  const out = compileScript(base, v.script, understanding, style, {
+    platform: brief.platform,
+    surface: surfaceFor(brief),
+    holdCards,
+  });
   warnings.push(...v.warnings, ...out.warnings);
   useEditor.getState().commit(() => out.project, { select: [] });
   useEditor.getState().setTime(0);
   step("apply", "done", `${out.stats.originalDuration.toFixed(1)}s → ${out.stats.finalDuration.toFixed(1)}s`);
 
   // don't cache a degraded run as "the" analysis — the next request should try Gemini again
-  if (!fallbacks.includes("analyze")) saveMemory({ key, brief, understanding, preferences, style, tier });
+  if (!fallbacks.includes("analyze")) saveMemory({ key, brief, understanding, preferences, style, tier, holdCards });
   if (mode === "gemini") rememberEdit(preferences, userPrompt || v.script.summary);
   return {
     mode,

@@ -37,6 +37,7 @@ export function normalizeChunk(a: ChunkAnalysis, win: { start: number; end: numb
       .filter((x) => x.end > x.start);
   return {
     summary: a.summary,
+    hasExistingMusic: a.hasExistingMusic,
     transcript: fix(a.transcript ?? []),
     products: fix(a.products ?? []),
     existingText: fix(a.existingText ?? []),
