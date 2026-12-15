@@ -8,10 +8,20 @@ import { projectDuration } from "@/lib/editor/ops";
 import { renderFrame, type LayoutBox } from "@/lib/editor/render";
 import { PreviewMedia } from "@/lib/editor/playback";
 import { clipTime, hasKeys, transformAt, writeValues } from "@/lib/editor/keyframes";
-import { FONT_FAMILIES, ensureVideoFonts } from "./fonts-client";
+import { FONT_FAMILIES, ensureTextFonts, ensureVideoFonts, projectTexts } from "./fonts-client";
 import { AspectSelect } from "./TopBar";
 import { editorApi, stepFrames, togglePlay } from "./actions";
 import { IconButton, cx, fmtTime } from "./ui";
+import { safeAreaFor, type SafeSurface } from "@/lib/ai/catalog";
+
+/** the app screens a creator can check the frame against */
+const SAFE_VIEWS: { id: string; label: string; platform: string; surface: SafeSurface }[] = [
+  { id: "tiktok-shop", label: "TikTok มีตะกร้า", platform: "tiktok", surface: "shop" },
+  { id: "tiktok", label: "TikTok โพสต์ปกติ", platform: "tiktok", surface: "organic" },
+  { id: "tiktok-ads", label: "TikTok โฆษณา", platform: "tiktok", surface: "ads" },
+  { id: "reels", label: "Instagram Reels", platform: "reels", surface: "organic" },
+  { id: "shorts", label: "YouTube Shorts", platform: "shorts", surface: "organic" },
+];
 
 const subscribeFullscreen = (cb: () => void) => {
   document.addEventListener("fullscreenchange", cb);
@@ -40,9 +50,13 @@ export function Preview() {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [selBox, setSelBox] = useState<LayoutBox | null>(null);
   const [safe, setSafe] = useState(false);
+  const [safeView, setSafeView] = useState(SAFE_VIEWS[0].id);
 
   const aspect = useEditor((s) => s.project.aspectRatio);
   const playing = useEditor((s) => s.playing);
+  const clips = useEditor((s) => s.project.clips);
+  // accented Latin letters (é, ç, ő) sit in font files the canvas never asks for on its own
+  useEffect(() => void ensureTextFonts(projectTexts({ clips })), [clips]);
   const picking = useEditor((s) => !!s.pickColor);
   // the mask of the selected picture can be moved on the picture while its colour tools are open
   const maskClip = useEditor((s) => {
@@ -366,21 +380,45 @@ export function Preview() {
             {picking && (
               <p className="pointer-events-none absolute inset-x-0 top-2 mx-auto w-fit rounded-full bg-ed-text px-3 py-1 text-xs text-white shadow">คลิกบนภาพตรงสีที่จะลบ (Esc เพื่อยกเลิก)</p>
             )}
-            {showSafe && (
-              <div className="pointer-events-none absolute inset-0">
-                <div className="absolute inset-x-0 top-0 border-b border-dashed border-bad/80 bg-bad/10" style={{ height: "6.5%" }} />
-                <div className="absolute inset-x-0 bottom-0 border-t border-dashed border-bad/80 bg-bad/10" style={{ height: "16%" }} />
-                <div
-                  className="absolute right-0 border-l border-dashed border-bad/80 bg-bad/10"
-                  style={{ top: "38%", bottom: "16%", width: "13%" }}
-                />
-                <span className="absolute left-2 top-[7%] rounded bg-bad px-1.5 text-xs text-white">เซฟโซน TikTok</span>
-              </div>
-            )}
+            {showSafe && <SafeOverlay view={safeView} setView={setSafeView} />}
           </div>
         </div>
       </div>
       <PlayerBar playing={playing} safe={safe} setSafe={setSafe} canSafe={aspect === "9:16"} />
+    </div>
+  );
+}
+
+/** what the platform draws over a 9:16 frame, so text and pictures can be kept out from under it */
+function SafeOverlay({ view, setView }: { view: string; setView: (v: string) => void }) {
+  const v = SAFE_VIEWS.find((x) => x.id === view) ?? SAFE_VIEWS[0];
+  const a = safeAreaFor(v.platform, v.surface);
+  const pct = (n: number) => `${n * 100}%`;
+  const band = "absolute border-dashed border-bad/80 bg-bad/15";
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-md">
+      <div className={cx(band, "inset-x-0 top-0 border-b")} style={{ height: pct(a.top) }} />
+      <div className={cx(band, "inset-x-0 bottom-0 border-t")} style={{ height: pct(a.bottom) }} />
+      <div className={cx(band, "left-0 border-r")} style={{ top: pct(a.top), bottom: pct(a.bottom), width: pct(a.left) }} />
+      <div className={cx(band, "right-0 border-l")} style={{ top: pct(Math.max(a.top, a.rightFrom)), bottom: pct(a.bottom), width: pct(a.right) }} />
+      {a.corner && <div className={cx(band, "left-0 border-b border-r")} style={{ top: pct(a.top), width: pct(a.corner.x1), height: pct(a.corner.y1 - a.top) }} />}
+      {/* the profile grid shows the middle 3:4 of the frame as the cover */}
+      <div className="absolute inset-x-0 border-y border-dashed border-white/70" style={{ top: "12.5%", bottom: "12.5%" }} />
+      <span className="absolute bottom-[12.5%] left-1 translate-y-full rounded-sm bg-n-900/70 px-1 text-[11px] leading-5 text-white">กรอบปกโปรไฟล์</span>
+      <label className="pointer-events-auto absolute right-1 top-1">
+        <span className="sr-only">ดูเซฟโซนของ</span>
+        <select
+          value={v.id}
+          onChange={(e) => setView(e.target.value)}
+          className="h-7 rounded-md border border-bad/60 bg-white px-1.5 text-xs text-ed-text shadow-object outline-none focus-visible:ring-2 focus-visible:ring-ed-accent pointer-coarse:h-11"
+        >
+          {SAFE_VIEWS.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
   );
 }
@@ -420,7 +458,7 @@ function PlayerBar({ playing, safe, setSafe, canSafe }: { playing: boolean; safe
         <div className="flex items-center justify-end gap-0.5">
           <AspectSelect className="mr-1 hidden mouse:block" />
           {canSafe && (
-            <IconButton label="แสดงเซฟโซน TikTok" active={safe} onClick={() => setSafe(!safe)}>
+            <IconButton label="แสดงเซฟโซน" active={safe} onClick={() => setSafe(!safe)}>
               <ShieldCheck size={16} />
             </IconButton>
           )}

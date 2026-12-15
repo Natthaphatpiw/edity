@@ -23,8 +23,8 @@ import { Switch } from "@/components/workspace/form";
 import { clearParked, saveParked, takeParked } from "@/lib/studio/park";
 import { aiStatus } from "@/lib/api/ai";
 import type { StyleProfile } from "@/lib/api/types";
-import { openEditorWith, useIntake, type Intake } from "@/lib/studio/intake";
-import { creditLine, saveImageOptions } from "@/lib/ai/images";
+import { handOver, handOverOverlays, openEditorWith, setAssetPrompt, useIntake, type Intake, type StagedPicture } from "@/lib/studio/intake";
+import { creditLine } from "@/lib/ai/images";
 import type { ImageCredit } from "@/lib/editor/types";
 import { cn } from "@/lib/util/format";
 import { ClarifyCards } from "@/components/ai/ClarifyCards";
@@ -70,6 +70,8 @@ export function Studio() {
   const [previewing, setPreviewing] = useState(false);
   /** words brought from another page: a script from the planner, a client's brief */
   const [desk, setDesk] = useState<DeskBrief | null>(null);
+  /** pictures sent from the standalone /images page */
+  const [stagedPictures] = useState<StagedPicture[]>(() => useIntake.getState().stagedPictures);
   const [result, setResult] = useState<AIRunResult | null>(null);
   const [lastReply, setLastReply] = useState<string | null>(null);
   const [fix, setFix] = useState("");
@@ -131,8 +133,9 @@ export function Studio() {
     };
   }, [user]);
 
-  // files handed over from the home desk, or kept while the creator went to sign in
+  // files handed over from the home desk, /images page, or kept while the creator went to sign in
   useEffect(() => {
+    if (useIntake.getState().stagedPictures.length) useIntake.getState().takeStagedPictures();
     const i = useIntake.getState().take();
     if (i?.manual) router.replace("/editor");
     else if (i) {
@@ -272,7 +275,6 @@ export function Studio() {
         ...createProject(i.footage[0].name.replace(/\.[^.]+$/, "") || "คลิปใหม่"),
         aspectRatio: i.platform === "lemon8" ? "3:4" : "9:16",
       });
-      saveImageOptions({ aiImages: i.aiImages, provider: i.imageProvider });
       resetAIMemory();
       clearChat();
       const { importFiles } = await import("@/components/editor/actions");
@@ -280,8 +282,16 @@ export function Studio() {
       const errs = await importFiles(footage, { addToTimeline: true });
       if (!useEditor.getState().project.assets.some((a) => a.kind === "video")) throw new Error(errs[0] ?? "อ่านไฟล์วิดีโอไม่ได้");
       // the user's own pictures & secondary overlay videos go into the media bin only; the plan places them
-      if (i.pictures?.length && !preview) await importFiles(i.pictures, { addToTimeline: false });
-      if (i.overlays?.length && !preview) await importFiles(i.overlays, { addToTimeline: false });
+      if (i.pictures?.length && !preview) {
+        handOver(i.pictures);
+        i.pictures.forEach((f, idx) => setAssetPrompt(f, i.picturePrompts?.[idx]));
+        await importFiles(i.pictures, { addToTimeline: false, prompts: i.picturePrompts });
+      }
+      if (i.overlays?.length && !preview) {
+        handOverOverlays(i.overlays);
+        i.overlays.forEach((f, idx) => setAssetPrompt(f, i.overlayPrompts?.[idx]));
+        await importFiles(i.overlays, { addToTimeline: false, prompts: i.overlayPrompts });
+      }
 
       let reference: StyleReference | undefined;
       if (i.mode === "reference") {
@@ -385,9 +395,10 @@ export function Studio() {
         )}
         <div className="mt-7">
           <StyleDesk
-            key={desk ? desk.text : "blank"}
-            initialMode={desk ? "brief" : undefined}
+            key={desk ? desk.text : stagedPictures.length ? `staged-${stagedPictures.length}` : "blank"}
+            initialMode={desk || stagedPictures.length ? "brief" : undefined}
             initialBrief={desk?.text}
+            initialPictures={stagedPictures.length ? stagedPictures : undefined}
             compact
             onSubmit={(i) => void start(i)}
             onManual={(i) => openEditorWith(i, router)}

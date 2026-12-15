@@ -6,16 +6,16 @@
  * times onto the final timeline.
  */
 import { IMAGE_FRAMES, LOOP_MOTIONS, OVERLAY_LAYOUTS, type EditScript, type OverlayLayout, type PictureLayout, type PlanOp, type PlanSegment, type TimedText, type VideoUnderstanding } from "./contracts";
-import { FACE_BOX, LAYOUT_RULES, boxOf, layoutFor, placeCard, placePicture, secondsFor, shapeFor, type Busy, type Placement } from "./picture-layout";
-import type { AnimationType, AspectRatio, AudioClip, Clip, ClipAnimation, EffectKind, ImageFrame, LoopMotion, LoopMotionType, MediaAsset, Project, TextClip, TransitionType, VideoClip } from "../editor/types";
+import { FACE_BOX, LAYOUT_RULES, PICTURE_AREA, boxOf, layoutFor, placeCard, placeCenterPop, placePackshot, placePicture, secondsFor, shapeFor, type Busy, type Placement } from "./picture-layout";
+import type { AnimationType, AspectRatio, AudioClip, Clip, ClipAnimation, ClipKeys, EffectKind, ImageFrame, LoopMotion, LoopMotionType, MediaAsset, Project, TextClip, TransitionType, VideoClip } from "../editor/types";
 import { ASPECT_SIZES } from "../editor/types";
 import { addAsset, addClip, makeAudioClip, makeVideoClip, mainTrack, pruneTracks, uid } from "../editor/ops";
-import { ANIMATION_LABELS, DEFAULT_FILTER, DEFAULT_TRANSFORM, EFFECT_LABELS, FILTER_PRESETS, MOTION_DEFAULTS, TEXT_PRESETS, TRANSITION_LABELS } from "../editor/presets";
+import { ANIMATION_LABELS, DEFAULT_FILTER, DEFAULT_TRANSFORM, EFFECT_LABELS, FILTER_PRESETS, MOTION_DEFAULTS, TEXT_PRESETS, TRANSITION_LABELS, presetIdOf } from "../editor/presets";
 import { roleOfPreset, type StyleDNA } from "./reference";
 import { FONT_META } from "../editor/font-meta";
 import { findLibraryItem, resolveSfxId } from "../library/catalog";
 import { libraryAssetFromItem } from "./library-asset";
-import { POSITIONS, SAFE_ZONE } from "./catalog";
+import { POSITIONS, SAFE_ZONE, captionYFor, safeAreaFor, safeBox, type SafeArea, type SafeSurface } from "./catalog";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -33,18 +33,28 @@ const isMotion = (v: unknown): v is LoopMotionType => typeof v === "string" && (
 const motionOf = (type: LoopMotionType, amount?: number): LoopMotion => ({ type, ...MOTION_DEFAULTS[type], ...(isNum(amount) ? { amount } : {}) });
 
 /**
- * Strips decorative emoji spam from AI-generated video text while keeping rare semantic icons
- * (❤️, ⭐, 🎄, etc., at most 1 per text). Punctuation like !!!, ?!, >,<, .. is preserved.
+ * Strips decorative emoji spam from AI-generated video text while keeping the few the reference
+ * clips really use: one thematic icon beside an item number ("01 : 💧"), a heart or star, and a
+ * reaction such as "สีนู้ด = 💀💀" (the same reaction may repeat once). Accented letters (é, à, ç)
+ * are normalised to single code points so they measure and draw as one glyph.
+ * Expressive punctuation like !!!, ?!, >,<, .., *note*, #tag is preserved.
  */
-const ALLOWED_SEMANTIC_EMOJI = new Set(["❤", "❤️", "♥", "⭐", "★", "🎄", "🎁", "🎂"]);
+const ALLOWED_SEMANTIC_EMOJI = new Set(["❤", "❤️", "♥", "🤍", "🩷", "💗", "⭐", "★", "✦", "🌟", "💧", "🌤", "🌤️", "💎", "✨", "🎄", "🎁", "🎂"]);
+const REACTION_EMOJI = new Set(["💀", "😭", "🥹", "😳", "🤭", "😮‍💨", "🫠", "👀", "🔥"]);
 const EMOJI_TOKEN_RE = /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu;
-function sanitizeVideoText(text: string): string {
-  let kept = 0;
+export function sanitizeVideoText(text: string): string {
+  let kept: string | null = null;
+  let count = 0;
   return text
+    .normalize("NFC")
     .replace(EMOJI_TOKEN_RE, (m) => {
       const base = m.replace(/\uFE0F/g, "");
-      if ((ALLOWED_SEMANTIC_EMOJI.has(m) || ALLOWED_SEMANTIC_EMOJI.has(base)) && kept < 1) {
-        kept++;
+      const allowed = ALLOWED_SEMANTIC_EMOJI.has(m) || ALLOWED_SEMANTIC_EMOJI.has(base) || REACTION_EMOJI.has(m) || REACTION_EMOJI.has(base);
+      if (!allowed) return "";
+      // one icon per text; a reaction may sit twice in a row ("💀💀")
+      if (count === 0 || (count === 1 && kept === base && REACTION_EMOJI.has(base))) {
+        kept = base;
+        count++;
         return m;
       }
       return "";
@@ -151,8 +161,10 @@ export function validateScript(input: EditScript, project: Project): ValidationR
       if (op.background !== undefined && op.background !== "none") op.background = colourOf(op.background);
     }
     if ((op.tool === "text" || op.tool === "captions") && op.preset && !TEXT_PRESETS[op.preset]) {
-      warnings.push(`${where}: ไม่รู้จักพรีเซ็ต "${op.preset}" ใช้ค่าเริ่มต้นแทน`);
-      op.preset = undefined;
+      // a retired id (older plans, templates, style reads) maps to the preset that replaced it
+      const next = presetIdOf(op.preset);
+      if (!next) warnings.push(`${where}: ไม่รู้จักพรีเซ็ต "${op.preset}" ใช้ค่าเริ่มต้นแทน`);
+      op.preset = next;
     }
     if (op.font && !(op.font in FONT_META)) op.font = undefined;
     if (op.animationIn && !ANIMATION_LABELS[op.animationIn]) op.animationIn = undefined;
@@ -366,6 +378,7 @@ export function compileScript(
   script: EditScript,
   understanding: VideoUnderstanding | null,
   style?: StyleDNA | null,
+  where?: { platform?: string; surface?: SafeSurface },
 ): { project: Project; stats: CompileStats; warnings: string[] } {
   const warnings: string[] = [];
   let p: Project = { ...base, aspectRatio: script.aspectRatio };
@@ -412,7 +425,8 @@ export function compileScript(
     images: 0,
     overlays: 0,
   };
-  p = applyOps(p, script.ops, { entries, total, mainId: main.id, understanding, defaultAssetId: script.segments[0]?.assetId ?? "", style }, stats, warnings);
+  const safe = safeAreaFor(where?.platform, where?.surface, script.aspectRatio);
+  p = applyOps(p, script.ops, { entries, total, mainId: main.id, understanding, defaultAssetId: script.segments[0]?.assetId ?? "", style, safe }, stats, warnings);
   return { project: pruneTracks(p), stats, warnings };
 }
 
@@ -425,10 +439,77 @@ export interface OpContext {
   defaultAssetId: string;
   /** the reference clip's style: fills in what an op leaves open (house style) */
   style?: StyleDNA | null;
+  /** the platform's own buttons and captions: nothing the AI adds may sit under them */
+  safe?: SafeArea;
+}
+
+const MARKS = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g; // Thai marks sit above or below a letter and take no width
+
+/** how much of the frame a clip takes (fractions of width and height), or null when it is meant to fill it */
+function footprint(c: Clip, p: Project, fa: number): { w: number; h: number } | null {
+  if (c.type === "text") {
+    const st = c.style;
+    const px = st.size * (c.transform.scale || 1);
+    const pad = st.background ? st.backgroundPadding * 2 : 0;
+    let lines = 0,
+      widest = 0;
+    for (const l of c.text.split("\n")) {
+      const w = (l.replace(MARKS, "").length * px * 0.56 + pad) / 1080;
+      lines += Math.max(1, Math.ceil(w / Math.max(0.2, st.maxWidth)));
+      widest = Math.max(widest, Math.min(st.maxWidth, w));
+    }
+    return { w: widest + 0.02, h: ((lines * px * st.lineHeight + pad) / 1080) * fa + 0.02 };
+  }
+  if (c.type === "sticker") {
+    const w = (c.size * (c.transform.scale || 1)) / 1080;
+    return { w, h: w * fa };
+  }
+  if (c.type === "image") {
+    if (c.fit === "cover") return null;
+    const a = p.assets.find((x) => x.id === c.assetId);
+    const aspect = a?.width && a?.height ? a.width / a.height : 1;
+    const w = Math.min(1, aspect / fa) * (c.transform.scale || 1);
+    if (w >= 0.9) return null;
+    return { w, h: (w * fa) / aspect };
+  }
+  return null;
+}
+
+/**
+ * Moves what the AI just added out from under the platform's buttons, names and captions: the
+ * top bar, the top-left widget, the right-hand button column and the caption and basket block.
+ */
+function keepInSafeArea(p: Project, area: SafeArea, added: Set<string>): Project {
+  const fr = ASPECT_SIZES[p.aspectRatio];
+  const fa = fr.w / fr.h;
+  const b = safeBox(area);
+  return {
+    ...p,
+    clips: p.clips.map((c) => {
+      if (!added.has(c.id) || !("transform" in c) || c.type === "video") return c;
+      if (c.keys?.x?.length || c.keys?.y?.length) return c;
+      const f = footprint(c, p, fa);
+      if (!f) return c;
+      let { x, y } = c.transform;
+      if (f.h <= b.yMax - b.yMin) y = clamp(y, b.yMin + f.h / 2, b.yMax - f.h / 2);
+      const right = y + f.h / 2 > b.rightFrom ? b.xMax : b.xMaxUpper;
+      if (f.w <= right - b.xMin) x = clamp(x, b.xMin + f.w / 2, right - f.w / 2);
+      // the floating widget in the top-left corner: drop below it
+      if (b.corner && x - f.w / 2 < b.corner.x1 && y - f.h / 2 < b.corner.y1 && b.corner.y1 + 0.01 + f.h <= b.yMax) y = b.corner.y1 + 0.01 + f.h / 2;
+      return x === c.transform.x && y === c.transform.y ? c : ({ ...c, transform: { ...c.transform, x, y } } as Clip);
+    }),
+  };
 }
 
 /** Adds tool ops (text/captions/sfx/music/zoom/sticker/effect) to a project whose main track is described by ctx.entries. */
 export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats: CompileStats, warnings: string[]): Project {
+  const before = new Set(project.clips.map((c) => c.id));
+  const done = applyEachOp(project, ops, ctx, stats, warnings);
+  const added = new Set(done.clips.filter((c) => !before.has(c.id)).map((c) => c.id));
+  return keepInSafeArea(done, ctx.safe ?? safeAreaFor("tiktok", "shop", done.aspectRatio), added);
+}
+
+function applyEachOp(project: Project, ops: PlanOp[], ctx: OpContext, stats: CompileStats, warnings: string[]): Project {
   let p = project;
   const { entries, total, understanding } = ctx;
   const main = { id: ctx.mainId };
@@ -495,12 +576,16 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
       }
     }
     // 3) True 2D collision check (left/right split badges at x=28 & x=70 don't collide with each other)
+    // a corner tag is a small label at the frame edge: it stays where it was put and only meets what sits right on it
+    const tiny = (id?: string) => id === "corner-tag";
+    if (tiny(presetId)) return { y: wantedY, start, end: clampedEnd };
     const hits = (y: number) =>
       placed.some(
         (b) =>
           overlapsTime(start, clampedEnd, b.start, b.end) &&
-          Math.abs(b.y - y) < 0.115 &&
-          (b.fullWidth || Math.abs(b.x - wantedX) < 0.34),
+          (tiny(b.preset)
+            ? Math.abs(b.y - y) < 0.05 && Math.abs(b.x - wantedX) < 0.2
+            : Math.abs(b.y - y) < 0.115 && (b.fullWidth || Math.abs(b.x - wantedX) < 0.34)),
       );
     if (!hits(wantedY)) return { y: wantedY, start, end: clampedEnd };
     const candidates = hasCaptions ? [POSITIONS.top, POSITIONS.upper, 0.21, 0.33, 0.57] : [POSITIONS.top, POSITIONS.upper, 0.21, 0.62, POSITIONS.lower];
@@ -508,20 +593,26 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
     return { y: wantedY, start, end: clampedEnd };
   };
 
-  const defaultMotion = (presetId: string): LoopMotionType | null =>
-    presetId === "keyword-pop" ? "float" : presetId === "badge-note" ? "sway" : presetId.startsWith("verdict") ? "pulse" : presetId === "cta-basket" ? "pulse" : null;
+  /** Real Thai KOL editors keep text steady after entrance; never force cheesy float/sway/pulse idle loops by default. */
+  const defaultMotion = (): LoopMotionType | null => null;
+  /**
+   * Entrances measured on the reference clips: most text simply cuts in or fades in a few frames;
+   * only short emphasis words land with a small pop. Persistent corner tags just appear.
+   */
   const defaultAnimIn = (presetId: string, role: TextClip["role"]): ClipAnimation | undefined => {
-    if (presetId === "product-luxury") return { type: "tracking-in", duration: 0.45 };
-    if (presetId === "keyword-pop") return { type: "letter-pop", duration: 0.36 };
-    if (presetId === "caption-punchy") return { type: "pop", duration: 0.14 };
+    if (presetId === "corner-tag") return undefined;
+    if (presetId === "editorial-title" || presetId === "editorial-tag" || presetId === "kol-card") return { type: "fade", duration: 0.22 };
+    if (presetId === "kol-note" || presetId === "kol-list") return { type: "fade", duration: 0.16 };
+    if (presetId === "kol-hook-yellow" || presetId === "keyword-pop" || presetId === "verdict-yes" || presetId === "verdict-no") return { type: "pop", duration: 0.16 };
+    if (presetId === "caption-punchy") return { type: "pop", duration: 0.12 };
     if (role === "caption") return undefined;
-    return { type: "pop", duration: 0.28 };
+    return { type: "fade", duration: 0.2 };
   };
 
   /** how many times each role has been placed (to alternate tilt like the reference) */
   const roleCount = new Map<string, number>();
   const textClip = (op: PlanOp, text: string, start: number, end: number, defPreset: string, defY: number, highlights?: string[]): Omit<TextClip, "trackId"> => {
-    const presetId = op.preset && TEXT_PRESETS[op.preset] ? op.preset : defPreset;
+    const presetId = presetIdOf(op.preset) ?? defPreset;
     const preset = TEXT_PRESETS[presetId];
     const style = { ...preset.style };
     // the reference clip's look for this kind of text, where the plan left it open
@@ -551,30 +642,37 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
     if (op.background) style.background = op.background === "none" ? null : op.background;
     if (typeof op.underline === "boolean") style.underline = op.underline;
     if (isNum(op.arc)) style.arc = Math.abs(op.arc) >= 3 ? clamp(op.arc, -120, 120) : undefined;
+    // Smart side-edge alignment for 3-zone editorial top headers (e.g. Brand left x<=26, Model right x>=74)
+    if (op.position === "custom" && isNum(op.x)) {
+      if (op.x <= 26) style.align = "left";
+      else if (op.x >= 74) style.align = "right";
+    }
     // "none" is what the style reader answers when it could not see the entrance (measured: it says
     // so for most animated text), and the planner copies it. Treat it as "not chosen", so the text
-    // gets the reference's entrance for that role, or the preset's own, and never just appears.
+    // gets the reference's entrance for that role, or the preset's own quiet fade.
     const opIn = op.animationIn && op.animationIn !== "none" ? op.animationIn : undefined;
     const animIn = opIn ?? (rs && rs.animationIn !== "none" && ANIMATION_LABELS[rs.animationIn] ? rs.animationIn : undefined);
     const animOut = op.animationOut ?? (rs && rs.animationOut !== "none" && ANIMATION_LABELS[rs.animationOut] ? rs.animationOut : undefined);
     const animInDur =
       animIn === "tracking-in" || animIn === "rise-blur"
-        ? 0.45
+        ? 0.34
         : animIn === "letter-pop" || animIn === "word-pop" || animIn === "wave"
-          ? 0.4
+          ? 0.3
           : animIn === "typewriter"
-            ? clamp(text.length * 0.045, 0.35, 1.1)
+            ? clamp(text.length * 0.04, 0.3, 0.95)
             : animIn === "swing" || animIn === "drop" || animIn === "elastic" || animIn === "scale-bounce"
-              ? 0.55
+              ? 0.4
               : animIn === "stamp" || animIn === "glitch-in" || animIn === "shake-in"
-                ? 0.32
-                : presetId === "caption-punchy"
-                  ? 0.14
-                  : 0.28;
-    const refTilt = rs && rs.rotation ? clamp(Math.abs(rs.rotation), 0, 20) * (rs.rotationVaries && nth % 2 ? -1 : 1) : 0;
-    const rot = isNum(op.rotation) ? clamp(op.rotation, -25, 25) : refTilt;
-    // never dead still: kinetic words breathe a little unless the reference shows them still
-    const motionType = isMotion(op.motion) ? op.motion : rs ? (isMotion(rs.motion) ? rs.motion : null) : defaultMotion(presetId);
+                ? 0.26
+                : animIn === "pop"
+                  ? 0.18
+                  : presetId === "caption-punchy"
+                    ? 0.12
+                    : 0.22;
+    const refTilt = rs && rs.rotation ? clamp(Math.abs(rs.rotation), 0, 14) * (rs.rotationVaries && nth % 2 ? -1 : 1) : 0;
+    const rot = isNum(op.rotation) ? clamp(op.rotation, -20, 20) : refTilt;
+    // Steady by default like real CapCut/Premiere Thai KOL edits; idle motion only when explicitly requested or in StyleDNA
+    const motionType = isMotion(op.motion) ? op.motion : rs ? (isMotion(rs.motion) ? rs.motion : null) : defaultMotion();
     return {
       id: uid("clp"),
       type: "text",
@@ -587,8 +685,8 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
       highlights,
       transform: { ...DEFAULT_TRANSFORM, x: placeX(op), y: placeY(op, defY), rotation: rot },
       animationIn: animIn ? { type: animIn as AnimationType, duration: animInDur } : defaultAnimIn(presetId, preset.role),
-      animationOut: animOut ? { type: animOut as AnimationType, duration: 0.2 } : preset.role === "caption" ? undefined : { type: "fade", duration: 0.16 },
-      motion: motionType ? motionOf(motionType, presetId === "keyword-pop" && !isMotion(op.motion) ? 0.22 : undefined) : undefined,
+      animationOut: animOut ? { type: animOut as AnimationType, duration: 0.18 } : preset.role === "caption" ? undefined : { type: "fade", duration: 0.14 },
+      motion: motionType ? motionOf(motionType, presetId === "keyword-pop" && !isMotion(op.motion) ? 0.18 : undefined) : undefined,
       aiNote: op.why || "ข้อความจาก AI",
     };
   };
@@ -651,18 +749,27 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
         if (tKey.length >= 3 && placed.some((b) => !b.fixed && b.textKey && (b.textKey === tKey || (tKey.length >= 6 && (b.textKey.includes(tKey) || tKey.includes(b.textKey)))) && overlapsTime(r.start, Math.max(r.end, r.start + 0.6), b.start, b.end))) {
           break;
         }
-        const presetId = op.preset && TEXT_PRESETS[op.preset] ? op.preset : "title-tiktok";
+        const presetId = presetIdOf(op.preset) ?? "kol-note";
         const chars = cleanText.replace(/\s+/g, "").length;
         const isKinetic = presetId === "keyword-pop" || presetId === "verdict-yes" || presetId === "verdict-no";
         const rawDur = r.end - r.start;
         // Respect LLM's explicit timing when already reasonable; only enforce a readable minimum when too short
         const floorDur = isKinetic ? clamp(0.48 + chars * 0.035, 0.55, 1.1) : clamp(0.95 + chars * 0.035, 1.0, 2.2);
         const end = Math.min(total, rawDur >= floorDur ? r.end : r.start + floorDur);
-        const defY = presetId.startsWith("cta") ? POSITIONS.bottom : presetId === "price-tag" ? 0.58 : presetId === "badge-note" ? POSITIONS.upper : POSITIONS.top;
+        const defY =
+          presetId.startsWith("cta")
+            ? POSITIONS.bottom
+            : presetId === "price-tag"
+              ? 0.62
+              : presetId === "kol-note" || presetId === "kol-list"
+                ? POSITIONS.lower
+                : presetId === "keyword-pop" || presetId === "kol-hook-yellow" || presetId === "verdict-yes" || presetId === "verdict-no"
+                  ? POSITIONS.upper
+                  : POSITIONS.top;
         const wantedX = placeX(op);
         const wantedY = placeY(op, defY);
         const resolved = resolvePlacement(r.start, end, wantedX, wantedY, presetId);
-        const clip = textClip(op, cleanText, resolved.start, resolved.end, "title-tiktok", resolved.y, op.highlights);
+        const clip = textClip(op, cleanText, resolved.start, resolved.end, presetId, resolved.y, op.highlights);
         clip.transform.y = resolved.y;
         p = addClip(p, clip);
         placed.push({ clipId: clip.id, start: clip.start, end: clip.start + clip.duration, x: clip.transform.x, y: clip.transform.y, preset: presetId, textKey: tKey });
@@ -700,7 +807,7 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
           const taken = (y: number) => placed.some((b) => overlapsTime(caps[i].start, end, b.start, b.end) && (b.fixed ? b.region === "bottom" && y > 0.66 : Math.abs(b.y - y) < 0.105));
           const cleanCap = sanitizeVideoText(caps[i].text);
           if (!cleanCap) continue;
-          const clip = textClip({ ...op, why: "" }, cleanCap, caps[i].start, end, "caption-punchy", 0.72, hl);
+          const clip = textClip({ ...op, why: "" }, cleanCap, caps[i].start, end, "caption-kol-clean", captionYFor(ctx.safe ?? safeAreaFor("tiktok", "shop")), hl);
           const baseY = clip.transform.y;
           clip.transform.y = [baseY, baseY - 0.1, baseY - 0.14, baseY - 0.2].find((y) => y >= 0.5 && !taken(y)) ?? Math.min(baseY, 0.62);
           clip.aiNote = op.why || "ซับจากเสียงพูด";
@@ -723,10 +830,10 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
         placedSfxTimes.push(start);
         const asset = libraryAssetFromItem(item);
         p = addAsset(p, asset);
-        const recVol = item.meta?.recommendedVolume ?? 0.48;
+        const recVol = Math.min(0.42, (item.meta?.recommendedVolume ?? 0.45) * 0.85);
         const clip = makeAudioClip(asset, start, {
           role: "sfx",
-          volume: isNum(op.volume) ? clamp(op.volume, 0, 1.0) : recVol,
+          volume: isNum(op.volume) ? clamp(op.volume, 0, 0.65) : recVol,
           fadeIn: 0.006,
           fadeOut: Math.min(0.05, item.duration * 0.2),
         }) as Omit<AudioClip, "trackId">;
@@ -884,7 +991,6 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
       }
       return [...regions].map((r) => ({ ...FACE_BOX[r], start, end, what: "face" as const }));
     };
-    const MARKS = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g; // Thai marks sit above or below a letter and take no width
     const texts: Busy[] = placed.map((b) => {
       const clip = b.clipId ? p.clips.find((c): c is TextClip => c.id === b.clipId && c.type === "text") : undefined;
       if (!clip) return { x0: 0.04, x1: 0.96, y0: b.y - 0.08, y1: b.y + 0.08, start: b.start, end: b.end, what: "text" as const };
@@ -902,31 +1008,98 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
       if (o.end - o.start < 0.3) continue;
       const info = asset.picture;
       const shape = shapeFor(layout, asset.width || 1000, asset.height || 1000, fa, info);
-      const wantY = op.position === "custom" && isNum(op.y) ? clamp(op.y / 100, 0.1, 0.8) : op.position && op.position !== "custom" ? POSITIONS[op.position] : undefined;
-      const spot: Placement =
-        layout === "full"
+      const wantY = op.position === "custom" && isNum(op.y) ? clamp(op.y / 100, 0.1, PICTURE_AREA.y1) : op.position && op.position !== "custom" ? POSITIONS[op.position] : undefined;
+      const captionTop = Math.min(PICTURE_AREA.y1, ...captions.filter((c) => overlapsTime(o.start, o.end, c.start, c.end)).map((c) => c.y0 - 0.02));
+      const pack = layout === "packshot" ? placePackshot(shape.aspect, fa, captionTop, op.position === "custom" && isNum(op.x) ? op.x / 100 : undefined) : null;
+      if (pack) {
+        // parked in the corner it sits beside the product name, never on it: move below whatever text is there
+        const parkFrom = o.start + Math.min(1.8, Math.max(0.9, (o.end - o.start) * 0.3));
+        const box = () => boxOf(pack.parked);
+        const clash = () =>
+          texts.filter((t) => overlapsTime(parkFrom, o.end, t.start, t.end) && Math.min(t.x1, box().x1) > Math.max(t.x0, box().x0) && Math.min(t.y1, box().y1) > Math.max(t.y0, box().y0));
+        // a small label in the corner (a corner tag): sit just under it
+        const labels = clash().filter((t) => t.y1 - t.y0 < 0.07);
+        if (labels.length) {
+          const top = Math.max(...labels.map((t) => t.y1)) + 0.01;
+          pack.parked = { ...pack.parked, y: top + pack.parked.height / 2 };
+        }
+        // then a little smaller in the gap beside the text (how the reference clips park it)
+        if (clash().length) {
+          const right = pack.parked.side !== "left";
+          const edge = right ? PICTURE_AREA.x1 - 0.03 : PICTURE_AREA.x0 + 0.03;
+          const near = right ? Math.max(...clash().map((t) => t.x1)) + 0.01 : Math.min(...clash().map((t) => t.x0)) - 0.01;
+          const width = Math.min(pack.parked.width, Math.abs(edge - near));
+          if (width >= 0.15) {
+            const height = (pack.parked.height * width) / pack.parked.width;
+            pack.parked = { ...pack.parked, width, height, x: right ? edge - width / 2 : edge + width / 2, y: pack.parked.y - pack.parked.height / 2 + height / 2 };
+          }
+        }
+        // then below it, while it still clears the button column
+        for (let i = 0; i < 3 && clash().length; i++) {
+          const below = Math.max(...clash().map((t) => t.y1)) + 0.01 + pack.parked.height / 2;
+          if (below + pack.parked.height / 2 > PICTURE_AREA.y1 - 0.12) break;
+          pack.parked = { ...pack.parked, y: below };
+        }
+      }
+      const spot: Placement = pack
+        ? pack.big
+        : layout === "full"
           ? shape.cover
             ? { x: 0.5, y: 0.5, width: 1, height: 1, clear: true, side: "centre" }
             : placeCard(shape.aspect, fa, Math.min(0.86, ...captions.filter((c) => overlapsTime(o.start, o.end, c.start, c.end)).map((c) => c.y0 - 0.01)))
-          : placePicture({
-              layout,
-              aspect: shape.aspect,
-              frameAspect: fa,
-              start: o.start,
-              end: o.end,
-              busy: [...faces(o.start, o.end), ...captions, ...texts, ...pictures],
-              nth: i,
-              wantX: op.position === "custom" && isNum(op.x) ? clamp(op.x / 100, 0.1, 0.9) : undefined,
-              wantY,
-              wantWidth: isNum(op.scale) && op.scale > 0.05 ? (op.scale > 1.5 ? op.scale / 100 : op.scale) : undefined,
-            });
-      pictures.push({ ...boxOf(spot), start: o.start, end: o.end, what: "picture" });
+          : layout === "center"
+            ? placeCenterPop(
+                shape.aspect,
+                fa,
+                Math.min(PICTURE_AREA.y1, ...captions.filter((c) => overlapsTime(o.start, o.end, c.start, c.end)).map((c) => c.y0 - 0.02)),
+                wantY,
+              )
+            : placePicture({
+                layout: layout as "pip" | "side" | "sticker",
+                aspect: shape.aspect,
+                frameAspect: fa,
+                start: o.start,
+                end: o.end,
+                busy: [...faces(o.start, o.end), ...captions, ...texts, ...pictures],
+                nth: i,
+                wantX: op.position === "custom" && isNum(op.x) ? clamp(op.x / 100, 0.1, 0.9) : undefined,
+                wantY,
+                wantWidth: isNum(op.scale) && op.scale > 0.05 ? (op.scale > 1.5 ? op.scale / 100 : op.scale) : undefined,
+              });
       // scale 1 = the picture fitted inside the frame
       const fitted = Math.min(1, shape.aspect / fa);
-      const framed: ImageFrame = shape.cover ? "none" : op.frame && op.frame !== "none" ? (op.frame as ImageFrame) : layout === "side" || layout === "sticker" ? "outline" : "shadow";
+      // a packshot holds big for a beat, glides to its corner, and stays there
+      const hold = pack ? Math.min(1.8, Math.max(0.9, (o.end - o.start) * 0.3)) : 0;
+      if (pack) {
+        pictures.push({ ...boxOf(pack.big), start: o.start, end: o.start + hold + 0.4, what: "picture" });
+        pictures.push({ ...boxOf(pack.parked), start: o.start + hold, end: o.end, what: "picture" });
+      } else pictures.push({ ...boxOf(spot), start: o.start, end: o.end, what: "picture" });
+      const keys: ClipKeys | undefined = pack
+        ? {
+            x: [
+              { t: hold, v: pack.big.x, ease: "in-out" },
+              { t: hold + 0.4, v: pack.parked.x },
+            ],
+            y: [
+              { t: hold, v: pack.big.y, ease: "in-out" },
+              { t: hold + 0.4, v: pack.parked.y },
+            ],
+            scale: [
+              { t: hold, v: pack.big.width / Math.max(0.05, fitted), ease: "in-out" },
+              { t: hold + 0.4, v: pack.parked.width / Math.max(0.05, fitted) },
+            ],
+          }
+        : undefined;
+      const framed: ImageFrame = shape.cover
+        ? "none"
+        : op.frame && op.frame !== "none"
+          ? (op.frame as ImageFrame)
+          : layout === "packshot"
+            ? asset.picture?.kind === "product" ? "none" : "rounded"
+            : layout === "side" || layout === "sticker" ? "outline" : "rounded";
       const asked = op.animationIn && op.animationIn !== "none" && ANIMATION_LABELS[op.animationIn] ? op.animationIn : undefined;
-      const animIn = asked ?? (layout === "full" ? "fade" : layout === "side" ? (spot.side === "left" ? "slide-right" : "slide-left") : "pop");
-      const tilt = layout === "side" ? 3 : layout === "sticker" ? 6 : 0;
+      const animIn = asked ?? (layout === "full" || layout === "packshot" ? "fade" : layout === "center" ? "pop" : layout === "side" ? (spot.side === "left" ? "slide-right" : "slide-left") : "pop");
+      const tilt = layout === "sticker" ? 4 : 0;
       p = addClip(p, {
         id: uid("clp"),
         type: "image",
@@ -945,8 +1118,9 @@ export function applyOps(project: Project, ops: PlanOp[], ctx: OpContext, stats:
         filter: { ...DEFAULT_FILTER },
         frame: framed,
         crop: shape.crop,
-        motion: isMotion(op.motion) ? motionOf(op.motion, 0.22) : layout === "sticker" ? motionOf("float", 0.2) : undefined,
-        animationIn: { type: animIn as AnimationType, duration: animIn === "fade" ? 0.22 : animIn === "swing" || animIn === "drop" ? 0.6 : 0.32 },
+        motion: isMotion(op.motion) && !pack ? motionOf(op.motion, 0.2) : undefined,
+        ...(keys ? { keys } : {}),
+        animationIn: { type: animIn as AnimationType, duration: animIn === "fade" ? 0.2 : animIn === "pop" ? 0.22 : animIn === "swing" || animIn === "drop" ? 0.45 : 0.26 },
         animationOut: { type: (op.animationOut && ANIMATION_LABELS[op.animationOut] ? op.animationOut : "fade") as AnimationType, duration: 0.2 },
         aiNote: op.why || "รูปของคุณ",
       });

@@ -10,7 +10,7 @@
 import { chunkCaption } from "@/lib/ai/compiler";
 import { libraryAssetFromItem } from "@/lib/ai/library-asset";
 import { addAsset, addClip, createProject, makeAudioClip, makeImageClip, makeVideoClip, uid } from "@/lib/editor/ops";
-import { DEFAULT_FILTER, DEFAULT_TRANSFORM, TEXT_PRESETS } from "@/lib/editor/presets";
+import { DEFAULT_FILTER, DEFAULT_TRANSFORM, textPreset } from "@/lib/editor/presets";
 import { ASPECT_SIZES, clipEnd, type MediaAsset, type Project, type TextClip, type VideoClip } from "@/lib/editor/types";
 import { findLibraryItem } from "@/lib/library/catalog";
 import { nearestAspect } from "./render";
@@ -24,7 +24,7 @@ export interface Line {
 const HEADLINE_SEC = 2.6;
 
 function text(content: string, preset: string, start: number, end: number, y: number): Omit<TextClip, "trackId"> {
-  const p = TEXT_PRESETS[preset];
+  const p = textPreset(preset);
   return {
     id: uid("clp"),
     type: "text",
@@ -104,7 +104,7 @@ export function openingProject(clip: MediaAsset, o: { headline: string; from: nu
   const body = makeVideoClip(clip, at);
   p = addClip(p, teaser ? { ...body, transition: { type: "whip", duration: 0.25 } } : { ...body, zoom: PUNCH });
   if (o.headline) {
-    p = addClip(p, text(o.headline, "title-lime", 0, Math.min(HEADLINE_SEC, teaser ? Math.max(1.2, at) : HEADLINE_SEC), 0.2));
+    p = addClip(p, text(o.headline, "title-tiktok", 0, Math.min(HEADLINE_SEC, teaser ? Math.max(1.2, at) : HEADLINE_SEC), 0.2));
     p = sound(p, "pop-clean", 0.05);
   }
   return teaser ? sound(p, "whoosh-snap", at - 0.08) : p;
@@ -113,7 +113,7 @@ export function openingProject(clip: MediaAsset, o: { headline: string; from: nu
 /** the editable project with new words on its opening: the old opening title makes room for them */
 export function retitled(p: Project, headline: string, name: string): Project {
   const clips = p.clips.filter((c) => !(c.type === "text" && c.role !== "caption" && c.start < 1.2 && c.duration < 6));
-  const next = addClip({ ...p, id: uid("prj"), name, clips }, text(headline, "title-lime", 0, HEADLINE_SEC, 0.2));
+  const next = addClip({ ...p, id: uid("prj"), name, clips }, text(headline, "title-tiktok", 0, HEADLINE_SEC, 0.2));
   return sound(next, "pop-clean", 0.05);
 }
 
@@ -129,7 +129,7 @@ export function takeProject(o: { take: MediaAsset; from: number; to: number; lin
     -o.from,
   );
   if (o.headline) {
-    p = addClip(p, text(o.headline, "title-lime", 0, Math.min(HEADLINE_SEC, open.duration), 0.2));
+    p = addClip(p, text(o.headline, "title-tiktok", 0, Math.min(HEADLINE_SEC, open.duration), 0.2));
     p = sound(p, "pop-clean", 0.05);
   }
   return sound(p, "whoosh-snap", open.duration - 0.08);
@@ -194,7 +194,7 @@ export async function lemon8Cover(clip: MediaAsset, title: string, atSec: number
   const still: MediaAsset = { id: uid("ast"), kind: "image", name: "cover", url: "", duration: 0, width: frame.width, height: frame.height, source: "upload" };
   let p: Project = { ...createProject("cover"), aspectRatio: "3:4", assets: [still] };
   p = addClip(p, { ...makeImageClip(still, 0, 2), trackId: p.tracks[0].id });
-  if (title.trim()) p = addClip(p, { ...text(title.trim(), "title-pastel", 0, 2, 0.24), animationIn: undefined, animationOut: undefined });
+  if (title.trim()) p = addClip(p, { ...text(title.trim(), "editorial-title", 0, 2, 0.24), animationIn: undefined, animationOut: undefined });
   const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
   const scratch = Object.assign(document.createElement("canvas"), { width: w, height: h });
   renderFrame(canvas.getContext("2d")!, p, 1, { width: w, height: h, fonts: FONT_FAMILIES, scratch, sources: { video: () => null, image: () => ({ src: frame, w: frame.width, h: frame.height }) } });

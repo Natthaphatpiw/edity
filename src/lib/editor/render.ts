@@ -937,9 +937,12 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
   const baseSize = st.size * k;
   const family = fonts[st.font] ?? fonts["noto-sans-thai"] ?? "sans-serif";
   const subScale = st.secondLineScale && st.secondLineScale > 0 && st.secondLineScale < 1 ? st.secondLineScale : 1;
+  const thirdScale = st.thirdLineScale && st.thirdLineScale > 0 && st.thirdLineScale < 1 ? st.thirdLineScale : subScale;
+  const scaleForPara = (paraIdx: number) => (paraIdx === 0 ? 1 : paraIdx === 1 ? subScale : thirdScale);
   const setLineFont = (lineIdx: number) => {
-    const sz = lineIdx === 0 ? baseSize : baseSize * subScale;
-    const wt = lineIdx === 0 || subScale === 1 ? st.weight : Math.max(400, st.weight - 200);
+    const scLine = scaleForPara(lineIdx);
+    const sz = baseSize * scLine;
+    const wt = lineIdx === 0 || scLine === 1 ? st.weight : Math.max(400, st.weight - 200);
     ctx.font = `${st.italic ? "italic " : ""}${wt} ${sz}px ${family}`;
     return sz;
   };
@@ -1008,6 +1011,7 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
       ctx.save();
       ctx.lineJoin = "round";
       ctx.miterLimit = 2;
+      // the stroke is centred on the outline and the fill covers its inner half: ×2 shows strokeWidth px
       ctx.lineWidth = st.strokeWidth * lineScale * k * 2;
       ctx.strokeStyle = st.strokeColor;
       if (st.shadow) {
@@ -1045,7 +1049,7 @@ function drawText(ctx: Ctx, c: TextClip, t: number, W: number, H: number, fonts:
   let globalU = 0;
   for (const line of lines) {
     setLineFont(line.paraIdx);
-    const lineScale = line.paraIdx === 0 ? 1 : subScale;
+    const lineScale = scaleForPara(line.paraIdx);
     const lw = line.w;
     const y = yCursor + line.lh / 2;
     yCursor += line.lh;

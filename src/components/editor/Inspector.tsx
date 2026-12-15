@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Flag, FlipHorizontal2, FlipVertical2, Layers, Plus, RotateCw, Trash2 } from "lucide-react";
 import { useEditor, type InspectorTab } from "@/lib/editor/store";
 import {
@@ -42,6 +42,7 @@ import { SlotFiller } from "./SlotFiller";
 import { KeyedSlider, editClip, nowIn } from "./KeyframeControls";
 import { clearKeys, propAt, writeValues } from "@/lib/editor/keyframes";
 import { needsStage } from "@/lib/editor/stage";
+import { typedAccents, typedAccentsLabel } from "@/lib/editor/accents";
 import { ColorFamilies, GreenScreen, LightDetailRows, MaskSection, SharpGrainRows, StageMissing, ToneCurve, useStageSupport } from "./StageControls";
 
 const animOptions = Object.entries(ANIMATION_LABELS).map(([value, label]) => ({ value: value as AnimationType, label }));
@@ -762,6 +763,91 @@ function FilterSection({ filter, onChange, g, stage }: { filter: FilterSettings;
   );
 }
 
+/** weights each video font really ships; any other value would be faked or snapped by the browser */
+const FONT_WEIGHTS: Record<string, number[]> = {
+  kanit: [400, 500, 600, 700, 800],
+  prompt: [400, 500, 600, 700, 800],
+  pridi: [400, 500, 600, 700],
+  "noto-sans-thai": [400, 500, 600, 700, 800],
+  "chakra-petch": [400, 600, 700],
+  mitr: [400, 600],
+  itim: [400],
+  sriracha: [400],
+};
+const WEIGHT_LABEL: Record<number, string> = { 400: "ปกติ", 500: "กลาง", 600: "หนา", 700: "หนามาก", 800: "หนาสุด" };
+function weightOptions(font: string, current: number) {
+  const list = FONT_WEIGHTS[font] ?? [400, 600, 800];
+  const all = list.includes(current) ? list : [...list, current].sort((a, b) => a - b);
+  return all.map((w) => ({ value: String(w), label: WEIGHT_LABEL[w] ?? String(w) }));
+}
+
+/** letters for French, Italian, Spanish, German and Vietnamese names that a Thai keyboard cannot type */
+const ACCENT_GROUPS: { label: string; chars: string }[] = [
+  { label: "a", chars: "àáâäãå" },
+  { label: "e", chars: "èéêë" },
+  { label: "i o u", chars: "ìíîïòóôöõùúûü" },
+  { label: "อื่น ๆ", chars: "çñßœæÿ" },
+];
+/** "senae'" typed on a Thai keyboard: offer the letter with its mark, never change it unasked */
+function TypedAccentFix({ text, onFix }: { text: string; onFix: (text: string) => void }) {
+  const fix = useMemo(() => typedAccents(text), [text]);
+  if (!fix.pairs.length) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onFix(fix.result)}
+      className="mt-1.5 w-full rounded-md bg-ed-panel px-2 py-1.5 text-left text-xs text-ed-text ring-1 ring-ed-accent hover:bg-ed-bg pointer-coarse:min-h-11"
+    >
+      เปลี่ยน {typedAccentsLabel(fix.pairs)}
+    </button>
+  );
+}
+
+function AccentKeys({ onPick }: { onPick: (ch: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [upper, setUpper] = useState(false);
+  return (
+    <div className="mt-1.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="rounded-md px-1.5 py-1 text-xs text-ed-muted underline-offset-2 hover:text-ed-text hover:underline pointer-coarse:min-h-11"
+      >
+        {open ? "ซ่อนตัวอักษรมีเครื่องหมาย" : "ใส่ é à ç ñ"}
+      </button>
+      {open && (
+        <div className="mt-1 grid grid-cols-1 gap-1.5 rounded-md bg-ed-panel p-2 ring-1 ring-ed-line">
+          <label className="flex items-center gap-2 text-xs text-ed-muted pointer-coarse:min-h-11">
+            <input type="checkbox" checked={upper} onChange={(e) => setUpper(e.target.checked)} className="size-4 pointer-coarse:size-5" />
+            ตัวพิมพ์ใหญ่
+          </label>
+          {ACCENT_GROUPS.map((g) => (
+            <div key={g.label} className="flex flex-wrap gap-1" role="group" aria-label={`ตัวอักษรกลุ่ม ${g.label}`}>
+              {[...g.chars].map((c) => {
+                const ch = upper && c !== "ß" ? c.toLocaleUpperCase("fr") : c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => onPick(ch)}
+                    aria-label={`ใส่ ${ch}`}
+                    className="grid h-8 min-w-8 place-items-center rounded bg-ed-bg px-1 text-sm text-ed-text ring-1 ring-ed-line hover:ring-ed-accent pointer-coarse:h-11 pointer-coarse:min-w-11"
+                  >
+                    {ch}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          <p className="text-xs text-ed-muted">พิมพ์ {"e'"} แล้วกดปุ่มเปลี่ยนเป็น é ที่ขึ้นใต้ช่องข้อความก็ได้ บน Mac กด Option ค้างแล้วกดตัวอักษร หรือกดตัวอักษรค้างไว้ก็เลือกได้เช่นกัน</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TextSection({
   clip,
   patch,
@@ -777,16 +863,36 @@ function TextSection({
   const setStyle = (p: Partial<TextStyle>) => patch({ style: { ...st, ...p } } as Partial<Clip>);
   const liveStyle = (p: Partial<TextStyle>) => livePatch({ style: { ...st, ...p } } as Partial<Clip>);
   const input = "w-full rounded-md bg-ed-panel px-2 text-ed-text outline-none ring-1 ring-ed-line placeholder:text-n-500 focus:ring-ed-accent";
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  // composed form: "e" + a combining acute becomes one "é", so it measures and draws as one letter
+  const setText = (v: string) => {
+    const text = v.normalize("NFC");
+    patch({ text, name: text.slice(0, 24) } as Partial<Clip>);
+  };
+  const insertChar = (ch: string) => {
+    const el = textRef.current;
+    const at = el ? el.selectionStart : clip.text.length;
+    const end = el ? el.selectionEnd : at;
+    setText(clip.text.slice(0, at) + ch + clip.text.slice(end));
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(at + ch.length, at + ch.length);
+    });
+  };
   return (
     <>
       <Section title="ข้อความ">
         <textarea
+          ref={textRef}
           aria-label="ข้อความ"
           value={clip.text}
-          onChange={(e) => patch({ text: e.target.value, name: e.target.value.slice(0, 24) } as Partial<Clip>)}
+          onChange={(e) => setText(e.target.value)}
           rows={3}
           className={cx(input, "resize-none py-2 text-sm")}
         />
+        <TypedAccentFix text={clip.text} onFix={setText} />
+        <AccentKeys onPick={insertChar} />
         <Row label="เน้นคำ">
           <input
             value={(clip.highlights ?? []).join(", ")}
@@ -813,7 +919,7 @@ function TextSection({
         <Row label="น้ำหนัก">
           <Select
             value={String(st.weight)}
-            options={["400", "600", "800"].map((v) => ({ value: v, label: { "400": "ปกติ", "600": "หนา", "800": "หนามาก" }[v]! }))}
+            options={weightOptions(st.font, st.weight)}
             onChange={(v) => setStyle({ weight: parseInt(v) })}
           />
         </Row>

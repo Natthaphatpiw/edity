@@ -6,7 +6,7 @@ import { useEditor } from "@/lib/editor/store";
 import { exportProject, type ExportResult, type ExportSettings } from "@/lib/editor/export";
 import { ASPECT_SIZES } from "@/lib/editor/types";
 import { projectDuration } from "@/lib/editor/ops";
-import { FONT_FAMILIES, ensureVideoFonts } from "./fonts-client";
+import { FONT_FAMILIES, ensureTextFonts, ensureVideoFonts, projectTexts } from "./fonts-client";
 import { btn, cx, fmtTime } from "./ui";
 import { SaveClip } from "@/components/clips/SaveClip";
 import { countExport } from "@/lib/templates/open";
@@ -69,6 +69,7 @@ export function ExportDialog() {
     setState({ phase: "running", p: 0, label: "เตรียมฟอนต์…" });
     try {
       await ensureVideoFonts();
+      await ensureTextFonts(projectTexts(project));
       const r = await exportProject(project, { width: W, height: H, fps, quality }, FONT_FAMILIES, (p, label) => setState({ phase: "running", p, label }), ac.signal);
       setOut({ url: URL.createObjectURL(r.blob), r });
       setState({ phase: "done", p: 1, label: "เสร็จแล้ว" });

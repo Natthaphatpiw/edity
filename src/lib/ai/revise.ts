@@ -8,7 +8,7 @@ import type { AnimationType, Clip, EffectKind, ImageFrame, KeyProp, LoopMotionTy
 import { scaleKeys } from "../editor/keyframes";
 import { ASPECT_SIZES } from "../editor/types";
 import { clipsOnTrack, compactMain, mainTrack, projectDuration, pruneTracks, removeClips, splitAt } from "../editor/ops";
-import { ANIMATION_LABELS, DEFAULT_FILTER, EFFECT_LABELS, FILTER_PRESETS, FRAME_LABELS, MOTION_DEFAULTS, MOTION_LABELS, TEXT_PRESETS } from "../editor/presets";
+import { ANIMATION_LABELS, DEFAULT_FILTER, EFFECT_LABELS, FILTER_PRESETS, FRAME_LABELS, MOTION_DEFAULTS, MOTION_LABELS, TEXT_PRESETS, presetIdOf } from "../editor/presets";
 import { FONT_META } from "../editor/font-meta";
 import { applyOps, entriesFromMain, validateScript, type CompileStats } from "./compiler";
 import { compact } from "./merge";
@@ -292,7 +292,8 @@ function updateOne(c: Clip, patch: RevisePatch, isMain: boolean): Clip {
   switch (n.type) {
     case "text": {
       let style = { ...n.style };
-      if (patch.preset && TEXT_PRESETS[patch.preset]) style = { ...TEXT_PRESETS[patch.preset].style, size: style.size };
+      const pid = presetIdOf(patch.preset);
+      if (pid) style = { ...TEXT_PRESETS[pid].style, size: style.size };
       if (isNum(patch.size)) style.size = clamp(patch.size, 16, 260);
       if (isNum(patch.sizeMul)) style.size = Math.round(clamp(style.size * patch.sizeMul, 16, 260));
       if (patch.color) style.color = patch.color;

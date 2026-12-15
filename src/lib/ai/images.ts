@@ -1,31 +1,30 @@
 "use client";
 
 /**
- * The image tool, browser side. After the plan is reviewed, every `image` op gets its picture:
- *   AI pictures allowed + imagePrompt → POST /v1/ai/image {mode:"generate"} (Gemini or OpenAI)
- *   otherwise (or if drawing fails)   → POST /v1/ai/image {mode:"search"} (free-to-use pictures)
- * Each picture becomes an image asset (kept in IndexedDB like an upload) with its credit,
- * and the op gets `imageAssetId` so the compiler can place it.
+ * Pictures, browser side: drawing one with Gemini or OpenAI, changing a picture the creator already
+ * has, or finding a free-to-use one, then turning the result into a file or an editor asset.
+ * The auto-edit no longer fetches pictures on its own: the creator brings them (uploads, or the
+ * image studio) and says per file what each is for.
  */
 import { api } from "../api/client";
 import { putBlob, blobCache } from "../editor/persist";
 import { uid } from "../editor/ops";
 import type { ImageCredit, MediaAsset } from "../editor/types";
-import type { ImageLook, ImageProvider, PlanOp } from "./contracts";
-
-export interface ImageOptions {
-  /** the creator allowed AI-made pictures (costs per picture) */
-  aiImages: boolean;
-  provider: ImageProvider;
-}
+import type { ImageLook, ImageProvider, ImageStudioAspect, ImageStudioStyle } from "./contracts";
 
 interface ImageResponse {
-  image: { data: string; mimeType: string; width?: number; height?: number; transparent: boolean; whiteBackground?: boolean; credit: ImageCredit; model?: string };
+  image: {
+    data: string;
+    mimeType: string;
+    width?: number;
+    height?: number;
+    transparent: boolean;
+    whiteBackground?: boolean;
+    credit: ImageCredit;
+    model?: string;
+    enhancedPrompt?: string;
+  };
 }
-
-/** most pictures a single edit may add, and how many of them may be AI-drawn */
-export const MAX_IMAGES = 12;
-export const MAX_GENERATED = 8;
 
 const b64ToBlob = (b64: string, type: string) => {
   const bin = atob(b64);
@@ -88,45 +87,59 @@ async function prepare(blob: Blob, opts: { cutout: boolean; max: number }): Prom
 
 export type Picture = ImageResponse["image"] & { generated: boolean };
 
+/** a picture ready to send for changing: at most 1280 px on its long side, as WebP in base64 */
+async function sourceImage(blob: Blob): Promise<{ data: string; mimeType: string }> {
+  const ready = await prepare(blob, { cutout: false, max: 1280 });
+  const bytes = new Uint8Array(await ready.blob.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { data: btoa(bin), mimeType: "image/webp" };
+}
+
+/** a file read as the studio's own picture (an upload brought in to be changed) */
+export async function fileToStudioFile(file: Blob, name: string): Promise<{ file: File; width: number; height: number }> {
+  const ready = await prepare(file, { cutout: false, max: 1400 });
+  const safeName = name.replace(/\.[a-z0-9]+$/i, "").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 48) || "edity-photo";
+  return { file: new File([ready.blob], `${safeName}.webp`, { type: "image/webp" }), width: ready.width, height: ready.height };
+}
+
 /** one picture from the image tool: drawn by an AI provider, or found in the free libraries */
 export async function requestPicture(o: {
   source: "library" | ImageProvider;
   text: string;
   look: ImageLook;
+  style?: ImageStudioStyle;
+  aspect?: ImageStudioAspect | string;
+  enhance?: boolean;
+  /** a picture to change instead of drawing a new one (AI providers only) */
+  edit?: Blob;
   signal?: AbortSignal;
 }): Promise<Picture> {
   const body =
-    o.source === "library" ? { mode: "search", query: o.text, look: o.look } : { mode: "generate", provider: o.source, prompt: o.text, look: o.look, aspect: "1:1" };
+    o.source === "library"
+      ? { mode: "search", query: o.text, look: o.look }
+      : {
+          mode: "generate",
+          provider: o.source,
+          prompt: o.text,
+          look: o.look,
+          ...(o.style ? { style: o.style } : {}),
+          aspect: o.aspect ?? "1:1",
+          // the art director rewrites the prompt only when asked: the editor tab sends the creator's words as typed
+          enhance: o.enhance ?? false,
+          ...(o.edit ? { source: await sourceImage(o.edit) } : {}),
+        };
   const r = await api<ImageResponse>("/v1/ai/image", { body, signal: o.signal });
   return { ...r.image, generated: o.source !== "library" };
 }
 
-async function fetchPicture(op: PlanOp, o: ImageOptions & { aspect: string; allowGenerate: boolean; signal?: AbortSignal }) {
-  const look = (op.imageLook as ImageLook) || "photo-cutout";
-  const query = op.imageQuery?.trim() || op.imagePrompt?.trim()?.split(/[,.]/)[0]?.slice(0, 60);
-  const prompt = op.imagePrompt?.trim() || (query ? `${query}, clean aesthetic, no text` : undefined);
-  if (o.aiImages && o.allowGenerate && prompt) {
-    try {
-      return await requestPicture({ source: o.provider, text: prompt, look, signal: o.signal });
-    } catch (e) {
-      if ((e as Error).name === "AbortError") throw e;
-      // a missing key, a busy model or a refused prompt: fall back to a free picture
-      if (!query) throw e;
-    }
-  }
-  if (!query) throw new Error("ไม่มีคำค้นภาพ");
-  try {
-    return await requestPicture({ source: "library", text: query, look, signal: o.signal });
-  } catch (e) {
-    if ((e as Error).name === "AbortError") throw e;
-    // Retry once with a shorter 2-word core query if the descriptive query was too narrow
-    const words = query.split(/\s+/).filter((w) => w.length > 2);
-    const simpler = words.length > 2 ? `${words[0]} ${words[words.length - 1]}` : words.length === 2 ? words[0] : "";
-    if (simpler && simpler.toLowerCase() !== query.toLowerCase()) {
-      return await requestPicture({ source: "library", text: simpler, look, signal: o.signal });
-    }
-    throw e;
-  }
+/** converts a generated/searched Picture into a ready-to-download or attachable File (with white-cutout cleanup if needed) */
+export async function pictureToFile(pic: Picture, name: string): Promise<{ file: File; width: number; height: number }> {
+  const raw = b64ToBlob(pic.data, pic.mimeType);
+  const ready = await prepare(raw, { cutout: !!pic.whiteBackground, max: 1400 });
+  const safeName = (name || pic.credit.title || "edity-ai-image").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 48) || "edity-ai-image";
+  const file = new File([ready.blob], `${safeName}.webp`, { type: "image/webp" });
+  return { file, width: ready.width, height: ready.height };
 }
 
 /** keeps a picture like an uploaded file (IndexedDB) and makes its image asset */
@@ -152,74 +165,6 @@ export async function pictureAsset(pic: Picture, name: string): Promise<MediaAss
   };
 }
 
-export interface ImageStepResult {
-  ops: PlanOp[];
-  assets: MediaAsset[];
-  found: number;
-  generated: number;
-  failed: string[];
-}
-
-/** finds or makes every picture; image ops that got nothing are dropped */
-export async function fulfillImages(
-  ops: PlanOp[],
-  o: ImageOptions & { aspect: string; signal?: AbortSignal; onProgress?: (done: number, total: number) => void },
-): Promise<ImageStepResult> {
-  const wanted = ops.filter((x) => x.tool === "image" && !x.imageAssetId).slice(0, MAX_IMAGES);
-  const assets: MediaAsset[] = [];
-  const failed: string[] = [];
-  let generated = 0,
-    done = 0;
-  // the same thing asked twice → one picture
-  const byKey = new Map<string, Promise<MediaAsset | null>>();
-  const keyOf = (op: PlanOp) => `${op.imageLook ?? ""}|${(op.imagePrompt || op.imageQuery || "").toLowerCase().trim()}`;
-  let budget = MAX_GENERATED;
-
-  const load = async (op: PlanOp): Promise<MediaAsset | null> => {
-    const allowGenerate = budget > 0;
-    if (o.aiImages && op.imagePrompt) budget--;
-    try {
-      const pic = await fetchPicture(op, { ...o, allowGenerate });
-      if (pic.generated) generated++;
-      const asset = await pictureAsset(pic, op.imageQuery || pic.credit.title);
-      assets.push(asset);
-      return asset;
-    } catch (e) {
-      if ((e as Error).name === "AbortError") throw e;
-      failed.push(`${op.imageQuery || op.imagePrompt}: ${(e as Error).message}`);
-      return null;
-    } finally {
-      o.onProgress?.(++done, wanted.length);
-    }
-  };
-
-  // three at a time (image models and the free libraries both rate-limit)
-  const queue = [...wanted];
-  const results = new Map<PlanOp, MediaAsset | null>();
-  await Promise.all(
-    Array.from({ length: Math.min(3, queue.length) }, async () => {
-      while (queue.length) {
-        const op = queue.shift()!;
-        const k = keyOf(op);
-        if (!byKey.has(k)) byKey.set(k, load(op));
-        else o.onProgress?.(++done, wanted.length);
-        results.set(op, await byKey.get(k)!);
-      }
-    }),
-  );
-
-  const out: PlanOp[] = [];
-  for (const op of ops) {
-    if (op.tool !== "image" || op.imageAssetId) {
-      out.push(op);
-      continue;
-    }
-    const a = results.get(op);
-    if (a) out.push({ ...op, imageAssetId: a.id });
-  }
-  return { ops: out, assets, found: assets.length - generated, generated, failed };
-}
-
 /** pictures from the free libraries need a credit under the post; AI-drawn ones are marked as AI */
 export const needsCredit = (c?: ImageCredit) => !!c && c.source !== "gemini" && c.source !== "openai";
 
@@ -228,22 +173,4 @@ export function creditLine(c: ImageCredit) {
   if (c.source === "gemini" || c.source === "openai") return `ภาพประกอบสร้างด้วย AI (${c.creator})`;
   const where = c.source === "openverse" ? "ผ่าน Openverse" : "จาก Wikimedia Commons";
   return `“${c.title}” โดย ${c.creator} (${c.license}) ${where}`;
-}
-
-/* ---------------- what the creator chose (kept for follow-up requests in the editor) ---------------- */
-const OPTIONS_KEY = "edity:image-options";
-export function loadImageOptions(): ImageOptions {
-  try {
-    const v = JSON.parse(localStorage.getItem(OPTIONS_KEY) || "null") as Partial<ImageOptions> | null;
-    return { aiImages: !!v?.aiImages, provider: v?.provider === "openai" ? "openai" : "gemini" };
-  } catch {
-    return { aiImages: false, provider: "gemini" };
-  }
-}
-export function saveImageOptions(o: ImageOptions) {
-  try {
-    localStorage.setItem(OPTIONS_KEY, JSON.stringify(o));
-  } catch {
-    /* private mode */
-  }
 }

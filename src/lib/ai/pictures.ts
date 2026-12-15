@@ -27,7 +27,7 @@ export function handedPictures(project: Project): MediaAsset[] {
   const placedByHand = new Set(project.clips.flatMap((c) => (c.type === "image" && !c.aiNote ? [c.assetId] : [])));
   return project.assets
     .filter((a) => a.kind === "image" && a.source === "upload" && !a.credit && !placedByHand.has(a.id))
-    .filter((a) => !!a.picture || readCache.has(a.id) || handedOver(blobCache.get(a.id)))
+    .filter((a) => !!a.picture || !!a.userPrompt?.trim() || readCache.has(a.id) || handedOver(blobCache.get(a.id)))
     .slice(0, MAX_USER_PICTURES);
 }
 
@@ -79,12 +79,36 @@ export async function readPictures(assets: MediaAsset[], about: string, signal?:
   if (!encoded.length) return out;
   const res = await runAI<{ pictures: (PictureInfo & { id: string; read: boolean })[] }>(
     "pictures",
-    { pictures: encoded.map(({ a, img }) => ({ id: a.id, name: a.name, width: img.width, height: img.height, data: img.data, mimeType: img.mimeType })), about: about.slice(0, 400), ...(tier ? { tier } : {}) },
+    {
+      pictures: encoded.map(({ a, img }) => ({
+        id: a.id,
+        name: a.name,
+        width: img.width,
+        height: img.height,
+        data: img.data,
+        mimeType: img.mimeType,
+        ...(a.userPrompt?.trim() ? { userPrompt: a.userPrompt.trim().slice(0, 300) } : {}),
+      })),
+      about: about.slice(0, 400),
+      ...(tier ? { tier } : {}),
+    },
     signal,
   );
   for (const p of res.pictures ?? []) {
-    if (!encoded.some((e) => e.a.id === p.id)) continue;
-    const info: PictureInfo = { description: p.description, shows: p.shows, text: p.text, kind: p.kind, orientation: p.orientation, readsSmall: p.readsSmall, focusX: p.focusX, focusY: p.focusY };
+    const match = encoded.find((e) => e.a.id === p.id);
+    if (!match) continue;
+    const up = match.a.userPrompt?.trim() || p.userPrompt?.trim() || undefined;
+    const info: PictureInfo = {
+      description: p.description,
+      shows: p.shows,
+      text: p.text,
+      kind: p.kind,
+      orientation: p.orientation,
+      readsSmall: p.readsSmall,
+      focusX: p.focusX,
+      focusY: p.focusY,
+      ...(up ? { userPrompt: up } : {}),
+    };
     readCache.set(p.id, info);
     out.set(p.id, info);
   }
@@ -94,9 +118,24 @@ export async function readPictures(assets: MediaAsset[], about: string, signal?:
 /** the pictures as the planner sees them (the crop focus stays with the compiler) */
 export function forPlanner(assets: MediaAsset[], notes: Map<string, PictureInfo>): (Omit<UserPicture, "focusX" | "focusY">)[] {
   return assets.flatMap((a) => {
-    const n = notes.get(a.id);
+    const n = notes.get(a.id) ?? a.picture;
+    const up = a.userPrompt?.trim() || n?.userPrompt?.trim() || undefined;
     if (!n) return [];
-    return [{ id: a.id, name: a.name, width: a.width ?? 0, height: a.height ?? 0, description: n.description, shows: n.shows, text: n.text, kind: n.kind, orientation: n.orientation, readsSmall: n.readsSmall }];
+    return [
+      {
+        id: a.id,
+        name: a.name,
+        width: a.width ?? 0,
+        height: a.height ?? 0,
+        description: n.description,
+        shows: n.shows,
+        text: n.text,
+        kind: n.kind,
+        orientation: n.orientation,
+        readsSmall: n.readsSmall,
+        ...(up ? { userPrompt: up } : {}),
+      },
+    ];
   });
 }
 
@@ -152,7 +191,8 @@ export function settleUserPictures(input: EditScript, pictures: { id: string; na
   const reasons = new Map<string, string>();
   for (const s of input.skippedPictures ?? []) {
     const reason = (s?.reason ?? "").trim();
-    if (s && byId.has(s.pictureId) && !seen.has(s.pictureId) && reason) reasons.set(s.pictureId, reason);
+    // a picture the creator wrote a note for was asked for: the plan may not leave it out
+    if (s && byId.has(s.pictureId) && !seen.has(s.pictureId) && reason && !byId.get(s.pictureId)!.info?.userPrompt?.trim()) reasons.set(s.pictureId, reason);
   }
 
   // pictures the plan neither placed nor explained: place them here
@@ -167,15 +207,21 @@ export function settleUserPictures(input: EditScript, pictures: { id: string; na
     const taken = ops.filter(isOwn).map((o) => ({ assetId: o.assetId, ...spanOf(o) }));
     const free = (assetId: string, start: number) => !taken.some((t) => t.assetId === assetId && start < t.end + 0.3 && start + seconds > t.start - 0.3);
     const inKept = (assetId: string, t: number) => kept.some((g) => g.assetId === assetId && t >= g.from - 0.05 && t <= g.to - 0.4);
-    // 1) the spoken line its notes match best
+    // 1) the spoken line the creator's note matches best, then the line the picture's own notes match best
+    const asked = pic.info?.userPrompt?.trim() ?? "";
     const notes = pic.info ? `${pic.info.text} ${pic.info.description} ${pic.info.shows}` : "";
     let best: { assetId: string; start: number; score: number } | null = null;
-    if (notes.trim())
+    for (const [words, floor] of [
+      [asked, 0.22],
+      [notes, 0.34],
+    ] as const) {
+      if (best || !words.trim()) continue;
       for (const u of understanding ?? [])
         for (const line of u.transcript ?? []) {
-          const score = alike(notes, line.text);
-          if (score >= 0.34 && (!best || score > best.score) && inKept(u.assetId, line.start) && free(u.assetId, line.start)) best = { assetId: u.assetId, start: line.start, score };
+          const score = alike(words, line.text);
+          if (score >= floor && (!best || score > best.score) && inKept(u.assetId, line.start) && free(u.assetId, line.start)) best = { assetId: u.assetId, start: line.start, score };
         }
+    }
     // 2) otherwise spread them over the clip: the n-th unmatched picture near n/(count+1) of the kept time,
     //    at the start of a kept stretch (a cut is where a picture comes in most naturally), never on the opening hook
     if (!best) {

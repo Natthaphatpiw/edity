@@ -36,7 +36,7 @@ export function handedOverlays(project: Project): MediaAsset[] {
   const placedByHand = new Set(project.clips.flatMap((c) => (c.type === "video" && c.trackId !== main.id && !c.aiNote ? [c.assetId] : [])));
   return project.assets
     .filter((a) => a.kind === "video" && a.source === "upload" && !onMain.has(a.id) && !placedByHand.has(a.id))
-    .filter((a) => !!a.overlay || readCache.has(a.id) || handedOverlay(blobCache.get(a.id)))
+    .filter((a) => !!a.overlay || !!a.userPrompt?.trim() || readCache.has(a.id) || handedOverlay(blobCache.get(a.id)))
     .slice(0, MAX_USER_OVERLAYS);
 }
 
@@ -70,13 +70,16 @@ export async function readOverlays(
           width: a.width,
           height: a.height,
           about: about.slice(0, 400),
+          ...(a.userPrompt?.trim() ? { userPrompt: a.userPrompt.trim().slice(0, 300) } : {}),
           ...(tier ? { tier } : {}),
         },
         signal,
       );
       if (res?.overlay) {
-        readCache.set(a.id, res.overlay);
-        out.set(a.id, res.overlay);
+        const up = a.userPrompt?.trim() || res.overlay.userPrompt?.trim() || undefined;
+        const merged: OverlayClipInfo = { ...res.overlay, ...(up ? { userPrompt: up } : {}) };
+        readCache.set(a.id, merged);
+        out.set(a.id, merged);
       }
     }),
   );
@@ -86,6 +89,7 @@ export async function readOverlays(
 export function forPlannerOverlays(assets: MediaAsset[], notes: Map<string, OverlayClipInfo>): UserOverlay[] {
   return assets.flatMap((a) => {
     const n = notes.get(a.id) ?? a.overlay;
+    const up = a.userPrompt?.trim() || n?.userPrompt?.trim() || undefined;
     if (!n) {
       return [
         {
@@ -101,10 +105,11 @@ export function forPlannerOverlays(assets: MediaAsset[], notes: Map<string, Over
           orientation: (a.width ?? 0) > (a.height ?? 0) * 1.15 ? "landscape" : (a.height ?? 0) > (a.width ?? 0) * 1.15 ? "portrait" : "square",
           suggestedPlacement: "pip",
           suggestedMoment: "",
+          ...(up ? { userPrompt: up } : {}),
         },
       ];
     }
-    return [{ id: a.id, name: a.name, duration: a.duration, width: a.width ?? 0, height: a.height ?? 0, ...n }];
+    return [{ id: a.id, name: a.name, duration: a.duration, width: a.width ?? 0, height: a.height ?? 0, ...n, ...(up ? { userPrompt: up } : {}) }];
   });
 }
 
@@ -129,6 +134,15 @@ const spanOf = (o: PlanOp) => ({ start: Math.min(o.start, o.end ?? o.start), end
 /**
  * Ensures every handed secondary video clip is placed (with valid clipFrom..clipTo) or explained in skippedOverlays.
  */
+/** the placement a creator's note asks for: "เต็มจอ" cutaway, "แบ่งครึ่ง" split, "มุมจอ" pip */
+function overlayModeFromWords(note?: string): OverlayLayout | undefined {
+  const t = (note ?? "").toLowerCase();
+  if (/แบ่งครึ่ง|บน.?ล่าง|split/.test(t)) return "split";
+  if (/เต็มจอ|สลับ|cutaway|b-?roll/.test(t)) return "cutaway";
+  if (/มุมจอ|จอเล็ก|ซ้อน|pip|กรอบเล็ก/.test(t)) return "pip";
+  return undefined;
+}
+
 export function settleUserOverlays(
   input: EditScript,
   overlays: { id: string; name: string; duration: number; info?: OverlayClipInfo }[],
@@ -161,7 +175,8 @@ export function settleUserOverlays(
   const reasons = new Map<string, string>();
   for (const s of input.skippedOverlays ?? []) {
     const reason = (s?.reason ?? "").trim();
-    if (s && byId.has(s.overlayId) && !placed.has(s.overlayId) && reason) reasons.set(s.overlayId, reason);
+    // a clip the creator wrote a note for was asked for: the plan may not leave it out
+    if (s && byId.has(s.overlayId) && !placed.has(s.overlayId) && reason && !byId.get(s.overlayId)!.info?.userPrompt?.trim()) reasons.set(s.overlayId, reason);
   }
 
   let added = 0;
@@ -170,7 +185,7 @@ export function settleUserOverlays(
   const unmatched = overlays.filter((o) => !placed.has(o.id) && !reasons.has(o.id)).length;
   for (const ov of overlays) {
     if (placed.has(ov.id) || reasons.has(ov.id) || !kept.length) continue;
-    const mode: OverlayLayout = ov.info?.suggestedPlacement ?? "pip";
+    const mode: OverlayLayout = overlayModeFromWords(ov.info?.userPrompt) ?? ov.info?.suggestedPlacement ?? "pip";
     const maxD = Math.max(1, ov.duration || 4);
     const clipFrom = Math.max(0, Math.min(maxD - 0.8, ov.info?.bestStart ?? 0));
     const clipTo = Math.min(maxD, Math.max(clipFrom + 2.5, ov.info?.bestEnd ?? clipFrom + 4));
@@ -178,13 +193,19 @@ export function settleUserOverlays(
     const taken = ops.filter(isUserOverlayOp).map((o) => ({ assetId: o.assetId, ...spanOf(o) }));
     const free = (assetId: string, start: number) => !taken.some((t) => t.assetId === assetId && start < t.end + 0.4 && start + seconds > t.start - 0.4);
     const inKept = (assetId: string, t: number) => kept.some((g) => g.assetId === assetId && t >= g.from - 0.05 && t <= g.to - 0.5);
+    // the spoken line the creator's note matches best, then the line the clip's own notes match best
+    const asked = ov.info?.userPrompt?.trim() ?? "";
     const notes = ov.info ? `${ov.info.description} ${ov.info.shows} ${ov.info.suggestedMoment}` : "";
     let best: { assetId: string; start: number; score: number } | null = null;
-    if (notes.trim()) {
+    for (const [words, floor] of [
+      [asked, 0.22],
+      [notes, 0.3],
+    ] as const) {
+      if (best || !words.trim()) continue;
       for (const u of understanding ?? []) {
         for (const line of u.transcript ?? []) {
-          const score = alike(notes, line.text);
-          if (score >= 0.3 && (!best || score > best.score) && inKept(u.assetId, line.start) && free(u.assetId, line.start)) {
+          const score = alike(words, line.text);
+          if (score >= floor && (!best || score > best.score) && inKept(u.assetId, line.start) && free(u.assetId, line.start)) {
             best = { assetId: u.assetId, start: line.start, score };
           }
         }

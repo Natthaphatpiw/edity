@@ -6,6 +6,8 @@
  * Pure: no project, no DOM.
  */
 import type { CreativeBrief, EditScript, PlanOp, UserPreferences, VideoUnderstanding } from "./contracts";
+import { PRODUCT_PRESET_IDS } from "../editor/presets";
+import { safeAreaFor, safeBox, surfaceFor } from "./catalog";
 
 export interface PlanCheck {
   /** what a reviewer has to fix (Thai, written for the review model) */
@@ -22,7 +24,7 @@ const normKey = (s: string) =>
     .replace(/^\d+\s*[.)-]?\s*/, "")
     .replace(/[\s\p{P}\p{S}]+/gu, "")
     .trim();
-const ALLOWED_EMOJI = new Set(["❤", "❤️", "♥", "⭐", "★", "🎄", "🎁", "🎂"]);
+const ALLOWED_EMOJI = new Set(["❤", "❤️", "♥", "⭐", "★", "✦", "💧", "🌤", "🌤️", "💎", "✨", "🎄", "🎁", "🎂"]);
 const EMOJI_RE = /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu;
 
 export function checkPlan(
@@ -35,8 +37,12 @@ export function checkPlan(
     errors?: string[];
     /** the user's own pictures: every one must be placed once, or skipped with a reason */
     pictureIds?: string[];
+    /** subset of pictureIds that carry an explicit userPrompt — must NEVER be skipped */
+    promptedPictureIds?: string[];
     /** the user's own secondary overlay video clips */
     overlayIds?: string[];
+    /** subset of overlayIds that carry an explicit userPrompt — must NEVER be skipped */
+    promptedOverlayIds?: string[];
   },
 ): PlanCheck {
   const findings: string[] = [...(o.errors ?? [])];
@@ -126,22 +132,30 @@ export function checkPlan(
     findings.push("ฟุตเทจต้นฉบับมีเพลงคลออยู่แล้ว (hasExistingMusic=true) ให้ลบ op music ออกเพื่อไม่ให้เพลงตีกัน");
   }
   if (p && (p.sfxStyle === "none" || p.sfxIntensityPct <= 0) && ops.some((x) => x.tool === "sfx")) findings.push("ผู้ใช้ไม่ต้องการเสียงเอฟเฟกต์ แต่แผนมี op sfx");
-  if (p?.illustrations && !p.illustrations.use && ops.some((x) => x.tool === "image" && !x.pictureId)) findings.push("ผู้ใช้ไม่ได้เลือกภาพประกอบ แต่แผนมี op image ที่ค้นหรือวาดภาพ");
 
-  // 4. Illustrations presence when user explicitly enabled them
-  const aiImages = ops.filter((x) => x.tool === "image" && !x.pictureId);
-  if (p?.illustrations?.use && keptSeconds >= 12 && aiImages.length === 0) {
-    findings.push("ผู้ใช้เลือกให้ใส่ภาพประกอบ (illustrations.use=true) แต่แผนไม่มี op image เลย — ให้เพิ่มภาพประกอบตอนพูดถึงวัตถุ โน้ตกลิ่น ฉาก หรือภาพจินตนาการบุคคลในคลิป");
+  // 4. Reject autonomous non-user AI/stock image ops (only userPictures with pictureId are placed in auto-editing)
+  const nonUserImages = ops.filter((x) => x.tool === "image" && !x.pictureId);
+  if (nonUserImages.length > 0) {
+    findings.push(`พบ op image ที่ไม่ได้มาจากรูปของผู้ใช้ ${nonUserImages.length} ชิ้น — ห้ามสร้างหรือค้นภาพอัตโนมัติ ให้ลบ op image ที่ไม่มี pictureId ออกทั้งหมด`);
   }
 
-  // 5. Text coverage, deduplication & emoji restraint
+  // 5. Text coverage, taste/restraint (anti-AI-slop), deduplication & emoji restraint
   const texts = ops.filter((x) => x.tool === "text" && x.text);
   const products = (o.understanding ?? []).flatMap((u) => u.products ?? []);
-  if (products.length && !texts.some((t) => t.preset === "product-header" || t.preset === "product-luxury")) {
-    findings.push(`คลิปมีสินค้า ${products.length} ชิ้น แต่ไม่มีหัวข้อสินค้า (product-header / product-luxury)`);
+  const PRODUCT_PRESETS = new Set<string>(PRODUCT_PRESET_IDS);
+  if (products.length && mode !== "none" && !texts.some((t) => PRODUCT_PRESETS.has(t.preset ?? ""))) {
+    findings.push(`คลิปมีสินค้า ${products.length} ชิ้น แต่ไม่มีหัวข้อสินค้า (kol-card / editorial-tag)`);
   }
   if (o.brief?.compliance.disclosure && !texts.some((t) => /โฆษณา|สนับสนุน|sponsored|#ad\b/i.test(t.text!))) {
     findings.push("บรีฟให้เปิดเผยโฆษณา แต่ไม่มีข้อความ #โฆษณา / ได้รับการสนับสนุน");
+  }
+  // Anti-AI-slop: too many wobbly idle-motion texts or overcrowded text spam
+  const wobblyTexts = texts.filter((t) => t.motion && t.motion !== "none");
+  if (texts.length >= 3 && wobblyTexts.length / texts.length > 0.35 && p?.textEnergy !== "lively-kinetic") {
+    findings.push(`ข้อความ ${wobblyTexts.length}/${texts.length} ชิ้นใส่ motion โยก/ลอย ทำให้ดูเหมือนเทมเพลต AI — ให้ตั้ง motion="none" กับหัวข้อสินค้าและโน้ตปกติทั้งหมด`);
+  }
+  if (mode === "selective-focus" && keptSeconds >= 15 && texts.length > Math.ceil((keptSeconds / 60) * 26) + 4) {
+    findings.push(`มี op text ถี่เกินไป (${texts.length} ชิ้นใน ${f1(keptSeconds)} วิ) จนดูรกเหมือน AI — ให้คัดเหลือเฉพาะหัวข้อสินค้าและโน้ตสำคัญจริง ๆ`);
   }
   // Duplicate overlapping identical texts (e.g. same product name drawn twice at 0:00)
   for (let i = 0; i < texts.length; i++) {
@@ -169,18 +183,19 @@ export function checkPlan(
       break;
     }
   }
-  // Selective-focus full-clip coverage (prevent 55s empty desert!)
+  // Selective-focus full-clip coverage (respect editorial-clean restraint — never force spam on minimal beauty clips!)
   if (mode === "selective-focus" && keptSeconds >= 25) {
-    const minTexts = p?.textEnergy === "minimal-clean" ? Math.max(3, Math.floor(keptSeconds / 15)) : Math.max(5, Math.floor(keptSeconds / 9));
+    const isMinimal = p?.textArchetype === "editorial-clean" || p?.textEnergy === "minimal-clean";
+    const minTexts = isMinimal ? Math.max(2, Math.min(products.length + 1, 5)) : Math.max(4, Math.floor(keptSeconds / 13));
     if (texts.length < minTexts) {
-      findings.push(`ผู้ใช้เลือกข้อความเน้นคำ (selective-focus) บนคลิปยาว ${f1(keptSeconds)} วิ แต่มี op text แค่ ${texts.length} ชิ้น — ให้เพิ่มคำเน้น/ป้ายโน้ตกระจายตลอดทั้งคลิปอย่างน้อย ${minTexts} ชิ้น`);
-    } else {
+      findings.push(`คลิปยาว ${f1(keptSeconds)} วิ แต่มี op text แค่ ${texts.length} ชิ้น — ให้ใส่หัวข้อสินค้าและโน้ตสำคัญที่เหมาะกับสไตล์คลิปอย่างน้อย ${minTexts} ชิ้น`);
+    } else if (!isMinimal) {
       const lateTexts = texts.filter((t) => {
         const ts = tlStartOf(t);
         return ts !== null && ts > keptSeconds * 0.45;
       });
       if (lateTexts.length === 0) {
-        findings.push(`ข้อความทั้งหมดกระจุกอยู่แค่ช่วงต้นคลิป ไม่มีข้อความเน้นเลยในครึ่งหลัง — ให้กระจายคำเน้น/ป้ายขยายความให้ครบถึงช่วงกลางและท้ายคลิป`);
+        findings.push(`ข้อความทั้งหมดกระจุกอยู่แค่ช่วงต้นคลิป ครึ่งหลังไม่มีข้อความเลย — ให้กระจายหัวข้อสินค้า/โน้ตสั้นให้ครบช่วงกลางและท้ายคลิป`);
       }
     }
   }
@@ -190,24 +205,24 @@ export function checkPlan(
     return matches.some((m) => !ALLOWED_EMOJI.has(m) && !ALLOWED_EMOJI.has(m.replace(/\uFE0F/g, ""))) || matches.length > 1;
   });
   if (badEmojiTexts.length >= 2) {
-    findings.push(`มีข้อความใส่อีโมจิประดับ ${badEmojiTexts.length} ชิ้น (เช่น "${badEmojiTexts[0].text!.slice(0, 24)}") — ให้เอาอีโมจิออกแล้วใช้ !!!, ?!, >,< หรือ .. แทน`);
+    findings.push(`มีข้อความใส่อีโมจิประดับ ${badEmojiTexts.length} ชิ้น (เช่น "${badEmojiTexts[0].text!.slice(0, 24)}") — ให้เอาอีโมจิออกแล้วใช้ !!!, ?!, >,< หรือ *คำเน้น* แทน`);
   }
 
-  // 6. SFX coverage across the full clip
+  // 6. SFX coverage across the full clip (recalibrated to real Thai KOL restraint)
   const sfxOps = ops.filter((x) => x.tool === "sfx");
   const sfxPct = p?.sfxIntensityPct ?? 0;
-  if (sfxPct >= 30 && keptSeconds >= 18) {
-    const perMin = sfxPct >= 80 ? 14 : sfxPct >= 60 ? 9 : 5;
-    const minSfx = Math.max(3, Math.floor((keptSeconds / 60) * perMin));
+  if (sfxPct >= 35 && keptSeconds >= 20) {
+    const perMin = sfxPct >= 80 ? 10 : sfxPct >= 60 ? 6 : 3.5;
+    const minSfx = Math.max(2, Math.floor((keptSeconds / 60) * perMin));
     if (sfxOps.length < minSfx) {
-      findings.push(`ผู้ใช้เลือกเสียงเอฟเฟกต์ ${sfxPct}% บนคลิปยาว ${f1(keptSeconds)} วิ แต่มี op sfx แค่ ${sfxOps.length} จุด — ให้เพิ่ม SFX ซิงค์กับข้อความสำคัญ/ภาพประกอบ/จุดเปลี่ยนให้ได้อย่างน้อย ${minSfx} จุดกระจายตลอดคลิป`);
-    } else if (keptSeconds >= 30) {
+      findings.push(`ผู้ใช้เลือกเสียงเอฟเฟกต์ ${sfxPct}% บนคลิปยาว ${f1(keptSeconds)} วิ แต่มี op sfx แค่ ${sfxOps.length} จุด — ให้ใส่เสียงป๊อป/คลิกสะอาดตรงหัวข้อสินค้า รูปแนบ หรือโน้ตสำคัญอย่างน้อย ${minSfx} จุดกระจายตลอดคลิป`);
+    } else if (keptSeconds >= 35) {
       const lateSfx = sfxOps.filter((x) => {
         const ts = tlStartOf(x);
         return ts !== null && ts > keptSeconds * 0.45;
       });
       if (lateSfx.length === 0) {
-        findings.push(`เสียงเอฟเฟกต์ทั้งหมดกระจุกอยู่แค่ต้นคลิป ครึ่งหลังเงียบสนิท — ให้กระจาย SFX ซิงค์กับข้อความสำคัญในช่วงกลางและท้ายคลิปด้วย`);
+        findings.push(`เสียงเอฟเฟกต์ทั้งหมดกระจุกอยู่แค่ต้นคลิป ครึ่งหลังเงียบสนิท — ให้กระจาย SFX ตรงจังหวะสำคัญช่วงกลางและท้ายคลิปด้วย`);
       }
     }
   }
@@ -219,6 +234,10 @@ export function checkPlan(
     const skipped = new Set((script.skippedPictures ?? []).filter((s) => s.reason?.trim()).map((s) => s.pictureId));
     const forgotten = o.pictureIds.filter((id) => !placed.has(id) && !skipped.has(id));
     if (forgotten.length) findings.push(`รูปของผู้ใช้ยังไม่ได้วางและไม่ได้บอกเหตุผล: ${forgotten.join(", ")}`);
+    const skippedPrompted = (o.promptedPictureIds ?? []).filter((id) => !placed.has(id));
+    if (skippedPrompted.length) {
+      findings.push(`รูปที่ผู้ใช้เขียนคำสั่งกำกับไว้เอง (${skippedPrompted.join(", ")}) ห้ามข้าม! ต้องวางลงคลิปตามคำสั่ง userPrompt ของรูปนั้น`);
+    }
     if (own.some((x) => !o.pictureIds!.includes(x.pictureId!))) findings.push("มี op image ที่อ้าง pictureId ซึ่งไม่อยู่ใน userPictures");
     if (own.length > placed.size) findings.push("รูปของผู้ใช้บางรูปถูกวางมากกว่าหนึ่งครั้ง");
     for (let i = 0; i < own.length; i++)
@@ -235,9 +254,31 @@ export function checkPlan(
     const skipped = new Set((script.skippedOverlays ?? []).filter((s) => s.reason?.trim()).map((s) => s.overlayId));
     const forgotten = o.overlayIds.filter((id) => !placed.has(id) && !skipped.has(id));
     if (forgotten.length) findings.push(`คลิปฟุตเทจรองยังไม่ได้วางและไม่ได้บอกเหตุผล: ${forgotten.join(", ")}`);
+    const skippedPromptedOv = (o.promptedOverlayIds ?? []).filter((id) => !placed.has(id));
+    if (skippedPromptedOv.length) {
+      findings.push(`คลิปรองที่ผู้ใช้เขียนคำสั่งกำกับไว้เอง (${skippedPromptedOv.join(", ")}) ห้ามข้าม! ต้องวางลงคลิปตามคำสั่ง userPrompt ของคลิปนั้น`);
+    }
     if (ovs.some((x) => !o.overlayIds!.includes(x.overlayId!))) findings.push("มี op overlay ที่อ้าง overlayId ซึ่งไม่อยู่ใน userOverlays");
     for (const x of ovs) if (x.timeRef === "source" && !kept(x.assetId, x.start)) findings.push(`คลิปรอง ${x.overlayId} วางที่ ${f1(x.start)}s ซึ่งถูกตัดออกจากคลิป`);
   }
+
+  // safe zone: text and stickers the plan pins by hand must not sit under the platform's own buttons
+  const area = safeBox(safeAreaFor(o.brief?.platform, surfaceFor(o.brief), script.aspectRatio));
+  const under = ops.filter(
+    (x) =>
+      (x.tool === "text" || x.tool === "sticker") &&
+      x.position === "custom" &&
+      ((typeof x.y === "number" && (x.y / 100 > area.yMax || x.y / 100 < area.yMin)) ||
+        (typeof x.x === "number" && typeof x.y === "number" && x.y / 100 > area.rightFrom && x.x / 100 > area.xMax) ||
+        (area.corner && typeof x.x === "number" && typeof x.y === "number" && x.x / 100 < area.corner.x1 && x.y / 100 < area.corner.y1)),
+  );
+  if (under.length)
+    findings.push(
+      `ข้อความ/สติกเกอร์ ${under.length} ชิ้นวางทับปุ่มของแอป (${under
+        .slice(0, 3)
+        .map((x) => `"${(x.text ?? x.emoji ?? "").slice(0, 16)}" x${x.x} y${x.y}`)
+        .join(", ")}) ให้ y อยู่ระหว่าง ${Math.round(area.yMin * 100)}–${Math.round(area.yMax * 100)} และไม่ชิดขวาล่างหรือซ้ายบน`,
+    );
 
   return { findings: [...new Set(findings)], warnings: [...new Set(warnings)].slice(0, 4) };
 }

@@ -10,7 +10,7 @@ import { useSession } from "../api/session";
 import type { CreditSummary } from "../api/types";
 import { useEditor } from "../editor/store";
 import type { AITier, ClarifyAnswers } from "./contracts";
-import { runAIRequest, type AIRunResult, type ClarifyRequest, type ClarifyResponse, type StepState, type StyleReference } from "./pipeline-client";
+import { runAIRequest, type AIRunResult, type ClarifyRequest, type ClarifyResponse, type ConfirmProduct, type StepState, type StyleReference } from "./pipeline-client";
 import type { StyleDNA } from "./reference";
 
 export type ChatMsg =
@@ -40,12 +40,12 @@ let abort: AbortController | null = null;
 let clarifyResolver: ((res: ClarifyResponse) => void) | null = null;
 let clarifyRejecter: ((err: Error) => void) | null = null;
 
-export function submitClarify(answers: ClarifyAnswers, extraNote?: string, customAnswers?: Record<string, string>) {
+export function submitClarify(answers: ClarifyAnswers, extraNote?: string, customAnswers?: Record<string, string>, products?: ConfirmProduct[]) {
   const resolve = clarifyResolver;
   clarifyResolver = null;
   clarifyRejecter = null;
   useAIChat.setState({ pendingClarify: null });
-  resolve?.({ answers, extraNote: extraNote?.trim() || undefined, customAnswers });
+  resolve?.({ answers, extraNote: extraNote?.trim() || undefined, customAnswers, products });
 }
 
 export function skipClarifyWithDefaults() {
