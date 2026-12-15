@@ -32,9 +32,33 @@ const KEEP_RATE_LIMITS_DAYS = 1;
 const PREFIX: Record<string, string> = { user: "usr", users: "usr", session: "ses", account: "acc", verification: "ver" };
 
 const baseURL = () =>
-  process.env.BETTER_AUTH_URL?.trim() ||
-  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+  (
+    process.env.BETTER_AUTH_URL?.trim() ||
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")
+  ).replace(/\/+$/, "");
+
+/** trust the configured site origin plus its www/apex sibling so domain switches never hit INVALID_ORIGIN */
+const trustedOrigins = () => {
+  const out = new Set<string>([baseURL()]);
+  for (const raw of [
+    process.env.BETTER_AUTH_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "",
+  ]) {
+    const v = raw?.trim().replace(/\/+$/, "");
+    if (!v) continue;
+    out.add(v);
+    try {
+      const u = new URL(v);
+      if (u.hostname.startsWith("www.")) out.add(`${u.protocol}//${u.hostname.slice(4)}`);
+      else if (u.hostname !== "localhost" && !u.hostname.endsWith(".vercel.app")) out.add(`${u.protocol}//www.${u.hostname}`);
+    } catch {
+      /* ignore invalid URL */
+    }
+  }
+  return [...out];
+};
 
 /** what is still missing before sign-in can work (empty = ready) */
 export function authMissing(): string[] {
@@ -107,6 +131,7 @@ function create() {
   return betterAuth({
     appName: "Edity",
     baseURL: baseURL(),
+    trustedOrigins: trustedOrigins(),
     secret: process.env.BETTER_AUTH_SECRET,
     database: pool,
 
