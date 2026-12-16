@@ -1,5 +1,7 @@
 # The phone apps
 
+[Follow the Edity UX/UI plan](UX_UI_Phone_plan.md) for current milestones, platform checks, sign-in and notification setup, and the handoff log. This document describes the product requirements.
+
 Two native apps with separate code: `edity_ios` (Swift, SwiftUI, iOS 18 and up) and `edity_android` (Kotlin, Jetpack Compose, Android 8 / API 26 and up). They sit beside this repo and share nothing but this plan, the server, `DESIGN.md` and what three scripts of this repo write into both: `build-icons.mjs` (the Duo icons), `build-app-fonts.mjs` (Noto Sans Thai and the seven faces for text on a video) and `build-app-models.mjs` (data types, Thai labels, the editor's presets). Run the last one after changing a shared type. How each app is put together: `ARCHITECTURE.md` in its folder.
 
 Everything a creator or an employer can do on the website can be done in the app, with the same rules, prices, limits and words. Only the admin console stays on the web. The app adds nothing the website does not have, except what the stores demand (deleting an account).
