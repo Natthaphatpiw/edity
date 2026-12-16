@@ -83,7 +83,7 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 1rem;
   --background: var(--desk);
   --foreground: var(--ink);
   --popover: var(--n-0);
@@ -98,7 +98,7 @@
   --destructive: var(--bad);
   --border: var(--line);
   --input: var(--n-300);
-  --ring: var(--sky-deep);
+  --ring: var(--ink);
 }
 
 @theme inline {
@@ -144,7 +144,7 @@
 }
 
 /*
- * Focus. The app's ring (ink outline, lime halo) comes from :focus-visible in globals.css.
+ * Focus. The app's ring (ink outline, sky halo) comes from :focus-visible in globals.css.
  * Two controls are a frame around a borderless input, so the ring belongs on the frame:
  */
 [data-slot="input-group-control"]:focus-visible,
@@ -155,7 +155,7 @@ input[data-slot="input-otp"]:focus-visible {
 [data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px var(--lime);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--sky) 60%, transparent);
 }
 
 /* toasts */

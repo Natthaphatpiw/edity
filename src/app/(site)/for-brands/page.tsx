@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { BrandPrices } from "@/components/employer/BrandPrices";
 import { CampaignSample } from "@/components/employer/CampaignSample";
 import { ButtonLink } from "@/components/ui/Button";
+import { Page } from "@/components/ui/PageHead";
 import { Walk } from "@/components/ui/Walk";
 import { FEES } from "@/lib/api/types";
 
@@ -19,14 +20,14 @@ const STEPS: [title: string, text: string][] = [
 
 export default function ForBrandsPage() {
   return (
-    <div className="mx-auto max-w-[1100px] px-4 pb-4 pt-8 sm:px-6 md:pt-14 short:pt-6">
-      <section className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <Page>
+      <section className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-14 gap-y-9 pb-9 md:py-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:pb-11">
         <div>
-          <h1 className="text-3xl font-bold md:text-4xl short:text-3xl">
-            <span className="whitespace-nowrap">จ้างครีเอเตอร์</span> <span className="whitespace-nowrap">รีวิวสินค้าของคุณ</span>
+          <h1 className="text-3xl font-semibold md:text-4xl short:text-3xl">
+            <span className="inline-block">จ้างครีเอเตอร์</span> <span className="inline-block">รีวิวสินค้าของคุณ</span>
           </h1>
-          <p className="mt-4 max-w-[46ch] text-lg text-ink-2">เล่าว่าขายอะไร Edity ช่วยหาคนที่เหมาะ คุณตรวจร่างก่อนทุกครั้ง แล้วจ่ายเมื่องานเสร็จ</p>
-          <div className="mt-7 flex flex-wrap gap-3">
+          <p className="mt-3 max-w-[46ch] text-lg text-n-700">เล่าว่าขายอะไร Edity ช่วยหาคนที่เหมาะ คุณตรวจร่างก่อนทุกครั้ง แล้วจ่ายเมื่องานเสร็จ</p>
+          <div className="mt-6 flex flex-wrap gap-2.5 max-sm:[&>*]:w-full">
             <ButtonLink href="/employer/find" size="lg">
               หาครีเอเตอร์
             </ButtonLink>
@@ -41,13 +42,13 @@ export default function ForBrandsPage() {
 
       <Walk id="how-h" title="ทำงานกันอย่างไร" steps={STEPS} />
 
-      <section className="pt-20 md:pt-24" aria-labelledby="price-h">
-        <h2 id="price-h" className="text-2xl font-bold">
+      <section className="pt-10" aria-labelledby="price-h">
+        <h2 id="price-h" className="text-2xl font-semibold">
           ราคา
         </h2>
-        <p className="mb-6 mt-1 text-ink-2">เริ่มได้โดยไม่ต้องสมัครแพ็กเกจ</p>
+        <p className="mb-4 mt-0.5 text-ink-2">เริ่มได้โดยไม่ต้องสมัครแพ็กเกจ</p>
         <BrandPrices />
       </section>
-    </div>
+    </Page>
   );
 }

@@ -88,7 +88,7 @@ export function ActiveSession({ activeSession }: ActiveSessionProps) {
           </Badge>
         ) : (
           <ItemDescription>
-            เข้าสู่ระบบเมื่อ{timeAgo(activeSession.createdAt)}
+            เข้าสู่ระบบเมื่อ {timeAgo(activeSession.createdAt)}
           </ItemDescription>
         )}
       </ItemContent>

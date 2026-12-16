@@ -67,7 +67,7 @@ function KeyNav({ clip, prop, name }: { clip: Clip; prop: KeyProp; name: string 
   const hidden = hiddenKeyCount(clip, prop);
   const go = (t: number | undefined) => t !== undefined && st().setTime(clip.start + t);
   return (
-    <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md bg-ed-panel-2 px-1 py-0.5 text-xs">
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 rounded-xl bg-n-100 px-1.5 py-1 text-xs">
       <IconButton label={`ไปคีย์เฟรม${name}ก่อนหน้า`} disabled={prev === undefined} className="mouse:h-7 mouse:min-w-7" onClick={() => go(prev)}>
         <ChevronLeft size={14} aria-hidden />
       </IconButton>
@@ -81,7 +81,7 @@ function KeyNav({ clip, prop, name }: { clip: Clip; prop: KeyProp; name: string 
         aria-label={`จังหวะการเปลี่ยน${name}จากคีย์นี้ไปคีย์ถัดไป`}
         value={easeAt(clip, prop, lt)}
         onChange={(e) => editClip(clip.id, (c) => setEaseAt(c, prop, nowIn(c), e.target.value as KeyEase))}
-        className="h-7 min-w-28 flex-1 rounded-md bg-ed-panel px-1.5 text-xs text-ed-text outline-none ring-1 ring-ed-line focus:ring-ed-accent pointer-coarse:h-11"
+        className="h-7 min-w-28 flex-1 rounded-lg bg-white px-1.5 text-xs text-ed-text outline-none ring-1 ring-transparent focus:ring-ed-accent pointer-coarse:h-11"
       >
         {(Object.keys(EASE_LABEL) as KeyEase[]).map((e) => (
           <option key={e} value={e}>

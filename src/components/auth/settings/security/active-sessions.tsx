@@ -6,7 +6,7 @@ import {
 } from "@better-auth-ui/core"
 import { useAuth, useListSessions, useSession } from "@better-auth-ui/react"
 import { Fragment } from "react"
-import { Card, CardContent } from "@/components/shadcn/card"
+import { Card, CardContent, CardHeader } from "@/components/shadcn/card"
 import {
   Item,
   ItemContent,
@@ -47,11 +47,12 @@ export function ActiveSessions({ className }: ActiveSessionsProps) {
 
   return (
     <div>
-      <h2 className="mb-3 text-base font-semibold">
-        {localization.settings.activeSessions}
-      </h2>
-
-      <Card className={cn("gap-0 p-0", className)}>
+      <Card className={cn("gap-0 p-0!", className)}>
+        <CardHeader className="pt-(--card-spacing) pb-1">
+          <h2 className="text-xl font-semibold">
+            {localization.settings.activeSessions}
+          </h2>
+        </CardHeader>
         <CardContent className="p-0">
           {isReauthenticationRequiredError(error) ? (
             <ReauthenticationAction />

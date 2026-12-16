@@ -61,25 +61,25 @@ export function Modal({
         }
       }}
       className={cn(
-        "m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl bg-white p-0 text-ink shadow-lift backdrop:bg-ink/45 max-sm:mb-3 fold:ml-[calc(50vw+0.75rem)] fold:mr-3 fold:w-auto",
+        "pop m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] overflow-hidden !rounded-3xl p-0 text-ink backdrop:bg-[rgb(30_42_60/0.42)] max-sm:mb-3 fold:ml-[calc(50vw+0.75rem)] fold:mr-3 fold:w-auto",
         wide ? "max-w-[880px]" : "max-w-[540px]",
         className,
       )}
     >
       <div className="flex max-h-[92dvh] flex-col">
-        <div className="flex items-start gap-3 px-5 pb-3 pt-5 sm:px-6 short:pb-1 short:pt-3">
+        <div className="flex items-start gap-3 px-5 pb-3 pt-5 sm:px-7 sm:pt-6 short:pb-1 short:pt-3">
           <div className="min-w-0 flex-1">
-            <h2 id={id} className="text-lg font-bold leading-snug">
+            <h2 id={id} className="text-xl font-semibold">
               {title}
             </h2>
-            {sub && <div className="mt-1 text-sm leading-relaxed text-ink-2">{sub}</div>}
+            {sub && <div className="mt-0.5 text-sm text-ink-2">{sub}</div>}
           </div>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="ปิด" className="-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-2 transition-colors hover:bg-n-100 hover:text-ink disabled:opacity-30">
+          <button type="button" onClick={onClose} disabled={busy} aria-label="ปิด" className="-mr-1.5 -mt-1.5 grid size-11 shrink-0 place-items-center rounded-full bg-n-100 text-ink transition-colors hover:bg-n-200 disabled:opacity-30">
             <X size={18} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-6 sm:pb-6">{children}</div>
-        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-2 px-5 py-3.5 sm:px-6 short:py-2">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-7 sm:pb-7">{children}</div>
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 px-5 pb-5 pt-2 max-sm:[&>*]:flex-1 sm:px-7 sm:pb-6 short:py-2">{footer}</div>}
       </div>
     </dialog>
   );
@@ -94,7 +94,7 @@ export function Progress({ pct, label }: { pct: number; label: string }) {
         <span className="tnum text-ink-2">{Math.round(pct)}%</span>
       </div>
       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-n-100" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-        <div className="h-full w-full origin-left bg-sky-deep transition-transform" style={{ transform: `scaleX(${Math.max(0, Math.min(100, pct)) / 100})` }} />
+        <div className="h-full w-full origin-left rounded-full bg-ink transition-transform" style={{ transform: `scaleX(${Math.max(0, Math.min(100, pct)) / 100})` }} />
       </div>
     </div>
   );
@@ -104,7 +104,7 @@ export function Progress({ pct, label }: { pct: number; label: string }) {
 export function Problem({ children, className }: { children: ReactNode; className?: string }) {
   if (!children) return null;
   return (
-    <p role="alert" className={cn("rounded-xl bg-bad-tint px-3.5 py-2.5 text-sm leading-relaxed text-bad", className)}>
+    <p role="alert" className={cn("rounded-2xl bg-bad-tint px-4 py-3 text-sm text-bad", className)}>
       {children}
     </p>
   );

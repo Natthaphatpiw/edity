@@ -18,7 +18,6 @@
 import { useEditor, type AssetSignals } from "../editor/store";
 import { analyzeAudio } from "../editor/audio-analysis";
 import { blobForAsset } from "../editor/persist";
-import { mainTrack, projectDuration } from "../editor/ops";
 import type { ImageCredit, MediaAsset, Project } from "../editor/types";
 import {
   DEFAULT_AI_TIER,
@@ -37,19 +36,20 @@ import {
   type VideoUnderstanding,
 } from "./contracts";
 import { chunkWindows, compact, mergeChunks } from "./merge";
-import { compileScript, validateScript, type CompileStats } from "./compiler";
-import { surfaceFor } from "./catalog";
+import { validateScript, type CompileStats } from "./compiler";
 import { localBrief, localPlan } from "./local-planner";
+import { applyProductFixes, assembleCut, checkDraft, ensureOnMain, mainSources, productsToConfirm, projectContext, standInBrief, standInPlan, type ConfirmProduct } from "./pipeline-core";
 import { applyPatches, timelineContext } from "./revise";
 import { styleToPreferences, type StyleDNA } from "./reference";
 import { ApiError, aiBlocked, api, getToken, needsSignIn, outOfCredits } from "../api/client";
 import { aiStatus, runAI, type AIStatus } from "../api/ai";
 import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
-import { forPlanner, handedPictures, readPictures, settleUserPictures } from "./pictures";
-import { forPlannerOverlays, handedOverlays, readOverlays, settleUserOverlays } from "./overlays";
-import { checkPlan } from "./plan-check";
-import { holdWish } from "./cards";
+import { handedPictures, readPictures } from "./pictures";
+import { handedOverlays, readOverlays } from "./overlays";
+import { forPlanner, forPlannerOverlays } from "./settle";
+
+export { applyProductFixes, productsToConfirm, type ConfirmProduct } from "./pipeline-core";
 
 export type StepId = "signals" | "style" | "refine" | "analyze" | "clarify" | "plan" | "review" | "images" | "apply" | "revise" | "render";
 export type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
@@ -87,15 +87,6 @@ export const STEP_TAGS: Partial<Record<StepId, string>> = {
   revise: "AI",
 };
 
-/** a product the video reader named, shown to the creator to confirm or correct before the cut */
-export interface ConfirmProduct {
-  key: string;
-  brand: string;
-  name: string;
-  /** seconds into the source where it is first talked about */
-  at: number;
-}
-
 export interface ClarifyRequest {
   clarify: ClarifyPayload;
   videoSummary: string;
@@ -109,35 +100,6 @@ export interface ClarifyResponse {
   /** the products as the creator confirmed or corrected them */
   products?: ConfirmProduct[];
   skipped?: boolean;
-}
-
-const productKey = (brand: string, name: string) => `${brand}|${name}`.toLowerCase().replace(/\s+/g, " ").trim();
-
-/** the products the reader named, once each, in the order they come up */
-export function productsToConfirm(u: VideoUnderstanding | null): ConfirmProduct[] {
-  const out = new Map<string, ConfirmProduct>();
-  for (const a of u ?? [])
-    for (const p of a.products ?? []) {
-      const brand = (p.brand ?? "").trim(),
-        name = (p.name ?? "").trim();
-      if (!brand && !name) continue;
-      const key = productKey(brand, name);
-      if (!out.has(key)) out.set(key, { key, brand, name, at: p.start });
-    }
-  return [...out.values()].slice(0, 12);
-}
-
-/** writes the creator's corrections back into what the reader saw, so every later stage uses them */
-export function applyProductFixes(u: VideoUnderstanding | null, fixes: ConfirmProduct[] | undefined): VideoUnderstanding | null {
-  if (!u || !fixes?.length) return u;
-  const byKey = new Map(fixes.map((f) => [f.key, f]));
-  return u.map((a) => ({
-    ...a,
-    products: (a.products ?? []).map((p) => {
-      const f = byKey.get(productKey(p.brand ?? "", p.name ?? ""));
-      return f ? { ...p, brand: f.brand.trim().slice(0, 60), name: f.name.trim().slice(0, 100) } : p;
-    }),
-  }));
 }
 
 /** a clip the creator edited before; either a file to read now or a style already read/saved */
@@ -298,85 +260,7 @@ async function signalsFor(asset: MediaAsset): Promise<AssetSignals | null> {
 }
 
 /** Video assets the AI should edit on the main track (excludes secondary overlay videos handed separately). */
-function sourceAssets(p: Project): MediaAsset[] {
-  const main = mainTrack(p);
-  const overlayIds = new Set(handedOverlays(p).map((a) => a.id));
-  const onMain = [
-    ...new Set(
-      p.clips
-        .filter((c) => c.trackId === main.id && c.type === "video")
-        .sort((a, b) => a.start - b.start)
-        .map((c) => (c as { assetId: string }).assetId),
-    ),
-  ];
-  const assets = onMain.map((id) => p.assets.find((a) => a.id === id)).filter((a): a is MediaAsset => !!a && a.kind === "video");
-  return assets.length ? assets : p.assets.filter((a) => a.kind === "video" && a.source === "upload" && !overlayIds.has(a.id));
-}
-
-/** Make sure every source video is on the main track once (the AI rebuilds from sources). */
-function ensureOnMain(p: Project, assets: MediaAsset[]): Project {
-  const main = mainTrack(p);
-  if (p.clips.some((c) => c.trackId === main.id)) return p;
-  let t = 0;
-  const clips = assets.map((a) => {
-    const c = {
-      id: `clp_src_${a.id}`,
-      type: "video" as const,
-      trackId: main.id,
-      assetId: a.id,
-      start: t,
-      duration: a.duration,
-      trimStart: 0,
-      speed: 1,
-      volume: 1,
-      muted: false,
-      fadeIn: 0,
-      fadeOut: 0,
-    };
-    t += a.duration;
-    return c;
-  });
-  return {
-    ...p,
-    clips: [...p.clips, ...(clips as unknown as Project["clips"])],
-  };
-}
-
-function projectContext(p: Project, assets: MediaAsset[]) {
-  const main = mainTrack(p);
-  return compact({
-    aspectRatio: p.aspectRatio,
-    currentDuration: projectDuration(p),
-    sourceVideos: assets.map((a) => ({
-      assetId: a.id,
-      name: a.name,
-      duration: a.duration,
-      width: a.width,
-      height: a.height,
-      hasAudio: a.hasAudio,
-    })),
-    currentMainTrack: p.clips
-      .filter((c) => c.trackId === main.id && c.type === "video")
-      .sort((a, b) => a.start - b.start)
-      .map((c) => {
-        const v = c as { assetId: string; trimStart: number; speed: number };
-        return {
-          assetId: v.assetId,
-          from: v.trimStart,
-          to: v.trimStart + c.duration * v.speed,
-          timelineStart: c.start,
-        };
-      }),
-    otherClips: p.clips
-      .filter((c) => c.trackId !== main.id && !c.aiNote)
-      .map((c) => ({
-        type: c.type,
-        start: c.start,
-        duration: c.duration,
-        text: c.type === "text" ? c.text : undefined,
-      })),
-  });
-}
+const sourceAssets = (p: Project) => mainSources(p, new Set(handedOverlays(p).map((a) => a.id)));
 
 async function pool<T, R>(items: T[], limit: number, fn: (x: T, i: number) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
@@ -483,7 +367,7 @@ export async function runAIEdit(
 
   const project = useEditor.getState().project;
   const assets = sourceAssets(project);
-  if (assets.length === 0) throw new Error("ยังไม่มีวิดีโอในโปรเจกต์ — อัปโหลดคลิปก่อน แล้วค่อยสั่ง AI นะครับ");
+  if (assets.length === 0) throw new Error("ยังไม่มีวิดีโอในโปรเจกต์ อัปโหลดคลิปก่อน แล้วค่อยสั่ง AI นะครับ");
   const key = assets.map((a) => a.id).join("|");
   const followUp = loadMemory()?.key === key && !opts.reference;
   const userPrompt = prompt.trim();
@@ -546,12 +430,12 @@ export async function runAIEdit(
     if (a.hasAudio === false || !sig || sig.audioIssue === "no-audio") {
       audioProblemNames.push(a.name);
       warnings.push(
-        `ไฟล์ "${a.name}" ไม่มีเสียงหรือเสียงเงียบสนิท — ระบบข้ามการตัดช่วงเงียบอัตโนมัติ กรุณาตรวจสอบเสียงของไฟล์ต้นฉบับ`,
+        `ไฟล์ "${a.name}" ไม่มีเสียงหรือเสียงเงียบสนิท ระบบข้ามการตัดช่วงเงียบอัตโนมัติ กรุณาตรวจสอบเสียงของไฟล์ต้นฉบับ`,
       );
     } else if (sig.audioIssue === "too-quiet") {
       audioProblemNames.push(a.name);
       warnings.push(
-        `ไฟล์ "${a.name}" มีเสียงต้นฉบับเบาผิดปกติ (พีค ${sig.peakDb ?? "?"} dBFS) — ระบบข้ามการตัดช่วงเงียบอัตโนมัติเพื่อไม่ให้ตัดพลาด แนะนำให้ตรวจสอบไฟล์ต้นฉบับ`,
+        `ไฟล์ "${a.name}" มีเสียงต้นฉบับเบาผิดปกติ (พีค ${sig.peakDb ?? "?"} dBFS) ระบบข้ามการตัดช่วงเงียบอัตโนมัติเพื่อไม่ให้ตัดพลาด แนะนำให้ตรวจสอบไฟล์ต้นฉบับ`,
       );
     }
   }
@@ -631,8 +515,7 @@ export async function runAIEdit(
       step("refine", "done", `สไตล์ ${brief.stylePreset}, ${brief.platform} ${brief.aspectRatio}, ${brief.audience}`);
     } catch (e) {
       degrade("refine", e, "AI อ่านคำขอไม่สำเร็จ");
-      brief = followUp ? memory!.brief : localBrief(effectivePrompt);
-      brief = { ...brief, refinedPrompt: brief.refinedPrompt.replace("(โหมดจำลอง)", "(ระบบสำรอง)") };
+      brief = standInBrief(followUp ? memory!.brief : localBrief(effectivePrompt));
       step("refine", "done", `ระบบสำรอง, สไตล์ ${brief.stylePreset}, ${brief.platform} ${brief.aspectRatio}`);
     }
     abortCheck();
@@ -713,7 +596,7 @@ export async function runAIEdit(
           step("analyze", "done", `${jobs.length} ช่วง, ถอดเสียง ${lines} ประโยค, ไฮไลต์ ${understanding.reduce((s, u) => s + u.highlights.length, 0)} จุด`);
         }
       }
-      if (fallbacks.includes("analyze")) step("analyze", "skipped", "Gemini ไม่ว่าง — ใช้การฟังเสียง/ช่วงเงียบแทนการดูภาพ");
+      if (fallbacks.includes("analyze")) step("analyze", "skipped", "Gemini ไม่ว่าง ใช้การฟังเสียง/ช่วงเงียบแทนการดูภาพ");
     }
     abortCheck();
 
@@ -885,9 +768,8 @@ export async function runAIEdit(
     }
     if (!draft) {
       if (!fallbacks.includes("plan")) fallbacks.push("plan");
-      const lp = localPlan(brief, ensureOnMain(project, assets), signals);
       // same planner as the no-key mode, but here it is a stand-in for a busy/failed Gemini stage
-      script = { ...lp, summary: lp.summary.replace("(โหมดจำลอง) ", ""), review: { issues: [], fixes: [], warnings: [] } };
+      script = standInPlan(brief, ensureOnMain(project, assets), signals);
       step("plan", "done", `ระบบสำรอง, ${script.summary}`);
     }
     abortCheck();
@@ -895,18 +777,7 @@ export async function runAIEdit(
     // 3 — LLM3 review (+ one repair round driven by the deterministic validator)
     step("review", "running");
     // Always run deterministic checkPlan so review gets concrete findings (over-cutting, sparse/AI-slop text, duplicate titles, missing user media)
-    const draftCheck = draft
-      ? checkPlan(draft, {
-          understanding,
-          preferences,
-          brief,
-          errors: validateScript(draft, ensureOnMain(project, assets)).errors,
-          pictureIds: userPictures?.map((x) => x.id),
-          promptedPictureIds: userPictures?.filter((x) => !!x.userPrompt?.trim()).map((x) => x.id),
-          overlayIds: userOverlays?.map((x) => x.id),
-          promptedOverlayIds: userOverlays?.filter((x) => !!x.userPrompt?.trim()).map((x) => x.id),
-        })
-      : null;
+    const draftCheck = draft ? checkDraft(draft, { project, understanding, preferences, brief, pictures: userPictures, overlays: userOverlays }) : null;
     const reviewPolicy = status.reviewByTier?.[tier] ?? status.review ?? (tier === "balanced" ? "auto" : "always");
     const autoReview = reviewPolicy === "auto";
     let reviewed = false;
@@ -976,54 +847,34 @@ export async function runAIEdit(
   }
   abortCheck();
 
-  // 3.4 — the user's own pictures & secondary overlay videos: each one placed cleanly, or explained
-  if (ownPictures.length) {
-    await picturesRead();
-    script = settleUserPictures(script, ownPictures.map((a) => ({ id: a.id, name: a.name, info: pictureNotes.get(a.id) ?? a.picture })), understanding).script;
-  }
-  if (ownOverlays.length) {
-    await overlaysRead();
-    script = settleUserOverlays(script, ownOverlays.map((a) => ({ id: a.id, name: a.name, duration: a.duration, info: overlayNotes.get(a.id) ?? a.overlay })), understanding).script;
-  }
-
-  // 3.5 — strip any stray non-user image ops (users now generate/pick images via the standalone AI Image Studio and attach them explicitly)
-  if (script.ops.some((o) => o.tool === "image" && !o.pictureId)) {
-    script = { ...script, ops: script.ops.filter((o) => o.tool !== "image" || !!o.pictureId) };
-  }
+  // what was read from the user's own pictures & secondary overlay videos, even when no stage waited for it
+  await picturesRead();
+  await overlaysRead();
   abortCheck();
 
-  // 4 — validate + compile + commit (one undo step)
+  // 4 — place the user's media, validate, compile, commit (one undo step)
   step("apply", "running");
-  const current = ensureOnMain(useEditor.getState().project, assets);
-  // what was read from each picture / overlay stays on its asset: the next plan reads nothing again
-  const onMain =
-    pictureNotes.size || overlayNotes.size
-      ? {
-          ...current,
-          assets: current.assets.map((a) => ({
-            ...a,
-            ...(pictureNotes.has(a.id) && !a.picture ? { picture: pictureNotes.get(a.id) } : {}),
-            ...(overlayNotes.has(a.id) && !a.overlay ? { overlay: overlayNotes.get(a.id) } : {}),
-          })),
-        }
-      : current;
-  const base = onMain;
-  const v = validateScript(script, base);
-  if (!v.script.segments.length) throw new Error("แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้: " + v.errors.join(", "));
-  const holdCards = holdWish(typed) ?? ((followUp && memory?.holdCards) || false);
-  const out = compileScript(base, v.script, understanding, style, {
-    platform: brief.platform,
-    surface: surfaceFor(brief),
-    holdCards,
+  const out = assembleCut({
+    project: useEditor.getState().project,
+    sources: assets,
+    script,
+    understanding,
+    brief,
+    style,
+    typed,
+    heldCards: followUp && memory?.holdCards,
+    pictures: ownPictures.map((a) => ({ id: a.id, name: a.name, info: pictureNotes.get(a.id) ?? a.picture })),
+    overlays: ownOverlays.map((a) => ({ id: a.id, name: a.name, duration: a.duration, info: overlayNotes.get(a.id) ?? a.overlay })),
   });
-  warnings.push(...v.warnings, ...out.warnings);
+  if (!out.stats) throw new Error("แผนตัดต่อไม่มีช่วงวิดีโอที่ใช้ได้: " + out.errors.join(", "));
+  warnings.push(...out.warnings);
   useEditor.getState().commit(() => out.project, { select: [] });
   useEditor.getState().setTime(0);
   step("apply", "done", `${out.stats.originalDuration.toFixed(1)}s → ${out.stats.finalDuration.toFixed(1)}s`);
 
   // don't cache a degraded run as "the" analysis — the next request should try Gemini again
-  if (!fallbacks.includes("analyze")) saveMemory({ key, brief, understanding, preferences, style, tier, holdCards });
-  if (mode === "gemini") rememberEdit(preferences, userPrompt || v.script.summary);
+  if (!fallbacks.includes("analyze")) saveMemory({ key, brief, understanding, preferences, style, tier, holdCards: out.holdCards });
+  if (mode === "gemini") rememberEdit(preferences, userPrompt || out.script.summary);
   return {
     mode,
     fallbacks,
@@ -1033,7 +884,7 @@ export async function runAIEdit(
     preferences,
     style,
     understanding,
-    script: v.script,
+    script: out.script,
     stats: out.stats,
     warnings,
     credits: out.project.clips.flatMap((c) => {

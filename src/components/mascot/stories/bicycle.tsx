@@ -1,7 +1,7 @@
 "use client";
 
 /** A bike ride: an easy stretch, a hill that takes some effort, and the long roll down the other side. */
-import { MascotFigure } from "../figure";
+import { HOLD, MascotFigure } from "../figure";
 import { bump, clamp01 } from "../motion";
 import { C, Cloud, GROUND, Tuft, f, type Story } from "./kit";
 
@@ -199,7 +199,9 @@ export const bicycle: Story = {
       y: SEAT.y,
       scale: SCALE,
       held: "prop",
-      hand: false,
+      // the bar belongs to the bicycle: it stays where the frame ends, not where things are held
+      heldX: -HOLD.x,
+      heldY: -HOLD.y,
       hand2: true,
       hand2X: 452,
       hand2Y: 300,

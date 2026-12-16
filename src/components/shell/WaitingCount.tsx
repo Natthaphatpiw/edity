@@ -7,14 +7,13 @@ import { useWaiting } from "@/lib/site/waiting";
  * The small number on a Creator Hub or employer entry: how many things there wait for this
  * person. Nothing is drawn at zero. Screen readers hear it as part of the link's name.
  */
-export function WaitingCount({ side, className, invert }: { side: "hub" | "employer"; className?: string; invert?: boolean }) {
+export function WaitingCount({ side, className }: { side: "hub" | "employer"; className?: string }) {
   const n = useWaiting(side);
   if (n <= 0) return null;
   return (
     <span
       className={cn(
-        "tnum inline-grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-[5px] text-xs font-semibold leading-none",
-        invert ? "bg-white text-ink" : "bg-ink text-white",
+        "tnum inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-alert px-1.5 text-xs font-medium leading-none text-white",
         className,
       )}
     >

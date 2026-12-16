@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Bookmark, BookmarkCheck, Music2, Upload } from "lucide-react";
+import { Bookmark, BookmarkCheck, Upload } from "lucide-react";
 import { api, ApiError, outOfCredits, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
@@ -16,9 +16,13 @@ import { openTemplateInEditor } from "@/lib/templates/open";
 import { isVideo } from "@/lib/studio/intake";
 import { onePerKind } from "@/lib/templates/mix";
 import { cn } from "@/lib/util/format";
-import { Button } from "@/components/ui/Button";
-import { Facts } from "@/components/ui/Facts";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Card, CardHead, Pair } from "@/components/ui/Card";
 import { SampleTag } from "@/components/ui/Marks";
+import { Page, PageHead } from "@/components/ui/PageHead";
+import { SaveBar } from "@/components/ui/SaveBar";
+import { Empty } from "@/components/workspace/form";
+import { Problem } from "@/components/workspace/Modal";
 import { TemplateTile } from "./TemplateTile";
 
 type View = Template & { saved?: boolean; owned?: boolean };
@@ -29,20 +33,41 @@ const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec 
 export function TemplateDetail() {
   const { id } = useParams<{ id: string }>();
   const { data, error, setData } = useApi<{ template: View; related: Template[] }>(`/v1/templates/${id}`);
-  if (error) return <p className="mx-auto max-w-[1100px] px-4 py-16 text-ink-2 sm:px-6">{error}</p>;
+  if (error)
+    return (
+      <Page narrow>
+        <Empty
+          icon="templates"
+          title={error}
+          action={
+            <ButtonLink href="/templates" variant="line">
+              ดูเทมเพลตทั้งหมด
+            </ButtonLink>
+          }
+        />
+      </Page>
+    );
   if (!data) return <DetailSkeleton />;
   return <Detail t={data.template} related={data.related} onChange={(t) => setData({ ...data, template: t })} />;
 }
 
+/** clip, shots and the buy card: one above the other on a phone, two columns on a tablet, three on a desk */
+const GRID =
+  "mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-4 short:grid-cols-[170px_minmax(0,1fr)] md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-5 xl:grid-cols-[340px_minmax(0,1fr)_356px]";
+/** as tall as the screen allows on a phone, so the clip is seen whole above the floating bar */
+const CLIP = "mx-auto w-full max-w-[min(100%,36dvh)] short:max-w-none md:sticky md:top-28 md:row-span-2 md:max-w-none low:static short:row-span-2 xl:row-span-1";
+
 export function DetailSkeleton() {
   return (
-    <div className="mx-auto grid max-w-[1100px] gap-10 px-4 py-10 sm:px-6 md:grid-cols-[320px_1fr]">
-      <div className="aspect-[9/16] animate-pulse rounded-3xl bg-n-100" />
-      <div className="space-y-3">
-        <div className="h-9 w-2/3 animate-pulse rounded bg-n-100" />
-        <div className="h-5 w-1/2 animate-pulse rounded bg-n-100" />
+    <Page>
+      <div className="h-11 w-2/3 max-w-96 animate-pulse rounded-2xl bg-ink/5" />
+      <div className="mt-2 h-6 w-1/2 max-w-72 animate-pulse rounded-xl bg-ink/5" />
+      <div className={GRID} aria-busy>
+        <div className={cn(CLIP, "aspect-[9/16] animate-pulse rounded-3xl bg-ink/5")} />
+        <div className="h-72 animate-pulse rounded-3xl bg-ink/5 xl:order-last" />
+        <div className="h-96 animate-pulse rounded-3xl bg-ink/5" />
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -96,18 +121,50 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
   const song = spec.music !== "none" ? MUSIC_LIBRARY.find((m) => m.id === spec.music) : undefined;
   const starts = spec.slots.map((_, i) => spec.slots.slice(0, i).reduce((a, x) => a + x.duration, 0));
 
+  const price = t.price > 0 && !t.owned ? `${creditCost} เครดิต` : t.price > 0 ? "ปลดล็อกแล้ว" : "ฟรี";
+
+  /** the one main action; a phone gets it in the bar at the bottom, wider screens in the card */
+  const main = (className: string) =>
+    !locked ? (
+      <Button size="lg" className={className} onClick={() => files.current?.click()} disabled={!!busy}>
+        <Upload size={18} /> {busy === "use" ? "กำลังเตรียม Editor…" : `เลือกคลิปใส่ ${t.slotCount} ช่อง`}
+      </Button>
+    ) : user ? (
+      <Button size="lg" className={className} onClick={() => void unlockWithCredits()} disabled={busy === "credits"}>
+        {busy === "credits" ? "กำลังปลดล็อก…" : `ปลดล็อกด้วย ${creditCost} เครดิต`}
+      </Button>
+    ) : (
+      <ButtonLink size="lg" href={signInHref(`/templates/${t.id}`)} className={className}>
+        เข้าสู่ระบบเพื่อปลดล็อก
+      </ButtonLink>
+    );
+
   return (
-    <div className="mx-auto max-w-[1100px] px-4 pb-10 pt-8 sm:px-6 md:pt-10 short:pt-5">
-      <nav aria-label="ตำแหน่ง" className="text-sm text-ink-2">
-        <Link href="/templates" className="inline-flex min-h-8 items-center hover:text-ink hover:underline pointer-coarse:min-h-11">
+    <Page>
+      <nav aria-label="ตำแหน่ง" className="-mt-2 text-sm text-n-700">
+        <Link href="/templates" className="inline-flex min-h-11 items-center hover:text-ink hover:underline">
           เทมเพลต
         </Link>{" "}
         / {TEMPLATE_CATEGORIES[t.category]}
       </nav>
+      <PageHead title={t.title} sub={t.description} />
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-7 short:grid-cols-[170px_minmax(0,1fr)] md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-12">
-        <div className="w-full max-w-[210px] md:sticky md:top-24 md:max-w-[300px] md:self-start low:static">
-          <div className="relative overflow-hidden rounded-2xl bg-n-900 ring-1 ring-ink/10" style={{ aspectRatio: t.aspectRatio === "3:4" ? "3/4" : "9/16" }}>
+      <input
+        ref={files}
+        type="file"
+        accept="video/*,image/*,.mov,.mp4,.m4v,.webm"
+        multiple
+        hidden
+        onChange={(e) => {
+          const fs = Array.from(e.target.files ?? []).filter((f) => isVideo(f) || f.type.startsWith("image/"));
+          e.target.value = "";
+          if (fs.length) void use(fs);
+        }}
+      />
+
+      <div className={GRID}>
+        <div className={CLIP}>
+          <div className="overflow-hidden rounded-3xl bg-n-900 shadow-object" style={{ aspectRatio: t.aspectRatio === "3:4" ? "3/4" : "9/16" }}>
             {t.previewVideo ? (
               <video src={t.previewVideo} poster={t.cover} autoPlay muted loop playsInline className="h-full w-full object-cover" />
             ) : (
@@ -117,101 +174,81 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
           </div>
         </div>
 
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold md:text-3xl">{t.title}</h1>
-          <Facts className="tnum mt-2 text-sm text-ink-2">
-            <>
-              โดย {t.author.handle === "edity" ? "ทีม Edity" : `@${t.author.handle}`} {t.source === "community" && <SampleTag />}
-            </>
-            {`${t.slotCount} ช่อง ${Math.round(t.duration)} วินาที`}
-            {t.aspectRatio === "3:4" ? "แนวตั้ง 3:4" : "แนวตั้ง 9:16"}
-          </Facts>
-          {t.description && <p className="mt-4 max-w-[60ch] text-base leading-relaxed">{t.description}</p>}
-
-          {/* action */}
-          <div className="mt-6 border-y border-line py-5">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="tnum text-2xl font-bold">{t.price > 0 && !t.owned ? `${creditCost} เครดิต` : t.price > 0 ? "ปลดล็อกแล้ว" : "ฟรี"}</span>
-              {t.price > 0 && <span className="text-sm text-ink-2">{t.owned ? "ใช้ได้ไม่จำกัด" : "ปลดล็อกครั้งเดียว ใช้ได้ตลอด"}</span>}
-            </div>
-            <input
-              ref={files}
-              type="file"
-              accept="video/*,image/*,.mov,.mp4,.m4v,.webm"
-              multiple
-              hidden
-              onChange={(e) => {
-                const fs = Array.from(e.target.files ?? []).filter((f) => isVideo(f) || f.type.startsWith("image/"));
-                e.target.value = "";
-                if (fs.length) void use(fs);
-              }}
-            />
-            {locked ? (
-              !user ? (
-                <Link href={signInHref(`/templates/${t.id}`)} className="mt-4 inline-flex h-11 items-center rounded-full bg-ink px-5 font-semibold text-white">
-                  เข้าสู่ระบบเพื่อปลดล็อก
-                </Link>
-              ) : (
-                <div className="mt-4">
-                  <Button onClick={() => void unlockWithCredits()} disabled={busy === "credits"}>
-                    {busy === "credits" ? "กำลังปลดล็อก…" : `ปลดล็อกด้วย ${creditCost} เครดิต`}
-                  </Button>
-                  <p className="mt-3 text-sm text-ink-2">
-                    หรือ{" "}
-                    <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "ใช้เทมเพลตได้ทุกชิ้น", onSuccess: () => onChange({ ...t, owned: true }) })} className="min-h-9 font-semibold text-ink underline underline-offset-4">
-                      สมัคร Pro
-                    </button>{" "}
-                    แล้วใช้ได้ทุกเทมเพลต
-                  </p>
-                </div>
-              )
-            ) : (
-              <div className="mt-4 flex flex-wrap gap-2.5">
-                <Button onClick={() => files.current?.click()} disabled={!!busy}>
-                  <Upload size={16} /> {busy === "use" ? "กำลังเตรียม Editor…" : `เลือกคลิปใส่ ${t.slotCount} ช่อง`}
-                </Button>
-                <Button variant="line" onClick={() => void use([])} disabled={!!busy}>
-                  เปิดใน Editor ก่อน ใส่คลิปทีหลัง
-                </Button>
-              </div>
-            )}
-            {!locked && <p className="mt-2.5 text-sm text-muted">เลือกหลายไฟล์ได้ คลิปจะเรียงลงช่องตามลำดับ ช่องที่เหลือใส่ต่อใน Editor</p>}
-            {error && (
-              <p role="alert" className="mt-3 text-sm text-bad">
-                {error}
-              </p>
-            )}
-            {user && (
-              <button type="button" onClick={() => void save()} disabled={busy === "save"} className="mt-2 flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink">
-                {t.saved ? <BookmarkCheck size={16} className="text-sky-deep" /> : <Bookmark size={16} />}
-                {t.saved ? "บันทึกไว้แล้ว" : "บันทึกไว้ดูทีหลัง"}
-              </button>
-            )}
+        {/* what it costs, what is in it, and the way to use it */}
+        <Card as="aside" className="xl:sticky xl:top-28 xl:order-last low:static" aria-label="ใช้เทมเพลตนี้">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="tnum text-2xl font-semibold">{price}</span>
+            {t.price > 0 && <span className="text-right text-sm text-ink-2">{t.owned ? "ใช้ได้ไม่จำกัด" : "ปลดล็อกครั้งเดียว ใช้ได้ตลอด"}</span>}
           </div>
 
-          {/* storyboard */}
-          <h2 className="mt-10 text-lg font-semibold">ช่องที่ต้องถ่าย</h2>
-          <ol className="mt-4 divide-y divide-line-2 border-y border-line-2">
+          <div className="mt-4 grid gap-2.5">
+            {main("w-full max-md:hidden short:!inline-flex")}
+            {!locked && (
+              <Button variant="line" className="w-full !px-3" onClick={() => void use([])} disabled={!!busy}>
+                เปิดใน Editor ก่อน ใส่คลิปทีหลัง
+              </Button>
+            )}
+          </div>
+          {locked && user && (
+            <p className="mt-2.5 text-sm text-ink-2">
+              หรือ{" "}
+              <button
+                type="button"
+                onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "ใช้เทมเพลตได้ทุกชิ้น", onSuccess: () => onChange({ ...t, owned: true }) })}
+                className="min-h-9 font-medium text-sky-deep hover:text-ink hover:underline pointer-coarse:min-h-11"
+              >
+                สมัคร Pro
+              </button>{" "}
+              แล้วใช้ได้ทุกเทมเพลต
+            </p>
+          )}
+          {!locked && <p className="mt-3 text-sm text-ink-2">เลือกหลายไฟล์ได้ คลิปจะเรียงลงช่องตามลำดับ ช่องที่เหลือใส่ต่อใน Editor</p>}
+          {error && <Problem className="mt-3">{error}</Problem>}
+
+          <dl className="mt-4 border-t border-line-2 pt-2">
+            <Pair name="โดย">
+              <span className="inline-flex items-center gap-2">
+                {t.author.handle === "edity" ? "ทีม Edity" : `@${t.author.handle}`} {t.source === "community" && <SampleTag />}
+              </span>
+            </Pair>
+            <Pair name="ความยาว">{`${t.slotCount} ช่อง ${Math.round(t.duration)} วินาที`}</Pair>
+            <Pair name="สัดส่วน">{t.aspectRatio === "3:4" ? "แนวตั้ง 3:4" : "แนวตั้ง 9:16"}</Pair>
+            <Pair name="เพลง">{song?.label ?? "ไม่ใส่เพลง"}</Pair>
+            <Pair name="โทนสี">{FILTER_PRESETS[spec.filterPreset]?.label ?? "ปกติ"}</Pair>
+            <Pair name="เสียงเอฟเฟกต์">{spec.sfx.length} จุด</Pair>
+          </dl>
+          {t.tags.length > 0 && <p className="mt-2 text-sm text-ink-2">{t.tags.map((x) => `#${x}`).join("  ")}</p>}
+
+          {user && (
+            <Button variant="quiet" size="sm" onClick={() => void save()} disabled={busy === "save"} className="-mx-2 mt-3 !px-3">
+              {t.saved ? <BookmarkCheck size={17} className="text-sky-deep" /> : <Bookmark size={17} />}
+              {t.saved ? "บันทึกไว้แล้ว" : "บันทึกไว้ดูทีหลัง"}
+            </Button>
+          )}
+        </Card>
+
+        <Card aria-labelledby="shots-h">
+          <CardHead id="shots-h" title="ช่องที่ต้องถ่าย" />
+          <ol className="mt-2 divide-y divide-line-2">
             {spec.slots.map((s, i) => {
-              const from = starts[i];
               const texts = spec.texts.filter((x) => x.slot === i);
               return (
-                <li key={i} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-3 py-3.5">
-                  <span className="tnum pt-0.5 text-sm text-ink-2">{clock(from)}</span>
+                <li key={i} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-3 py-3.5">
+                  <span className="tnum pt-0.5 text-sm text-ink-2">{clock(starts[i])}</span>
                   <span className="min-w-0">
-                    <span className="block text-base font-medium">{s.label}</span>
+                    <span className="block font-medium">{s.label}</span>
                     <span className="block text-sm text-ink-2">{s.hint}</span>
                     {texts.length > 0 && (
-                      <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      <span className="mt-2 flex flex-wrap gap-1.5">
                         {texts.map((x, j) => (
-                          <span key={j} className="rounded bg-n-50 px-1.5 py-0.5 text-xs">
+                          <span key={j} className="rounded-lg bg-n-100 px-2.5 py-1 text-sm">
                             “{x.text}”
                           </span>
                         ))}
                       </span>
                     )}
                   </span>
-                  <span className="tnum text-right text-sm text-muted">
+                  <span className="tnum pt-0.5 text-right text-sm text-ink-2">
                     {s.duration.toFixed(1)} วิ
                     {i > 0 && s.transition !== "none" && <span className="block">{TRANSITION_LABELS[s.transition] ?? s.transition}</span>}
                   </span>
@@ -219,36 +256,26 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
               );
             })}
           </ol>
-          <dl className="mt-5 grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-muted">เพลง</dt>
-              <dd className="mt-0.5 flex items-center gap-1.5">
-                <Music2 size={14} /> {song?.label ?? "ไม่ใส่เพลง"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">โทนสี</dt>
-              <dd className="mt-0.5">{FILTER_PRESETS[spec.filterPreset]?.label ?? "ปกติ"}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">เสียงเอฟเฟกต์</dt>
-              <dd className="mt-0.5">{spec.sfx.length} จุด</dd>
-            </div>
-          </dl>
-          {t.tags.length > 0 && <p className="mt-5 text-sm text-ink-2">{t.tags.map((x) => `#${x}`).join("  ")}</p>}
-        </div>
+        </Card>
       </div>
 
       {related.length > 0 && (
-        <section className="mt-16 border-t border-line-2 pt-10">
-          <h2 className="text-xl font-semibold">เทมเพลตใกล้เคียง</h2>
-          <div className={cn("mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-6")}>
+        <section className="mt-9" aria-labelledby="related-h">
+          <h2 id="related-h" className="text-xl font-semibold">
+            เทมเพลตใกล้เคียง
+          </h2>
+          <div className="no-scrollbar -mx-4 mt-3 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-y-6 sm:overflow-visible sm:px-0 lg:grid-cols-6">
             {onePerKind(related, 6).map((r) => (
-              <TemplateTile key={r.id} t={r} />
+              <TemplateTile key={r.id} t={r} className="w-[38vw] shrink-0 snap-start sm:w-auto" />
             ))}
           </div>
         </section>
       )}
-    </div>
+
+      <SaveBar className="mt-6 !flex-nowrap !rounded-full !py-2 !pl-5 !pr-2 md:hidden short:hidden">
+        <span className="tnum min-w-0 truncate font-semibold">{price}</span>
+        {main("ml-auto !h-12 !px-5")}
+      </SaveBar>
+    </Page>
   );
 }

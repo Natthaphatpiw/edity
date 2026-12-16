@@ -9,6 +9,7 @@ import type { BrandViewRadar, MediaInquiry } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { baht, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Card, CardHead } from "@/components/ui/Card";
 import { Chips, Empty } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Facts } from "@/components/ui/Facts";
@@ -19,76 +20,78 @@ export function KitRadar({ radar, onChange }: { radar: BrandViewRadar; onChange:
   const openCheckout = useCheckout((s) => s.openCheckout);
   const clip = (id?: string) => radar.topTargets?.find((t) => t.targetId === id)?.label;
   return (
-    <div className="grid grid-cols-1 gap-10">
-      <section aria-labelledby="asks-h">
-        <h2 id="asks-h" className="text-lg font-bold">
-          ข้อความจากแบรนด์
-        </h2>
-        {radar.inquiries.length === 0 ? (
-          <div className="mt-3">
-            <Empty title="ยังไม่มีข้อความ">แปะลิงก์ไว้ในโปรไฟล์ TikTok และ Instagram เมื่อแบรนด์กดขอใบเสนอราคา ข้อความจะขึ้นที่นี่และเป็นงานใหม่ในแพลนเนอร์</Empty>
-          </div>
-        ) : (
-          <ul className="mt-2 divide-y divide-line-2 border-y border-line-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]">
+      {radar.inquiries.length === 0 ? (
+        <section aria-labelledby="asks-h">
+          <h2 id="asks-h" className="sr-only">
+            ข้อความจากแบรนด์
+          </h2>
+          <Empty icon="chat" title="ยังไม่มีข้อความ">แปะลิงก์ไว้ในโปรไฟล์ TikTok และ Instagram เมื่อแบรนด์กดขอใบเสนอราคา ข้อความจะขึ้นที่นี่และเป็นงานใหม่ในแพลนเนอร์</Empty>
+        </section>
+      ) : (
+        <Card aria-labelledby="asks-h">
+          <CardHead id="asks-h" title="ข้อความจากแบรนด์" />
+          <ul className="mt-1 divide-y divide-line-2">
             {radar.inquiries.map((q) => (
               <Inquiry key={q.id} q={q} onChange={onChange} />
             ))}
           </ul>
-        )}
-      </section>
+        </Card>
+      )}
 
-      <section aria-labelledby="seen-h">
-        <h2 id="seen-h" className="text-lg font-bold">
-          คนที่เข้ามาดู 30 วันล่าสุด
-        </h2>
-        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-line py-5 sm:grid-cols-4">
+      <Card aria-labelledby="seen-h">
+        <CardHead id="seen-h" title="คนที่เข้ามาดู 30 วันล่าสุด" />
+        {/* the visits lead; what those people then did follows */}
+        <dl className="tnum mt-3">
+          <div className="flex items-end justify-between gap-4 pb-3">
+            <dt className="text-sm text-ink-2">
+              เปิดหน้า <span className="block text-xs">7 วันล่าสุด {radar.views7d}</span>
+            </dt>
+            <dd className="text-4xl font-semibold">{radar.views30d.toLocaleString("th-TH")}</dd>
+          </div>
           {(
             [
-              ["เปิดหน้า", radar.views30d, `7 วันล่าสุด ${radar.views7d}`],
-              ["ดูเรตการ์ด", radar.rateCardClicks30d, ""],
-              ["เล่นคลิป", radar.clipClicks30d, ""],
-              ["ส่งข้อความ", radar.inquiries30d, ""],
+              ["ดูเรตการ์ด", radar.rateCardClicks30d],
+              ["เล่นคลิป", radar.clipClicks30d],
+              ["ส่งข้อความ", radar.inquiries30d],
             ] as const
-          ).map(([label, n, note]) => (
-            <div key={label}>
+          ).map(([label, n]) => (
+            <div key={label} className="flex items-baseline justify-between gap-4 border-t border-line-2 py-2.5">
               <dt className="text-sm text-ink-2">{label}</dt>
-              <dd className="tnum text-2xl font-bold leading-tight">{n.toLocaleString("th-TH")}</dd>
-              {note && <dd className="tnum text-sm text-ink-2">{note}</dd>}
+              <dd className="text-lg font-semibold">{n.toLocaleString("th-TH")}</dd>
             </div>
           ))}
         </dl>
         <p className="mt-2 text-sm text-ink-2">หนึ่งคนนับวันละครั้งต่อหนึ่งอย่าง ไม่นับตอนคุณเปิดดูหน้าตัวเอง</p>
-      </section>
+      </Card>
 
       {radar.isPro ? (
-        <div className="grid grid-cols-1 gap-10 @3xl:grid-cols-2">
-          <section aria-labelledby="top-h" className="min-w-0">
-            <h2 id="top-h" className="text-lg font-bold">
-              คลิปที่ถูกกดดูมากที่สุด
-            </h2>
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5 @3xl:grid-cols-2 @4xl:col-span-2">
+          <Card aria-labelledby="top-h">
+            <CardHead id="top-h" title="คลิปที่ถูกกดดูมากที่สุด" />
             {radar.topTargets?.length ? (
-              <ol className="mt-2 divide-y divide-line-2 border-y border-line-2">
+              <ol className="mt-2 divide-y divide-line-2">
                 {radar.topTargets.map((t) => (
-                  <li key={t.targetId} className="flex items-baseline justify-between gap-4 py-2.5 text-base">
+                  <li key={t.targetId} className="flex items-baseline justify-between gap-4 py-3 text-base">
                     <span className="min-w-0 truncate">{t.label}</span>
-                    <span className="tnum shrink-0 text-ink-2">{t.clicks} ครั้ง</span>
+                    <span className="tnum shrink-0 text-sm text-ink-2">
+                      <b className="text-base font-semibold text-ink">{t.clicks}</b> ครั้ง
+                    </span>
                   </li>
                 ))}
               </ol>
             ) : (
               <p className="mt-2 text-sm text-ink-2">ยังไม่มีคนกดดูคลิปใน 30 วันนี้</p>
             )}
-          </section>
-          <section aria-labelledby="log-h" className="min-w-0">
-            <h2 id="log-h" className="text-lg font-bold">
-              ล่าสุด
-            </h2>
+          </Card>
+          <Card aria-labelledby="log-h">
+            <CardHead id="log-h" title="ล่าสุด" />
             {radar.recentEvents?.length ? (
-              <ul className="mt-2 divide-y divide-line-2 border-y border-line-2">
+              <ul className="mt-2 divide-y divide-line-2">
                 {radar.recentEvents.map((e) => (
-                  <li key={e.id} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+                  <li key={e.id} className="flex items-baseline justify-between gap-4 py-3 text-sm">
                     <span className="min-w-0">
-                      <span className="font-medium">{e.company || "ไม่ทราบชื่อ"}</span>
+                      <span className="text-base font-medium">{e.company || "ไม่ทราบชื่อ"}</span>
                       {e.company && e.category && <span className="text-ink-2"> {e.category}</span>}{" "}
                       <span className="text-ink-2">
                         {DID[e.action] ?? e.action}
@@ -103,16 +106,18 @@ export function KitRadar({ radar, onChange }: { radar: BrandViewRadar; onChange:
               <p className="mt-2 text-sm text-ink-2">ยังไม่มีคนเข้ามาใน 30 วันนี้</p>
             )}
             <p className="mt-2 text-sm text-ink-2">ชื่อร้านขึ้นเฉพาะคนที่เข้าสู่ระบบด้วยบัญชีนายจ้างของ Edity</p>
-          </section>
+          </Card>
         </div>
       ) : (
-        <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line px-5 py-5">
-          <div className="min-w-0 flex-1 basis-[300px]">
-            <h2 className="text-lg font-bold">ดูว่าร้านไหนเข้ามา และคลิปไหนดึงคนได้</h2>
-            <p className="mt-1 max-w-[58ch] text-sm text-ink-2">แพ็กเกจ Pro เห็นชื่อร้านที่เข้าสู่ระบบไว้ คลิปที่ถูกกดมากที่สุด และหน้าของคุณจะไม่มีชื่อ Edity ด้านล่าง</p>
+        <Card tone="sky" className="flex flex-wrap items-center gap-x-6 gap-y-4 @4xl:col-span-2" aria-labelledby="radar-pro-h">
+          <div className="min-w-0 flex-1 basis-[280px]">
+            <h2 id="radar-pro-h" className="text-xl font-semibold">
+              ดูว่าร้านไหนเข้ามา และคลิปไหนดึงคนได้
+            </h2>
+            <p className="mt-1 max-w-[58ch] text-sm text-n-700">แพ็กเกจ Pro เห็นชื่อร้านที่เข้าสู่ระบบไว้ คลิปที่ถูกกดมากที่สุด และหน้าของคุณจะไม่มีชื่อ Edity ด้านล่าง</p>
           </div>
           <Button onClick={() => openCheckout({ kind: "pro_plan", heading: "ดูว่าร้านไหนสนใจ ด้วย Edity Pro", onSuccess: onChange })}>ดูแพ็กเกจ Pro</Button>
-        </section>
+        </Card>
       )}
     </div>
   );
@@ -140,24 +145,24 @@ function Inquiry({ q, onChange }: { q: MediaInquiry; onChange: () => void }) {
     }
   };
   return (
-    <li className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+    <li className="grid grid-cols-1 gap-3 py-4">
       <div className="min-w-0">
-        <p className="text-base font-semibold">{q.brandName}</p>
+        <p className="text-lg font-medium">{q.brandName}</p>
         <Facts className="tnum text-sm text-ink-2">
           {thDate(q.createdAt)}
           {q.budget > 0 && `งบ ${baht(q.budget)}`}
         </Facts>
-        <p className="mt-1.5 text-base">
+        <p className="mt-1 text-base">
           ติดต่อกลับ <span className="select-all font-medium">{q.contact}</span>
         </p>
-        {q.message && <p className="mt-1 max-w-[68ch] whitespace-pre-line text-sm text-ink-2">{q.message}</p>}
+        {q.message && <p className="mt-2 max-w-[66ch] whitespace-pre-line rounded-2xl bg-n-100 px-4 py-3 text-sm">{q.message}</p>}
         {err && <Problem className="mt-2">{err}</Problem>}
       </div>
-      <div className="grid grid-cols-1 content-start gap-2 sm:justify-items-end">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <Chips single label={`สถานะของ ${q.brandName}`} options={STATUS} value={[status]} onChange={(v) => void move(v[0])} />
         {q.plannerItemId && (
-          <Link href="/hub/planner" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium underline underline-offset-4">
-            อยู่ในแพลนเนอร์แล้ว <ArrowUpRight size={14} />
+          <Link href="/hub/planner" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-sky-deep hover:text-ink hover:underline">
+            อยู่ในแพลนเนอร์แล้ว <ArrowUpRight size={14} aria-hidden />
           </Link>
         )}
       </div>

@@ -1,9 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import type { AiProvider, PlanId, UserStatus } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
+import { Button } from "@/components/ui/Button";
+import { Tag } from "@/components/ui/Card";
 
 /** what each kind of AI call in the credit history is, in plain Thai */
 export const KIND_LABEL: Record<string, string> = {
@@ -24,6 +28,7 @@ export const KIND_LABEL: Record<string, string> = {
   script: "เขียนสคริปต์",
   hooks: "คิดแบบเปิดคลิป",
   lemon8: "ทำเวอร์ชัน Lemon8",
+  repurpose: "ทำเวอร์ชันเปิดคลิปใหม่หรือ Lemon8",
   brief: "ร่างบรีฟให้นายจ้าง",
   // the proposal coach and the bio coach are booked under the same name
   proposal: "ช่วยเขียนข้อเสนอและโปรไฟล์",
@@ -114,7 +119,7 @@ export function useDays(): [number, (d: number) => void] {
 
 export function RangePicker({ days, onChange }: { days: number; onChange: (d: number) => void }) {
   return (
-    <div role="group" aria-label="ช่วงเวลา" className="inline-flex rounded-full border border-line bg-white p-1">
+    <div role="group" aria-label="ช่วงเวลา" className="inline-flex rounded-full bg-white/70 p-1">
       {RANGES.map(([d, label]) => (
         <button
           key={d}
@@ -122,8 +127,8 @@ export function RangePicker({ days, onChange }: { days: number; onChange: (d: nu
           aria-pressed={days === d}
           onClick={() => onChange(d)}
           className={cn(
-            "min-h-9 rounded-full px-3.5 text-sm font-medium transition-colors",
-            days === d ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100 hover:text-ink",
+            "min-h-9 whitespace-nowrap rounded-full px-4 text-sm transition-colors pointer-coarse:min-h-11",
+            days === d ? "bg-white font-medium text-ink shadow-knob" : "text-n-700 hover:text-ink",
           )}
         >
           {label}
@@ -133,26 +138,31 @@ export function RangePicker({ days, onChange }: { days: number; onChange: (d: nu
   );
 }
 
-/** the figures at the top of a page: a ruled strip, read left to right like a ledger */
+/** the figures at the top of a page: one card, its cells parted by hairlines */
 export function Stats({ children, className }: { children: ReactNode; className?: string }) {
-  return <dl className={cn("grid grid-cols-2 gap-x-6 gap-y-5 @3xl:grid-cols-4 @3xl:gap-x-8", className)}>{children}</dl>;
+  return (
+    <div className={cn("card overflow-hidden !p-0", className)}>
+      {/* every cell draws its top and left line; the first ones fall outside the card */}
+      <dl className="-ml-px -mt-px grid grid-cols-2 @3xl:grid-cols-4">{children}</dl>
+    </div>
+  );
 }
 
 /** one figure: a label, the value, and one quiet line under it; sits inside `Stats` */
 export function Stat({ label, value, sub, className }: { label: string; value: ReactNode; sub?: ReactNode; className?: string }) {
   return (
-    <div className={cn("min-w-0 border-t border-line pt-3", className)}>
+    <div className={cn("min-w-0 border-l border-t border-line-2 px-4 py-3.5 sm:px-5 sm:py-4", className)}>
       <dt className="text-sm text-ink-2">{label}</dt>
-      <dd className="tnum mt-1 break-words text-xl font-semibold leading-tight @3xl:text-2xl">{value}</dd>
+      <dd className="tnum mt-0.5 break-words text-xl font-semibold leading-tight @3xl:text-2xl">{value}</dd>
       {sub && <dd className="tnum mt-1 text-sm leading-snug text-ink-2">{sub}</dd>}
     </div>
   );
 }
 
-/** a titled part of the console, parted from the one above by a rule */
+/** a titled card of the console */
 export function Panel({ title, sub, action, children, className }: { title: string; sub?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("min-w-0 border-t border-line pt-5", className)}>
+    <section className={cn("card min-w-0 sm:!p-5", className)}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -165,20 +175,53 @@ export function Panel({ title, sub, action, children, className }: { title: stri
   );
 }
 
-const STATUS_TONE: Record<UserStatus, string> = {
-  standard: "bg-n-100 text-ink-2",
-  trial: "bg-sky-tint text-sky-ink",
-  suspended: "bg-bad-tint text-bad",
-};
+/** a table that scrolls inside its card while its head stays in view */
+export function TableBox({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "relative overflow-auto overscroll-x-contain [&_tbody_tr:first-child]:border-t-0 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-[1] [&_thead_th]:bg-white [&_thead_th]:shadow-[inset_0_-1px_0_var(--line-2)]",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** a part with nothing in it yet */
+export function Nothing({ children }: { children: ReactNode }) {
+  return <p className="rounded-2xl bg-n-100 px-4 py-4 text-sm text-ink-2">{children}</p>;
+}
+
+/** the one link at the right of a panel's first line */
+export function PanelLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="-my-1.5 inline-flex min-h-10 items-center text-sm text-sky-deep hover:text-ink hover:underline pointer-coarse:min-h-11">
+      {children}
+    </Link>
+  );
+}
+
+/** a native select in the console's compact size */
+export function Select({ className, ...rest }: ComponentProps<"select">) {
+  return (
+    <span className={cn("relative inline-flex", className)}>
+      <select
+        {...rest}
+        className="h-11 w-full appearance-none rounded-full bg-raise pl-4 pr-9 text-sm text-ink shadow-[inset_0_0_0_1px_var(--line)] outline-none transition-colors hover:bg-raise-hover focus-visible:shadow-[inset_0_0_0_2px_var(--ink)]"
+      />
+      <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-2" />
+    </span>
+  );
+}
+
+const STATUS_TONE = { standard: "plain", trial: "sky", suspended: "bad" } as const;
 export function StatusBadge({ status }: { status: UserStatus }) {
-  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", STATUS_TONE[status])}>{STATUS_LABEL[status]}</span>;
+  return <Tag tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Tag>;
 }
 export function PlanBadge({ plan }: { plan: PlanId }) {
-  return plan === "pro" ? (
-    <span className="inline-flex rounded-full bg-lime-tint px-2.5 py-0.5 text-xs font-semibold text-lime-ink">Pro</span>
-  ) : (
-    <span className="text-sm text-ink-2">ฟรี</span>
-  );
+  return plan === "pro" ? <Tag tone="ink">Pro</Tag> : <span className="text-sm text-ink-2">ฟรี</span>;
 }
 
 /** a share of a whole as a thin bar (inside a table cell) */
@@ -193,19 +236,19 @@ export function ShareBar({ value, max, label }: { value: number; max: number; la
 
 export function ErrorLine({ error, onRetry }: { error: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-bad/30 bg-bad-tint px-4 py-3 text-sm text-bad">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-bad-tint px-4 py-3 text-sm text-bad">
       {error}
       {onRetry && (
-        <button type="button" onClick={onRetry} className="min-h-9 rounded-full border border-bad/30 bg-white px-3 font-medium hover:bg-bad-tint">
+        <Button type="button" variant="line" size="sm" onClick={onRetry} className="!bg-white">
           ลองอีกครั้ง
-        </button>
+        </Button>
       )}
     </div>
   );
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-xl bg-n-100", className)} />;
+  return <div aria-hidden className={cn("animate-pulse rounded-2xl bg-ink/5", className)} />;
 }
 
 /** one line saying what an admin changed */

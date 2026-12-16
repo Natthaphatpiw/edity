@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useApi } from "@/lib/api/hooks";
 import type { AdminDay, AdminOverview, AiProvider } from "@/lib/api/types";
-import { cn } from "@/lib/util/format";
+import { Tag } from "@/components/ui/Card";
 import { AdminPage } from "./AdminShell";
 import { DailyChart } from "./DailyChart";
-import { ErrorLine, PROVIDER_LABEL, Panel, RangePicker, ShareBar, Skeleton, Stat, Stats, StatusBadge, TIER_LABEL, compact, kindLabel, num, thb, usd, useDays } from "./ui";
+import { ErrorLine, Nothing, PROVIDER_LABEL, Panel, PanelLink, RangePicker, ShareBar, Skeleton, Stat, Stats, StatusBadge, TIER_LABEL, TableBox, compact, kindLabel, num, thb, usd, useDays } from "./ui";
 
 const PAID = "var(--viz-1)";
 const TRIAL = "var(--viz-2)";
@@ -22,7 +22,7 @@ export function Costs() {
       action={<RangePicker days={days} onChange={setDays} />}
     >
       {error && <ErrorLine error={error} onRetry={reload} />}
-      {!data ? <Skeleton className="h-[520px]" /> : <Body o={data} />}
+      {!data ? !error && <Skeleton className="h-[520px]" /> : <Body o={data} />}
     </AdminPage>
   );
 }
@@ -41,7 +41,7 @@ function Body({ o }: { o: AdminOverview }) {
   const share = (v: number) => (c.totalUsd > 0 ? `${Math.round((v / c.totalUsd) * 100)}%` : "0%");
 
   return (
-    <div className="grid grid-cols-1 gap-10">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Stats>
         <Stat label="ต้นทุนรวม" value={thb(c.totalUsd, r)} sub={`${usd(c.totalUsd)}, 1 USD = ${r} บาท`} />
         <Stat label="จากบัญชีที่หักเครดิต" value={thb(paid, r)} sub={`หักไป ${num(c.creditsCharged)} เครดิต`} />
@@ -67,10 +67,10 @@ function Body({ o }: { o: AdminOverview }) {
         />
       </Panel>
 
-      <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-2">
         <Panel title="แยกตามโหมดตัดต่อ" sub="โหมดที่ผู้ใช้เลือกก่อนให้ AI ตัด">
           {c.byTier.length === 0 ? (
-            <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+            <Nothing>ยังไม่มีการใช้ AI ในช่วงนี้</Nothing>
           ) : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-ink-2">
@@ -123,9 +123,9 @@ function Body({ o }: { o: AdminOverview }) {
 
       <Panel title="แยกตามประเภทงาน" sub="แต่ละขั้นที่ AI ทำ ตั้งแต่ดูคลิปจนถึงสร้างภาพ">
         {c.byKind.length === 0 ? (
-          <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+          <Nothing>ยังไม่มีการใช้ AI ในช่วงนี้</Nothing>
         ) : (
-          <div className="relative overflow-x-auto">
+          <TableBox>
             <table className="w-full min-w-[760px] text-sm">
               <thead className="text-left text-xs text-ink-2">
                 <tr>
@@ -164,7 +164,7 @@ function Body({ o }: { o: AdminOverview }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableBox>
         )}
       </Panel>
 
@@ -173,11 +173,11 @@ function Body({ o }: { o: AdminOverview }) {
         sub={offPlan > 0 ? `${num(offPlan)} ครั้งไม่ได้ใช้โมเดลที่ตั้งไว้ตอนนี้ เพราะโมเดลหลักไม่ว่าง หรือมีการเปลี่ยนค่าในช่วงนี้` : "ทุกครั้งใช้โมเดลที่ตั้งไว้"}
       >
         {c.byStage.length === 0 ? (
-          <p className="text-sm text-ink-2">ยังไม่มีงานที่ระบุโหมดในช่วงนี้</p>
+          <Nothing>ยังไม่มีงานที่ระบุโหมดในช่วงนี้</Nothing>
         ) : (
-          <div className="relative max-h-[440px] overflow-auto rounded-lg border border-line-2">
+          <TableBox className="max-h-[440px]">
             <table className="w-full min-w-[680px] text-sm">
-              <thead className="sticky top-0 bg-n-50 text-left text-xs text-ink-2">
+              <thead className="text-left text-xs text-ink-2">
                 <tr>
                   <th className="px-3 py-2 font-medium">ขั้น</th>
                   <th className="px-3 py-2 font-medium">โหมด</th>
@@ -195,9 +195,9 @@ function Body({ o }: { o: AdminOverview }) {
                     <td className="px-3 py-2">
                       <span className="font-mono text-sm">{s.model}</span>
                       {s.role !== "planned" && (
-                        <span className={cn("ml-2 whitespace-nowrap rounded-full px-2 py-0.5 text-xs", s.role === "other" ? "bg-bad-tint text-bad" : "bg-n-100 text-ink-2")}>
+                        <Tag tone={s.role === "other" ? "bad" : "plain"} className="ml-2">
                           {s.role === "other" ? "ไม่ตรงกับที่ตั้งไว้" : "คลิปยาวหรือตัวสำรอง"}
-                        </span>
+                        </Tag>
                       )}
                     </td>
                     <td className="tnum px-3 py-2 text-right">{num(s.calls)}</td>
@@ -207,14 +207,14 @@ function Body({ o }: { o: AdminOverview }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableBox>
         )}
       </Panel>
 
-      <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-2">
         <Panel title="แยกตามโมเดล">
           {c.byModel.length === 0 ? (
-            <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+            <Nothing>ยังไม่มีการใช้ AI ในช่วงนี้</Nothing>
           ) : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-ink-2">
@@ -243,14 +243,10 @@ function Body({ o }: { o: AdminOverview }) {
         <Panel
           title="ต้นทุนรายคน"
           sub="10 บัญชีที่ใช้มากที่สุดในช่วงนี้"
-          action={
-            <Link href={`/admin/users?days=${o.days}`} className="inline-flex items-center text-sm font-medium text-sky-deep hover:underline pointer-coarse:min-h-11">
-              ดูทุกบัญชี
-            </Link>
-          }
+          action={<PanelLink href={`/admin/users?days=${o.days}`}>ดูทุกบัญชี</PanelLink>}
         >
           {c.topUsers.length === 0 ? (
-            <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+            <Nothing>ยังไม่มีการใช้ AI ในช่วงนี้</Nothing>
           ) : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-ink-2">
@@ -287,7 +283,7 @@ function Body({ o }: { o: AdminOverview }) {
         </Panel>
       </div>
 
-      <p className="text-sm text-ink-2">
+      <p className="max-w-[80ch] px-1 text-sm text-ink-2">
         ต้นทุนนี้นับเฉพาะงานที่ AI ทำสำเร็จ งานที่ล้มเหลวกลางทางไม่ถูกบันทึก จึงอาจต่ำกว่าบิลจริงของ Google และ OpenAI เล็กน้อย ควรเทียบกับหน้า Billing ของผู้ให้บริการเป็นระยะ
       </p>
     </div>

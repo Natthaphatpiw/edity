@@ -39,7 +39,7 @@ export function SlotFiller({ clip }: { clip: Clip }) {
   };
 
   return (
-    <div className="m-3 rounded-xl bg-ed-panel-2 p-3 ring-1 ring-ed-line">
+    <div className="mx-4 my-2 rounded-2xl bg-n-100 p-3">
       <p className="text-xs text-ed-muted">
         ช่องที่ {(asset.slot?.index ?? 0) + 1} เหลือช่องว่าง {left} ช่อง
       </p>

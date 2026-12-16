@@ -23,7 +23,7 @@ export function Mark({ kind, className }: { kind: MarkKind; className?: string }
     return (
       <svg viewBox="0 0 20 20" className={cn("h-5 w-5 shrink-0", className)} aria-hidden>
         <path d="M5 3v14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        <path d="M5 4h10l-2.6 3.4L15 11H5z" fill="var(--lime)" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M5 4h10l-2.6 3.4L15 11H5z" fill="var(--sky)" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
       </svg>
     );
   return (
@@ -38,7 +38,7 @@ export function SampleTag({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center rounded-sm border border-dashed border-n-400 px-1.5 text-xs font-medium leading-none text-n-600",
+        "inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full bg-n-100 px-2.5 text-xs font-medium text-n-600",
         className,
       )}
     >

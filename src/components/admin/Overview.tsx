@@ -5,7 +5,7 @@ import { useApi } from "@/lib/api/hooks";
 import type { AdminDay, AdminOverview } from "@/lib/api/types";
 import { AdminPage } from "./AdminShell";
 import { DailyChart } from "./DailyChart";
-import { ErrorLine, Panel, RangePicker, ShareBar, Skeleton, Stat, Stats, StatusBadge, baht, bytes, kindLabel, num, thb, usd, useDays } from "./ui";
+import { ErrorLine, Nothing, Panel, PanelLink, RangePicker, ShareBar, Skeleton, Stat, Stats, StatusBadge, TableBox, baht, bytes, kindLabel, num, thb, usd, useDays } from "./ui";
 
 const PAID = "var(--viz-1)";
 const TRIAL = "var(--viz-2)";
@@ -26,11 +26,13 @@ export function Overview() {
     >
       {error && <ErrorLine error={error} onRetry={reload} />}
       {!data ? (
-        <div className="grid grid-cols-2 gap-x-6 gap-y-5 @3xl:grid-cols-4" aria-busy={loading}>
-          {Array.from({ length: 8 }, (_, i) => (
-            <Skeleton key={i} className="h-[104px]" />
-          ))}
-        </div>
+        !error && (
+          <div className="grid gap-4 @4xl:grid-cols-2" aria-busy={loading}>
+            <Skeleton className="h-[224px] @4xl:col-span-2" />
+            <Skeleton className="h-[330px]" />
+            <Skeleton className="h-[330px]" />
+          </div>
+        )
       ) : (
         <Body o={data} />
       )}
@@ -46,7 +48,7 @@ function Body({ o }: { o: AdminOverview }) {
   const proRuns = o.cost.byTier.find((t) => t.tier === "pro")?.runs ?? 0;
   const balancedRuns = o.cost.byTier.find((t) => t.tier === "balanced")?.runs ?? 0;
   return (
-    <div className="grid grid-cols-1 gap-10">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Stats>
         <Stat label="ผู้ใช้ทั้งหมด" value={num(o.users.total)} sub={`ใหม่ ${num(o.users.newInRange)} คนในช่วงนี้, ยืนยันอีเมลแล้ว ${num(o.users.verified)}`} />
         <Stat label="ผู้ใช้ที่ใช้งาน 7 วันล่าสุด" value={num(o.users.active7d)} sub={`วันนี้ ${num(o.users.active1d)}, 30 วัน ${num(o.users.active30d)}`} />
@@ -66,7 +68,7 @@ function Body({ o }: { o: AdminOverview }) {
         />
       </Stats>
 
-      <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-2">
         <Panel title="ต้นทุน AI รายวัน" sub={`รวม ${thb(o.cost.totalUsd, r)}, บัญชีที่จ่ายเครดิต ${thb(paidUsd, r)}`}>
           <DailyChart<AdminDay>
             rows={days}
@@ -109,18 +111,14 @@ function Body({ o }: { o: AdminOverview }) {
         </Panel>
       </div>
 
-      <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Panel
           title="ใครใช้ต้นทุนมากที่สุด"
           sub="ต้นทุน AI จริงต่อบัญชีในช่วงนี้"
-          action={
-            <Link href="/admin/costs" className="inline-flex items-center text-sm font-medium text-sky-deep hover:underline pointer-coarse:min-h-11">
-              ดูต้นทุนทั้งหมด
-            </Link>
-          }
+          action={<PanelLink href="/admin/costs">ดูต้นทุนทั้งหมด</PanelLink>}
         >
           {o.cost.topUsers.length === 0 ? (
-            <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+            <Nothing>ยังไม่มีการใช้ AI ในช่วงนี้</Nothing>
           ) : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-ink-2">
@@ -150,7 +148,7 @@ function Body({ o }: { o: AdminOverview }) {
         </Panel>
         <Panel title="ต้นทุนแยกตามประเภทงาน" sub="ส่วนที่ AI ทำในแต่ละขั้น">
           {o.cost.byKind.length === 0 ? (
-            <p className="text-sm text-ink-2">ยังไม่มีการใช้ AI ในช่วงนี้</p>
+            <Nothing>ยังไม่มีการใช้ AI ในช่วงนี้</Nothing>
           ) : (
             <ul className="grid grid-cols-1 gap-2.5">
               {o.cost.byKind.slice(0, 8).map((k) => (
@@ -165,10 +163,10 @@ function Body({ o }: { o: AdminOverview }) {
         </Panel>
       </div>
 
-      <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Panel title="หน้าที่คนเปิดมากที่สุด" sub="ไม่รวมหน้าผู้ดูแลระบบ">
           {o.traffic.topPaths.length === 0 ? (
-            <p className="text-sm text-ink-2">ยังไม่มีการนับ</p>
+            <Nothing>ยังไม่มีการนับ</Nothing>
           ) : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-ink-2">
@@ -193,33 +191,22 @@ function Body({ o }: { o: AdminOverview }) {
           )}
         </Panel>
         <Panel title="ผู้ใช้และพื้นที่เก็บข้อมูล">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-            <div>
-              <dt className="text-ink-2">หักเครดิตปกติ</dt>
-              <dd className="tnum font-semibold">{num(o.users.byStatus.standard)} คน</dd>
-            </div>
-            <div>
-              <dt className="text-ink-2">ทดลองใช้ฟรี</dt>
-              <dd className="tnum font-semibold">{num(o.users.byStatus.trial)} คน</dd>
-            </div>
-            <div>
-              <dt className="text-ink-2">พักการใช้ AI</dt>
-              <dd className="tnum font-semibold">{num(o.users.byStatus.suspended)} คน</dd>
-            </div>
-            <div>
-              <dt className="text-ink-2">แพ็กเกจ Pro</dt>
-              <dd className="tnum font-semibold">{num(o.users.pro)} คน</dd>
-            </div>
-            <div>
-              <dt className="text-ink-2">วิดีโอในคลัง</dt>
-              <dd className="tnum font-semibold">
-                {num(o.storage.videos)} ไฟล์, {bytes(o.storage.videoBytes)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-ink-2">แถวในประวัติเครดิต</dt>
-              <dd className="tnum font-semibold">{num(o.storage.ledgerRows)}</dd>
-            </div>
+          <dl className="grid gap-x-8 text-sm @lg:grid-cols-2">
+            {(
+              [
+                ["หักเครดิตปกติ", `${num(o.users.byStatus.standard)} คน`],
+                ["ทดลองใช้ฟรี", `${num(o.users.byStatus.trial)} คน`],
+                ["พักการใช้ AI", `${num(o.users.byStatus.suspended)} คน`],
+                ["แพ็กเกจ Pro", `${num(o.users.pro)} คน`],
+                ["วิดีโอในคลัง", `${num(o.storage.videos)} ไฟล์, ${bytes(o.storage.videoBytes)}`],
+                ["แถวในประวัติเครดิต", num(o.storage.ledgerRows)],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-3 border-b border-line-2 py-2">
+                <dt className="text-ink-2">{k}</dt>
+                <dd className="tnum text-right font-medium">{v}</dd>
+              </div>
+            ))}
           </dl>
           <div className="mt-5">
             <div className="flex items-baseline justify-between text-sm">
@@ -228,7 +215,7 @@ function Body({ o }: { o: AdminOverview }) {
                 {bytes(o.storage.dbBytes)} <span className="font-normal text-ink-2">จาก 500 MB ของ Supabase Free</span>
               </span>
             </div>
-            <div className="mt-2 h-2 rounded-full bg-sky-tint" role="img" aria-label={`ใช้ไป ${pct(o.storage.dbBytes, DB_FREE)} ของ 500 MB`}>
+            <div className="mt-2 h-2 rounded-full bg-n-100" role="img" aria-label={`ใช้ไป ${pct(o.storage.dbBytes, DB_FREE)} ของ 500 MB`}>
               <div
                 className={o.storage.dbBytes > DB_FREE * 0.8 ? "h-2 rounded-full bg-bad" : "h-2 rounded-full bg-(--viz-1)"}
                 style={{ width: `${Math.min(100, Math.max(1, (o.storage.dbBytes / DB_FREE) * 100))}%` }}
@@ -247,9 +234,9 @@ function DayTable({ rows, cols }: { rows: AdminDay[]; cols: [string, (d: AdminDa
   return (
     <details className="mt-3 text-sm">
       <summary className="inline-flex min-h-10 cursor-pointer items-center text-ink-2 hover:text-ink">ดูเป็นตาราง</summary>
-      <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-line-2">
+      <TableBox className="mt-1 max-h-64">
         <table className="w-full">
-          <thead className="sticky top-0 bg-n-50 text-left text-xs text-ink-2">
+          <thead className="text-left text-xs text-ink-2">
             <tr>
               <th className="px-3 py-1.5 font-medium">วัน</th>
               {cols.map(([h]) => (
@@ -272,7 +259,7 @@ function DayTable({ rows, cols }: { rows: AdminDay[]; cols: [string, (d: AdminDa
             ))}
           </tbody>
         </table>
-      </div>
+      </TableBox>
     </details>
   );
 }

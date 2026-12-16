@@ -77,7 +77,7 @@ export function ForgotPasswordOtp({ className }: ForgotPasswordOtpProps) {
   return (
     <Card className={cn("w-full max-w-sm", className)}>
       <CardHeader>
-        <CardTitle className="text-2xl font-bold leading-tight">
+        <CardTitle>
           {localization.auth.forgotPassword}
         </CardTitle>
       </CardHeader>
@@ -150,7 +150,7 @@ export function ForgotPasswordOtp({ className }: ForgotPasswordOtpProps) {
                 `${basePaths.auth}/${viewPaths.auth.signIn}`,
                 redirectTo
               )}
-              className="underline underline-offset-4"
+              className="underline-offset-4"
             >
               {localization.auth.signIn}
             </Link>

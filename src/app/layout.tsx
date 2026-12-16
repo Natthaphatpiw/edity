@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import "./globals.css";
-import { itim, plexThai } from "./fonts";
+import { notoSansThai } from "./fonts";
 import { BRAND } from "@/lib/brand";
 import { SessionBridge } from "@/components/shell/SessionBridge";
 import { PageViews } from "@/components/shell/PageViews";
@@ -18,14 +18,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#b9d7f9",
   // draw to the edges; globals.css and the fixed bars keep clear of the safe areas
   viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={`${plexThai.variable} ${itim.variable} h-full antialiased`}>
+    <html lang="th" className={`${notoSansThai.variable} h-full antialiased`}>
       <body className="min-h-full">
         {children}
         <SessionBridge />

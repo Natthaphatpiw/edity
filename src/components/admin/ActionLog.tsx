@@ -13,13 +13,13 @@ export function ActionLog() {
     <AdminPage title="บันทึกการแก้ไข" sub="ทุกครั้งที่ผู้ดูแลเพิ่มเครดิต เปลี่ยนสถานะหรือแพ็กเกจ และทุกการตัดสินเรื่องเงิน (300 รายการล่าสุด)">
       {error && <ErrorLine error={error} onRetry={reload} />}
       {!data ? (
-        <Skeleton className="h-[360px]" />
+        !error && <Skeleton className="h-[360px]" />
       ) : data.items.length === 0 ? (
-        <p className="border-y border-line-2 py-6 text-base text-ink-2">ยังไม่มีการแก้ไขจากผู้ดูแล</p>
+        <p className="card text-base text-ink-2">ยังไม่มีการแก้ไขจากผู้ดูแล</p>
       ) : (
         <>
           {/* four columns need a wide page; a phone reads the same log as a list */}
-          <ol className="divide-y divide-line-2 border-y border-line-2 @3xl:hidden">
+          <ol className="card divide-y divide-line-2 !py-1.5 @3xl:hidden">
             {data.items.map((a) => (
               <li key={a.id} className="py-3 text-sm">
                 <p className="break-words text-base">{describeAction(a)}</p>
@@ -40,9 +40,9 @@ export function ActionLog() {
               </li>
             ))}
           </ol>
-          <div className="hidden border-y border-line-2 @3xl:block">
+          <div className="card hidden !px-5 !py-2 @3xl:block">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-ink-2">
+              <thead className="text-left text-xs text-ink-2 [&_th]:sticky [&_th]:top-0 [&_th]:z-[1] [&_th]:bg-white">
                 <tr>
                   <th className="py-2.5 pr-4 font-medium">เวลา</th>
                   <th className="px-3 py-2.5 font-medium">บัญชี</th>

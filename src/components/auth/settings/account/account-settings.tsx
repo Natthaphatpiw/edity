@@ -44,7 +44,7 @@ export function AccountSettings({
 
   return (
     <div
-      className={cn("flex w-full flex-col gap-8", className)}
+      className={cn("flex w-full flex-col gap-4 md:gap-5", className)}
       {...props}
     >
       <UserProfile />

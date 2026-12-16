@@ -12,7 +12,8 @@ import { useCheckout } from "@/lib/billing/checkout-store";
 import { readBrief } from "@/lib/market/brief";
 import { ACTION_LABEL, ORDER_STATUS } from "@/lib/market/labels";
 import { baht, cn, thDate, timeLeft } from "@/lib/util/format";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
+import { chipClass } from "@/components/ui/Pick";
 import { Field, areaClass, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { OpenProject, SparkForm, Terms, TrackingForm } from "./OrderPanels";
@@ -23,14 +24,18 @@ interface StepProps {
   onChange: (d: RoomData) => void;
 }
 
+/** full width in the narrow card beside the conversation, its own width on a tablet */
+const WIDE = "w-full @md:w-auto";
+const ACTIONS = "mt-5 flex flex-wrap items-center gap-2";
+
 /** what is left to do by the side that is looking; `mine` = the order waits for them */
 function Head({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <>
-      <h2 id="next-h" className="text-xl font-bold leading-snug">
+      <h2 id="next-h" className="text-xl font-semibold">
         {title}
       </h2>
-      {children && <div className="mt-1.5 max-w-[62ch] text-base leading-relaxed text-ink-2">{children}</div>}
+      {children && <div className="mt-1 max-w-[62ch] text-base text-n-700">{children}</div>}
     </>
   );
 }
@@ -48,7 +53,7 @@ export function NextStep({ d, isBuyer, canCreator, now, onChange }: StepProps & 
       if (isBuyer && o.sendsProduct && !o.trackingNo && !o.productReceivedAt)
         return (
           <>
-            <Head title="ส่งสินค้าให้ครีเอเตอร์ แล้วใส่เลขพัสดุ">กำหนดส่งร่าง {o.days} วันจะเริ่มนับตอนครีเอเตอร์กดว่าได้รับของ ที่อยู่จัดส่งคุยกันในแชตด้านล่าง</Head>
+            <Head title="ส่งสินค้าให้ครีเอเตอร์ แล้วใส่เลขพัสดุ">กำหนดส่งร่าง {o.days} วันจะเริ่มนับตอนครีเอเตอร์กดว่าได้รับของ ที่อยู่จัดส่งคุยกันในแชตของออเดอร์นี้</Head>
             <div className="mt-4">
               <TrackingForm {...p} />
             </div>
@@ -91,7 +96,7 @@ export function NextStep({ d, isBuyer, canCreator, now, onChange }: StepProps & 
     case "completed":
       return isBuyer ? <AfterBuyer {...p} /> : <AfterCreator d={d} />;
     case "disputed":
-      return <Head title="ทีม Edity กำลังดูเรื่องนี้">{d.actingAsDemoCreator ? "นี่คืองานซ้อมกับครีเอเตอร์ตัวอย่าง จึงไม่มีทีมงานมาตัดสิน" : "เงินยังพักไว้จนกว่าจะตัดสิน ส่งหลักฐานหรือเล่าเพิ่มในแชตด้านล่างได้"}</Head>;
+      return <Head title="ทีม Edity กำลังดูเรื่องนี้">{d.actingAsDemoCreator ? "นี่คืองานซ้อมกับครีเอเตอร์ตัวอย่าง จึงไม่มีทีมงานมาตัดสิน" : "เงินยังพักไว้จนกว่าจะตัดสิน ส่งหลักฐานหรือเล่าเพิ่มในแชตของออเดอร์นี้ได้"}</Head>;
     default:
       return <Head title={ORDER_STATUS[o.status].label}>{o.events.at(-1)?.note}</Head>;
   }
@@ -121,7 +126,7 @@ function PayStep({ d, onChange }: StepProps) {
     return (
       <>
         <Head title="ส่งสลิปแล้ว กำลังตรวจ">ยอด {baht(checking.amountThb)} ตรวจผ่านแล้วงานจะเริ่มเอง ไม่ต้องโอนซ้ำ</Head>
-        <Button variant="line" className="mt-4" onClick={refresh}>
+        <Button variant="line" className={cn("mt-5", WIDE)} onClick={refresh}>
           ดูสถานะล่าสุด
         </Button>
       </>
@@ -133,11 +138,11 @@ function PayStep({ d, onChange }: StepProps) {
       </Head>
       {o.termsText && <Terms text={o.termsText} className="mt-4" />}
       <Problem className="mt-3">{err}</Problem>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button onClick={() => void pay()} disabled={!!busy}>
+      <div className={ACTIONS}>
+        <Button size="lg" className={WIDE} onClick={() => void pay()} disabled={!!busy}>
           {busy && busy !== "cancel" ? "กำลังบันทึก…" : `${o.termsText && !o.buyerAgreedAt ? "ตกลงตามนี้ และ" : ""}${d.freePay ? "ซ้อมจ่าย" : "ชำระเงิน"}`}
         </Button>
-        <Button variant="quiet" onClick={() => setCalling(true)} disabled={!!busy}>
+        <Button variant="quiet" className={WIDE} onClick={() => setCalling(true)} disabled={!!busy}>
           {ACTION_LABEL.cancel}
         </Button>
       </div>
@@ -165,13 +170,13 @@ function WaitForPayment({ d, onChange }: StepProps) {
       <Head title={agree ? "อ่านข้อตกลง แล้วกดตกลงไว้ก่อน" : "รอแบรนด์ชำระเงิน"}>ยังไม่ต้องเริ่มทำงาน เงินเข้า Safe Pay แล้วหน้านี้จะบอกให้เริ่ม</Head>
       {agree && <Terms text={o.termsText!} className="mt-4" />}
       <Problem className="mt-3">{err}</Problem>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className={ACTIONS}>
         {agree && (
-          <Button onClick={() => void act("accept_terms")} disabled={!!busy}>
+          <Button size="lg" className={WIDE} onClick={() => void act("accept_terms")} disabled={!!busy}>
             {busy ? "กำลังบันทึก…" : ACTION_LABEL.accept_terms}
           </Button>
         )}
-        <Button variant="quiet" onClick={() => setCalling(true)} disabled={!!busy}>
+        <Button variant="quiet" className={WIDE} onClick={() => setCalling(true)} disabled={!!busy}>
           ไม่รับงานนี้
         </Button>
       </div>
@@ -195,7 +200,7 @@ function MakeStep({ d, onChange }: StepProps) {
         <Head title="ตกลงเงื่อนไขก่อนเริ่มงาน">แบรนด์ชำระเงินเข้า Safe Pay แล้ว อ่านข้อตกลงให้ครบก่อนกด</Head>
         <Terms text={o.termsText} className="mt-4" />
         <Problem className="mt-3">{err}</Problem>
-        <Button className="mt-4" onClick={() => void act("accept_terms")} disabled={!!busy}>
+        <Button size="lg" className={cn("mt-5", WIDE)} onClick={() => void act("accept_terms")} disabled={!!busy}>
           {busy ? "กำลังบันทึก…" : ACTION_LABEL.accept_terms}
         </Button>
       </>
@@ -207,7 +212,7 @@ function MakeStep({ d, onChange }: StepProps) {
           กำหนดส่งร่าง {o.days} วัน เริ่มนับตอนคุณกดว่าได้รับของ ระหว่างรอ วางสคริปต์ไว้ก่อนได้
         </Head>
         {o.trackingNo && (
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-base">
+          <p className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl bg-n-100 px-4 py-3 text-base">
             <span>
               {o.carrier} <b className="tnum font-semibold">{o.trackingNo}</b>
             </span>
@@ -215,11 +220,11 @@ function MakeStep({ d, onChange }: StepProps) {
           </p>
         )}
         <Problem className="mt-3">{err}</Problem>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant={o.trackingNo ? "ink" : "line"} onClick={() => void act("confirm_received")} disabled={!!busy}>
+        <div className={ACTIONS}>
+          <Button size="lg" className={WIDE} variant={o.trackingNo ? "ink" : "line"} onClick={() => void act("confirm_received")} disabled={!!busy}>
             {busy ? "กำลังบันทึก…" : "ได้รับของแล้ว"}
           </Button>
-          <Button variant="quiet" onClick={() => setSkip(true)} disabled={!!busy}>
+          <Button variant="quiet" className={WIDE} onClick={() => setSkip(true)} disabled={!!busy}>
             มีของอยู่แล้ว ส่งร่างเลย
           </Button>
         </div>
@@ -256,24 +261,24 @@ function DraftStep({ d, onChange }: StepProps) {
     <>
       <Head title={revising ? "แก้ร่าง แล้วส่งใหม่" : "ทำคลิป แล้วส่งให้แบรนด์ตรวจ"}>
         {revising ? (
-          <span className="block whitespace-pre-line rounded-xl border border-line bg-white px-4 py-3 text-ink">{o.events.at(-1)?.note}</span>
+          <span className="mt-2 block whitespace-pre-line rounded-2xl bg-n-100 px-4 py-3 text-ink">{o.events.at(-1)?.note}</span>
         ) : (
           <>{o.dueAt ? `ส่งร่างแรกภายในวันที่ ${thDate(o.dueAt)}` : `ส่งร่างแรกภายใน ${o.days} วัน`} ส่งให้ตรวจก่อน อย่าเพิ่งลงโพสต์จริง</>
         )}
       </Head>
       {revising && o.reviewToken && (
-        <Link href={`/review/${o.reviewToken}`} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-sky-deep hover:underline">
+        <Link href={`/review/${o.reviewToken}`} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-sky-deep hover:text-ink hover:underline">
           ดูจุดที่แบรนด์ปักไว้บนคลิป <ExternalLink size={14} aria-hidden />
         </Link>
       )}
-      <p className="mt-3">
-        <ButtonLink href={`/studio?order=${id}`} variant="line">
+      <p className="mt-4">
+        <ButtonLink href={`/studio?order=${id}`} variant="line" className={cn("!px-4", WIDE)}>
           เปิดตัดคลิปสำหรับงานนี้ใน Edity
         </ButtonLink>
       </p>
 
       <fieldset className="mt-5">
-        <legend className="text-sm font-semibold">ก่อนส่ง เช็กให้ครบ</legend>
+        <legend className="text-base font-semibold">ก่อนส่ง เช็กให้ครบ</legend>
         <div className="mt-1.5 grid">
           {checks.map((c) => (
             <Tick key={c} label={c} on={done.includes(c)} onChange={(on) => setDone(on ? [...done, c] : done.filter((x) => x !== c))} />
@@ -281,17 +286,21 @@ function DraftStep({ d, onChange }: StepProps) {
         </div>
       </fieldset>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className={ACTIONS}>
         {ready ? (
-          <ButtonLink href={`/hub/videos?order=${id}`}>เลือกคลิปส่งให้ตรวจ</ButtonLink>
+          <ButtonLink size="lg" className={WIDE} href={`/hub/videos?order=${id}`}>
+            เลือกคลิปส่งให้ตรวจ
+          </ButtonLink>
         ) : (
-          <Button disabled>เลือกคลิปส่งให้ตรวจ</Button>
+          <Button size="lg" className={WIDE} disabled>
+            เลือกคลิปส่งให้ตรวจ
+          </Button>
         )}
         <span className="text-sm text-ink-2">{ready ? "แบรนด์จะปักความเห็นบนคลิปได้เลย" : "ติ๊กให้ครบก่อน ปุ่มส่งจะเปิด"}</span>
       </div>
 
       <details className="mt-3">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink-2 hover:text-ink">ส่งเป็นลิงก์หรือแนบไฟล์แทน</summary>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm text-ink-2 hover:text-ink">ส่งเป็นลิงก์หรือแนบไฟล์แทน</summary>
         <form
           className="mt-1 grid gap-3"
           onSubmit={(e) => {
@@ -320,7 +329,7 @@ function DraftStep({ d, onChange }: StepProps) {
 
 function Tick({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-start gap-3 py-1.5 text-base leading-relaxed">
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-base">
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="mt-[3px] size-[18px] shrink-0 accent-[var(--ink)]" />
       <span className="min-w-0 break-words">{label}</span>
     </label>
@@ -417,15 +426,15 @@ function ReviewDraft({ d, onChange, auto }: StepProps & { auto: string | null })
         {auto && ` ถ้าไม่ตอบ ระบบจะอนุมัติให้เอง ${auto}`}
       </Head>
       {draft && (
-        <p className="mt-3">
-          <a href={draft.link} target={draft.link.startsWith("/") ? undefined : "_blank"} rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-white px-5 text-base font-semibold hover:border-n-400">
+        <p className="mt-4">
+          <a href={draft.link} target={draft.link.startsWith("/") ? undefined : "_blank"} rel="noreferrer noopener" className={buttonClass("line", "md", WIDE)}>
             {o.reviewToken && draft.link.startsWith("/review/") ? "เปิดดูและปักความเห็นบนคลิป" : "เปิดดูร่าง"} <ExternalLink size={15} aria-hidden />
           </a>
         </p>
       )}
       <fieldset className="mt-4">
-        <legend className="text-sm font-semibold">
-          เช็ก 5 ข้อนี้ระหว่างดู <span className="font-normal text-ink-2">ช่วยจำ ไม่บังคับ</span>
+        <legend className="text-base font-semibold">
+          เช็ก 5 ข้อนี้ระหว่างดู <span className="text-sm font-normal text-ink-2">ช่วยจำ ไม่บังคับ</span>
         </legend>
         <div className="mt-1 grid">
           {checks.map((c) => (
@@ -433,9 +442,11 @@ function ReviewDraft({ d, onChange, auto }: StepProps & { auto: string | null })
           ))}
         </div>
       </fieldset>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button onClick={() => setAsking("approve")}>{ACTION_LABEL.approve_draft}</Button>
-        <Button variant="line" onClick={() => setAsking("revise")} disabled={left === 0}>
+      <div className={ACTIONS}>
+        <Button size="lg" className={WIDE} onClick={() => setAsking("approve")}>
+          {ACTION_LABEL.approve_draft}
+        </Button>
+        <Button variant="line" className={WIDE} onClick={() => setAsking("revise")} disabled={left === 0}>
           {ACTION_LABEL.request_revision}
         </Button>
         <span className="text-sm text-ink-2">{left > 0 ? `ขอแก้ได้อีก ${left} ครั้ง` : "ขอแก้ครบตามที่ตกลงแล้ว ถ้าอยากเพิ่ม คุยกับครีเอเตอร์ในแชต"}</span>
@@ -478,7 +489,7 @@ function Revise({ d, onChange, onClose, left }: StepProps & { onClose: () => voi
     >
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="ข้อความสำเร็จรูป">
         {QUICK.map(([label, line]) => (
-          <button key={label} type="button" onClick={() => add(line)} className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-3.5 text-sm text-ink-2 hover:border-n-400 hover:text-ink">
+          <button key={label} type="button" onClick={() => add(line)} className={chipClass(false)}>
             {label}
           </button>
         ))}
@@ -517,7 +528,7 @@ function PostStep({ d, onChange }: StepProps) {
         </Field>
         <Problem>{err}</Problem>
         <div>
-          <Button type="submit" disabled={!!busy || !ok}>
+          <Button type="submit" size="lg" className={WIDE} disabled={!!busy || !ok}>
             {busy ? "กำลังส่ง…" : "ส่งลิงก์โพสต์"}
           </Button>
         </div>
@@ -535,11 +546,11 @@ function ConfirmPost({ d, onChange, auto }: StepProps & { auto: string | null })
   return (
     <>
       <Head title="เปิดดูโพสต์ แล้วยืนยัน">ยืนยันแล้ว Safe Pay จะปล่อยเงินให้ครีเอเตอร์{auto && ` ถ้าไม่ตอบ ระบบจะยืนยันให้เอง ${auto}`}</Head>
-      {missing && <p className="mt-3 rounded-xl bg-warn-tint px-3.5 py-2.5 text-sm text-warn">ครีเอเตอร์ยังไม่ได้ส่ง{missing} ทักขอในแชตก่อนยืนยันได้</p>}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button onClick={() => setAsking(true)}>โพสต์ถูกต้อง ปล่อยเงิน</Button>
+      {missing && <p className="mt-4 rounded-2xl bg-warn-tint px-4 py-3 text-sm text-warn">ครีเอเตอร์ยังไม่ได้ส่ง{missing} ทักขอในแชตก่อนยืนยันได้</p>}
+      <div className={ACTIONS}>
+        <Button size="lg" className={WIDE} onClick={() => setAsking(true)}>โพสต์ถูกต้อง ปล่อยเงิน</Button>
         {post && (
-          <a href={post.link} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-white px-5 text-base font-semibold hover:border-n-400">
+          <a href={post.link} target="_blank" rel="noreferrer noopener" className={buttonClass("line", "md", WIDE)}>
             เปิดโพสต์ <ExternalLink size={15} aria-hidden />
           </a>
         )}
@@ -559,10 +570,10 @@ function AfterBuyer({ d, onChange }: StepProps) {
   return (
     <>
       <Head title="งานเสร็จแล้ว">เอาคลิปไปใช้ต่อได้ตามที่ตกลงกัน</Head>
-      <ul className="mt-4 divide-y divide-line-2 border-y border-line-2 text-base">
+      <ul className="mt-3 divide-y divide-line-2 text-base">
         {post && (
           <After title="โพสต์จริง" sub="แชร์ลิงก์หรือฝังในหน้าร้านได้">
-            <a href={post.link} target="_blank" rel="noreferrer noopener" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-sm font-semibold hover:border-n-400">
+            <a href={post.link} target="_blank" rel="noreferrer noopener" className={buttonClass("line", "sm")}>
               เปิดโพสต์ <ExternalLink size={14} aria-hidden />
             </a>
           </After>
@@ -591,7 +602,7 @@ function AfterBuyer({ d, onChange }: StepProps) {
         </After>
       </ul>
       {o.review ? (
-        <p className="mt-4 text-base text-ink-2">
+        <p className="mt-3 rounded-2xl bg-n-100 px-4 py-3 text-base">
           คุณให้ {o.review.rating.toFixed(1)} ดาว: “{o.review.text}”
         </p>
       ) : (
@@ -619,13 +630,13 @@ function AfterCreator({ d }: { d: RoomData }) {
   return (
     <>
       <Head title={owes ? `เหลือส่ง${owes}ให้แบรนด์` : "งานเสร็จแล้ว"}>
-        ยอดของคุณคือ {baht(d.creatorNet)} {owes && `แบรนด์จ่ายค่า${owes}ไปแล้ว ส่งได้ในหัวข้อด้านล่าง`}
+        ยอดของคุณคือ {baht(d.creatorNet)} {owes && `แบรนด์จ่ายค่า${owes}ไปแล้ว ส่งได้ในหน้านี้`}
       </Head>
-      <ButtonLink href="/hub/finance" variant={owes ? "line" : "ink"} className="mt-4">
+      <ButtonLink href="/hub/finance" variant={owes ? "line" : "ink"} className={cn("mt-5", WIDE)}>
         ดูรายรับและการโอน
       </ButtonLink>
       {o.review && (
-        <p className="mt-4 text-base text-ink-2">
+        <p className="mt-4 rounded-2xl bg-n-100 px-4 py-3 text-base">
           แบรนด์ให้ {o.review.rating.toFixed(1)} ดาว: “{o.review.text}”
         </p>
       )}
@@ -656,16 +667,16 @@ function ReviewForm({ d, onChange }: StepProps) {
     }
   };
   return (
-    <form onSubmit={submit} className="mt-5">
-      <h3 className="text-base font-semibold">ให้คะแนน {d.order.creatorName}</h3>
-      <div className="mt-2 grid gap-x-8 gap-y-1 sm:grid-cols-2">
+    <form onSubmit={submit} className="mt-3 border-t border-line-2 pt-4">
+      <h3 className="text-lg font-semibold">ให้คะแนน {d.order.creatorName}</h3>
+      <div className="mt-1 grid gap-x-8 @md:grid-cols-2">
         {keys.map((k) => (
-          <div key={k} className="flex items-center justify-between gap-3 text-sm">
+          <div key={k} className="flex items-center justify-between gap-2 text-base">
             <span>{SCORE_LABEL[k]}</span>
             <span className="flex" role="radiogroup" aria-label={SCORE_LABEL[k]}>
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={scores[k] === n} aria-label={`${n} ดาว`} onClick={() => setScores({ ...scores, [k]: n })} className="grid size-10 place-items-center">
-                  <Star size={20} className={cn(n <= (scores[k] ?? 0) ? "fill-star text-star" : "text-n-400")} aria-hidden />
+                <button key={n} type="button" role="radio" aria-checked={scores[k] === n} aria-label={`${n} ดาว`} onClick={() => setScores({ ...scores, [k]: n })} className="grid h-11 w-10 place-items-center">
+                  <Star size={22} className={cn(n <= (scores[k] ?? 0) ? "fill-star text-star" : "text-n-400")} aria-hidden />
                 </button>
               ))}
             </span>
@@ -676,7 +687,7 @@ function ReviewForm({ d, onChange }: StepProps) {
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={600} className={areaClass} />
       </Field>
       <Problem className="mt-3">{err}</Problem>
-      <Button type="submit" variant="line" className="mt-3" disabled={busy || !complete}>
+      <Button type="submit" className={cn("mt-4", WIDE)} disabled={busy || !complete}>
         {busy ? "กำลังส่ง…" : "ส่งรีวิว"}
       </Button>
     </form>

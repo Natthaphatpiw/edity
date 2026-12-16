@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import type { Clip, Project } from "./types";
 import { createProject, projectDuration } from "./ops";
+import { clampPps } from "./timescale";
 
 const HISTORY_LIMIT = 120;
 
@@ -137,7 +138,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     set((s) => ({ selection: additive ? [...new Set([...s.selection, ...ids])] : ids })),
   setTime: (t) => set((s) => ({ currentTime: Math.max(0, Math.min(t, Math.max(projectDuration(s.project), 0))) })),
   setPlaying: (v) => set({ playing: v }),
-  setPxPerSec: (v) => set({ pxPerSec: Math.max(8, Math.min(400, v)) }),
+  setPxPerSec: (v) => set({ pxPerSec: clampPps(v) }),
   setSnapping: (v) => set({ snapping: v }),
   setMagnet: (v) => set({ magnet: v }),
   setTool: (t) => set({ tool: t }),

@@ -8,19 +8,24 @@ import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import type { AdminCreditChange, AdminSettings, AdminUserDetail, AdminUserPatch, AdminUserRow, CreditPack, PlanId, PlanInfo, UserStatus } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { Tag } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
+import { chipClass, Options, Segmented } from "@/components/ui/Pick";
+import { inputClass } from "@/components/workspace/form";
 import { AdminPage } from "./AdminShell";
 import {
   ErrorLine,
+  Nothing,
   Panel,
-  PlanBadge,
   STATUS_LABEL,
   ShareBar,
   Skeleton,
-  Stat, Stats,
+  Stat,
+  Stats,
   StatusBadge,
   TIER_LABEL,
+  TableBox,
   ago,
   baht,
   bytes,
@@ -46,8 +51,8 @@ export function UserDetail() {
   const rate = settings?.usdThb ?? 34;
 
   const back = (
-    <Link href="/admin/users" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink">
-      <ArrowLeft size={15} />
+    <Link href="/admin/users" className={buttonClass("line", "sm")}>
+      <ArrowLeft size={15} aria-hidden />
       ผู้ใช้ทั้งหมด
     </Link>
   );
@@ -87,125 +92,127 @@ export function UserDetail() {
         <Stat label="ต้นทุน AI ทั้งหมด" value={thb(u.costAllUsd, rate)} sub={u.paidThb ? `จ่ายมาแล้ว ${baht(u.paidThb)}` : usd(u.costAllUsd)} />
         <Stat
           label="แพ็กเกจ"
-          value={<PlanBadge plan={u.plan} />}
+          value={u.plan === "pro" ? "Pro" : "ฟรี"}
           sub={u.plan === "pro" ? (u.planUntil ? `ถึง ${dateTime(u.planUntil)}` : "ไม่มีวันหมดอายุ") : `ใช้งานล่าสุด ${ago(u.lastSeen)}`}
         />
       </Stats>
 
-      <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 @4xl:grid-cols-3">
-        <CreditForm user={u} onDone={changed} packs={settings?.pricing?.packs ?? []} />
-        <StatusForm user={u} onDone={changed} />
-        <PlanForm user={u} onDone={changed} pro={settings?.plans.find((p) => p.id === "pro")} />
-      </div>
+      {/* what an admin can change stays beside the history it is decided from; on a narrow page it comes first */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @2xl:grid-cols-2 @2xl:[&>:first-child]:row-span-2 @4xl:col-start-2 @4xl:[&>:first-child]:row-span-1 @4xl:row-start-1 @4xl:grid-cols-[minmax(0,1fr)]">
+          <CreditForm user={u} onDone={changed} packs={settings?.pricing?.packs ?? []} />
+          <StatusForm user={u} onDone={changed} />
+          <PlanForm user={u} onDone={changed} pro={settings?.plans.find((p) => p.id === "pro")} />
+        </div>
 
-      <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
-        <Panel title="ต้นทุนแยกตามประเภทงาน" sub="ตั้งแต่สมัคร">
-          {data.byKind.length === 0 ? (
-            <p className="text-sm text-ink-2">บัญชีนี้ยังไม่เคยใช้ AI</p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-ink-2">
-                <tr>
-                  <th className="pb-2 font-medium">งาน</th>
-                  <th className="pb-2 text-right font-medium">ครั้ง</th>
-                  <th className="w-[28%] pb-2 font-medium">
-                    <span className="sr-only">สัดส่วน</span>
-                  </th>
-                  <th className="pb-2 text-right font-medium">ต้นทุน</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.byKind.map((k) => (
-                  <tr key={k.kind} className="border-t border-line-2">
-                    <td className="py-2 pr-2">{kindLabel(k.kind)}</td>
-                    <td className="tnum py-2 text-right">{num(k.calls)}</td>
-                    <td className="px-3 py-2">
-                      <ShareBar value={k.costUsd} max={data.byKind[0].costUsd} label={`${Math.round((k.costUsd / (totalUsd || 1)) * 100)}% ของต้นทุน`} />
-                    </td>
-                    <td className="tnum py-2 text-right font-semibold">{thb(k.costUsd, rate)}</td>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @4xl:col-start-1 @4xl:row-start-1">
+          <Panel title="ต้นทุนแยกตามประเภทงาน" sub="ตั้งแต่สมัคร">
+            {data.byKind.length === 0 ? (
+              <Nothing>บัญชีนี้ยังไม่เคยใช้ AI</Nothing>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-ink-2">
+                  <tr>
+                    <th className="pb-2 font-medium">งาน</th>
+                    <th className="pb-2 text-right font-medium">ครั้ง</th>
+                    <th className="w-[28%] pb-2 font-medium">
+                      <span className="sr-only">สัดส่วน</span>
+                    </th>
+                    <th className="pb-2 text-right font-medium">ต้นทุน</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <p className="mt-4 text-sm text-ink-2">
-            คลังวิดีโอ {num(data.storage.videos)} ไฟล์, {bytes(data.storage.usedBytes)}
-            {data.creatorId && (
-              <>
-                {", "}
-                <Link href={`/hire/creators/${data.creatorId}`} className="text-sky-deep hover:underline">
-                  ดูโปรไฟล์ครีเอเตอร์
-                </Link>
-              </>
+                </thead>
+                <tbody>
+                  {data.byKind.map((k) => (
+                    <tr key={k.kind} className="border-t border-line-2">
+                      <td className="py-2 pr-2">{kindLabel(k.kind)}</td>
+                      <td className="tnum py-2 text-right">{num(k.calls)}</td>
+                      <td className="px-3 py-2">
+                        <ShareBar value={k.costUsd} max={data.byKind[0].costUsd} label={`${Math.round((k.costUsd / (totalUsd || 1)) * 100)}% ของต้นทุน`} />
+                      </td>
+                      <td className="tnum py-2 text-right font-semibold">{thb(k.costUsd, rate)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
-          </p>
-        </Panel>
-        <Panel title="สิ่งที่ผู้ดูแลเปลี่ยนในบัญชีนี้">
-          {data.actions.length === 0 ? (
-            <p className="text-sm text-ink-2">ยังไม่มีการเปลี่ยนแปลงจากผู้ดูแล</p>
-          ) : (
-            <ol className="grid grid-cols-1 gap-3">
-              {data.actions.map((a) => (
-                <li key={a.id} className="text-sm">
-                  <p>{describeAction(a)}</p>
-                  <p className="text-xs text-ink-2">
-                    {dateTime(a.at)}, โดย {a.admin?.name ?? "บัญชีที่ถูกลบ"}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Panel>
-      </div>
-
-      <Panel title="ประวัติเครดิตและการใช้ AI" sub="ทุกครั้งที่เรียกโมเดล พร้อมโทเคนและต้นทุนจริง (150 รายการล่าสุด)" className="mt-5">
-        {data.ledger.length === 0 ? (
-          <p className="text-sm text-ink-2">ยังไม่มีรายการ</p>
-        ) : (
-          <div className="max-h-[520px] overflow-auto rounded-lg border border-line-2">
-            <table className="w-full min-w-[820px] text-sm">
-              <thead className="sticky top-0 bg-n-50 text-left text-xs text-ink-2">
-                <tr>
-                  <th className="px-3 py-2 font-medium">เวลา</th>
-                  <th className="px-3 py-2 font-medium">รายการ</th>
-                  <th className="px-3 py-2 font-medium">โมเดล</th>
-                  <th className="px-3 py-2 text-right font-medium">โทเคนเข้า / ออก</th>
-                  <th className="px-3 py-2 text-right font-medium">ต้นทุน</th>
-                  <th className="px-3 py-2 text-right font-medium">เครดิต</th>
-                  <th className="px-3 py-2 text-right font-medium">คงเหลือ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.ledger.map((l) => (
-                  <tr key={l.id} className="border-t border-line-2 align-top">
-                    <td className="tnum whitespace-nowrap px-3 py-2 text-ink-2">{dateTime(l.at)}</td>
-                    <td className="px-3 py-2">
-                      {kindLabel(l.kind)}
-                      {l.free && <span className="ml-1.5 rounded-full bg-sky-tint px-1.5 py-0.5 text-xs text-sky-ink">ฟรี</span>}
-                      {l.tier && (
-                        <span className="block text-xs text-ink-2">
-                          {TIER_LABEL[l.tier]}
-                          {l.discountPct ? `, ลดสมาชิก Pro ${l.discountPct}%` : ""}
-                        </span>
-                      )}
-                      {l.note && <span className="block text-xs text-ink-2">{l.note}</span>}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-xs text-ink-2">{l.model ?? "-"}</td>
-                    <td className="tnum whitespace-nowrap px-3 py-2 text-right text-ink-2">
-                      {l.inputTokens !== undefined ? `${compact(l.inputTokens)} / ${compact(l.outputTokens ?? 0)}` : "-"}
-                    </td>
-                    <td className="tnum whitespace-nowrap px-3 py-2 text-right">{l.costUsd !== undefined ? thb(l.costUsd, rate) : "-"}</td>
-                    <td className={cn("tnum px-3 py-2 text-right font-semibold", l.charged > 0 && "text-good")}>
-                      {l.charged > 0 ? `+${num(l.charged)}` : l.charged < 0 ? num(l.charged) : "0"}
-                    </td>
-                    <td className="tnum px-3 py-2 text-right text-ink-2">{num(l.balance)}</td>
-                  </tr>
+            <p className="mt-4 text-sm text-ink-2">
+              คลังวิดีโอ {num(data.storage.videos)} ไฟล์, {bytes(data.storage.usedBytes)}
+              {data.creatorId && (
+                <>
+                  {", "}
+                  <Link href={`/hire/creators/${data.creatorId}`} className="text-sky-deep hover:underline">
+                    ดูโปรไฟล์ครีเอเตอร์
+                  </Link>
+                </>
+              )}
+            </p>
+          </Panel>
+          <Panel title="สิ่งที่ผู้ดูแลเปลี่ยนในบัญชีนี้">
+            {data.actions.length === 0 ? (
+              <Nothing>ยังไม่มีการเปลี่ยนแปลงจากผู้ดูแล</Nothing>
+            ) : (
+              <ol className="-my-2.5 divide-y divide-line-2">
+                {data.actions.map((a) => (
+                  <li key={a.id} className="py-2.5 text-sm">
+                    <p>{describeAction(a)}</p>
+                    <p className="text-xs text-ink-2">
+                      {dateTime(a.at)}, โดย {a.admin?.name ?? "บัญชีที่ถูกลบ"}
+                    </p>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+              </ol>
+            )}
+          </Panel>
+          <Panel title="ประวัติเครดิตและการใช้ AI" sub="ทุกครั้งที่เรียกโมเดล พร้อมโทเคนและต้นทุนจริง (150 รายการล่าสุด)">
+            {data.ledger.length === 0 ? (
+              <Nothing>ยังไม่มีรายการ</Nothing>
+            ) : (
+              <TableBox className="max-h-[560px]">
+                <table className="w-full min-w-[690px] text-sm">
+                  <thead className="text-left text-xs text-ink-2">
+                    <tr>
+                      <th className="px-2 py-2 font-medium first:pl-0 last:pr-0">เวลา</th>
+                      <th className="px-2 py-2 font-medium first:pl-0 last:pr-0">รายการ</th>
+                      <th className="px-2 py-2 font-medium first:pl-0 last:pr-0">โมเดล</th>
+                      <th className="px-2 py-2 text-right font-medium first:pl-0 last:pr-0">โทเคนเข้า / ออก</th>
+                      <th className="px-2 py-2 text-right font-medium first:pl-0 last:pr-0">ต้นทุน</th>
+                      <th className="px-2 py-2 text-right font-medium first:pl-0 last:pr-0">เครดิต</th>
+                      <th className="px-2 py-2 text-right font-medium first:pl-0 last:pr-0">คงเหลือ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.ledger.map((l) => (
+                      <tr key={l.id} className="border-t border-line-2 align-top">
+                        <td className="tnum whitespace-nowrap px-2 py-2 first:pl-0 last:pr-0 text-ink-2">{dateTime(l.at)}</td>
+                        <td className="px-2 py-2 first:pl-0 last:pr-0">
+                          {kindLabel(l.kind)}
+                          {l.free && <Tag tone="sky" className="ml-1.5 !min-h-5 !px-2">ฟรี</Tag>}
+                          {l.tier && (
+                            <span className="block text-xs text-ink-2">
+                              {TIER_LABEL[l.tier]}
+                              {l.discountPct ? `, ลดสมาชิก Pro ${l.discountPct}%` : ""}
+                            </span>
+                          )}
+                          {l.note && <span className="block text-xs text-ink-2">{l.note}</span>}
+                        </td>
+                        <td className="px-2 py-2 first:pl-0 last:pr-0 font-mono text-xs text-ink-2">{l.model ?? "-"}</td>
+                        <td className="tnum whitespace-nowrap px-2 py-2 first:pl-0 last:pr-0 text-right text-ink-2">
+                          {l.inputTokens !== undefined ? `${compact(l.inputTokens)} / ${compact(l.outputTokens ?? 0)}` : "-"}
+                        </td>
+                        <td className="tnum whitespace-nowrap px-2 py-2 first:pl-0 last:pr-0 text-right">{l.costUsd !== undefined ? thb(l.costUsd, rate) : "-"}</td>
+                        <td className={cn("tnum px-2 py-2 first:pl-0 last:pr-0 text-right font-semibold", l.charged > 0 && "text-good")}>
+                          {l.charged > 0 ? `+${num(l.charged)}` : l.charged < 0 ? num(l.charged) : "0"}
+                        </td>
+                        <td className="tnum px-2 py-2 first:pl-0 last:pr-0 text-right text-ink-2">{num(l.balance)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableBox>
+            )}
+          </Panel>
+        </div>
+      </div>
     </AdminPage>
   );
 }
@@ -241,7 +248,7 @@ function Feedback({ err, ok }: { err: string | null; ok: string | null }) {
   );
 }
 
-const field = "h-11 w-full rounded-lg border border-line bg-white px-3 text-base hover:border-n-400";
+const field = cn(inputClass, "!h-11");
 
 /** "", "299", "299.50" → baht, or null when it is not a number */
 const parseBaht = (v: string) => {
@@ -287,25 +294,17 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
   return (
     <Panel title="เพิ่มหรือหักเครดิต" sub={`ตอนนี้มี ${num(user.credits)} เครดิต`}>
       <form onSubmit={submit} className="grid grid-cols-1 gap-3">
-        <div role="radiogroup" aria-label="เพิ่มหรือหัก" className="grid grid-cols-2 rounded-full border border-line p-1">
-          {(
-            [
-              ["add", "เพิ่มเครดิต"],
-              ["take", "หักเครดิต"],
-            ] as const
-          ).map(([k, l]) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={mode === k}
-              onClick={() => (setMode(k), setPack(null), setConfirming(false), s.clear())}
-              className={cn("min-h-9 rounded-full text-sm font-medium", mode === k ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100")}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="เพิ่มหรือหัก"
+          size="sm"
+          className="flex w-full"
+          value={mode}
+          options={[
+            ["add", "เพิ่มเครดิต"],
+            ["take", "หักเครดิต"],
+          ]}
+          onChange={(k) => (setMode(k), setPack(null), setConfirming(false), s.clear())}
+        />
         {mode === "add" && packs.length > 0 && (
           <div role="group" aria-label="แพ็กเครดิต" className="grid grid-cols-2 gap-2">
             {packs.map((p) => (
@@ -321,7 +320,7 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
                   setConfirming(false);
                   s.clear();
                 }}
-                className={cn("rounded-xl border px-3 py-2 text-left transition-colors", pack === p.id ? "border-ink bg-n-50" : "border-line hover:border-n-400")}
+                className={cn("rounded-2xl border-[1.5px] bg-white px-3 py-2 text-left transition-colors", pack === p.id ? "border-ink" : "border-line hover:border-n-300")}
               >
                 <span className="block text-sm font-medium">
                   {p.name} <span className="tnum">{baht(p.priceThb)}</span>
@@ -357,7 +356,7 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder={money ? "เว้นว่างได้ ระบบใส่แพ็กและจำนวนเงินให้" : "เช่น ชดเชยงานที่มีปัญหา"} className={field} />
         </label>
         {confirming && valid ? (
-          <div className="rounded-xl bg-n-50 p-3 text-sm">
+          <div className="rounded-2xl bg-n-100 p-4 text-sm">
             <p>
               {mode === "add" ? "เพิ่ม" : "หัก"} <b className="tnum">{num(n)}</b> เครดิต ยอดใหม่จะเป็น <b className="tnum">{num(user.credits + delta)}</b> เครดิต
               {money ? (
@@ -369,7 +368,7 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
                 " โดยไม่มีการรับเงิน"
               ) : null}
             </p>
-            <div className="mt-2 flex gap-2">
+            <div className="mt-3 flex gap-2">
               <Button type="submit" size="sm" disabled={s.busy} variant={mode === "take" ? "danger" : "ink"}>
                 {s.busy ? "กำลังบันทึก…" : "ยืนยัน"}
               </Button>
@@ -402,27 +401,22 @@ function StatusForm({ user, onDone }: FormProps) {
         }}
         className="grid grid-cols-1 gap-3"
       >
-        <fieldset className="grid grid-cols-1 gap-2">
-          <legend className="sr-only">สถานะ</legend>
-          {(["standard", "trial", "suspended"] as UserStatus[]).map((k) => (
-            <label
-              key={k}
-              className={cn(
-                "flex cursor-pointer gap-3 rounded-xl border px-3 py-2.5 transition-colors",
-                pick === k ? (k === "suspended" ? "border-bad/50 bg-bad-tint/60" : "border-ink bg-n-50") : "border-line hover:border-n-400",
-              )}
-            >
-              <input type="radio" name="status" value={k} checked={pick === k} onChange={() => (setPick(k), s.clear())} className="mt-1 accent-ink" />
-              <span>
-                <span className="block text-sm font-medium">
-                  {STATUS_LABEL[k]}
-                  {user.status === k && <span className="ml-2 text-xs font-normal text-ink-2">ตอนนี้</span>}
-                </span>
-                <span className="block text-sm text-ink-2">{STATUS_HELP[k]}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <Options<UserStatus>
+          label="สถานะ"
+          className="gap-2 sm:!grid-cols-1"
+          value={pick}
+          onChange={(k) => (setPick(k), s.clear())}
+          options={(["standard", "trial", "suspended"] as const).map((k) => ({
+            key: k,
+            title: (
+              <>
+                {STATUS_LABEL[k]}
+                {user.status === k && <span className="ml-2 text-xs font-normal text-ink-2">ตอนนี้</span>}
+              </>
+            ),
+            text: STATUS_HELP[k],
+          }))}
+        />
         <Button type="submit" disabled={!dirty || s.busy} variant={pick === "suspended" && dirty ? "danger" : "ink"}>
           {s.busy ? "กำลังบันทึก…" : dirty ? `เปลี่ยนเป็น ${STATUS_LABEL[pick]}` : "บันทึกสถานะ"}
         </Button>
@@ -466,25 +460,17 @@ function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
         }}
         className="grid grid-cols-1 gap-3"
       >
-        <div role="radiogroup" aria-label="แพ็กเกจ" className="grid grid-cols-2 rounded-full border border-line p-1">
-          {(
-            [
-              ["free", "ฟรี"],
-              ["pro", "Pro"],
-            ] as const
-          ).map(([k, l]) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={plan === k}
-              onClick={() => (setPlan(k), s.clear())}
-              className={cn("min-h-9 rounded-full text-sm font-medium", plan === k ? "bg-ink text-white" : "text-ink-2 hover:bg-n-100")}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="แพ็กเกจ"
+          size="sm"
+          className="flex w-full"
+          value={plan}
+          options={[
+            ["free", "ฟรี"],
+            ["pro", "Pro"],
+          ]}
+          onChange={(k) => (setPlan(k), s.clear())}
+        />
         {plan === "pro" && (
           <>
             <label className="grid grid-cols-1 gap-1 text-sm">
@@ -499,12 +485,12 @@ function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
             </label>
             <div className="flex flex-wrap gap-1.5">
               {[30, 90, 365].map((v) => (
-                <button key={v} type="button" disabled={forever} onClick={() => setDays(String(v))} className="min-h-9 rounded-full border border-line px-3 text-sm text-ink-2 hover:border-n-400 hover:text-ink disabled:opacity-40">
+                <button key={v} type="button" disabled={forever} onClick={() => setDays(String(v))} className={chipClass(false, "!min-h-10 !px-3.5 pointer-coarse:!min-h-11")}>
                   {v === 365 ? "1 ปี" : `${v} วัน`}
                 </button>
               ))}
             </div>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-10 items-center gap-2 text-sm">
               <input type="checkbox" checked={forever} onChange={(e) => setForever(e.target.checked)} className="h-4 w-4 accent-ink" />
               ไม่มีวันหมดอายุ
             </label>

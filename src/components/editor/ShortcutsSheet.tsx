@@ -40,10 +40,10 @@ export function ShortcutsSheet() {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center bg-n-900/40 p-4" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div role="dialog" aria-modal aria-labelledby="shortcuts-title" className="flex max-h-[86dvh] w-full max-w-3xl flex-col rounded-2xl border border-ed-line bg-ed-panel text-ed-text shadow-lift">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-ed-line px-5 py-3">
+      <div role="dialog" aria-modal aria-labelledby="shortcuts-title" className="flex max-h-[86dvh] w-full max-w-3xl pop flex-col overflow-clip text-ed-text">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-6 pb-2 pt-5">
           <div>
-            <h2 id="shortcuts-title" className="text-base font-semibold">
+            <h2 id="shortcuts-title" className="text-xl font-semibold">
               คีย์ลัดในห้องตัดต่อ
             </h2>
             <p className="text-xs text-ed-muted">ใช้ได้ทั้งตอนคีย์บอร์ดเป็นภาษาไทยและอังกฤษ และจะไม่ทำงานตอนกำลังพิมพ์ในช่องข้อความ</p>
@@ -54,13 +54,13 @@ export function ShortcutsSheet() {
             </IconButton>
           </div>
         </div>
-        <div className="ed-scroll grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 sm:grid-cols-2">
+        <div className="ed-scroll grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto px-6 pb-6 pt-2 sm:grid-cols-2">
           {GROUPS.map((g) => (
             <section key={g}>
               <h3 className="mb-1.5 text-sm font-semibold">{g}</h3>
               <ul>
                 {SHORTCUTS.filter((sc) => sc.group === g).map((sc) => (
-                  <li key={sc.label} className="flex items-center justify-between gap-3 border-b border-ed-line py-1.5 text-sm last:border-b-0">
+                  <li key={sc.label} className="flex items-center justify-between gap-3 border-b border-line-2 py-1.5 text-sm last:border-b-0">
                     <span className="text-n-700">{sc.label}</span>
                     <span className="flex shrink-0 items-center gap-1.5">
                       {sc.keys.map((k, i) => (

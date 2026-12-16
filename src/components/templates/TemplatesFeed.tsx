@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { useApi } from "@/lib/api/hooks";
 import type { Paged, Template, TemplateSort } from "@/lib/api/types";
 import { TEMPLATE_CATEGORIES, type TemplateCategory } from "@/lib/ai/template-spec";
+import { useIntake } from "@/lib/studio/intake";
 import { mixCovers } from "@/lib/templates/mix";
 import { cn } from "@/lib/util/format";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Page, PageHead } from "@/components/ui/PageHead";
+import { chipClass, Segmented } from "@/components/ui/Pick";
+import { Star } from "@/components/ui/Star";
 import { Select } from "@/components/market/HireBrowse";
+import { Empty, inputClass } from "@/components/workspace/form";
 import { StylePacks } from "./StylePacks";
-import { TemplateTile } from "./TemplateTile";
+import { RACK, TemplateTile } from "./TemplateTile";
 
 const SORTS: { v: TemplateSort; label: string }[] = [
   { v: "recommended", label: "แนะนำ" },
@@ -20,6 +26,9 @@ const SORTS: { v: TemplateSort; label: string }[] = [
   { v: "free", label: "ฟรี" },
   { v: "paid", label: "พรีเมียม" },
 ];
+
+/** the offer card takes two places of the rack, after this many covers; `dense` closes the gap it can leave */
+const OFFER_AFTER = 3;
 
 export function TemplatesFeed() {
   const router = useRouter();
@@ -34,113 +43,110 @@ export function TemplatesFeed() {
   }, [q]);
 
   const qs = new URLSearchParams({ sort, ...(category !== "all" ? { category } : {}), ...(debounced ? { q: debounced } : {}) });
-  const { data, loading, error } = useApi<Paged<Template>>(styles ? null : `/v1/templates?${qs}`);
+  const { data, loading, error, reload } = useApi<Paged<Template>>(styles ? null : `/v1/templates?${qs}`);
+  const items = data ? (sort === "recommended" ? mixCovers(data.items) : data.items) : [];
 
   return (
-    <div className="mx-auto max-w-[1240px] px-4 pb-10 pt-8 sm:px-6 md:pt-10 short:pt-5">
-      <div className="flex flex-wrap items-end justify-between gap-5 short:flex-nowrap">
-        <div>
-          <h1 className="text-2xl font-bold md:text-3xl">{styles ? "สไตล์ตัดต่อ" : "เทมเพลตวิดีโอ"}</h1>
-          <p className="mt-2 max-w-[62ch] text-ink-2">
-            {styles ? "เก็บสไตล์ของครีเอเตอร์คนอื่นไว้ในบัญชี แล้วให้ Edity ตัดคลิปของคุณตามสไตล์นั้น" : "หยิบไปใส่คลิปของคุณ ข้อความ เสียง และจังหวะตัดมาครบ"}
-          </p>
-        </div>
-        {!styles && (
-          <ButtonLink href="/templates/new">สร้างเทมเพลตด้วย AI</ButtonLink>
-        )}
-      </div>
+    <Page>
+      <PageHead
+        title={styles ? "สไตล์ตัดต่อ" : "เทมเพลตวิดีโอ"}
+        sub={styles ? "เก็บสไตล์ของครีเอเตอร์คนอื่นไว้ในบัญชี แล้วให้ Edity ตัดคลิปของคุณตามสไตล์นั้น" : "หยิบไปใส่คลิปของคุณ ข้อความ เสียง และจังหวะตัดมาครบ"}
+        action={!styles && <ButtonLink href="/templates/new">สร้างเทมเพลตด้วย AI</ButtonLink>}
+      />
 
-      <div className="mt-6 flex gap-6 border-b border-line-2" role="tablist" aria-label="เทมเพลตหรือสไตล์">
-        {(
-          [
-            [false, "เทมเพลต"],
-            [true, "สไตล์ตัดต่อ"],
-          ] as const
-        ).map(([v, label]) => (
-          <button
-            key={label}
-            type="button"
-            role="tab"
-            aria-selected={styles === v}
-            onClick={() => router.replace(v ? "/templates?tab=styles" : "/templates", { scroll: false })}
-            className={cn("-mb-px min-h-11 border-b-2 text-base", styles === v ? "border-ink font-semibold" : "border-transparent text-ink-2 hover:text-ink")}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Segmented
+          label="เทมเพลตหรือสไตล์"
+          value={styles ? "styles" : "templates"}
+          onChange={(v) => router.replace(v === "styles" ? "/templates?tab=styles" : "/templates", { scroll: false })}
+          options={[
+            ["templates", "เทมเพลต"],
+            ["styles", "สไตล์ตัดต่อ"],
+          ]}
+          className="max-sm:w-full"
+        />
+        {!styles && (
+          <div className="flex min-w-0 items-center gap-3 max-sm:w-full sm:ml-auto">
+            {data && !error && <p className="tnum mr-1 shrink-0 text-sm text-n-700 max-nav:hidden">{data.total} เทมเพลต</p>}
+            <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none lg:w-80">
+              <span className="sr-only">ค้นหาเทมเพลต</span>
+              <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-2" aria-hidden />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา เช่น รีวิวลิป, คาเฟ่" className={cn(inputClass, "!rounded-full !pl-11")} />
+            </label>
+            <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm text-n-700 [&>select]:!h-12 [&>select]:!rounded-full [&>select]:!border-0 [&>select]:!bg-raise [&>select]:!pl-4 [&>select]:shadow-raise">
+              <span className="max-md:sr-only">เรียงตาม</span>
+              <Select value={sort} onChange={(v) => setSort(v as TemplateSort)} options={SORTS.map((x) => [x.v, x.label])} small />
+            </label>
+          </div>
+        )}
       </div>
 
       {styles ? (
         <StylePacks />
       ) : (
         <>
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <label className="relative w-full sm:w-72">
-          <span className="sr-only">ค้นหาเทมเพลต</span>
-          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="ค้นหา เช่น รีวิวลิป, คาเฟ่"
-            className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-base outline-none placeholder:text-muted focus:border-sky-deep"
-          />
-        </label>
-        <div className="sm:ml-auto">
-          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-ink-2">
-            เรียงตาม
-            <Select value={sort} onChange={(v) => setSort(v as TemplateSort)} options={SORTS.map((x) => [x.v, x.label])} small />
-          </label>
-        </div>
-      </div>
-
-      <div className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="radiogroup" aria-label="หมวด">
-        {([["all", "ทั้งหมด"], ...Object.entries(TEMPLATE_CATEGORIES)] as [TemplateCategory | "all", string][]).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            aria-checked={category === k}
-            onClick={() => setCategory(k)}
-            className={cn(
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors pointer-coarse:min-h-11",
-              category === k ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-8" aria-busy={loading}>
-        {error ? (
-          <p className="text-ink-2">{error}</p>
-        ) : !data ? (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-            {Array.from({ length: 12 }, (_, i) => (
-              <div key={i} className="aspect-[9/16] animate-pulse rounded-xl bg-n-100" />
+          <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6" role="radiogroup" aria-label="หมวด">
+            {([["all", "ทั้งหมด"], ...Object.entries(TEMPLATE_CATEGORIES)] as [TemplateCategory | "all", string][]).map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={category === k} onClick={() => setCategory(k)} className={chipClass(category === k, "shrink-0")}>
+                {label}
+              </button>
             ))}
           </div>
-        ) : data.items.length === 0 ? (
-          <div className="border-y border-line-2 py-10">
-            <p className="text-lg font-semibold">ยังไม่มีเทมเพลตแบบนี้</p>
-            <p className="mt-1 text-ink-2">ลองให้ AI วางเทมเพลตจากไอเดียของคุณดู</p>
-            <ButtonLink href={`/templates/new${debounced ? `?idea=${encodeURIComponent(debounced)}` : ""}`} className="mt-5">
-              สร้างเทมเพลตด้วย AI
-            </ButtonLink>
+
+          <div className="mt-4" aria-busy={loading}>
+            {error ? (
+              <Empty icon="templates" title={error} action={<Button variant="line" onClick={reload}>ลองใหม่</Button>} />
+            ) : !data ? (
+              <div className={RACK}>
+                {Array.from({ length: 10 }, (_, i) => (
+                  <div key={i} className="aspect-[9/16] animate-pulse rounded-2xl bg-ink/5" />
+                ))}
+              </div>
+            ) : data.items.length === 0 ? (
+              <Empty
+                icon="templates"
+                title="ยังไม่มีเทมเพลตแบบนี้"
+                action={
+                  <ButtonLink variant="line" href={`/templates/new${debounced ? `?idea=${encodeURIComponent(debounced)}` : ""}`}>
+                    สร้างเทมเพลตด้วย AI
+                  </ButtonLink>
+                }
+              >
+                ลองให้ AI วางเทมเพลตจากไอเดียของคุณดู
+              </Empty>
+            ) : (
+              <>
+                <p className="tnum mb-3 text-sm text-ink-2 nav:hidden">{data.total} เทมเพลต</p>
+                <div className={cn(RACK, loading && "opacity-60")}>
+                  {items.map((t, i) => (
+                    <Fragment key={t.id}>
+                      {i === OFFER_AFTER && <FromClip />}
+                      <TemplateTile t={t} priority={i < 6} />
+                    </Fragment>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
-        ) : (
-          <>
-            <p className="tnum mb-4 text-sm text-ink-2">{data.total} เทมเพลต</p>
-            <div className={cn("grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6", loading && "opacity-60")}>
-              {(sort === "recommended" ? mixCovers(data.items) : data.items).map((t, i) => (
-                <TemplateTile key={t.id} t={t} priority={i < 6} />
-              ))}
-            </div>
-          </>
-        )}
-      </div>
         </>
       )}
-    </div>
+    </Page>
+  );
+}
+
+/** no template fits, but there is a clip they like: the studio copies the cut of that one */
+function FromClip() {
+  const prepare = useIntake((s) => s.prepare);
+  return (
+    <Link
+      href="/studio"
+      onClick={() => prepare({ mode: "reference" })}
+      className="card-sky group relative col-span-2 flex min-h-56 flex-col overflow-hidden transition-[translate] duration-200 hover:-translate-y-0.5 sm:!p-7"
+    >
+      <span className="text-xl font-semibold sm:text-2xl">มีคลิปที่ชอบอยู่แล้ว</span>
+      <span className="mt-1 max-w-[15rem] text-n-700 sm:max-w-none">ใส่คลิปนั้นเป็นต้นแบบ แล้ว Edity ตัดตามให้</span>
+      {/* stands on the bottom edge of the card */}
+      <Star size={210} className="absolute -bottom-3 right-3 max-sm:!w-40 sm:right-6" />
+    </Link>
   );
 }

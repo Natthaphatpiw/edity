@@ -11,14 +11,19 @@ import type { CreatorMemory, CreatorProfile, MemoryEventKind, Order, StyleProfil
 import { styleHighlights } from "@/lib/ai/reference";
 import { CAPTION_MODE, MUSIC_MODE, ORDER_STATUS, PACING } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Card, CardHead, Row, Tag } from "@/components/ui/Card";
+import { Duo } from "@/components/ui/Duo";
 import { Facts } from "@/components/ui/Facts";
 import { Mark } from "@/components/ui/Marks";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Page, PageHead } from "@/components/ui/PageHead";
+import { Star } from "@/components/ui/Star";
 import { TemplateTile } from "@/components/templates/TemplateTile";
 import { Initial } from "@/components/shell/AccountButton";
 import { CreditsSection } from "./Credits";
 import { ListSkeleton } from "@/components/home/Sections";
-import { Switch } from "@/components/workspace/form";
+import { areaClass, Empty, Field, inputClass, Switch } from "@/components/workspace/form";
+import { Problem } from "@/components/workspace/Modal";
 import { useWaiting } from "@/lib/site/waiting";
 
 const SECTIONS = [
@@ -35,40 +40,56 @@ export function Account() {
   const creator = useSession((s) => s.creator);
   const signOut = useSession((s) => s.signOut);
 
-  if (!ready) return <div className="mx-auto max-w-[1100px] px-4 py-16 sm:px-6"><ListSkeleton rows={3} /></div>;
+  if (!ready)
+    return (
+      <Page>
+        <ListSkeleton rows={3} />
+      </Page>
+    );
   if (!user)
     return (
-      <div className="mx-auto max-w-[640px] px-4 py-14 sm:px-6">
-        <h1 className="text-2xl font-bold leading-tight">บัญชีของฉัน</h1>
-        <p className="mt-2 max-w-[52ch] text-ink-2">เข้าสู่ระบบก่อน แล้วจะเห็นเครดิต สิ่งที่ Edity จำเกี่ยวกับคุณ เทมเพลต และออเดอร์ทั้งหมด</p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <ButtonLink href={signInHref("/account")}>เข้าสู่ระบบ</ButtonLink>
-          <ButtonLink href="/auth/sign-up?redirectTo=%2Faccount" variant="line">
-            สมัครสมาชิกฟรี
-          </ButtonLink>
+      <Page narrow>
+        <PageHead title="บัญชีของฉัน" />
+        <div className="mt-5">
+          <Empty
+            icon="user"
+            title="เข้าสู่ระบบก่อน"
+            action={
+              <>
+                <ButtonLink href={signInHref("/account")}>เข้าสู่ระบบ</ButtonLink>
+                <ButtonLink href="/auth/sign-up?redirectTo=%2Faccount" variant="line">
+                  สมัครสมาชิกฟรี
+                </ButtonLink>
+              </>
+            }
+          >
+            แล้วจะเห็นเครดิต สิ่งที่ Edity จำเกี่ยวกับคุณ เทมเพลต <span className="inline-block">และออเดอร์ทั้งหมด</span>
+          </Empty>
         </div>
-      </div>
+      </Page>
     );
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 pb-10 pt-10 sm:px-6">
-      <header className="flex flex-wrap items-center gap-4">
-        <Initial name={user.name} size={56} image={user.image} />
+    <Page>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-4">
+        <span className="rounded-full bg-white p-1 shadow-knob">
+          <Initial name={user.name} size={60} image={user.image} />
+        </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-bold leading-tight">{user.name}</h1>
-          <Facts className="break-words text-sm text-ink-2">
+          <h1 className="truncate text-3xl font-semibold">{user.name}</h1>
+          <Facts className="break-words text-n-700">
             {user.email}
             {user.status === "trial" && "ทดลองใช้ฟรี"}
           </Facts>
         </div>
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {user.isAdmin && (
-            <ButtonLink href="/admin" variant="sky" size="sm">
-              หน้าผู้ดูแลระบบ
+            <ButtonLink href="/admin" variant="line" size="sm">
+              <Duo name="shield" size={18} /> หน้าผู้ดูแลระบบ
             </ButtonLink>
           )}
           <ButtonLink href="/account/settings/account" variant="line" size="sm">
-            ตั้งค่าบัญชี
+            <Duo name="gear" size={18} /> ตั้งค่าบัญชี
           </ButtonLink>
           <Button variant="quiet" size="sm" onClick={() => void signOut()}>
             ออกจากระบบ
@@ -76,53 +97,60 @@ export function Account() {
         </div>
       </header>
 
-      <WaitingRow />
+      <WaitingRows />
 
-      <nav aria-label="ส่วนของหน้าบัญชี" className="sticky top-16 z-10 -mx-4 mt-8 flex gap-5 overflow-x-auto border-b border-line bg-white px-4 short:static sm:mx-0 sm:px-0">
+      <nav aria-label="ส่วนของหน้าบัญชี" className="no-scrollbar sticky top-24 z-10 mt-5 flex w-fit max-w-full overflow-x-auto rounded-full bg-white/85 p-1 shadow-knob backdrop-blur-md short:static">
         {SECTIONS.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="-mb-px shrink-0 border-b-2 border-transparent py-3 text-base text-ink-2 hover:border-n-400 hover:text-ink">
+          <a key={id} href={`#${id}`} className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-n-700 transition-colors hover:bg-n-100 hover:text-ink pointer-coarse:min-h-11">
             {label}
           </a>
         ))}
       </nav>
 
-      <CreditsSection user={user} />
-      <div className="mt-14 border-t border-line-2">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:mt-5 md:gap-5 lg:grid-cols-[minmax(0,1fr)_356px]">
+        <CreditsSection user={user} />
         <MemorySection />
       </div>
       <TemplatesSection />
-      <OrdersSection userId={user.id} />
-      <ProfileSection user={user} creator={creator} />
-    </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5 lg:grid-cols-2">
+        <OrdersSection userId={user.id} />
+        <ProfileSection user={user} creator={creator} />
+      </div>
+    </Page>
   );
 }
 
 /* ---------------- what waits for this person on each side ---------------- */
-function WaitingRow() {
+function WaitingRows() {
   const hub = useWaiting("hub");
   const employer = useWaiting("employer");
   if (hub <= 0 && employer <= 0) return null;
-  const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium transition-colors hover:border-n-400";
   return (
-    <ul aria-label="งานที่รอคุณ" className="mt-6 flex flex-wrap gap-2">
+    <ul aria-label="งานที่รอคุณ" className="card mt-5 divide-y divide-line-2 !py-1.5">
       {hub > 0 && (
         <li>
-          <Link href="/hub" className={pill}>
-            <Mark kind="now" className="h-4 w-4" />
-            <span>
-              Creator Hub มี <span className="tnum">{hub}</span> ออเดอร์รอคุณทำต่อ
-            </span>
-          </Link>
+          <Row
+            href="/hub"
+            icon="briefcase"
+            title={
+              <>
+                Creator Hub มี <span className="tnum">{hub}</span> ออเดอร์รอคุณทำต่อ
+              </>
+            }
+          />
         </li>
       )}
       {employer > 0 && (
         <li>
-          <Link href="/employer" className={pill}>
-            <Mark kind="now" className="h-4 w-4" />
-            <span>
-              ฝั่งนายจ้างมี <span className="tnum">{employer}</span> เรื่องรอคุณตอบ
-            </span>
-          </Link>
+          <Row
+            href="/employer"
+            icon="store"
+            title={
+              <>
+                ฝั่งนายจ้างมี <span className="tnum">{employer}</span> เรื่องรอคุณตอบ
+              </>
+            }
+          />
         </li>
       )}
     </ul>
@@ -176,173 +204,184 @@ function MemorySection() {
     : [];
 
   return (
-    <section id="memory" className="scroll-mt-32 pt-10" aria-labelledby="memory-h">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="memory-h" className="text-xl font-bold">
-            สิ่งที่ AI จำเกี่ยวกับคุณ
-          </h2>
-          <p className="mt-1 max-w-[62ch] text-ink-2">แก้หรือลบข้อไหนก็ได้ ข้อที่คุณพิมพ์บอกใน “กฎของฉัน” สำคัญที่สุด จะปิดความจำไว้ชั่วคราวโดยไม่ลบก็ได้</p>
-        </div>
-        {mem && (mem.styles.length > 0 || mem.notes.length > 0 || mem.habits.edits > 0) && (
-          <div className="flex items-center gap-2">
-            {confirmForget ? (
-              <>
-                <span className="text-sm text-ink-2">ลบทุกอย่างที่จำไว้?</span>
-                <Button variant="danger" size="sm" onClick={() => void forget()}>
-                  ลบทั้งหมด
-                </Button>
-                <Button variant="quiet" size="sm" onClick={() => setConfirmForget(false)}>
-                  ไม่ลบ
-                </Button>
-              </>
-            ) : (
-              <Button variant="quiet" size="sm" onClick={() => setConfirmForget(true)}>
-                ให้ลืมทั้งหมด
-              </Button>
-            )}
+    <section id="memory" className={cn(SECTION, "grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 lg:order-first")} aria-labelledby="memory-h">
+      <Card as="div">
+        <div className="flex items-start gap-4">
+          <div className="min-w-0 flex-1">
+            <h2 id="memory-h" className="text-xl font-semibold">
+              สิ่งที่ AI จำเกี่ยวกับคุณ
+            </h2>
+            <p className="mt-1 max-w-[62ch] text-sm text-ink-2">แก้หรือลบข้อไหนก็ได้ ข้อที่คุณพิมพ์บอกใน “กฎของฉัน” สำคัญที่สุด จะปิดความจำไว้ชั่วคราวโดยไม่ลบก็ได้</p>
           </div>
-        )}
-      </div>
+          <Star size={84} className="-my-1 max-sm:!w-16" />
+        </div>
 
-      {loading && !mem ? (
-        <div className="mt-6">
+        {loading && !mem ? (
           <ListSkeleton rows={2} />
-        </div>
-      ) : error ? (
-        <p className="mt-6 text-bad">{error}</p>
-      ) : mem ? (
+        ) : error ? (
+          <Problem className="mt-4">{error}</Problem>
+        ) : mem ? (
+          <>
+            <div className="mt-4 border-t border-line-2 pt-3.5">
+              <Switch
+                checked={mem.enabled}
+                disabled={switching}
+                onChange={(v) => void setEnabled(v)}
+                label="ให้ AI ใช้ความจำตอนตัดคลิป"
+                sub={
+                  mem.enabled
+                    ? "เปิดอยู่ Edity อ่านโน้ตด้านล่างก่อนตัด และจดสิ่งที่คุณแก้ไว้ใช้ครั้งหน้า"
+                    : "ปิดอยู่ Edity จะตัดเหมือนเพิ่งรู้จักคุณ ไม่อ่านและไม่จดอะไรเพิ่ม เหมาะกับตอนอยากลองแนวใหม่ ข้อมูลด้านล่างยังอยู่ เปิดกลับมาใช้ต่อได้"
+                }
+              />
+            </div>
+            <NotesEditor notes={mem.notes} onSaved={setData} dim={!mem.enabled} />
+            {(mem.styles.length > 0 || mem.notes.length > 0 || mem.habits.edits > 0) && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-2 pt-3.5">
+                {confirmForget ? (
+                  <>
+                    <span className="mr-1 text-sm">ลบทุกอย่างที่จำไว้?</span>
+                    <Button variant="delete" size="sm" onClick={() => void forget()}>
+                      ลบทั้งหมด
+                    </Button>
+                    <Button variant="line" size="sm" onClick={() => setConfirmForget(false)}>
+                      ไม่ลบ
+                    </Button>
+                  </>
+                ) : (
+                  <Button variant="danger" size="sm" onClick={() => setConfirmForget(true)}>
+                    ให้ลืมทั้งหมด
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        ) : null}
+      </Card>
+
+      {mem && !error && (
         <>
-        <div className="mt-6 max-w-[62ch]">
-          <Switch
-            checked={mem.enabled}
-            disabled={switching}
-            onChange={(v) => void setEnabled(v)}
-            label="ให้ AI ใช้ความจำตอนตัดคลิป"
-            sub={
-              mem.enabled
-                ? "เปิดอยู่ Edity อ่านโน้ตด้านล่างก่อนตัด และจดสิ่งที่คุณแก้ไว้ใช้ครั้งหน้า"
-                : "ปิดอยู่ Edity จะตัดเหมือนเพิ่งรู้จักคุณ ไม่อ่านและไม่จดอะไรเพิ่ม เหมาะกับตอนอยากลองแนวใหม่ ข้อมูลด้านล่างยังอยู่ เปิดกลับมาใช้ต่อได้"
-            }
-          />
-        </div>
-        <div className={cn("mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]", !mem.enabled && "opacity-60")}>
-          <div>
-            <h3 className="text-base font-semibold">สไตล์จากคลิปตัวอย่าง</h3>
+          <Card as="div" className={cn(!mem.enabled && "opacity-60")}>
+            <CardHead as="h3" title="สไตล์จากคลิปตัวอย่าง" />
             {mem.styles.length === 0 ? (
-              <p className="mt-2 max-w-[52ch] text-sm text-ink-2">
+              <p className="mt-2 max-w-[56ch] text-sm text-ink-2">
                 ยังไม่มีสไตล์ที่บันทึกไว้ ส่งคลิปต้นแบบใน{" "}
-                <Link href="/studio" className="font-medium text-sky-deep hover:underline">
+                <Link href="/studio" className="font-medium text-sky-deep hover:text-ink hover:underline">
                   ตัดคลิปด้วย AI
                 </Link>{" "}
                 แล้วกด “จำสไตล์นี้”
               </p>
             ) : (
-              <ul className="mt-4 divide-y divide-line-2 border-y border-line-2">
+              <ul className="mt-1 divide-y divide-line-2">
                 {mem.styles.map((s) => (
                   <StyleRow key={s.id} s={s} onPatch={(b) => void patchStyle(s.id, b)} onDelete={() => void deleteStyle(s.id)} />
                 ))}
               </ul>
             )}
+          </Card>
 
-            <NotesEditor notes={mem.notes} onSaved={setData} />
-          </div>
-
-          <div>
-            <h3 className="text-base font-semibold">สิ่งที่สังเกตได้จากงานของคุณ</h3>
-            {habits.length ? (
-              <ul className="mt-3 divide-y divide-line-2 border-y border-line-2 text-sm">
-                {habits.map((h) => (
-                  <li key={h} className="py-2.5">
-                    {h}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-sm text-ink-2">ยังไม่มี ตัดครบหนึ่งคลิปแล้ว Edity จะเริ่มจดว่าคุณชอบซับ เพลง และจังหวะแบบไหน</p>
-            )}
-
-            <h3 className="mt-10 text-base font-semibold">ล่าสุด</h3>
-            {mem.events.length ? (
-              <ol className="mt-3 space-y-2.5">
-                {mem.events.slice(0, 8).map((e) => (
-                  <li key={e.id} className="grid grid-cols-[84px_minmax(0,1fr)] gap-3 text-sm">
-                    <span className="tnum text-muted">{thDate(e.at)}</span>
-                    <span>
-                      <span className="text-ink-2">{EVENT_LABEL[e.kind]}: </span>
+          <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 md:gap-5", !mem.enabled && "opacity-60")}>
+            <Card as="div">
+              <CardHead as="h3" title="สิ่งที่สังเกตได้จากงานของคุณ" />
+              {habits.length ? (
+                <ul className="mt-2 divide-y divide-line-2">
+                  {habits.map((h) => (
+                    <li key={h} className="py-2.5 text-sm">
+                      {h}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-ink-2">ยังไม่มี ตัดครบหนึ่งคลิปแล้ว Edity จะเริ่มจดว่าคุณชอบซับ เพลง และจังหวะแบบไหน</p>
+              )}
+            </Card>
+            <Card as="div">
+              <CardHead as="h3" title="ล่าสุด" />
+              {mem.events.length ? (
+                <ol className="mt-2 divide-y divide-line-2">
+                  {mem.events.slice(0, 8).map((e) => (
+                    <li key={e.id} className="py-2.5 text-sm">
+                      <span className="flex justify-between gap-3 text-ink-2">
+                        {EVENT_LABEL[e.kind]}
+                        <span className="tnum shrink-0">{thDate(e.at)}</span>
+                      </span>
                       {e.text}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mt-3 text-sm text-ink-2">ยังไม่มีบันทึก</p>
-            )}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-2 text-sm text-ink-2">ยังไม่มีบันทึก</p>
+              )}
+            </Card>
           </div>
-        </div>
         </>
-      ) : null}
+      )}
     </section>
   );
 }
+
+/** what every part of the page needs to stop below the header and the pills when its link is pressed */
+const SECTION = "scroll-mt-40 short:scroll-mt-24";
+
+const iconButton = "grid size-10 shrink-0 place-items-center rounded-full text-ink-2 transition-colors hover:bg-n-100 hover:text-ink pointer-coarse:size-11";
 
 function StyleRow({ s, onPatch, onDelete }: { s: StyleProfile; onPatch: (b: { name?: string; isDefault?: boolean }) => void; onDelete: () => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(s.name);
   return (
-    <li className="py-5">
+    <li className="py-4 last:pb-0">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           {editing ? (
             <form
-              className="flex items-center gap-2"
+              className="mb-1.5 flex items-center gap-1.5"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (name.trim()) onPatch({ name: name.trim() });
                 setEditing(false);
               }}
             >
-              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="ชื่อสไตล์" className="h-9 min-w-0 flex-1 rounded-lg border border-line px-3 outline-none focus:border-sky-deep" />
-              <button type="submit" aria-label="บันทึกชื่อ" className="grid h-9 w-9 place-items-center rounded-full bg-ink text-white">
-                <Check size={16} />
+              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="ชื่อสไตล์" className={cn(inputClass, "min-w-0 flex-1")} />
+              <button type="submit" aria-label="บันทึกชื่อ" className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white hover:bg-n-800">
+                <Check size={18} />
               </button>
-              <button type="button" aria-label="ยกเลิก" onClick={() => setEditing(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-n-100">
-                <X size={16} />
+              <button type="button" aria-label="ยกเลิก" onClick={() => setEditing(false)} className={iconButton}>
+                <X size={18} />
               </button>
             </form>
           ) : (
-            <p className="flex items-center gap-2 text-base font-semibold">
+            <p className="flex min-h-10 items-center gap-1 font-medium">
               <span className="truncate">{s.name}</span>
-              <button type="button" onClick={() => setEditing(true)} aria-label="เปลี่ยนชื่อสไตล์" className="grid h-7 w-7 place-items-center rounded-full text-ink-2 hover:bg-n-100">
-                <Pencil size={14} />
+              <button type="button" onClick={() => setEditing(true)} aria-label="เปลี่ยนชื่อสไตล์" className={iconButton}>
+                <Pencil size={16} />
               </button>
             </p>
           )}
-          <p className="mt-0.5 text-sm text-muted">
+          <p className="text-sm text-ink-2">
             จาก {s.sourceName} เมื่อ {thDate(s.createdAt)}
           </p>
         </div>
-        <button type="button" onClick={onDelete} aria-label={`ลบสไตล์ ${s.name}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-bad-tint hover:text-bad">
-          <Trash2 size={16} />
+        <button type="button" onClick={onDelete} aria-label={`ลบสไตล์ ${s.name}`} className={cn(iconButton, "hover:!bg-bad-tint hover:!text-bad")}>
+          <Trash2 size={18} />
         </button>
       </div>
-      <p className="mt-3 text-sm text-ink-2">{s.dna.summary}</p>
-      <ul className="mt-3 flex flex-wrap gap-1.5">
+      <p className="mt-2 max-w-[66ch] text-sm text-ink-2">{s.dna.summary}</p>
+      <ul className="mt-2.5 flex flex-wrap gap-1.5">
         {styleHighlights(s.dna).map((h) => (
-          <li key={h} className="rounded-full bg-n-50 px-2.5 py-1 text-sm ring-1 ring-line">
-            {h}
+          <li key={h}>
+            <Tag className="!whitespace-normal py-0.5">{h}</Tag>
           </li>
         ))}
       </ul>
-      <label className="mt-4 flex items-center gap-2 text-sm">
-        <input type="radio" name="default-style" checked={s.isDefault} onChange={() => onPatch({ isDefault: true })} className="accent-[var(--ink)]" />
+      <label className="mt-1.5 flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-sm">
+        <input type="radio" name="default-style" checked={s.isDefault} onChange={() => onPatch({ isDefault: true })} className="size-4.5 accent-[var(--ink)]" />
         {s.isDefault ? "สไตล์หลัก ใช้ทุกครั้งที่ไม่ได้ส่งคลิปตัวอย่าง" : "ตั้งเป็นสไตล์หลัก"}
       </label>
     </li>
   );
 }
 
-function NotesEditor({ notes, onSaved }: { notes: string[]; onSaved: (m: CreatorMemory) => void }) {
+function NotesEditor({ notes, onSaved, dim }: { notes: string[]; onSaved: (m: CreatorMemory) => void; dim: boolean }) {
   const [text, setText] = useState(notes.join("\n"));
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [seen, setSeen] = useState(notes);
@@ -361,30 +400,28 @@ function NotesEditor({ notes, onSaved }: { notes: string[]; onSaved: (m: Creator
     setState("saved");
   };
   return (
-    <div className="mt-10">
-      <label htmlFor="my-rules" className="text-base font-semibold">
+    <div className={cn("mt-3.5 border-t border-line-2 pt-4", dim && "opacity-60")}>
+      <label htmlFor="my-rules" className="font-medium">
         กฎของฉัน
       </label>
       <p className="mt-0.5 text-sm text-ink-2">บรรทัดละข้อ เช่น “ไม่ชอบเพลงดังกลบเสียงพูด” “ปิดท้ายด้วยชวนกดตะกร้าทุกครั้ง”</p>
-      <div data-tone="lime" className="note mt-3 !p-0" style={{ rotate: "-0.4deg" }}>
-        <textarea
-          id="my-rules"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setState("idle");
-          }}
-          rows={5}
-          className="block w-full resize-y bg-transparent px-4 py-3.5 font-hand text-lg leading-relaxed text-note-ink outline-none placeholder:text-note-ink/45"
-          placeholder="ยังไม่มีกฎ พิมพ์ได้เลย"
-        />
-      </div>
+      <textarea
+        id="my-rules"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setState("idle");
+        }}
+        rows={5}
+        className={cn(areaClass, "mt-2.5 block resize-y")}
+        placeholder="ยังไม่มีกฎ พิมพ์ได้เลย"
+      />
       <div className="mt-3 flex items-center gap-3">
         <Button size="sm" disabled={!dirty || state === "saving"} onClick={() => void save()}>
           {state === "saving" ? "กำลังบันทึก…" : "บันทึกกฎ"}
         </Button>
         {state === "saved" && !dirty && (
-          <span className="flex items-center gap-1.5 text-sm text-ink-2">
+          <span role="status" className="flex items-center gap-1.5 text-sm text-ink-2">
             <Mark kind="tick" className="h-4 w-4 text-good" /> บันทึกแล้ว
           </span>
         )}
@@ -403,36 +440,51 @@ function TemplatesSection() {
         ["ที่บันทึกไว้", data.saved],
       ] as const)
     : [];
+  const none = groups.every(([, items]) => !items.length);
   return (
-    <section id="templates" className="scroll-mt-32 border-t border-line-2 pt-10 mt-14" aria-labelledby="tpl-h">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="tpl-h" className="text-xl font-bold">
-            เทมเพลตของฉัน
-          </h2>
-          {data && data.earnings > 0 && (
-            <p className="mt-1 text-ink-2">
+    <section id="templates" className={cn(SECTION, "py-8")} aria-labelledby="tpl-h">
+      <CardHead
+        id="tpl-h"
+        title="เทมเพลตของฉัน"
+        sub={
+          data && data.earnings > 0 ? (
+            <>
               ส่วนแบ่งจากเทมเพลตพรีเมียม <b className="tnum font-semibold text-ink">{baht(data.earnings)}</b>
-            </p>
-          )}
-        </div>
-        <ButtonLink href="/templates/new" variant="line" size="sm">
-          สร้างเทมเพลตใหม่
-        </ButtonLink>
-      </div>
+            </>
+          ) : undefined
+        }
+        action={
+          !(data && none) && (
+            <ButtonLink href="/templates/new" variant="line" size="sm">
+              สร้างเทมเพลตใหม่
+            </ButtonLink>
+          )
+        }
+      />
       {!data ? (
-        <div className="mt-6">
-          <ListSkeleton rows={1} />
+        <ListSkeleton rows={1} />
+      ) : none ? (
+        <div className="mt-4">
+          <Empty
+            icon="templates"
+            title="ยังไม่มีเทมเพลตในบัญชีนี้"
+            action={
+              <ButtonLink href="/templates/new" variant="line">
+                สร้างเทมเพลตใหม่
+              </ButtonLink>
+            }
+          >
+            กดบันทึกไว้จากหน้าเทมเพลต หรือสร้างจากไอเดียของคุณ แล้วจะรวมอยู่ที่นี่
+          </Empty>
         </div>
       ) : (
-        <div className="mt-6 space-y-8">
-          {groups.every(([, items]) => !items.length) && <p className="max-w-[56ch] text-ink-2">ยังไม่มีเทมเพลตในบัญชีนี้ กดบันทึกไว้จากหน้าเทมเพลต หรือสร้างจากไอเดียของคุณ แล้วจะรวมอยู่ที่นี่</p>}
+        <div className="mt-4 grid gap-7">
           {groups.filter(([, items]) => items.length).map(([label, items]) => (
             <div key={label}>
-              <h3 className="text-base font-semibold">
-                {label} <span className="tnum font-normal text-muted">{items.length}</span>
+              <h3 className="font-medium">
+                {label} <span className="tnum font-normal text-ink-2">{items.length}</span>
               </h3>
-              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-4 lg:grid-cols-6">
+              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 {items.map((t) => (
                   <TemplateTile key={t.id} t={t} />
                 ))}
@@ -450,46 +502,47 @@ function OrdersSection({ userId }: { userId: string }) {
   const { data } = useApi<Order[] | { items: Order[] }>("/v1/market/orders");
   const orders = Array.isArray(data) ? data : (data?.items ?? null);
   return (
-    <section id="orders" className="mt-14 scroll-mt-32 border-t border-line-2 pt-10" aria-labelledby="orders-h">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 id="orders-h" className="text-xl font-bold">
-          ออเดอร์
-        </h2>
-        <ButtonLink href="/hire" variant="line" size="sm">
-          จ้างครีเอเตอร์
-        </ButtonLink>
-      </div>
+    <Card id="orders" className={SECTION} aria-labelledby="orders-h">
+      <CardHead
+        id="orders-h"
+        title="ออเดอร์"
+        action={
+          <ButtonLink href="/hire" variant="line" size="sm">
+            จ้างครีเอเตอร์
+          </ButtonLink>
+        }
+      />
       {!orders ? (
-        <div className="mt-6">
-          <ListSkeleton rows={2} />
-        </div>
+        <ListSkeleton rows={2} />
       ) : orders.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-2">ยังไม่มีออเดอร์ จ้างครีเอเตอร์จากหน้า จ้างครีเอเตอร์ หรือรับงานจากประกาศของแบรนด์</p>
+        <p className="mt-2 max-w-[56ch] text-sm text-ink-2">ยังไม่มีออเดอร์ จ้างครีเอเตอร์จากหน้า จ้างครีเอเตอร์ หรือรับงานจากประกาศของแบรนด์</p>
       ) : (
-        <ul className="mt-5 divide-y divide-line-2 border-y border-line-2">
+        <ul className="mt-2 divide-y divide-line-2">
           {orders.map((o) => {
             const st = ORDER_STATUS[o.status];
             const asBuyer = o.buyerId === userId;
             return (
               <li key={o.id}>
-                <Link href={`/orders/${o.id}`} className="grid grid-cols-[24px_minmax(0,1fr)_auto] -mx-3 items-start gap-3 rounded-xl px-3 py-3.5 transition-colors hover:bg-desk-2">
-                  <Mark kind={st.mark} className={cn("mt-0.5", st.mark === "tick" && "text-good")} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-base font-medium">{o.title}</span>
-                    <Facts as="span" className="tnum text-sm text-ink-2">
+                <Row
+                  href={`/orders/${o.id}`}
+                  chevron={false}
+                  media={<Mark kind={st.mark} className={cn("self-start mt-0.5", st.mark === "tick" && "text-good")} />}
+                  title={<span className="line-clamp-2">{o.title}</span>}
+                  sub={
+                    <Facts as="span" className="tnum">
                       {st.label}
                       {asBuyer ? `จ้าง ${o.creatorName}` : `ลูกค้า ${o.buyerName}`}
                       {thDate(o.createdAt)}
                     </Facts>
-                  </span>
-                  <span className="tnum text-base font-semibold">{baht(asBuyer ? orderTotal(o) : orderNet(o))}</span>
-                </Link>
+                  }
+                  right={<span className="tnum font-semibold">{baht(asBuyer ? orderTotal(o) : orderNet(o))}</span>}
+                />
               </li>
             );
           })}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -513,62 +566,51 @@ function ProfileSection({ user, creator }: { user: User; creator: CreatorProfile
 
   const published = creator?.status === "published";
   return (
-    <section id="profile" className="mt-14 scroll-mt-32 border-t border-line-2 pt-10" aria-labelledby="profile-h">
-      <h2 id="profile-h" className="text-xl font-bold">
-        โปรไฟล์
-      </h2>
-      <form onSubmit={save} className="mt-6 flex max-w-[560px] flex-wrap items-end gap-3">
-        <div className="min-w-[220px] flex-1">
-          <Field label="ชื่อที่แสดง">
-            <input value={name} onChange={(e) => { setName(e.target.value); setState("idle"); }} maxLength={60} className={inputCls} />
-          </Field>
-        </div>
+    <Card id="profile" className={SECTION} aria-labelledby="profile-h">
+      <CardHead id="profile-h" title="โปรไฟล์" sub="บัญชีเดียวเป็นได้ทั้งครีเอเตอร์และนายจ้าง ไม่ต้องเลือกอย่างใดอย่างหนึ่ง" />
+      <form onSubmit={save} className="mt-4 flex flex-wrap items-end gap-2.5">
+        <Field label="ชื่อที่แสดง" className="min-w-[200px] max-w-[420px] flex-1">
+          <input value={name} onChange={(e) => { setName(e.target.value); setState("idle"); }} maxLength={60} className={inputClass} />
+        </Field>
         <Button type="submit" variant="line" disabled={state === "saving" || name.trim() === user.name}>
           {state === "saving" ? "กำลังบันทึก…" : "บันทึกชื่อ"}
         </Button>
         {state === "saved" && (
-          <span className="flex items-center gap-1.5 pb-2.5 text-sm text-ink-2">
+          <span role="status" className="flex min-h-12 items-center gap-1.5 text-sm text-ink-2">
             <Mark kind="tick" className="h-4 w-4 text-good" /> บันทึกแล้ว
           </span>
         )}
-        {state === "error" && <span className="pb-2.5 text-sm text-bad">บันทึกไม่สำเร็จ ลองอีกครั้ง</span>}
+        {state === "error" && (
+          <span role="alert" className="flex min-h-12 items-center text-sm text-bad">
+            บันทึกไม่สำเร็จ ลองอีกครั้ง
+          </span>
+        )}
       </form>
 
-      <dl className="mt-8 max-w-[720px] divide-y divide-line-2 border-y border-line-2 text-base">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5">
-          <dt className="w-44 font-medium">โปรไฟล์ครีเอเตอร์</dt>
-          <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
-            <span className="flex items-center gap-1.5">
-              <Mark kind={published ? "tick" : "wait"} className={cn("h-4 w-4", published ? "text-good" : "text-n-500")} />
+      <div className="mt-4 divide-y divide-line-2 border-t border-line-2">
+        <Row
+          href="/hub/profile"
+          icon="user"
+          title="โปรไฟล์ครีเอเตอร์"
+          sub={
+            <>
               {published ? "นายจ้างค้นเจอได้" : creator ? "ฉบับร่าง ยังไม่มีใครเห็น" : "ยังไม่ได้ลงทะเบียน"}
-            </span>
-            <Link href="/hub/profile" className="ml-auto inline-flex min-h-10 items-center font-medium text-sky-deep hover:underline">
-              {published ? "แก้ไขใน Creator Hub" : "ไปที่ Creator Hub"}
-            </Link>
-          </dd>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5">
-          <dt className="w-44 font-medium">ข้อมูลนายจ้าง</dt>
-          <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
-            <span>ชื่อร้านหรือแบรนด์ที่ครีเอเตอร์เห็นในประกาศงาน</span>
-            <Link href="/employer/profile" className="ml-auto inline-flex min-h-10 items-center font-medium text-sky-deep hover:underline">
-              จัดการในหน้าสำหรับนายจ้าง
-            </Link>
-          </dd>
-        </div>
-      </dl>
-      <p className="mt-3 max-w-[60ch] text-sm text-ink-2">บัญชีเดียวเป็นได้ทั้งครีเอเตอร์และนายจ้าง ไม่ต้องเลือกอย่างใดอย่างหนึ่ง</p>
-    </section>
-  );
-}
-
-const inputCls = "h-11 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink outline-none transition-colors focus:border-sky-deep";
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block text-sm font-medium">
-      <span className="mb-1.5 block">{label}</span>
-      {children}
-    </label>
+              <span className="block text-sky-deep">{published ? "แก้ไขใน Creator Hub" : "ไปที่ Creator Hub"}</span>
+            </>
+          }
+        />
+        <Row
+          href="/employer/profile"
+          icon="store"
+          title="ข้อมูลนายจ้าง"
+          sub={
+            <>
+              ชื่อร้านหรือแบรนด์ที่ครีเอเตอร์เห็นในประกาศงาน
+              <span className="block text-sky-deep">จัดการในหน้าสำหรับนายจ้าง</span>
+            </>
+          }
+        />
+      </div>
+    </Card>
   );
 }

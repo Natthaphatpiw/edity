@@ -19,8 +19,8 @@ const WIN = 10.4;
 function Pad() {
   return (
     <g transform="translate(250 392)">
-      <path d="M-86 -30H86C104 -30 112 -14 110 10C108 32 96 44 82 44C66 44 60 22 44 22H-44C-60 22 -66 44 -82 44C-96 44 -108 32 -110 10C-112 -14 -104 -30 -86 -30Z" fill={C.white} stroke="#D9ECFA" strokeWidth="2" />
-      <path d="M-70 -12V12M-82 0H-58" stroke={C.ink} strokeWidth="9" strokeLinecap="round" />
+      <path d="M-86 -30H86C104 -30 112 -14 110 10C108 32 96 44 82 44C66 44 60 22 44 22H-44C-60 22 -66 44 -82 44C-96 44 -108 32 -110 10C-112 -14 -104 -30 -86 -30Z" fill={C.n900} />
+      <path d="M-70 -12V12M-82 0H-58" stroke={C.white} strokeWidth="9" strokeLinecap="round" />
       <circle data-s="btnA" cx="60" cy="6" r="9" fill={C.sky} />
       <circle cx="80" cy="-10" r="9" fill={C.lime} />
     </g>
@@ -115,15 +115,17 @@ export const gamepad: Story = {
       bodyY: Math.sin(t * 1.7) * 1.4 - jump * 3,
       bodyRot: lean,
       held: "prop",
+      heldX: 14,
       heldY: -hop * 26,
       heldRot: lean * 1.5,
-      handX: 132,
+      hand: true,
+      handX: 146,
       handY: 62 - hop * 26,
       hand2: true,
-      hand2X: 348,
-      hand2Y: 396 - hop * 26 + press * 4,
+      hand2X: 330,
+      hand2Y: 418 - hop * 26 + press * 4,
       eye: won > 0.5 ? "happy" : "open",
-      eye2: won > 0.5 ? "happy" : t > 1.2 && t < 15 ? "open" : "wink",
+      eye2: won > 0.5 ? "happy" : t > 15.1 ? "wink" : "open",
       blink: bump(t, 0.5, 0.66) + bump(t, 4.2, 4.36) + bump(t, 15.3, 15.46),
       lookX: t > 1.2 && t < 14.8 ? 0.9 : 0,
       lookY: playing ? -0.15 - jump * 0.35 : 0,

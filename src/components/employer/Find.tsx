@@ -5,18 +5,21 @@
  * proposes up to five creators; below, every published creator with filters to narrow by hand.
  */
 import { useEffect, useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useApi } from "@/lib/api/hooks";
 import type { ContentStyle, CreatorCard, DealType, MarketCategory, Platform } from "@/lib/api/types";
 import { CONTENT_STYLES, DEAL_TYPES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Empty } from "@/components/workspace/form";
+import { Card, CardHead } from "@/components/ui/Card";
+import { Duo } from "@/components/ui/Duo";
+import { chipClass } from "@/components/ui/Pick";
+import { Dropdown, Empty, Field, inputClass, Switch } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { CreatorRows } from "@/components/market/CreatorCard";
 import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { BriefBox, MatchResults } from "./Brief";
-import { CATEGORY_OPTIONS, DEAL_OPTIONS, Dropdown, FOLLOWER_STEPS, PLATFORM_OPTIONS } from "./controls";
+import { CATEGORY_OPTIONS, DEAL_OPTIONS, FOLLOWER_STEPS, PLATFORM_OPTIONS } from "./controls";
 
 const STYLE_OPTIONS = Object.entries(CONTENT_STYLES) as [ContentStyle, string][];
 const PRICE_STEPS = [
@@ -42,19 +45,16 @@ export function EmployerFind() {
     <Page>
       <PageHead title="หาครีเอเตอร์" sub="เล่างานให้ AI ช่วยเลือกคนที่เข้ากับสินค้า หรือกรองดูเองจากรายชื่อด้านล่าง ดูและเก็บรายชื่อไม่มีค่าใช้จ่าย" />
 
-      <section aria-labelledby="ai-h" className="mt-8">
-        <h2 id="ai-h" className="text-xl font-bold leading-tight">
-          ให้ AI ช่วยหา
-        </h2>
-        <p className="mt-1 max-w-[66ch] text-sm text-ink-2">ได้รายชื่อไม่เกิน 5 คน เรียงตามความเข้ากับงาน พร้อมเหตุผลและสิ่งที่ควรเช็กก่อนจ้าง</p>
-        <div className="mt-4 max-w-[820px]">
+      <Card aria-labelledby="ai-h" className="mt-5 md:mt-6">
+        <CardHead id="ai-h" title="ให้ AI ช่วยหา" sub="ได้รายชื่อไม่เกิน 5 คน เรียงตามความเข้ากับงาน พร้อมเหตุผลและสิ่งที่ควรเช็กก่อนจ้าง" />
+        <div className="mt-4">
           <BriefBox />
         </div>
-        <MatchResults />
-      </section>
+      </Card>
+      <MatchResults />
 
-      <section aria-labelledby="browse-h" className="mt-12 border-t border-line-2 pt-10">
-        <h2 id="browse-h" className="text-xl font-bold leading-tight">
+      <section aria-labelledby="browse-h" className="mt-8 md:mt-10">
+        <h2 id="browse-h" className="px-1 text-2xl font-semibold sm:px-2">
           เลือกดูเอง
         </h2>
         <Browse />
@@ -116,131 +116,138 @@ function Browse() {
     setMaxPrice("");
     setOpen(false);
   };
-  const inPanel = active.filter((a) => a.key !== "q" && a.key !== "open").length;
+  const inPanel = active.filter((a) => a.key !== "q").length;
+
+  const search = (placeholder: string) => (
+    <label className="relative block min-w-0 flex-1">
+      <span className="sr-only">ค้นหาครีเอเตอร์</span>
+      <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-2" aria-hidden />
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className={cn(inputClass, "!rounded-full !pl-11")} />
+    </label>
+  );
 
   return (
-    <div className="mt-4">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <label className="relative min-w-0 flex-1 basis-[240px]">
-          <span className="sr-only">ค้นหาครีเอเตอร์</span>
-          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="ค้นจากชื่อ คำแนะนำตัว หรือจังหวัด"
-            className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-base outline-none transition-colors placeholder:text-muted focus:border-sky-deep"
-          />
-        </label>
-        <button
-          type="button"
-          aria-expanded={showFilters}
-          aria-controls="creator-filters"
-          onClick={() => setShowFilters((v) => !v)}
-          className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium transition-colors hover:border-n-400 @2xl:hidden"
-        >
-          <SlidersHorizontal size={15} aria-hidden /> ตัวกรอง
-          {inPanel > 0 && <span className="tnum text-ink-2">({inPanel})</span>}
-        </button>
-        <div className="min-w-0 flex-1 sm:w-[210px] sm:flex-none">
-          <Dropdown value={sort} onChange={setSort} options={SORTS} label="เรียงลำดับ" />
+    <div className="mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5 lg:grid-cols-[264px_minmax(0,1fr)]">
+      {/* narrow: the search stays out, the rest folds */}
+      <div className="flex items-center gap-2 lg:hidden">
+        {search("ชื่อ แนะนำตัว หรือจังหวัด")}
+        <Button variant="line" aria-expanded={showFilters} aria-controls="creator-filters" onClick={() => setShowFilters((v) => !v)} className="!px-4">
+          <Duo name="filter" size={18} /> ตัวกรอง
+          {inPanel > 0 && <span className="tnum font-normal">({inPanel})</span>}
+        </Button>
+      </div>
+
+      <Card
+        as="aside"
+        id="creator-filters"
+        aria-label="ตัวกรอง"
+        className={cn("lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8.5rem)] lg:overflow-y-auto low:static low:max-h-none", !showFilters && "max-lg:hidden")}
+      >
+        <div className="mb-4 max-lg:hidden">{search("ชื่อหรือจังหวัด")}</div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-4 sm:max-lg:grid-cols-2">
+          <Field label="หมวดสินค้า">
+            <Dropdown value={category} onChange={setCategory} options={[["", "ทุกหมวด"], ...CATEGORY_OPTIONS]} />
+          </Field>
+          <Field label="ช่องทาง">
+            <Dropdown value={platform} onChange={setPlatform} options={[["", "ทุกช่องทาง"], ...PLATFORM_OPTIONS]} />
+          </Field>
+          <Field label="สไตล์คลิป">
+            <Dropdown value={style} onChange={setStyle} options={[["", "ทุกสไตล์คลิป"], ...STYLE_OPTIONS]} />
+          </Field>
+          <Field label="รูปแบบค่าตอบแทน">
+            <Dropdown value={deal} onChange={setDeal} options={[["", "ทุกค่าตอบแทน"], ...DEAL_OPTIONS]} />
+          </Field>
+          <Field label="ผู้ติดตามขั้นต่ำ">
+            <Dropdown value={minFollowers} onChange={setMinFollowers} options={[["", "ผู้ติดตามทุกขนาด"], ...FOLLOWER_STEPS]} />
+          </Field>
+          <Field label="ราคาเริ่มต้นไม่เกิน">
+            <Dropdown value={maxPrice} onChange={setMaxPrice} options={[["", "ทุกราคา"], ...PRICE_STEPS]} />
+          </Field>
         </div>
-      </div>
+        <div className="mt-3 text-sm">
+          <Switch checked={open} onChange={setOpen} label="รับงานอยู่เท่านั้น" />
+        </div>
+      </Card>
 
-      <div id="creator-filters" className={cn("mt-2.5 grid-cols-2 gap-2.5 @2xl:grid @2xl:grid-cols-3", showFilters ? "grid" : "hidden")}>
-        <Dropdown value={category} onChange={setCategory} options={[["", "ทุกหมวด"], ...CATEGORY_OPTIONS]} label="หมวดสินค้า" />
-        <Dropdown value={platform} onChange={setPlatform} options={[["", "ทุกช่องทาง"], ...PLATFORM_OPTIONS]} label="ช่องทาง" />
-        <Dropdown value={style} onChange={setStyle} options={[["", "ทุกสไตล์คลิป"], ...STYLE_OPTIONS]} label="สไตล์คลิป" />
-        <Dropdown value={deal} onChange={setDeal} options={[["", "ทุกค่าตอบแทน"], ...DEAL_OPTIONS]} label="รูปแบบค่าตอบแทน" />
-        <Dropdown value={minFollowers} onChange={setMinFollowers} options={[["", "ผู้ติดตามทุกขนาด"], ...FOLLOWER_STEPS]} label="ผู้ติดตามขั้นต่ำ" />
-        <Dropdown value={maxPrice} onChange={setMaxPrice} options={[["", "ทุกราคา"], ...PRICE_STEPS]} label="ราคาเริ่มต้นไม่เกิน" />
-      </div>
-
-      {active.length > 0 && (
-        <ul aria-label="ตัวกรองที่ใช้อยู่" className="mt-3 flex flex-wrap items-center gap-1.5">
-          {active.map((a) => (
-            <li key={a.key}>
-              <button
-                type="button"
-                onClick={a.clear}
-                aria-label={`เอาตัวกรอง ${a.label} ออก`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-n-50 pl-3.5 pr-2.5 text-sm transition-colors hover:border-n-400 pointer-coarse:h-11"
-              >
-                <span className="max-w-[16rem] truncate">{a.label}</span>
-                <X size={14} className="shrink-0 text-ink-2" aria-hidden />
-              </button>
-            </li>
-          ))}
-          {active.length > 1 && (
-            <li>
-              <button type="button" onClick={clearAll} className="inline-flex h-9 items-center px-2 text-sm font-medium underline decoration-n-300 underline-offset-4 hover:decoration-ink pointer-coarse:h-11">
-                ล้างตัวกรอง
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
-        <p className="text-base font-semibold" aria-live="polite">
-          {data && (
-            <>
-              พบ <span className="tnum">{data.items.length}</span> คน
-            </>
-          )}
-        </p>
-        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="h-[18px] w-[18px] accent-ink" />
-          รับงานอยู่เท่านั้น
-        </label>
-      </div>
-      {data && data.items.length > 0 && (
-        <p className="text-sm text-ink-2">
-          ผู้ติดตามและยอดดูเป็นตัวเลขที่ครีเอเตอร์กรอกเอง{maxPrice ? " ตัวกรองราคาไม่รวมคนที่ยังไม่ระบุราคา" : ""}
-        </p>
-      )}
-
-      <div className="mt-3">
-        {error && !data ? (
-          <Empty
-            title="โหลดรายชื่อครีเอเตอร์ไม่ได้"
-            action={
-              <Button variant="line" onClick={reload}>
-                ลองโหลดอีกครั้ง
-              </Button>
-            }
-          >
-            {error}
-          </Empty>
-        ) : !data ? (
-          <RowsSkeleton />
-        ) : data.items.length === 0 ? (
-          active.length > 0 ? (
-            <Empty
-              title="ไม่มีครีเอเตอร์ที่ตรงกับตัวกรองนี้"
-              action={
-                <Button variant="line" onClick={clearAll}>
+      <div className="@container min-w-0">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 sm:px-2">
+          <p className="text-lg font-semibold" aria-live="polite">
+            {data && (
+              <>
+                พบ <span className="tnum">{data.items.length}</span> คน
+              </>
+            )}
+          </p>
+          <Dropdown value={sort} onChange={setSort} options={SORTS} label="เรียงลำดับ" className="!h-11 !w-auto !rounded-full text-sm" />
+        </div>
+        {data && data.items.length > 0 && (
+          <p className="px-1 text-sm text-ink-2 sm:px-2">
+            ผู้ติดตามและยอดดูเป็นตัวเลขที่ครีเอเตอร์กรอกเอง{maxPrice ? " ตัวกรองราคาไม่รวมคนที่ยังไม่ระบุราคา" : ""}
+          </p>
+        )}
+        {active.length > 0 && (
+          <ul aria-label="ตัวกรองที่ใช้อยู่" className="mt-2 flex flex-wrap items-center gap-1.5">
+            {active.map((a) => (
+              <li key={a.key}>
+                <button type="button" onClick={a.clear} aria-label={`เอาตัวกรอง ${a.label} ออก`} className={chipClass(false, "!min-h-9 !pl-3.5 !pr-2.5 pointer-coarse:!min-h-11")}>
+                  <span className="max-w-[16rem] truncate">{a.label}</span>
+                  <X size={14} className="shrink-0 text-ink-2" aria-hidden />
+                </button>
+              </li>
+            ))}
+            {active.length > 1 && (
+              <li>
+                <button type="button" onClick={clearAll} className="inline-flex min-h-9 items-center px-2 text-sm text-sky-deep hover:text-ink hover:underline pointer-coarse:min-h-11">
                   ล้างตัวกรอง
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
+        <div className="mt-3">
+          {error && !data ? (
+            <Empty
+              icon="search"
+              title="โหลดรายชื่อครีเอเตอร์ไม่ได้"
+              action={
+                <Button variant="line" onClick={reload}>
+                  ลองโหลดอีกครั้ง
                 </Button>
               }
             >
-              ลองเอาตัวกรองออกบางข้อ หรือเล่างานให้ AI ช่วยหาจากด้านบน
+              {error}
             </Empty>
+          ) : !data ? (
+            <RowsSkeleton />
+          ) : data.items.length === 0 ? (
+            active.length > 0 ? (
+              <Empty
+                icon="search"
+                title="ไม่มีครีเอเตอร์ที่ตรงกับตัวกรองนี้"
+                action={
+                  <Button variant="line" onClick={clearAll}>
+                    ล้างตัวกรอง
+                  </Button>
+                }
+              >
+                ลองเอาตัวกรองออกบางข้อ หรือเล่างานให้ AI ช่วยหาจากด้านบน
+              </Empty>
+            ) : (
+              <Empty icon="users" title="ยังไม่มีครีเอเตอร์ที่เปิดโปรไฟล์" action={<ButtonLink href="/employer/jobs/new">ลงประกาศงาน</ButtonLink>}>
+                ครีเอเตอร์กำลังทยอยเปิดโปรไฟล์ ระหว่างนี้ลงประกาศงานไว้ได้ คนที่สนใจจะยื่นข้อเสนอเข้ามาเอง
+              </Empty>
+            )
           ) : (
-            <Empty title="ยังไม่มีครีเอเตอร์ที่เปิดโปรไฟล์" action={<ButtonLink href="/employer/jobs/new">ลงประกาศงาน</ButtonLink>}>
-              ครีเอเตอร์กำลังทยอยเปิดโปรไฟล์ ระหว่างนี้ลงประกาศงานไว้ได้ คนที่สนใจจะยื่นข้อเสนอเข้ามาเอง
-            </Empty>
-          )
-        ) : (
-          <>
-            {error && (
-              <p role="alert" className="mb-3 text-sm text-bad">
-                โหลดรายชื่อล่าสุดไม่ได้ ที่เห็นอยู่เป็นผลก่อนหน้า {error}
-              </p>
-            )}
-            <CreatorRows items={data.items} busy={loading} className={cn("transition-opacity", loading && "opacity-60")} />
-          </>
-        )}
+            <>
+              {error && (
+                <p role="alert" className="mb-3 text-sm text-bad">
+                  โหลดรายชื่อล่าสุดไม่ได้ ที่เห็นอยู่เป็นผลก่อนหน้า {error}
+                </p>
+              )}
+              <CreatorRows items={data.items} busy={loading} className={cn("transition-opacity", loading && "opacity-60")} />
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Check, Download, MessageSquarePlus } from "lucide-react";
+import { Check } from "lucide-react";
 import { api, ApiError, signInHref } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import { REVIEW_TAGS, type CreatorVideo, type ReviewComment, type ReviewLink, type ReviewRoomData, type ReviewTag } from "@/lib/api/types";
@@ -15,7 +15,11 @@ import { editClip } from "@/lib/clips/library";
 import { giveChat } from "@/lib/studio/handoff";
 import { cn } from "@/lib/util/format";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
+import { Card, IconTile } from "@/components/ui/Card";
+import { Duo, type DuoName } from "@/components/ui/Duo";
 import { Logo } from "@/components/ui/Logo";
+import { PageHead } from "@/components/ui/PageHead";
+import { SkyTop } from "@/components/ui/SkyTop";
 import { CopyButton } from "@/components/clips/ReviewForm";
 import { JobStatus, useJob } from "@/components/clips/useJob";
 import { areaClass, Chips, Field, inputClass } from "@/components/workspace/form";
@@ -82,14 +86,14 @@ export function ReviewRoom() {
 
   if (error && !room)
     return (
-      <Plain title="เปิดลิงก์ตรวจงานไม่ได้">
+      <Plain icon="link" title="เปิดลิงก์ตรวจงานไม่ได้">
         <p className="text-ink-2">{error}</p>
       </Plain>
     );
   if (!room)
     return (
       <Plain title="กำลังเปิดคลิป…">
-        <div className="h-40 animate-pulse rounded-2xl bg-n-50" aria-busy />
+        <div className="h-40 animate-pulse rounded-2xl bg-n-100 motion-reduce:animate-none" aria-busy />
       </Plain>
     );
   if (room.locked || !room.review) return <Locked room={room} token={token} onOpen={setRoom} />;
@@ -99,13 +103,22 @@ export function ReviewRoom() {
 type OpenRoom = ReviewRoomData & { review: ReviewLink };
 type Call = <T>(path: string, opts?: { method?: string; body?: unknown }) => Promise<T>;
 
-function Plain({ title, children }: { title: string; children: ReactNode }) {
+/** one thing to say before (or instead of) the clip: a card in the middle of the sky */
+function Plain({ title, icon, children }: { title: string; icon?: DuoName; children: ReactNode }) {
   return (
-    <main className="mx-auto min-h-dvh max-w-[460px] px-4 py-14">
-      <Logo />
-      <h1 className="mt-10 text-2xl font-bold leading-snug">{title}</h1>
-      <div className="mt-3">{children}</div>
-    </main>
+    <div className="relative isolate min-h-dvh">
+      <SkyTop tall />
+      <main className="mx-auto max-w-[480px] px-4 pb-12 pt-10 sm:pt-16 short:pt-5">
+        <div className="flex justify-center">
+          <Logo />
+        </div>
+        <section className="card mt-6 sm:!p-8 short:mt-3">
+          {icon && <IconTile name={icon} size={52} className="mb-4 short:hidden" />}
+          <h1 className="text-2xl font-semibold">{title}</h1>
+          <div className="mt-2">{children}</div>
+        </section>
+      </main>
+    </div>
   );
 }
 
@@ -131,36 +144,34 @@ function Locked({ room, token, onOpen }: { room: ReviewRoomData; token: string; 
   };
   if (room.locked === "expired")
     return (
-      <Plain title="ลิงก์นี้หมดอายุแล้ว">
+      <Plain icon="clock" title="ลิงก์นี้หมดอายุแล้ว">
         <p className="text-ink-2">ขอลิงก์ใหม่จาก {room.ownerName} ได้เลย</p>
       </Plain>
     );
   if (room.locked === "signin")
     return (
-      <Plain title={`${room.ownerName} ส่งคลิปให้ตรวจ`}>
+      <Plain icon="user" title={`${room.ownerName} ส่งคลิปให้ตรวจ`}>
         <p className="text-ink-2">ลิงก์นี้เปิดได้เฉพาะอีเมลที่เจ้าของเลือกไว้ เข้าสู่ระบบด้วยอีเมลที่ได้รับเชิญ</p>
-        <ButtonLink href={signInHref(`/review/${token}`)} className="mt-5">
+        <ButtonLink href={signInHref(`/review/${token}`)} size="lg" className="mt-6 w-full">
           เข้าสู่ระบบ
         </ButtonLink>
       </Plain>
     );
   if (room.locked === "forbidden")
     return (
-      <Plain title="บัญชีนี้ยังไม่ได้รับเชิญ">
+      <Plain icon="user" title="บัญชีนี้ยังไม่ได้รับเชิญ">
         <p className="text-ink-2">เข้าสู่ระบบด้วยอีเมลที่ได้รับเชิญ หรือขอให้ {room.ownerName} เพิ่มอีเมลของคุณ</p>
       </Plain>
     );
   return (
-    <Plain title={`${room.ownerName} ส่งคลิปให้ตรวจ`}>
-      <form onSubmit={(e) => void unlock(e)} className="grid grid-cols-1 gap-4">
+    <Plain icon="shield" title={`${room.ownerName} ส่งคลิปให้ตรวจ`}>
+      <form onSubmit={(e) => void unlock(e)} className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-5">
         <Field label="รหัสผ่าน" hint="ขอจากคนที่ส่งลิงก์ให้คุณ" error={err}>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="off" className={inputClass} />
         </Field>
-        <div>
-          <Button type="submit" disabled={busy || !password}>
-            {busy ? "กำลังเปิด…" : "เปิดดูคลิป"}
-          </Button>
-        </div>
+        <Button type="submit" size="lg" disabled={busy || !password}>
+          {busy ? "กำลังเปิด…" : "เปิดดูคลิป"}
+        </Button>
       </form>
     </Plain>
   );
@@ -190,84 +201,90 @@ function Room({ room, token, call, onRoom }: { room: OpenRoom; token: string; ca
   const addComment = (c: ReviewComment) => onRoom((cur) => cur && { ...cur, comments: [...cur.comments.filter((x) => x.id !== c.id), c] });
   const answer = (r: ReviewRoomData) => onRoom((cur) => ({ ...r, streamUrl: r.review?.released ? r.streamUrl : (cur?.streamUrl ?? r.streamUrl) }));
 
+  const backToJob = room.order && (owner || room.role === "buyer") ? room.order.id : null;
+  const tools = (backToJob || owner) && (
+    <>
+      {backToJob && (
+        <ButtonLink href={`/orders/${backToJob}`} variant={review.hideBranding ? "line" : "quiet"} size="sm" className="max-sm:!px-3">
+          กลับไปหน้างาน
+        </ButtonLink>
+      )}
+      {owner && <CopyButton size="sm" text={typeof window === "undefined" ? "" : `${window.location.origin}/review/${token}`} />}
+    </>
+  );
+
   return (
-    <div className="min-h-dvh bg-white pb-28 beside:pb-12">
-      <header className="border-b border-line-2">
-        <div className="mx-auto flex min-h-16 max-w-[1120px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:px-6 short:min-h-12 short:py-1">
-          {!review.hideBranding && <Logo />}
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-bold">{review.title}</h1>
-            <p className="truncate text-sm text-ink-2">
-              โดย {room.ownerName}
-              {review.round > 1 ? ` รอบที่ ${review.round}` : ""}
-            </p>
+    <div className="relative isolate flow-root min-h-dvh pb-32 beside:pb-12">
+      <SkyTop />
+      {!review.hideBranding && (
+        <header className="wrap sticky top-[max(1rem,env(safe-area-inset-top))] z-30 mt-4 short:static">
+          <div className="flex h-17 items-center justify-end gap-2 rounded-full border-2 border-white bg-[rgb(246_248_250/0.95)] pl-5 pr-2.5 shadow-lift sm:pl-6 short:h-15">
+            <Logo className="mr-auto" />
+            {tools}
           </div>
-          {room.order && (owner || room.role === "buyer") && (
-            <ButtonLink href={`/orders/${room.order.id}`} variant="quiet" size="sm">
-              กลับไปหน้างาน
-            </ButtonLink>
-          )}
-          {owner && <CopyButton size="sm" text={typeof window === "undefined" ? "" : `${window.location.origin}/review/${token}`} />}
-        </div>
-      </header>
+        </header>
+      )}
 
-      <main className="mx-auto grid max-w-[1120px] gap-6 px-4 pt-5 sm:px-6 beside:grid-cols-[minmax(0,1fr)_390px] beside:gap-10 short:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] short:gap-6 short:pt-3 fold:max-w-none fold:grid-cols-2">
-        <div className="min-w-0 beside:sticky beside:top-5 beside:self-start short:top-3">
-          {/* as large as fits the screen, in the clip's own shape, so the pins below line up with it */}
-          <div className="mx-auto" style={{ width: `min(100%, calc(70dvh * ${ratio}))` }}>
-            <div className="overflow-hidden rounded-2xl bg-n-900" style={{ aspectRatio: ratio }}>
-              {/* the watermark is in the picture itself, so the player needs no tricks */}
-              <video
-                key={room.streamUrl}
-                ref={video}
-                src={room.streamUrl}
-                controls
-                playsInline
-                controlsList="nodownload"
-                preload="metadata"
-                onLoadedMetadata={(e) => {
-                  const v = e.currentTarget;
-                  setDuration(v.duration || 0);
-                  if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth / v.videoHeight);
-                }}
-                onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
-                onError={() => setLost(true)}
-                className="h-full w-full object-contain"
-              />
-            </div>
-            {lost && (
-              <p className="mt-2 text-sm text-ink-2">
-                เล่นคลิปไม่ได้{" "}
-                <button type="button" onClick={() => window.location.reload()} className="font-semibold text-sky-deep underline-offset-4 hover:underline">
-                  โหลดใหม่
-                </button>
-              </p>
-            )}
-            {current.length > 0 && duration > 0 && (
-              <div className="relative mt-3 h-8" role="group" aria-label="จุดที่มีคอมเมนต์">
-                <span aria-hidden className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-n-100" />
-                <span aria-hidden className="absolute left-0 top-1/2 h-1 w-full origin-left -translate-y-1/2 rounded-full bg-n-300" style={{ transform: `translateY(-50%) scaleX(${Math.min(1, now / duration)})` }} />
-                {current.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => seek(c.timeSec)}
-                    title={c.text}
-                    aria-label={`ไปที่ ${mmss(c.timeSec)}: ${c.text}`}
-                    style={{ left: `${Math.min(98, Math.max(2, (c.timeSec / duration) * 100))}%` }}
-                    className="absolute top-0 grid h-8 w-8 -translate-x-1/2 place-items-center pointer-coarse:-top-1.5 pointer-coarse:size-11"
-                  >
-                    <span className={cn("block size-3.5 rounded-full ring-2 ring-white", c.resolved ? "bg-good" : "bg-sky-deep")} />
-                  </button>
-                ))}
+      <main className="wrap pt-5 md:pt-7 short:pt-3">
+        <PageHead title={<span className="break-words">{review.title}</span>} sub={`โดย ${room.ownerName}${review.round > 1 ? ` รอบที่ ${review.round}` : ""}`} action={review.hideBranding ? tools : undefined} className="px-1 sm:px-2" />
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-5 md:gap-5 beside:grid-cols-[minmax(0,1fr)_400px] short:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] short:gap-4 fold:grid-cols-2">
+          <section aria-label="คลิป" className={cn("card min-w-0 beside:sticky beside:self-start short:top-3", review.hideBranding ? "beside:top-5" : "beside:top-28")}>
+            {/* as large as fits the screen, in the clip's own shape, so the pins below line up with it */}
+            <div className="mx-auto" style={{ width: `min(100%, calc(max(12rem, min(70dvh, 100dvh - ${review.hideBranding ? 17 : 21}rem)) * ${ratio}))` }}>
+              <div className="overflow-hidden rounded-2xl bg-n-900" style={{ aspectRatio: ratio }}>
+                {/* the watermark is in the picture itself, so the player needs no tricks */}
+                <video
+                  key={room.streamUrl}
+                  ref={video}
+                  src={room.streamUrl}
+                  controls
+                  playsInline
+                  controlsList="nodownload"
+                  preload="metadata"
+                  onLoadedMetadata={(e) => {
+                    const v = e.currentTarget;
+                    setDuration(v.duration || 0);
+                    if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth / v.videoHeight);
+                  }}
+                  onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+                  onError={() => setLost(true)}
+                  className="h-full w-full object-contain"
+                />
               </div>
-            )}
-          </div>
-        </div>
+              {lost && (
+                <p className="mt-2 text-sm text-ink-2">
+                  เล่นคลิปไม่ได้{" "}
+                  <button type="button" onClick={() => window.location.reload()} className="min-h-11 font-medium text-sky-deep hover:text-ink hover:underline">
+                    โหลดใหม่
+                  </button>
+                </p>
+              )}
+              {current.length > 0 && duration > 0 && (
+                <div className="relative mt-3 h-8" role="group" aria-label="จุดที่มีคอมเมนต์">
+                  <span aria-hidden className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-n-200" />
+                  <span aria-hidden className="absolute left-0 top-1/2 h-1 w-full origin-left -translate-y-1/2 rounded-full bg-n-400" style={{ transform: `scaleX(${Math.min(1, now / duration)})` }} />
+                  {current.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => seek(c.timeSec)}
+                      title={c.text}
+                      aria-label={`ไปที่ ${mmss(c.timeSec)}: ${c.text}`}
+                      style={{ left: `${Math.min(98, Math.max(2, (c.timeSec / duration) * 100))}%` }}
+                      className="absolute top-0 grid h-8 w-8 -translate-x-1/2 place-items-center pointer-coarse:-top-1.5 pointer-coarse:size-11"
+                    >
+                      <span className={cn("block size-4 rounded-full ring-[3px] ring-white", c.resolved ? "bg-good" : "bg-sky-deep")} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
 
-        <div className="grid grid-cols-1 min-w-0 content-start gap-6">
-          {owner ? <OwnerPanel room={room} current={current} onRoom={answer} /> : <ViewerPanel room={room} token={token} current={current} call={call} onRoom={answer} />}
-          <Comments room={room} current={current} earlier={earlier} call={call} at={now} seek={seek} pause={() => video.current?.pause()} onComment={addComment} canWrite={!review.released && !(order && ["completed", "refunded", "cancelled"].includes(order.status))} />
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 md:gap-5 short:gap-4">
+            {owner ? <OwnerPanel room={room} current={current} onRoom={answer} /> : <ViewerPanel room={room} token={token} current={current} call={call} onRoom={answer} />}
+            <Comments room={room} current={current} earlier={earlier} call={call} at={now} seek={seek} pause={() => video.current?.pause()} onComment={addComment} canWrite={!review.released && !(order && ["completed", "refunded", "cancelled"].includes(order.status))} />
+          </div>
         </div>
       </main>
     </div>
@@ -303,13 +320,11 @@ function ViewerPanel({ room, token, current, call, onRoom }: { room: OpenRoom; t
 
   if (review.released && room.downloadUrl)
     return (
-      <section className="rounded-2xl bg-good-tint px-4 py-4">
-        <p className="flex items-center gap-2 text-base font-semibold">
-          <Check size={18} className="text-good" /> งานผ่านแล้ว ใช้ไฟล์จริงได้เลย
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+      <Card aria-label="ผลการตรวจ">
+        <Passed>งานผ่านแล้ว ใช้ไฟล์จริงได้เลย</Passed>
+        <div className="mt-4 flex flex-wrap gap-2">
           <a href={room.downloadUrl} download={`${review.title}.mp4`} className={buttonClass("ink", "md")}>
-            <Download size={17} /> ดาวน์โหลดไฟล์จริง
+            <Duo name="download" size={20} invert /> ดาวน์โหลดไฟล์จริง
           </a>
           {order && role === "buyer" && (
             <ButtonLink href={`/orders/${order.id}`} variant="line">
@@ -318,60 +333,61 @@ function ViewerPanel({ room, token, current, call, onRoom }: { room: OpenRoom; t
           )}
         </div>
         {!order && room.ownerHandle && <Hire handle={room.ownerHandle} name={room.ownerName} />}
-      </section>
+      </Card>
     );
   if (approved)
     return (
-      <section className="rounded-2xl bg-good-tint px-4 py-4">
-        <p className="flex items-center gap-2 text-base font-semibold">
-          <Check size={18} className="text-good" /> {review.approvedBy || "ลูกค้า"} อนุมัติแล้ว
-        </p>
-        <p className="mt-1 text-sm text-ink-2">รอ {room.ownerName} ปล่อยไฟล์จริง ลิงก์นี้จะมีปุ่มดาวน์โหลดขึ้นมาเอง</p>
+      <Card aria-label="ผลการตรวจ">
+        <Passed>{review.approvedBy || "ลูกค้า"} อนุมัติแล้ว</Passed>
+        <p className="mt-2 text-sm text-ink-2">รอ {room.ownerName} ปล่อยไฟล์จริง ลิงก์นี้จะมีปุ่มดาวน์โหลดขึ้นมาเอง</p>
         {room.ownerHandle && <Hire handle={room.ownerHandle} name={room.ownerName} />}
-      </section>
+      </Card>
     );
   if (order && role !== "buyer")
     return (
-      <section className="rounded-2xl bg-n-50 px-4 py-4 text-sm">
-        <p>งานนี้ผู้จ้างเป็นคนอนุมัติ คุณดูคลิปและปักคอมเมนต์ช่วยได้</p>
+      <Card aria-label="ผลการตรวจ">
+        <p className="text-sm">งานนี้ผู้จ้างเป็นคนอนุมัติ คุณดูคลิปและปักคอมเมนต์ช่วยได้</p>
         {!user && (
           <ButtonLink href={signInHref(`/review/${token}`)} variant="line" size="sm" className="mt-3">
             ฉันคือผู้จ้าง เข้าสู่ระบบ
           </ButtonLink>
         )}
-      </section>
+      </Card>
     );
   // an order that is past this step (paid out, disputed): the order page has the rest
   if (order && order.status !== "draft_submitted")
     return (
-      <section className="rounded-2xl bg-n-50 px-4 py-4 text-sm">
-        <p className="font-semibold">{order.status === "revision_requested" ? "ส่งให้ครีเอเตอร์แก้แล้ว" : "งานนี้ผ่านขั้นตรวจร่างแล้ว"}</p>
-        <p className="mt-1 text-ink-2">{order.status === "revision_requested" ? "แก้เสร็จแล้วเวอร์ชันใหม่จะมาอยู่ในลิงก์นี้" : "ดูขั้นต่อไปในหน้างาน"}</p>
+      <Card aria-labelledby="verdict-h">
+        <h2 id="verdict-h" className="text-xl font-semibold">{order.status === "revision_requested" ? "ส่งให้ครีเอเตอร์แก้แล้ว" : "งานนี้ผ่านขั้นตรวจร่างแล้ว"}</h2>
+        <p className="mt-1 text-sm text-ink-2">{order.status === "revision_requested" ? "แก้เสร็จแล้วเวอร์ชันใหม่จะมาอยู่ในลิงก์นี้" : "ดูขั้นต่อไปในหน้างาน"}</p>
         <ButtonLink href={`/orders/${order.id}`} variant="line" size="sm" className="mt-3">
           เปิดหน้างาน
         </ButtonLink>
-      </section>
+      </Card>
     );
   return (
-    <section className="rounded-2xl border border-line px-4 py-4">
-      <p className="text-base font-semibold">{review.changesRequestedAt ? "ส่งให้แก้แล้ว รอเวอร์ชันใหม่" : "ดูจบแล้ว เป็นอย่างไรบ้าง"}</p>
-      <details className="mt-2 text-sm">
-        <summary className="inline-flex min-h-10 cursor-pointer items-center text-ink-2 hover:text-ink">5 ข้อที่ควรเช็กก่อนอนุมัติ</summary>
-        <ul className="mt-1.5 grid gap-1">
+    <Card aria-labelledby="verdict-h">
+      <h2 id="verdict-h" className="text-xl font-semibold">
+        {review.changesRequestedAt ? "ส่งให้แก้แล้ว รอเวอร์ชันใหม่" : "ดูจบแล้ว เป็นอย่างไรบ้าง"}
+      </h2>
+      <details className="mt-1 text-sm">
+        <summary className="flex min-h-11 cursor-pointer items-center text-ink-2 hover:text-ink">5 ข้อที่ควรเช็กก่อนอนุมัติ</summary>
+        <ul className="grid">
           {CHECKS.map((c) => (
             <li key={c}>
-              <label className="flex min-h-9 items-center gap-2.5">
-                <input type="checkbox" className="size-4 accent-[var(--ink)]" /> {c}
+              <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                <input type="checkbox" className="size-5 shrink-0 accent-[var(--ink)]" /> {c}
               </label>
             </li>
           ))}
         </ul>
       </details>
-      <div className="mt-3 flex flex-wrap gap-2 stacked:fixed stacked:inset-x-0 stacked:bottom-0 stacked:z-20 stacked:mt-0 stacked:border-t stacked:border-line stacked:bg-white stacked:px-4 stacked:pb-[max(0.75rem,env(safe-area-inset-bottom))] stacked:pt-3">
-        <Button onClick={() => (setErr(null), setAsk("approve"))} className="stacked:flex-1">
+      {/* the two answers stay under the thumb on a phone, beside the clip on anything wider */}
+      <div className="mt-3 flex gap-2 stacked:fixed stacked:inset-x-4 stacked:bottom-[max(1rem,env(safe-area-inset-bottom))] stacked:z-20 stacked:mx-auto stacked:mt-0 stacked:max-w-[520px] stacked:rounded-full stacked:border-[1.5px] stacked:border-white stacked:bg-white/95 stacked:p-2.5 stacked:shadow-lift">
+        <Button size="lg" onClick={() => (setErr(null), setAsk("approve"))} className="flex-1">
           <Check size={17} /> อนุมัติ
         </Button>
-        <Button variant="line" onClick={() => (setErr(null), setAsk("changes"))} className="stacked:flex-1">
+        <Button size="lg" variant="line" onClick={() => (setErr(null), setAsk("changes"))} className="flex-1">
           ขอแก้{pins ? ` ${pins} จุด` : ""}
         </Button>
       </div>
@@ -392,12 +408,12 @@ function ViewerPanel({ room, token, current, call, onRoom }: { room: OpenRoom; t
           }
         >
           {ask === "approve" ? (
-            <p className="text-base leading-relaxed">
+            <p className="text-base">
               {order ? "อนุมัติแล้วไฟล์จริงจะเปิดให้ดาวน์โหลดทันที และงานไปขั้นถัดไป อนุมัติแล้วขอแก้เพิ่มในงานนี้ไม่ได้" : `แจ้ง ${room.ownerName} ว่าคลิปนี้ผ่าน ไฟล์จริงจะเปิดเมื่อเจ้าของคลิปได้รับเงินตามที่ตกลงกัน`}
             </p>
           ) : (
             <>
-              <p className="text-base leading-relaxed">
+              <p className="text-base">
                 {pins ? `คอมเมนต์ที่ปักไว้ ${pins} จุดจะส่งไปพร้อมกัน` : "ยังไม่ได้ปักคอมเมนต์ในคลิป เขียนสิ่งที่อยากให้แก้ตรงนี้ได้"}
                 {order ? ` งานนี้ขอแก้ได้อีก ${order.revisionsLeft} ครั้ง` : ""}
               </p>
@@ -414,16 +430,28 @@ function ViewerPanel({ room, token, current, call, onRoom }: { room: OpenRoom; t
           <Problem className="mt-4">{err}</Problem>
         </Modal>
       )}
-    </section>
+    </Card>
+  );
+}
+
+/** the clip passed: said once, in green */
+function Passed({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="flex items-center gap-2.5 text-xl font-semibold">
+      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-good-tint text-good">
+        <Check size={16} strokeWidth={3} />
+      </span>
+      {children}
+    </h2>
   );
 }
 
 /** a draft sent without an order: how to hire this creator through Edity next time */
 function Hire({ handle, name }: { handle: string; name: string }) {
   return (
-    <p className="mt-4 border-t border-good/20 pt-3 text-sm">
+    <p className="mt-4 border-t border-line-2 pt-3 text-sm text-ink-2">
       อยากจ้าง {name} อีก{" "}
-      <a href={`/m/${handle}`} className="font-semibold text-sky-deep underline-offset-4 hover:underline">
+      <a href={`/m/${handle}`} className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:text-ink hover:underline">
         ดูเรตและขอใบเสนอราคา
       </a>
     </p>
@@ -476,9 +504,11 @@ function OwnerPanel({ room, current, onRoom }: { room: OpenRoom; current: Review
           ? "ลูกค้าเปิดดูแล้ว รอความเห็น"
           : "ยังไม่มีใครเปิดลิงก์นี้";
   return (
-    <section className="rounded-2xl border border-line px-4 py-4">
-      <p className="text-base font-semibold">{state}</p>
-      <p className="mt-1 text-sm leading-relaxed text-ink-2">
+    <Card aria-labelledby="state-h">
+      <h2 id="state-h" className="text-xl font-semibold">
+        {state}
+      </h2>
+      <p className="mt-1 text-sm text-ink-2">
         {review.released
           ? "ไฟล์นี้ไม่มีลายน้ำ"
           : review.approvedAt && !order
@@ -487,9 +517,9 @@ function OwnerPanel({ room, current, onRoom }: { room: OpenRoom; current: Review
               ? "ลูกค้าเห็นคลิปที่มีลายน้ำ คุณเห็นคลิปจริง"
               : "ลิงก์นี้ไม่มีลายน้ำ ลูกค้าเห็นคลิปจริง"}
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {todo.length > 0 && !review.released && (
-          <Button onClick={fix} disabled={!!job}>
+          <Button variant={review.approvedAt ? "line" : "ink"} onClick={fix} disabled={!!job}>
             ให้ Edity ช่วยแก้ {todo.length} จุด
           </Button>
         )}
@@ -533,11 +563,11 @@ function OwnerPanel({ room, current, onRoom }: { room: OpenRoom; current: Review
             </>
           }
         >
-          <p className="text-base leading-relaxed">ทุกคนที่เปิดลิงก์นี้ได้จะดาวน์โหลดคลิปแบบไม่มีลายน้ำได้ทันที ควรทำหลังได้รับเงินครบแล้ว</p>
+          <p className="text-base">ทุกคนที่เปิดลิงก์นี้ได้จะดาวน์โหลดคลิปแบบไม่มีลายน้ำได้ทันที ควรทำหลังได้รับเงินครบแล้ว</p>
           <Problem className="mt-3">{err}</Problem>
         </Modal>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -601,12 +631,12 @@ function Comments({
   };
 
   const row = (c: ReviewComment) => (
-    <li key={c.id} className="flex gap-3 py-3">
-      <button type="button" onClick={() => seek(c.timeSec)} className="tnum h-8 shrink-0 rounded-full bg-n-100 px-2.5 pointer-coarse:h-11 pointer-coarse:px-3.5 text-sm font-semibold hover:bg-n-200" aria-label={`ไปที่ ${mmss(c.timeSec)}`}>
+    <li key={c.id} className="flex gap-3 py-3.5">
+      <button type="button" onClick={() => seek(c.timeSec)} className="tnum h-9 shrink-0 rounded-full bg-note-sky px-3 text-sm font-medium text-sky-ink transition-colors hover:bg-[#cfe3f8] pointer-coarse:h-11 pointer-coarse:px-3.5" aria-label={`ไปที่ ${mmss(c.timeSec)}`}>
         {mmss(c.timeSec)}
       </button>
       <div className="min-w-0 flex-1">
-        <p className={cn("whitespace-pre-line break-words text-sm leading-relaxed", c.resolved && "text-ink-2")}>{c.text}</p>
+        <p className={cn("whitespace-pre-line break-words", c.resolved && "text-ink-2")}>{c.text}</p>
         <p className="mt-0.5 text-sm text-ink-2">
           {c.authorName}
           {c.authorRole === "owner" ? " (เจ้าของคลิป)" : ""}
@@ -621,7 +651,7 @@ function Comments({
           aria-pressed={c.resolved}
           aria-label={c.resolved ? "ยังไม่ได้แก้" : "แก้แล้ว"}
           title={c.resolved ? "ยังไม่ได้แก้" : "แก้แล้ว"}
-          className={cn("grid size-10 shrink-0 place-items-center rounded-full border", c.resolved ? "border-good bg-good-tint text-good" : "border-line text-n-400 hover:border-n-400 hover:text-ink")}
+          className={cn("grid size-11 shrink-0 place-items-center rounded-full transition-colors", c.resolved ? "bg-good-tint text-good" : "bg-raise text-n-500 hover:bg-raise-hover hover:text-ink")}
         >
           <Check size={16} />
         </button>
@@ -630,19 +660,19 @@ function Comments({
   );
 
   return (
-    <section aria-labelledby="cm-h">
-      <h2 id="cm-h" className="text-base font-bold">
-        คอมเมนต์{current.length ? ` ${current.length}` : ""}
+    <Card aria-labelledby="cm-h">
+      <h2 id="cm-h" className="text-xl font-semibold">
+        คอมเมนต์{current.length ? <span className="tnum font-medium text-ink-2"> {current.length}</span> : ""}
       </h2>
       {canWrite && (
-        <form onSubmit={(e) => void send(e)} className="mt-3 rounded-2xl bg-n-50 p-3.5">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <MessageSquarePlus size={16} className="text-ink-2" />
-            <span>
+        <form onSubmit={(e) => void send(e)} className="mt-3 rounded-2xl bg-n-100 p-4 [--raise-hover:var(--n-50)] [--raise:var(--n-0)]">
+          <div className="flex min-h-8 flex-wrap items-center gap-x-3 text-sm">
+            <span className="flex items-center gap-2">
+              <Duo name="chat" size={20} />
               ที่วินาที <span className="tnum font-semibold">{mmss(when)}</span>
             </span>
             {time !== null && (
-              <button type="button" onClick={() => setTime(null)} className="min-h-8 text-sm text-ink-2 underline-offset-4 hover:underline">
+              <button type="button" onClick={() => setTime(null)} className="min-h-8 font-medium text-sky-deep hover:text-ink hover:underline pointer-coarse:min-h-11">
                 ใช้ตำแหน่งที่เล่นอยู่
               </button>
             )}
@@ -659,18 +689,18 @@ function Comments({
             maxLength={600}
             placeholder="หยุดคลิปตรงจุดที่อยากพูดถึง แล้วพิมพ์ที่นี่"
             aria-label="คอมเมนต์"
-            className={cn(areaClass, "mt-2 bg-white")}
+            className={cn(areaClass, "mt-2 block")}
           />
           {room.role !== "owner" && (
-            <div className="mt-2">
+            <div className="mt-2.5">
               <Chips label="เรื่องที่อยากให้แก้" options={TAGS} value={tag ? [tag] : []} onChange={(v) => setTag(v.at(-1) ?? "")} />
             </div>
           )}
           {!user && (
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="ชื่อของคุณ" aria-label="ชื่อของคุณ" autoComplete="name" className={cn(inputClass, "mt-2 bg-white")} />
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="ชื่อของคุณ" aria-label="ชื่อของคุณ" autoComplete="name" className={cn(inputClass, "mt-2")} />
           )}
           <Problem className="mt-2">{err}</Problem>
-          <Button type="submit" size="sm" className="mt-3" disabled={busy || !text.trim() || (!user && !name.trim())}>
+          <Button type="submit" variant="sky" className="mt-3" disabled={busy || !text.trim() || (!user && !name.trim())}>
             {busy ? "กำลังส่ง…" : "ปักคอมเมนต์"}
           </Button>
         </form>
@@ -678,10 +708,10 @@ function Comments({
       {current.length > 0 ? <ul className="mt-2 divide-y divide-line-2">{current.map(row)}</ul> : !canWrite ? <p className="mt-2 text-sm text-ink-2">ไม่มีคอมเมนต์ในรอบนี้</p> : null}
       {earlier.length > 0 && (
         <details className="mt-3 border-t border-line-2 pt-2">
-          <summary className="inline-flex min-h-10 cursor-pointer items-center text-sm text-ink-2 hover:text-ink">คอมเมนต์รอบก่อน {earlier.length}</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm text-ink-2 hover:text-ink">คอมเมนต์รอบก่อน {earlier.length}</summary>
           <ul className="divide-y divide-line-2">{earlier.map(row)}</ul>
         </details>
       )}
-    </section>
+    </Card>
   );
 }

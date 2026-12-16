@@ -11,7 +11,7 @@ import { useAuth, useSession, useUpdateUser } from "@better-auth-ui/react"
 import { useEffect, useMemo } from "react"
 import { toast } from "sonner"
 
-import { Card, CardContent, CardFooter } from "@/components/shadcn/card"
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/shadcn/card"
 import { Field, FieldLabel } from "@/components/shadcn/field"
 import { Input } from "@/components/shadcn/input"
 import { Skeleton } from "@/components/shadcn/skeleton"
@@ -75,13 +75,14 @@ export function UserProfile({ className }: UserProfileProps) {
 
   return (
     <div>
-      <h2 className="mb-3 text-base font-semibold">
-        {localization.settings.userProfile}
-      </h2>
-
       <form.AppForm>
         <form.AuthFormRoot>
           <Card className={cn(className)}>
+            <CardHeader>
+              <h2 className="text-xl font-semibold">
+                {localization.settings.userProfile}
+              </h2>
+            </CardHeader>
             <CardContent className="flex flex-col gap-6">
               <ChangeAvatar />
 

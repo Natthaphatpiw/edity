@@ -1,36 +1,30 @@
-import { Mark, SampleTag, type MarkKind } from "@/components/ui/Marks";
-import { Note } from "@/components/ui/Note";
-import { cn } from "@/lib/util/format";
+import { Card, Tag } from "@/components/ui/Card";
+import { SampleTag } from "@/components/ui/Marks";
 
-/** an example of the campaign table, marked as one */
-const ROWS: [name: string, state: string, mark: MarkKind][] = [
-  ["ครีเอเตอร์ ก", "ส่งร่างแล้ว รอคุณตรวจ", "now"],
-  ["ครีเอเตอร์ ข", "ได้รับสินค้าแล้ว กำลังถ่าย", "now"],
-  ["ครีเอเตอร์ ค", "รอตอบรับคำชวน", "wait"],
-  ["ครีเอเตอร์ ง", "โพสต์แล้ว งานจบ", "tick"],
+/** an example of the campaign table, marked as one; the tones are the ones the real table uses */
+const ROWS: [name: string, state: string, tone: "sky" | "plain" | "good"][] = [
+  ["ครีเอเตอร์ ก", "ส่งร่างแล้ว รอคุณตรวจ", "sky"],
+  ["ครีเอเตอร์ ข", "ได้รับสินค้าแล้ว กำลังถ่าย", "plain"],
+  ["ครีเอเตอร์ ค", "รอตอบรับคำชวน", "plain"],
+  ["ครีเอเตอร์ ง", "โพสต์แล้ว งานจบ", "good"],
 ];
 
 /** what a brand sees while several creators work on one brief */
 export function CampaignSample({ className }: { className?: string }) {
   return (
-    <div className={cn("relative pt-16 sm:pl-10", className)}>
-      <Note tone="sky" tilt={-1.8} className="absolute left-0 top-0 z-10 max-w-[240px]">
-        สบู่สมุนไพร ผิวแพ้ง่าย รีวิวใช้จริง 7 วัน ห้ามพูดว่ารักษาสิว
-      </Note>
-      <div className="rounded-2xl bg-desk-2 p-4 pt-10 sm:p-5 sm:pt-12">
-        <p className="flex items-center justify-between gap-3 text-base font-semibold">
-          แคมเปญสบู่สมุนไพร <SampleTag />
-        </p>
-        <ul className="mt-3 divide-y divide-line text-sm">
-          {ROWS.map(([name, state, mark]) => (
-            <li key={name} className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-3 py-2.5 sm:grid-cols-[20px_7.5rem_minmax(0,1fr)]">
-              <Mark kind={mark} className={mark === "tick" ? "text-good" : mark === "wait" ? "text-n-500" : undefined} />
-              <span className="font-medium">{name}</span>
-              <span className="text-ink-2 max-sm:col-start-2">{state}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <Card as="div" className={className}>
+      <p className="flex items-center justify-between gap-3 text-xl font-semibold">
+        แคมเปญสบู่สมุนไพร <SampleTag />
+      </p>
+      <p className="mt-3 rounded-2xl bg-sky-tint px-4 py-3 text-sm text-sky-ink">สบู่สมุนไพร ผิวแพ้ง่าย รีวิวใช้จริง 7 วัน ห้ามพูดว่ารักษาสิว</p>
+      <ul className="-mb-2 mt-1.5 divide-y divide-line-2">
+        {ROWS.map(([name, state, tone]) => (
+          <li key={name} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+            <span className="font-medium">{name}</span>
+            <Tag tone={tone}>{state}</Tag>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

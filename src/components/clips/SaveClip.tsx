@@ -7,7 +7,7 @@
  */
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Check, FolderPlus } from "lucide-react";
+import { Check } from "lucide-react";
 import { needsPlan, signInHref } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import type { CreatorVideo } from "@/lib/api/types";
@@ -16,6 +16,7 @@ import { saveClip } from "@/lib/clips/library";
 import type { Project } from "@/lib/editor/types";
 import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Duo } from "@/components/ui/Duo";
 
 /** where a saved clip opens in the library; for a job, with the next step ready */
 export const clipHref = (v: Pick<CreatorVideo, "id">, orderId?: string) => `/hub/videos?clip=${encodeURIComponent(v.id)}${orderId ? `&order=${encodeURIComponent(orderId)}` : ""}`;
@@ -37,7 +38,7 @@ export function SaveClip({
   project: () => Project;
   orderId?: string;
   disabled?: boolean;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   className?: string;
 }) {
   const user = useSession((s) => s.user);
@@ -67,7 +68,7 @@ export function SaveClip({
   if (!user)
     return (
       <p className={cn("text-sm text-ink-2", className)}>
-        <a href={signInHref("/hub/videos")} target="_blank" rel="noreferrer" className="font-medium text-sky-deep underline-offset-4 hover:underline">
+        <a href={signInHref("/hub/videos")} target="_blank" rel="noreferrer" className="font-medium text-sky-deep hover:text-ink hover:underline">
           เข้าสู่ระบบในแท็บใหม่
         </a>{" "}
         แล้วกลับมาหน้านี้ จะเก็บคลิปเข้าคลังได้
@@ -75,9 +76,9 @@ export function SaveClip({
     );
   if (saved)
     return (
-      <p className={cn("flex min-h-10 items-center gap-2 text-sm", className)} role="status">
+      <p className={cn("flex min-h-12 items-center gap-2 text-sm", className)} role="status">
         <Check size={17} className="shrink-0 text-good" /> เก็บแล้ว
-        <Link href={clipHref(saved, orderId)} className="font-semibold text-sky-deep underline-offset-4 hover:underline">
+        <Link href={clipHref(saved, orderId)} className="inline-flex min-h-11 items-center font-medium text-sky-deep hover:text-ink hover:underline">
           {orderId ? "ส่งให้แบรนด์ตรวจ" : "เปิดในคลังวิดีโอ"}
         </Link>
       </p>
@@ -85,13 +86,13 @@ export function SaveClip({
   return (
     <div className={className}>
       <Button variant="line" size={size} disabled={disabled || pct !== null} onClick={() => void save()}>
-        <FolderPlus size={size === "sm" ? 15 : 17} /> {pct !== null ? `กำลังเก็บ ${Math.round(pct)}%` : "เก็บเข้าคลังวิดีโอ"}
+        <Duo name="folder" size={size === "sm" ? 18 : 20} /> {pct !== null ? `กำลังเก็บ ${Math.round(pct)}%` : "เก็บเข้าคลังวิดีโอ"}
       </Button>
       {err && (
         <p role="alert" className="mt-2 max-w-[46ch] text-sm text-bad">
           {err.text}{" "}
           {err.plan && user.plan !== "pro" && (
-            <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "คลังวิดีโอใหญ่ขึ้น แล้วเก็บคลิปนี้ต่อให้เลย", onSuccess: () => void save() })} className="font-semibold text-ink underline underline-offset-4">
+            <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "คลังวิดีโอใหญ่ขึ้น แล้วเก็บคลิปนี้ต่อให้เลย", onSuccess: () => void save() })} className="font-medium text-ink underline">
               ดูแพ็กเกจ Pro
             </button>
           )}

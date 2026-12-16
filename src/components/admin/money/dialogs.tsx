@@ -17,7 +17,7 @@ function Slip({ p }: { p: AdminPayment }) {
   return (
     <a href={p.slipUrl} target="_blank" rel="noreferrer" className="block w-fit text-sm font-medium underline underline-offset-4">
       {/* eslint-disable-next-line @next/next/no-img-element -- a private file behind a signed link */}
-      <img src={p.slipUrl} alt="สลิปที่ผู้ซื้อส่งมา" className="mb-1.5 max-h-[340px] rounded-xl border border-line" />
+      <img src={p.slipUrl} alt="สลิปที่ผู้ซื้อส่งมา" className="mb-1.5 max-h-[340px] rounded-2xl shadow-note" />
       เปิดสลิปเต็มขนาด
     </a>
   );
@@ -189,7 +189,7 @@ export function SettleDispute({ d, onDone, onClose }: { d: AdminMoney["disputes"
       onClose={onClose}
     >
       <div>
-        <p className="mb-1.5 text-sm font-semibold">คำตัดสิน</p>
+        <p className="mb-1.5 text-sm font-medium">คำตัดสิน</p>
         <Chips<"release" | "refund"> options={OUTCOMES} value={outcome ? [outcome] : []} onChange={(v) => setOutcome(v[0] ?? "")} single label="คำตัดสิน" />
       </div>
       <Field label="เหตุผลที่บอกทั้งสองฝั่ง">

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "ตรวจคลิป", robots: {
 
 export default function ReviewPage() {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-white" aria-busy />}>
+    <Suspense fallback={<div className="min-h-dvh" aria-busy />}>
       <ReviewRoom />
     </Suspense>
   );

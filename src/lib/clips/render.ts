@@ -8,7 +8,10 @@ import type { ExportResult } from "@/lib/editor/export";
 import { importFile } from "@/lib/editor/media";
 import { appendToMain, createProject } from "@/lib/editor/ops";
 import { blobCache } from "@/lib/editor/persist";
-import { ASPECT_SIZES, type AspectRatio, type MediaAsset, type Project } from "@/lib/editor/types";
+import { ASPECT_SIZES, type MediaAsset, type Project } from "@/lib/editor/types";
+import { nearestAspect } from "./openings";
+
+export { nearestAspect };
 
 export interface RenderOptions {
   /** 1 = the full size of the aspect ratio (1080 px wide for 9:16) */
@@ -43,14 +46,6 @@ export async function renderProject(project: Project, o: RenderOptions = {}): Pr
     (p) => o.onProgress?.(Math.min(99, Math.round(p * 100))),
     o.signal,
   );
-}
-
-/** the frame shape closest to a file's own */
-export function nearestAspect(width: number, height: number): AspectRatio {
-  if (!width || !height) return "9:16";
-  const want = Math.log(width / height);
-  const off = ([, s]: [AspectRatio, { w: number; h: number }]) => Math.abs(Math.log(s.w / s.h) - want);
-  return (Object.entries(ASPECT_SIZES) as [AspectRatio, { w: number; h: number }][]).sort((a, b) => off(a) - off(b))[0][0];
 }
 
 /** a file as media for one render: kept in memory only, and dropped again with `forget` */

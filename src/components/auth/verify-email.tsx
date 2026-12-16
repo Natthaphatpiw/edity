@@ -81,7 +81,7 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
   return (
     <Card className={cn("w-full max-w-sm", className)}>
       <CardHeader>
-        <CardTitle className="text-xl font-semibold">
+        <CardTitle>
           {localization.auth.verifyEmail}
         </CardTitle>
       </CardHeader>
@@ -125,7 +125,7 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
             {localization.auth.alreadyVerifiedYourEmail}{" "}
             <Link
               href={`${basePaths.auth}/${viewPaths.auth.signIn}`}
-              className="underline underline-offset-4"
+              className="underline-offset-4"
             >
               {localization.auth.signIn}
             </Link>

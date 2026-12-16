@@ -7,9 +7,9 @@ import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { Campaign, CreatorCard } from "@/lib/api/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Chips } from "@/components/workspace/form";
+import { Card } from "@/components/ui/Card";
+import { Chips, Dropdown } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
-import { Dropdown } from "./controls";
 import { PlanLimit } from "./plan-state";
 
 /** invites several of the matched creators to a running campaign in one go */
@@ -45,29 +45,29 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
 
   if (!data && !loadError) return null;
   return (
-    <section aria-labelledby="invite-h" className="mt-4 rounded-2xl border border-line bg-white px-4 py-4 sm:px-5">
-      <h4 id="invite-h" className="text-base font-semibold">
+    <Card aria-labelledby="invite-h" className="mt-4 md:mt-5">
+      <h4 id="invite-h" className="text-xl font-semibold">
         ชวนหลายคนพร้อมกัน
       </h4>
       {loadError ? (
         <div className="mt-2 grid justify-items-start gap-2">
           <Problem className="w-full">โหลดแคมเปญไม่ได้ {loadError}</Problem>
-          <Button variant="line" size="sm" className="h-10" onClick={reload}>
+          <Button variant="line" size="sm" onClick={reload}>
             ลองอีกครั้ง
           </Button>
         </div>
       ) : open.length === 0 ? (
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-[52ch] text-sm text-ink-2">สร้างแคมเปญก่อน แล้วชวนคนในรายชื่อนี้ได้เลย รายชื่อยังอยู่ตอนกลับมา</p>
           <ButtonLink href="/employer/campaigns?new=1" variant="line">
             สร้างแคมเปญ
           </ButtonLink>
         </div>
       ) : (
-        <div className="mt-3 grid gap-3">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
           <Chips options={creators.map((c) => [c.id, c.name] as const)} value={picked} onChange={setPicked} label="คนที่จะชวน" />
           <div className="flex flex-wrap items-center gap-2">
-            <Dropdown value={target} onChange={setCampaignId} options={open.map((c) => [c.id, c.title] as const)} label="แคมเปญ" className="sm:w-auto sm:max-w-[340px]" />
+            <Dropdown value={target} onChange={setCampaignId} options={open.map((c) => [c.id, c.title] as const)} label="แคมเปญ" className="sm:!w-auto sm:max-w-[340px]" />
             <Button onClick={() => void send()} disabled={busy || !picked.length}>
               {busy ? "กำลังชวน" : `ชวน ${picked.length} คน`}
             </Button>
@@ -75,16 +75,16 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
           {error && <Problem>{error}</Problem>}
           {limit && <PlanLimit message={limit} onUpgraded={() => setLimit(null)} />}
           {done && (
-            <p role="status" className="text-sm">
+            <p role="status" className="rounded-2xl bg-good-tint px-4 py-3 text-sm">
               {done.n > 0 ? `ชวนแล้ว ${done.n} คน` : "ไม่มีใครถูกชวนเพิ่ม"}
               {done.missed > 0 && ` อีก ${done.missed} คนอยู่ในแคมเปญแล้วหรือปิดโปรไฟล์ไป`}{" "}
-              <Link href={`/employer/campaigns?id=${done.id}`} className="font-semibold underline underline-offset-4">
+              <Link href={`/employer/campaigns?id=${done.id}`} className="font-medium underline underline-offset-4">
                 ไปที่แคมเปญ
               </Link>
             </p>
           )}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

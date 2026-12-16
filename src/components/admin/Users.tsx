@@ -6,8 +6,11 @@ import { Search } from "lucide-react";
 import { useApi } from "@/lib/api/hooks";
 import type { AdminSettings, AdminUserRow } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
+import { Button } from "@/components/ui/Button";
+import { Tag } from "@/components/ui/Card";
+import { inputClass } from "@/components/workspace/form";
 import { AdminPage } from "./AdminShell";
-import { ErrorLine, PlanBadge, RangePicker, Skeleton, StatusBadge, ago, baht, num, thb, useDays } from "./ui";
+import { ErrorLine, PlanBadge, RangePicker, Select, Skeleton, StatusBadge, ago, baht, num, thb, useDays } from "./ui";
 
 const PAGE = 50;
 const SORTS = [
@@ -28,8 +31,6 @@ const PLANS = [
   ["free", "ฟรี"],
   ["pro", "Pro"],
 ] as const;
-
-const select = "h-10 rounded-lg border border-line bg-white px-3 text-sm text-ink hover:border-n-400";
 
 export function Users() {
   const [days, setDays] = useDays();
@@ -59,60 +60,60 @@ export function Users() {
 
   return (
     <AdminPage title="ผู้ใช้" sub="ค้นหาบัญชี ดูต้นทุนที่แต่ละคนใช้ แล้วกดเข้าไปเพื่อเพิ่มเครดิต เปลี่ยนสถานะ หรือแพ็กเกจ" action={<RangePicker days={days} onChange={setDays} />}>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-[240px] flex-1">
+      <div className="card flex flex-wrap items-center gap-2 !p-3 sm:!rounded-3xl">
+        <label className="relative min-w-[min(100%,240px)] flex-1 basis-full @3xl:basis-0">
           <span className="sr-only">ค้นหาด้วยชื่อ อีเมล หรือรหัสบัญชี</span>
-          <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-2" />
+          <Search size={16} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-2" />
           <input
             type="search"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             placeholder="ชื่อ อีเมล หรือรหัสบัญชี"
-            className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm placeholder:text-ink-2/70 hover:border-n-400"
+            className={cn(inputClass, "!h-11 !rounded-full pl-10 !text-sm")}
           />
         </label>
         <label>
           <span className="sr-only">สถานะ</span>
-          <select className={select} value={status} onChange={(e) => (setStatus(e.target.value), setOffset(0))}>
+          <Select value={status} onChange={(e) => (setStatus(e.target.value), setOffset(0))}>
             {STATUSES.map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           <span className="sr-only">แพ็กเกจ</span>
-          <select className={select} value={plan} onChange={(e) => (setPlan(e.target.value), setOffset(0))}>
+          <Select value={plan} onChange={(e) => (setPlan(e.target.value), setOffset(0))}>
             {PLANS.map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label className="flex items-center gap-2 text-sm text-ink-2">
+        <label className="flex items-center gap-2 pl-1 text-sm text-ink-2">
           เรียงตาม
-          <select className={select} value={sort} onChange={(e) => (setSort(e.target.value), setOffset(0))}>
+          <Select value={sort} onChange={(e) => (setSort(e.target.value), setOffset(0))}>
             {SORTS.map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
 
-      <div className="mt-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {error && <ErrorLine error={error} onRetry={reload} />}
         {!data ? (
-          <Skeleton className="h-[420px]" />
+          !error && <Skeleton className="h-[420px]" />
         ) : data.items.length === 0 ? (
-          <p className="border-y border-line-2 py-6 text-base text-ink-2">ไม่พบบัญชีที่ตรงกับที่ค้นหา ลองเปลี่ยนคำค้นหรือตัวกรอง</p>
+          <p className="card text-base text-ink-2">ไม่พบบัญชีที่ตรงกับที่ค้นหา ลองเปลี่ยนคำค้นหรือตัวกรอง</p>
         ) : (
           <>
             {/* eight columns need a wide page; below that each account is a short block with the same facts */}
-            <ul className={cn("divide-y divide-line-2 border-y border-line-2 @4xl:hidden", loading && "opacity-60")}>
+            <ul className={cn("card divide-y divide-line-2 !py-1.5 @4xl:hidden", loading && "opacity-60")}>
               {data.items.map((u) => (
                 <li key={u.id} className="relative py-3.5 text-sm">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold">
@@ -142,9 +143,9 @@ export function Users() {
                 </li>
               ))}
             </ul>
-            <div className={cn("hidden border-y border-line-2 @4xl:block", loading && "opacity-60")}>
+            <div className={cn("card hidden !px-5 !py-2 @4xl:block", loading && "opacity-60")}>
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-ink-2">
+                <thead className="text-left text-xs text-ink-2 [&_th]:sticky [&_th]:top-0 [&_th]:z-[1] [&_th]:bg-white">
                   <tr>
                     <th className="py-2.5 pr-3 font-medium">บัญชี</th>
                     <th className="px-3 py-2.5 font-medium">สถานะ</th>
@@ -163,7 +164,7 @@ export function Users() {
                         <Link href={`/admin/users/${u.id}`} className="font-medium hover:underline">
                           {u.name}
                         </Link>
-                        {u.isAdmin && <span className="ml-2 rounded-full bg-n-100 px-2 py-0.5 text-xs text-ink-2">ผู้ดูแล</span>}
+                        {u.isAdmin && <Tag className="ml-2">ผู้ดูแล</Tag>}
                         <span className="block truncate text-xs text-ink-2">
                           {u.email}, {u.role === "brand" ? "นายจ้าง" : "ครีเอเตอร์"}
                           {!u.emailVerified && ", ยังไม่ยืนยันอีเมล"}
@@ -188,21 +189,21 @@ export function Users() {
           </>
         )}
         {data && data.total > PAGE && (
-          <div className="mt-3 flex items-center justify-between text-sm text-ink-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-ink-2">
             <span className="tnum">
               {num(offset + 1)} ถึง {num(Math.min(offset + PAGE, data.total))} จาก {num(data.total)} บัญชี
             </span>
             <span className="flex gap-2">
-              <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="min-h-10 rounded-full border border-line bg-white px-4 font-medium text-ink disabled:opacity-40">
+              <Button variant="line" size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
                 ก่อนหน้า
-              </button>
-              <button type="button" disabled={offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)} className="min-h-10 rounded-full border border-line bg-white px-4 font-medium text-ink disabled:opacity-40">
+              </Button>
+              <Button variant="line" size="sm" disabled={offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)}>
                 ถัดไป
-              </button>
+              </Button>
             </span>
           </div>
         )}
-        {data && data.total <= PAGE && data.total > 0 && <p className="tnum mt-3 text-sm text-ink-2">{num(data.total)} บัญชี (ไม่รวมบัญชีตัวอย่าง)</p>}
+        {data && data.total <= PAGE && data.total > 0 && <p className="tnum px-1 text-sm text-ink-2">{num(data.total)} บัญชี (ไม่รวมบัญชีตัวอย่าง)</p>}
       </div>
     </AdminPage>
   );

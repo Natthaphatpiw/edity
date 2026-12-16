@@ -5,6 +5,7 @@ import { api } from "@/lib/api/client";
 import type { Campaign, CampaignMember } from "@/lib/api/types";
 import { baht } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Pair } from "@/components/ui/Card";
 import { Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { costOf, type CampaignDetail } from "./model";
@@ -59,27 +60,19 @@ export function HireDialog({ campaign, m, pack, feePct, onDone, onClose }: Commo
       }
     >
       {!pack && (
-        <dl className="grid grid-cols-1 gap-1 text-base">
-          <Row k={m.price !== undefined && m.price !== campaign.budgetPerCreator ? "ราคาที่ครีเอเตอร์เสนอ" : "ค่าจ้าง"} v={baht(price)} />
-          {cost.handoff > 0 && <Row k="ไฟล์โปรเจกต์" v={baht(cost.handoff)} />}
-          <Row k={`ค่าบริการ ${feePct}%`} v={baht(cost.fee)} />
-          <div className="mt-1 flex justify-between gap-4 border-t border-line-2 pt-2 font-semibold">
-            <dt>ยอดที่ต้องชำระ</dt>
-            <dd className="tnum">{baht(cost.total)}</dd>
-          </div>
+        <dl className="divide-y divide-line rounded-2xl bg-n-100 px-4 py-1">
+          <Pair name={m.price !== undefined && m.price !== campaign.budgetPerCreator ? "ราคาที่ครีเอเตอร์เสนอ" : "ค่าจ้าง"}>{baht(price)}</Pair>
+          {cost.handoff > 0 && <Pair name="ไฟล์โปรเจกต์">{baht(cost.handoff)}</Pair>}
+          <Pair name={`ค่าบริการ ${feePct}%`}>{baht(cost.fee)}</Pair>
+          <Pair name="ยอดที่ต้องชำระ" strong>
+            {baht(cost.total)}
+          </Pair>
         </dl>
       )}
       {error && <Problem className="mt-4">{error}</Problem>}
     </Modal>
   );
 }
-
-const Row = ({ k, v }: { k: string; v: string }) => (
-  <div className="flex justify-between gap-4">
-    <dt className="text-ink-2">{k}</dt>
-    <dd className="tnum">{v}</dd>
-  </div>
-);
 
 export function RemoveDialog({ campaign, m, onDone, onClose }: Common) {
   const { busy, error, send } = useSend(onDone);
@@ -94,7 +87,7 @@ export function RemoveDialog({ campaign, m, onDone, onClose }: Common) {
           <Button variant="quiet" onClick={onClose} disabled={busy}>
             เก็บไว้
           </Button>
-          <Button variant="danger" disabled={busy} onClick={() => void send(() => api(`/v1/employer/campaigns/${campaign.id}/members/${m.id}`, { method: "DELETE" }), `เอา ${nameOf(m)} ออกแล้ว`)}>
+          <Button variant="delete" disabled={busy} onClick={() => void send(() => api(`/v1/employer/campaigns/${campaign.id}/members/${m.id}`, { method: "DELETE" }), `เอา ${nameOf(m)} ออกแล้ว`)}>
             {busy ? "กำลังเอาออก" : "เอาออก"}
           </Button>
         </>

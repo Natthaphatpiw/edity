@@ -15,11 +15,13 @@ import { CAMPAIGN_MEMBER_STATUS, FEES, orderNet, PLATFORMS } from "@/lib/api/typ
 import { JOB_GOAL, ORDER_STATUS } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { Card, CardHead } from "@/components/ui/Card";
 import { Mark, type MarkKind } from "@/components/ui/Marks";
 import { ListSkeleton } from "@/components/home/Sections";
 import { Empty, Field, NumberInput, areaClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
-import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+import { Page, PageHead } from "@/components/ui/PageHead";
+import { Face, listRow } from "@/components/market/Cover";
 import { DealForm, dealMessage, dealUrl } from "./DealForm";
 import { adRights, BriefFacts, Confirm, CopyButton, needsSpark, THREE_HOOKS_LABEL } from "./shared";
 import { Facts } from "@/components/ui/Facts";
@@ -37,75 +39,114 @@ export function HubDeals() {
   const finished = mine?.filter((o) => ["completed", "refunded"].includes(o.status)) ?? [];
   const asks = invites.data?.items.filter((i) => !i.orderId) ?? null;
 
+  const waiting = asks?.filter((i) => i.status === "invited").length ?? 0;
+
   return (
     <Page>
       <PageHead
         title="งานที่แบรนด์ส่งมา"
         sub="ตอบคำชวน ดูงานที่กำลังทำ และส่งลิงก์ให้ลูกค้าที่คุณหามาเอง"
         action={
-          <Button onClick={() => setMaking(true)}>
+          // an invitation that waits for an answer is the main thing here
+          <Button variant={waiting ? "line" : "ink"} onClick={() => setMaking(true)}>
             <Plus size={17} aria-hidden /> สร้างลิงก์ให้ลูกค้า
           </Button>
         }
       />
 
-      <div className="mt-8 grid gap-10">
-        <Section id="asks" title="คำชวนจากแบรนด์" count={asks?.filter((i) => i.status === "invited").length} slot={invites} rows={2}>
-          {asks && asks.length > 0 ? (
-            <ul className="grid grid-cols-1 gap-3">
-              {asks.map((i) => (
-                <Invite
-                  key={i.id}
-                  i={i}
-                  onAnswered={(status, price) => invites.data && invites.setData({ items: invites.data.items.map((x) => (x.id === i.id ? { ...x, status, price } : x)) })}
-                />
-              ))}
-            </ul>
-          ) : (
-            <Empty title="ยังไม่มีคำชวน" action={<ButtonLink href="/jobs" variant="line">ดูงานที่เปิดรับ</ButtonLink>}>
-              แบรนด์ชวนจากโปรไฟล์ของคุณ ระหว่างนี้ยื่นข้อเสนอในประกาศที่เปิดรับอยู่ได้
-            </Empty>
-          )}
-        </Section>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:mt-6 md:gap-5 lg:grid-cols-[minmax(0,1fr)_372px]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
+          <section aria-labelledby="asks-h">
+            <Slot slot={invites} head={<CardHead id="asks-h" title={<Counted n={waiting}>คำชวนจากแบรนด์</Counted>} />} rows={2}>
+              {asks && asks.length > 0 ? (
+                <ul className="grid grid-cols-[minmax(0,1fr)] gap-4">
+                  {asks.map((i, n) => (
+                    <Invite
+                      key={i.id}
+                      i={i}
+                      head={n === 0 && <CardHead id="asks-h" title={<Counted n={waiting}>คำชวนจากแบรนด์</Counted>} className="mb-4" />}
+                      onAnswered={(status, price) => invites.data && invites.setData({ items: invites.data.items.map((x) => (x.id === i.id ? { ...x, status, price } : x)) })}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <Card as="div">
+                  <CardHead id="asks-h" title="คำชวนจากแบรนด์" />
+                  <Empty
+                    plain
+                    icon="deal"
+                    title="ยังไม่มีคำชวน"
+                    action={
+                      <ButtonLink href="/jobs" variant="line">
+                        ดูงานที่เปิดรับ
+                      </ButtonLink>
+                    }
+                  >
+                    แบรนด์ชวนจากโปรไฟล์ของคุณ ระหว่างนี้ยื่นข้อเสนอในประกาศที่เปิดรับอยู่ได้
+                  </Empty>
+                </Card>
+              )}
+            </Slot>
+          </section>
 
-        <Section id="active" title="งานที่กำลังทำ" count={active?.length} slot={orders} rows={2}>
-          {active && active.length > 0 ? (
-            <ul className="divide-y divide-line-2 rounded-2xl border border-line bg-white">
-              {active.map((o) => (
-                <OrderRow key={o.id} o={o} />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-base text-ink-2">ตอนนี้ไม่มีงานค้าง</p>
-          )}
-          {finished.length > 0 && (
-            <details className="mt-3">
-              <summary className="inline-flex min-h-11 cursor-pointer items-center text-base font-semibold text-ink-2 hover:text-ink">งานที่จบแล้ว {finished.length}</summary>
-              <ul className="mt-1 divide-y divide-line-2 rounded-2xl border border-line bg-white">
-                {finished.map((o) => (
-                  <OrderRow key={o.id} o={o} />
-                ))}
-              </ul>
-            </details>
-          )}
-        </Section>
+          <section aria-labelledby="active-h">
+            <Slot slot={orders} head={<CardHead id="active-h" title="งานที่กำลังทำ" />} rows={3}>
+              <Card as="div" className="!pb-2">
+                <CardHead id="active-h" title={<Counted n={active?.length}>งานที่กำลังทำ</Counted>} />
+                {active && active.length > 0 ? (
+                  <ul className="mt-1.5 divide-y divide-line-2">
+                    {active.map((o) => (
+                      <OrderRow key={o.id} o={o} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1 pb-3 text-base text-ink-2">ตอนนี้ไม่มีงานค้าง</p>
+                )}
+                {finished.length > 0 && (
+                  <details className="border-t border-line-2">
+                    <summary className="flex min-h-14 cursor-pointer items-center text-base font-medium text-ink-2 hover:text-ink">งานที่จบแล้ว {finished.length}</summary>
+                    <ul className="divide-y divide-line-2 border-t border-line-2">
+                      {finished.map((o) => (
+                        <OrderRow key={o.id} o={o} />
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </Card>
+            </Slot>
+          </section>
+        </div>
 
-        <Section id="links" title="ลิงก์งานของลูกค้าที่คุณหามาเอง" slot={deals} rows={2}>
-          <p className="-mt-1 mb-3 max-w-[62ch] text-sm text-ink-2">
-            ลูกค้าจ่ายเข้า Safe Pay ก่อนคุณเริ่มงาน หักค่าบริการ {FEES.byocPct}% ลูกค้าไม่เสียค่าบริการเพิ่ม ถ้าเคยจ้างกันบน Edity มาก่อน คิดค่าบริการตามปกติ
-          </p>
-          {deals.data && deals.data.items.length > 0 ? (
-            <ul className="divide-y divide-line-2 rounded-2xl border border-line bg-white">
-              {deals.data.items.map((d) => (
-                <DealRow key={d.id} d={d} onChange={(x) => deals.data && deals.setData({ items: deals.data.items.map((y) => (y.id === x.id ? x : y)) })} />
-              ))}
-            </ul>
-          ) : (
-            <Empty title="ยังไม่มีลิงก์" action={<Button variant="line" onClick={() => setMaking(true)}>สร้างลิงก์แรก</Button>}>
-              ตกลงราคากับลูกค้าใน LINE หรือ DM แล้ว สร้างลิงก์ให้เขากดรับและจ่ายได้เลย
-            </Empty>
-          )}
-        </Section>
+        <section aria-labelledby="links-h" className="min-w-0">
+          <Slot slot={deals} head={<CardHead id="links-h" title="ลิงก์งานของลูกค้าที่คุณหามาเอง" />} rows={2}>
+            <Card as="div">
+              <CardHead id="links-h" title="ลิงก์งานของลูกค้าที่คุณหามาเอง" />
+              <p className="mt-1 max-w-[62ch] text-sm text-ink-2">
+                ลูกค้าจ่ายเข้า Safe Pay ก่อนคุณเริ่มงาน หักค่าบริการ {FEES.byocPct}% ลูกค้าไม่เสียค่าบริการเพิ่ม ถ้าเคยจ้างกันบน Edity มาก่อน คิดค่าบริการตามปกติ
+              </p>
+              {deals.data && deals.data.items.length > 0 ? (
+                <ul className="mt-2 divide-y divide-line-2">
+                  {deals.data.items.map((d) => (
+                    <DealRow key={d.id} d={d} onChange={(x) => deals.data && deals.setData({ items: deals.data.items.map((y) => (y.id === x.id ? x : y)) })} />
+                  ))}
+                </ul>
+              ) : (
+                <Empty
+                  plain
+                  icon="link"
+                  title="ยังไม่มีลิงก์"
+                  action={
+                    <Button variant="line" onClick={() => setMaking(true)}>
+                      สร้างลิงก์แรก
+                    </Button>
+                  }
+                >
+                  ตกลงราคากับลูกค้าใน LINE หรือ DM แล้ว สร้างลิงก์ให้เขากดรับและจ่ายได้เลย
+                </Empty>
+              )}
+            </Card>
+          </Slot>
+        </section>
       </div>
 
       {making && <DealForm onClose={() => setMaking(false)} onCreated={(d) => deals.setData({ items: [d, ...(deals.data?.items ?? [])] })} />}
@@ -113,38 +154,42 @@ export function HubDeals() {
   );
 }
 
-/** a heading and whatever its request came back with: rows, an error with a retry, or a skeleton */
-function Section({ id, title, count, slot, rows, children }: { id: string; title: string; count?: number; slot: { data: unknown; error: string | null; reload: () => void }; rows: number; children: ReactNode }) {
+function Counted({ n, children }: { n?: number; children: ReactNode }) {
   return (
-    <section aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`} className="text-lg font-bold leading-tight">
-        {title} {!!count && <span className="tnum font-normal text-ink-2">{count}</span>}
-      </h2>
-      <div className="mt-3">
-        {slot.data ? (
-          children
-        ) : slot.error ? (
-          <Empty
-            title="โหลดส่วนนี้ไม่ได้"
-            action={
-              <Button variant="line" onClick={slot.reload}>
-                ลองอีกครั้ง
-              </Button>
-            }
-          >
-            {slot.error}
-          </Empty>
-        ) : (
-          <ListSkeleton rows={rows} />
-        )}
-      </div>
-    </section>
+    <>
+      {children} {!!n && <span className="tnum font-normal text-ink-2">{n}</span>}
+    </>
+  );
+}
+
+/** what its request came back with; until then (or when it failed) a card that carries the same heading */
+function Slot({ slot, head, rows, children }: { slot: { data: unknown; error: string | null; reload: () => void }; head: ReactNode; rows: number; children: ReactNode }) {
+  if (slot.data) return children;
+  return (
+    <Card as="div">
+      {head}
+      {slot.error ? (
+        <Empty
+          plain
+          title="โหลดส่วนนี้ไม่ได้"
+          action={
+            <Button variant="line" onClick={slot.reload}>
+              ลองอีกครั้ง
+            </Button>
+          }
+        >
+          {slot.error}
+        </Empty>
+      ) : (
+        <ListSkeleton rows={rows} />
+      )}
+    </Card>
   );
 }
 
 /* ---------------- invitations ---------------- */
 
-function Invite({ i, onAnswered }: { i: CampaignInvite; onAnswered: (status: CampaignInvite["status"], price?: number) => void }) {
+function Invite({ i, head, onAnswered }: { i: CampaignInvite; head: ReactNode; onAnswered: (status: CampaignInvite["status"], price?: number) => void }) {
   const c = i.campaign;
   const [asking, setAsking] = useState<"yes" | "no" | null>(null);
   const waiting = i.status === "invited";
@@ -158,37 +203,39 @@ function Invite({ i, onAnswered }: { i: CampaignInvite; onAnswered: (status: Cam
     c.editableHandoff && "ขอไฟล์โปรเจกต์",
   ].filter(Boolean) as string[];
   return (
-    <li className="rounded-2xl border border-line bg-white p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
-        <div className="min-w-0 flex-1 basis-[260px]">
+    <Card as="li">
+      {head}
+      <div className="flex items-start gap-3.5">
+        <Face name={c.brandName} size={48} />
+        <div className="min-w-0 flex-1">
           <p className="text-sm text-ink-2">
             {c.brandName} ชวนเมื่อ {thDate(i.createdAt)}
           </p>
-          <h3 className="mt-0.5 break-words text-base font-semibold leading-snug">{c.title}</h3>
-          {c.productName && <p className="mt-0.5 text-sm">สินค้า: {c.productName}</p>}
+          <h3 className="break-words text-lg font-semibold">{c.title}</h3>
+          {c.productName && <p className="text-sm">สินค้า: {c.productName}</p>}
         </div>
         {(i.price ?? c.budgetPerCreator) > 0 && (
-          <p className="sm:text-right">
-            <span className="tnum block text-lg font-bold leading-tight">{baht(i.price ?? c.budgetPerCreator)}</span>
+          <p className="shrink-0 text-right">
+            <span className="tnum block text-2xl font-semibold">{baht(i.price ?? c.budgetPerCreator)}</span>
             <span className="text-sm text-ink-2">{i.fixedPrice ? "แบรนด์จ่ายไว้แล้ว" : i.price ? "ราคาที่คุณเสนอ" : "งบต่อคน"}</span>
           </p>
         )}
       </div>
-      {i.note && <p className="mt-3 whitespace-pre-line rounded-xl bg-n-50 px-3.5 py-2.5 text-sm">{i.note}</p>}
-      <Facts className="mt-3 text-sm text-ink-2">{facts}</Facts>
+      {i.note && <p className="mt-3.5 w-fit max-w-full whitespace-pre-line break-words rounded-2xl rounded-tl-md bg-n-100 px-4 py-3 text-base">{i.note}</p>}
+      <Facts className="mt-3.5 text-sm text-ink-2">{facts}</Facts>
       {(c.details || c.evergreen || c.threeHooks || c.agreementText) && (
         <details className="mt-1 text-sm">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-sky-deep">อ่านรายละเอียดงาน</summary>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-sky-deep">อ่านรายละเอียดงาน</summary>
           <BriefFacts details={c.brief} evergreen={c.evergreen} threeHooks={c.threeHooks} className="mt-1" />
           {c.agreementText && (
             <>
               <p className="mt-3 font-semibold">ข้อตกลงเพิ่มเติมจากแบรนด์</p>
-              <p className="mt-1 whitespace-pre-line break-words leading-relaxed">{c.agreementText}</p>
+              <p className="mt-1 whitespace-pre-line break-words">{c.agreementText}</p>
             </>
           )}
         </details>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {waiting ? (
           <>
             <Button onClick={() => setAsking("yes")}>สนใจรับงาน</Button>
@@ -199,16 +246,16 @@ function Invite({ i, onAnswered }: { i: CampaignInvite; onAnswered: (status: Cam
         ) : (
           <>
             <p className="flex items-center gap-2 text-sm">
-              <Mark kind={i.status === "declined" ? "strike" : "wait"} className={cn("h-4 w-4", i.status === "declined" && "text-n-500")} />
+              <Mark kind={i.status === "declined" ? "strike" : "wait"} className={cn("size-4", i.status === "declined" && "text-n-500")} />
               {i.status === "applied" ? "ตอบรับแล้ว รอแบรนด์ตกลงจ้าง" : CAMPAIGN_MEMBER_STATUS[i.status]}
             </p>
             {i.status === "applied" && (
-              <Button variant="quiet" size="sm" className="h-10" onClick={() => setAsking("no")}>
+              <Button variant="quiet" size="sm" onClick={() => setAsking("no")}>
                 เปลี่ยนใจ ไม่รับ
               </Button>
             )}
             {i.status === "declined" && (
-              <Button variant="quiet" size="sm" className="h-10" onClick={() => setAsking("yes")}>
+              <Button variant="quiet" size="sm" onClick={() => setAsking("yes")}>
                 เปลี่ยนใจ สนใจรับ
               </Button>
             )}
@@ -226,7 +273,7 @@ function Invite({ i, onAnswered }: { i: CampaignInvite; onAnswered: (status: Cam
           }}
         />
       )}
-    </li>
+    </Card>
   );
 }
 
@@ -273,13 +320,13 @@ function Answer({ i, accept, onClose, onDone }: { i: CampaignInvite; accept: boo
         {accept && (
           <div>
             {i.fixedPrice ? (
-              <p className="text-base">
+              <p className="rounded-2xl bg-n-100 px-4 py-3 text-base">
                 ค่าจ้าง <b className="tnum font-semibold">{baht(c.budgetPerCreator)}</b> แบรนด์จ่ายไว้ล่วงหน้าแล้ว
               </p>
             ) : (
-            <Field label="ราคาของคุณ" hint={c.budgetPerCreator > 0 ? `แบรนด์ตั้งงบไว้ ${baht(c.budgetPerCreator)} ต่อคน เสนอต่างจากนี้ได้` : undefined} error={!barter && price !== "" && p < 100 ? "ราคาอย่างน้อย ฿100" : null}>
-              <NumberInput value={price} onChange={setPrice} suffix="บาท" placeholder="0" />
-            </Field>
+              <Field label="ราคาของคุณ" hint={c.budgetPerCreator > 0 ? `แบรนด์ตั้งงบไว้ ${baht(c.budgetPerCreator)} ต่อคน เสนอต่างจากนี้ได้` : undefined} error={!barter && price !== "" && p < 100 ? "ราคาอย่างน้อย ฿100" : null}>
+                <NumberInput value={price} onChange={setPrice} suffix="บาท" placeholder="0" />
+              </Field>
             )}
             {p >= 100 && (
               <p className="mt-2 text-sm text-ink-2">
@@ -333,19 +380,21 @@ function OrderRow({ o }: { o: Order }) {
   const net = orderNet(o);
   return (
     <li>
-      <Link href={`/orders/${o.id}`} className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-4 transition-colors hover:bg-n-50 sm:grid-cols-[20px_minmax(0,1fr)_auto] sm:px-5">
-        <Mark kind={next.mine ? "now" : st.mark === "now" ? "wait" : st.mark} className={cn("mt-0.5", st.mark === "tick" && !next.mine && "text-good")} />
-        <span className="min-w-0">
-          <span className="block break-words text-base font-semibold leading-snug">{o.title}</span>
+      <Link href={`/orders/${o.id}`} className={cn(listRow, "flex items-start gap-3.5 py-4")}>
+        <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", next.mine ? "bg-sky-tint" : "bg-n-100")}>
+          <Mark kind={next.mine ? "now" : st.mark === "now" ? "wait" : st.mark} className={cn(st.mark === "tick" && !next.mine && "text-good")} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-base font-medium">{o.title}</span>
           <Facts as="span" className="mt-0.5 text-sm text-ink-2">
             {o.buyerName}
             {st.label}
           </Facts>
           <span className={cn("mt-1 block text-sm", next.mine ? "font-medium text-ink" : "text-ink-2")}>{next.text}</span>
         </span>
-        <span className="col-start-2 text-sm text-ink-2 sm:col-start-3 sm:text-right">
-          <span className="tnum text-base font-semibold text-ink">{baht(net)}</span>
-          <span className="sm:block"> คุณได้รับ</span>
+        <span className="shrink-0 text-right text-sm text-ink-2">
+          <span className="tnum block text-lg font-semibold text-ink">{baht(net)}</span>
+          คุณได้รับ
         </span>
       </Link>
     </li>
@@ -380,30 +429,34 @@ function DealRow({ d, onChange }: { d: DealInvite; onChange: (d: DealInvite) => 
     }
   };
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-4 sm:px-5">
-      <div className="min-w-0 flex-1 basis-[240px]">
-        <p className={cn("break-words text-base font-semibold leading-snug", d.status === "cancelled" && "text-ink-2")}>{d.title}</p>
+    <li className="py-4 last:pb-0">
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <p className={cn("min-w-0 break-words text-base font-medium", d.status === "cancelled" && "text-ink-2")}>{d.title}</p>
+          {d.status === "open" && (
+            <Button variant="quiet" size="sm" className="-my-2 -mr-3 shrink-0 !px-3" onClick={() => setAsking(true)}>
+              ยกเลิก
+            </Button>
+          )}
+        </div>
         <Facts className="tnum mt-0.5 text-sm text-ink-2">
-          {d.clientName}
+          {d.clientName || null}
           {baht(d.price)}
         </Facts>
         <p className="mt-1 flex items-center gap-2 text-sm">
-          <Mark kind={state.kind} className={cn("h-4 w-4", state.kind === "tick" && "text-good", state.kind === "strike" && "text-n-500")} />
+          <Mark kind={state.kind} className={cn("size-4", state.kind === "tick" && "text-good", state.kind === "strike" && "text-n-500")} />
           {state.text}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 empty:hidden">
         {d.status === "open" && (
           <>
-            <CopyButton text={dealUrl(d.token)} label="คัดลอกลิงก์" className="h-10" />
-            <CopyButton text={dealMessage(d)} label="พร้อมข้อความ" className="h-10" />
-            <Button variant="quiet" size="sm" className="h-10" onClick={() => setAsking(true)}>
-              ยกเลิก
-            </Button>
+            <CopyButton text={dealUrl(d.token)} label="คัดลอกลิงก์" />
+            <CopyButton text={dealMessage(d)} label="พร้อมข้อความ" />
           </>
         )}
         {d.status === "accepted" && d.orderId && (
-          <ButtonLink href={`/orders/${d.orderId}`} variant="line" size="sm" className="h-10">
+          <ButtonLink href={`/orders/${d.orderId}`} variant="line" size="sm">
             เปิดงาน
           </ButtonLink>
         )}

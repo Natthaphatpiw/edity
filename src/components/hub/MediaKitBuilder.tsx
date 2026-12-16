@@ -7,10 +7,11 @@ import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { useApi } from "@/lib/api/hooks";
 import type { BrandViewRadar, HubProfile, PublicMediaKit, Service } from "@/lib/api/types";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { KitDesign } from "@/components/mediakit/KitDesign";
 import { KitRadar } from "@/components/mediakit/KitRadar";
 import { LinkQr } from "@/components/mediakit/LinkQr";
-import { Chips, Empty } from "@/components/workspace/form";
+import { Chips, Empty, inputClass } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 
@@ -30,15 +31,15 @@ export function MediaKitBuilder() {
     <Page>
       <PageHead title="มีเดียคิท" sub="หน้าเดียวที่รวมผลงาน ตัวเลข และราคา แปะลิงก์ไว้ในโปรไฟล์ TikTok หรือส่งให้แบรนด์ได้ทันที" />
       {profile.data && !cr ? (
-        <div className="mt-7">
-          <Empty title="ต้องมีโปรไฟล์ครีเอเตอร์ก่อน" action={<ButtonLink href="/hub/profile">ไปกรอกโปรไฟล์</ButtonLink>}>
+        <div className="mt-5">
+          <Empty icon="user" title="ต้องมีโปรไฟล์ครีเอเตอร์ก่อน" action={<ButtonLink href="/hub/profile">ไปกรอกโปรไฟล์</ButtonLink>}>
             มีเดียคิทใช้ชื่อ รูป ผลงาน และช่องทางจากโปรไฟล์ กรอกครั้งเดียวใช้ได้ทั้งสองที่
           </Empty>
         </div>
       ) : (
         <>
           {cr && <LinkBar handle={cr.handle} draft={cr.status !== "published"} />}
-          <div className="mt-8">
+          <div className="mt-6">
             <Chips
               single
               label="ส่วนของมีเดียคิท"
@@ -50,7 +51,7 @@ export function MediaKitBuilder() {
               onChange={(v) => setTab(v[0])}
             />
           </div>
-          <div className="mt-7">
+          <div className="mt-4 md:mt-5">
             {failed ? (
               <>
                 <Problem>{failed}</Problem>
@@ -63,7 +64,7 @@ export function MediaKitBuilder() {
             ) : tab === "brands" && radar.data ? (
               <KitRadar radar={radar.data} onChange={radar.reload} />
             ) : (
-              <div role="status" aria-label="กำลังโหลด" className="h-[46vh] animate-pulse rounded-2xl bg-n-50" />
+              <div role="status" aria-label="กำลังโหลด" className="h-[46vh] animate-pulse rounded-3xl bg-ink/5" />
             )}
           </div>
         </>
@@ -91,24 +92,26 @@ function LinkBar({ handle, draft }: { handle: string; draft: boolean }) {
     }
   };
   return (
-    <section aria-label="ลิงก์ของคุณ" className="mt-7 flex flex-col gap-6 rounded-2xl border border-line px-5 py-5 sm:flex-row sm:items-center">
+    <Card aria-label="ลิงก์ของคุณ" className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
       <div className="min-w-0 flex-1">
-        <label htmlFor="kit-link" className="text-sm font-semibold">
+        <label htmlFor="kit-link" className="text-xl font-semibold">
           ลิงก์ของคุณ
         </label>
-        <input id="kit-link" readOnly value={url.replace(/^https?:\/\//, "")} onFocus={(e) => e.target.select()} className="mt-1 block w-full truncate bg-transparent text-lg font-bold focus:outline-none" />
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => void copy()}>
-            {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
-          </Button>
-          <a href={`/m/${handle}`} target="_blank" rel="noreferrer" className={buttonClass("line", "sm")}>
-            เปิดหน้าจริง <ArrowUpRight size={15} />
-          </a>
+          <input id="kit-link" readOnly value={url.replace(/^https?:\/\//, "")} onFocus={(e) => e.target.select()} className={`${inputClass} min-w-0 flex-1 basis-[260px] truncate font-medium`} />
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void copy()}>
+              {copied ? <Check size={17} /> : <Copy size={17} />} {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
+            </Button>
+            <a href={`/m/${handle}`} target="_blank" rel="noreferrer" className={buttonClass("line")}>
+              เปิดหน้าจริง <ArrowUpRight size={17} />
+            </a>
+          </div>
         </div>
         {draft && (
-          <p className="mt-3 rounded-xl bg-warn-tint px-4 py-2.5 text-sm">
+          <p className="mt-3 rounded-2xl bg-warn-tint px-4 py-3 text-sm">
             ตอนนี้มีแค่คุณที่เปิดลิงก์นี้ได้{" "}
-            <Link href="/hub/profile" className="font-semibold underline underline-offset-4">
+            <Link href="/hub/profile" className="font-medium underline underline-offset-4">
               เปิดโปรไฟล์ก่อน
             </Link>{" "}
             แล้วคนอื่นจะเห็น
@@ -116,6 +119,6 @@ function LinkBar({ handle, draft }: { handle: string; draft: boolean }) {
         )}
       </div>
       {url && <LinkQr url={url} name={`edity-${handle}`} className="mx-auto w-[148px] shrink-0 sm:mx-0" />}
-    </section>
+    </Card>
   );
 }

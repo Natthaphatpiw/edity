@@ -15,7 +15,7 @@ const COPY: Record<CodeKind, { subject: string; lead: string }> = {
   "change-email": { subject: "รหัสยืนยันอีเมลใหม่ Edity", lead: "ใช้รหัสนี้เพื่อยืนยันอีเมลใหม่ของบัญชี Edity" },
 };
 
-const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',-apple-system,'Segoe UI',Tahoma,sans-serif";
+const FONT = "'Noto Sans Thai',-apple-system,'Segoe UI',Tahoma,sans-serif";
 
 function html(code: string, lead: string, minutes: number) {
   // tables and inline styles only: mail clients ignore the rest
@@ -28,7 +28,7 @@ function html(code: string, lead: string, minutes: number) {
 <tr><td style="padding:28px 28px 8px;font-family:${FONT};font-size:20px;font-weight:700;color:#16191d;">Edity</td></tr>
 <tr><td style="padding:0 28px;font-family:${FONT};font-size:15px;line-height:1.7;color:#16191d;">${lead}</td></tr>
 <tr><td style="padding:18px 28px 6px;">
-<div style="font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:34px;font-weight:700;letter-spacing:8px;color:#16191d;background:#eef9ff;border:1px solid #bfe8ff;border-radius:10px;padding:14px 8px;text-align:center;">${code}</div>
+<div style="font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:34px;font-weight:700;letter-spacing:8px;color:#16191d;background:#e7f0fa;border:1px solid #b9d7f9;border-radius:10px;padding:14px 8px;text-align:center;">${code}</div>
 </td></tr>
 <tr><td style="padding:8px 28px 0;font-family:${FONT};font-size:13px;line-height:1.7;color:#5b6570;">รหัสใช้ได้ ${minutes} นาที และใช้ได้ครั้งเดียว</td></tr>
 <tr><td style="padding:14px 28px 26px;font-family:${FONT};font-size:13px;line-height:1.7;color:#5b6570;">ถ้าคุณไม่ได้ขอรหัสนี้ ไม่ต้องทำอะไร บัญชีของคุณยังปลอดภัย และอย่าส่งรหัสนี้ให้ใคร ทีม Edity จะไม่ขอรหัสจากคุณ</td></tr>

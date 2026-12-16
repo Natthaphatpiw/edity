@@ -27,9 +27,9 @@ interface Coached {
 export function NeedProfile() {
   return (
     <>
-      <p className="font-semibold">เปิดโปรไฟล์ครีเอเตอร์ก่อน แล้วค่อยยื่นข้อเสนอ</p>
+      <p className="text-lg font-semibold">เปิดโปรไฟล์ครีเอเตอร์ก่อน แล้วค่อยยื่นข้อเสนอ</p>
       <p className="mt-1 text-sm text-ink-2">นายจ้างจะเปิดดูช่องและผลงานของคุณก่อนตัดสินใจ</p>
-      <ButtonLink href="/hub/profile" variant="line" className="mt-3 w-full">
+      <ButtonLink href="/hub/profile" className="mt-4 w-full">
         ไปที่โปรไฟล์ครีเอเตอร์
       </ButtonLink>
     </>
@@ -92,7 +92,7 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
   if (needsProfile) return <NeedProfile />;
   return (
     <form onSubmit={submit} className="grid grid-cols-1 gap-4">
-      <h2 className="text-base font-semibold">ยื่นข้อเสนอ</h2>
+      <h2 className="text-xl font-semibold">ยื่นข้อเสนอ</h2>
       <Field label="จะทำงานนี้ยังไง" hint={typed > 0 && typed < MIN_MESSAGE ? `อีก ${MIN_MESSAGE - typed} ตัวอักษร` : "คนดูของคุณเป็นใคร และจะเปิดคลิปแบบไหน"}>
         <textarea value={message} onChange={(e) => setMessage(e.target.value.slice(0, 2000))} rows={6} placeholder="เคยรีวิวสินค้าคล้ายกัน ช่องของฉันคนดูส่วนใหญ่เป็นใคร จะถ่ายแบบไหน" className={areaClass} />
       </Field>
@@ -104,15 +104,15 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
         <AiProblem error={aiErr} className="mt-2" />
       </div>
       {coached && (
-        <div className="rounded-xl bg-sky-tint px-3.5 py-3 text-sm leading-relaxed">
+        <div className="rounded-2xl bg-sky-tint px-4 py-3 text-sm">
           {coached.sampleHook && (
             <p>
-              <b className="font-semibold">ประโยคเปิดคลิปที่ลองใช้ได้</b>
+              <b className="font-medium">ประโยคเปิดคลิปที่ลองใช้ได้</b>
               <span className="mt-0.5 block">“{coached.sampleHook}”</span>
             </p>
           )}
           {!job.fixedPrice && coached.suggestedPrice >= MIN_PRICE && coached.suggestedPrice !== p && (
-            <button type="button" onClick={() => setPrice(String(Math.round(coached.suggestedPrice)))} className="mt-1 inline-flex min-h-10 items-center font-semibold text-sky-ink underline underline-offset-4">
+            <button type="button" onClick={() => setPrice(String(Math.round(coached.suggestedPrice)))} className="mt-1 inline-flex min-h-11 items-center font-medium text-sky-ink underline underline-offset-4">
               ใช้ราคาที่ AI แนะนำ {baht(coached.suggestedPrice)}
             </button>
           )}
@@ -123,7 +123,7 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
                 setMessage(before);
                 setBefore(null);
               }}
-              className="block min-h-10 font-semibold text-sky-ink underline underline-offset-4"
+              className="block min-h-11 font-medium text-sky-ink underline underline-offset-4"
             >
               เอาข้อความเดิมของฉันกลับมา
             </button>
@@ -133,8 +133,8 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
       <div className="grid grid-cols-2 gap-3">
         {job.fixedPrice ? (
           <div>
-            <p className="text-sm font-semibold">ค่าจ้าง</p>
-            <p className="tnum mt-1.5 flex min-h-11 items-center text-lg font-semibold">{baht(job.fixedPrice)}</p>
+            <p className="text-sm font-medium">ค่าจ้าง</p>
+            <p className="tnum mt-1.5 flex min-h-12 items-center text-2xl font-semibold">{baht(job.fixedPrice)}</p>
           </div>
         ) : (
           <Field label="ราคาที่เสนอ">
@@ -148,13 +148,13 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
       {job.fixedPrice && <p className="text-sm text-ink-2">แบรนด์จ่ายล่วงหน้าไว้แล้ว ค่าจ้างเท่ากันทุกคน ถ้าแบรนด์รับข้อเสนอ งานเริ่มทันที</p>}
       {p > 0 && (
         <p className="text-sm text-ink-2">
-          คุณจะได้รับ <b className="tnum font-semibold text-ink">{baht(net)}</b> หลังหักค่าบริการ {feePct}%
+          คุณจะได้รับ <b className="tnum text-lg font-semibold text-ink">{baht(net)}</b> หลังหักค่าบริการ {feePct}%
           {job.editableHandoff && <> รวมค่าไฟล์โปรเจกต์ {baht(FEES.editableHandoffCreatorThb)}</>}
         </p>
       )}
       {!priceOk && price !== "" && <p className="text-sm text-bad">ราคาอย่างน้อย {baht(MIN_PRICE)}</p>}
       <Problem>{err}</Problem>
-      <Button type="submit" disabled={busy || typed < MIN_MESSAGE || !priceOk}>
+      <Button type="submit" size="lg" disabled={busy || typed < MIN_MESSAGE || !priceOk}>
         {busy ? "กำลังส่ง…" : "ส่งข้อเสนอ"}
       </Button>
     </form>

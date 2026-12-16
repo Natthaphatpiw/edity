@@ -10,7 +10,7 @@ const X = 250;
 /** eleven full strides per loop, so the walk meets itself at the seam */
 const OMEGA = (2 * Math.PI * 11) / 10;
 const PERIOD = STRIDE * SIZE * OMEGA * 10;
-const PERCH = { x: 250, y: 143 };
+const PERCH = { x: 235, y: 142 };
 
 /** how much it is walking (0…1) and the seconds walked so far */
 function walked(t: number) {
@@ -95,7 +95,7 @@ export const stroll: Story = {
       hop: hop * 20,
       squash: 1 - land * 0.06,
       eye: smiling ? "happy" : "open",
-      eye2: smiling ? "happy" : t > 5.2 && t < 10.9 ? "open" : "wink",
+      eye2: smiling ? "happy" : t > 12.2 && t < 13 ? "wink" : "open",
       blink: bump(t, 1.6, 1.76) + bump(t, 6.9, 7.06) + bump(t, 13.4, 13.56),
       lookX: watching * Math.max(-1, Math.min(1, (b.x - 259) / 110)),
       lookY: watching * Math.max(-1, Math.min(1, (b.y - 200) / 70)),

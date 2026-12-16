@@ -5,7 +5,7 @@ import { useAuth, useChangeEmail, useSession } from "@better-auth-ui/react"
 import { useEffect } from "react"
 import { toast } from "sonner"
 
-import { Card, CardContent, CardFooter } from "@/components/shadcn/card"
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/shadcn/card"
 import { Field, FieldLabel } from "@/components/shadcn/field"
 import { Input } from "@/components/shadcn/input"
 import { Skeleton } from "@/components/shadcn/skeleton"
@@ -52,13 +52,14 @@ export function ChangeEmail({ className }: ChangeEmailProps) {
 
   return (
     <div>
-      <h2 className="mb-3 text-base font-semibold">
-        {localization.settings.changeEmail}
-      </h2>
-
       <form.AppForm>
         <form.AuthFormRoot>
           <Card className={cn(className)}>
+            <CardHeader>
+              <h2 className="text-xl font-semibold">
+                {localization.settings.changeEmail}
+              </h2>
+            </CardHeader>
             <CardContent className="flex flex-col gap-6">
               <form.AppField
                 name="email"
@@ -109,6 +110,7 @@ export function ChangeEmail({ className }: ChangeEmailProps) {
               <form.AuthFormSubmitButton
                 isPending={isPending}
                 size="sm"
+                variant="outline"
                 disabled={isPending || !session}
               >
                 {localization.settings.updateEmail}

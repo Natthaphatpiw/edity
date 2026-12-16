@@ -149,7 +149,7 @@ export function ResetPasswordOtp({ className }: ResetPasswordOtpProps) {
   return (
     <Card className={cn("w-full max-w-sm", className)}>
       <CardHeader>
-        <CardTitle className="text-xl font-semibold">
+        <CardTitle>
           {localization.auth.resetPassword}
         </CardTitle>
 
@@ -343,7 +343,7 @@ export function ResetPasswordOtp({ className }: ResetPasswordOtpProps) {
                 `${basePaths.auth}/${viewPaths.auth.signIn}`,
                 redirectTo
               )}
-              className="underline underline-offset-4"
+              className="underline-offset-4"
             >
               {localization.auth.signIn}
             </Link>

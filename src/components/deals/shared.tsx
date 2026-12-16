@@ -11,6 +11,7 @@ import { useCheckout } from "@/lib/billing/checkout-store";
 import { hasBrief, readBrief } from "@/lib/market/brief";
 import { cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { Tag } from "@/components/ui/Card";
 import { Dash } from "@/components/ui/Marks";
 import { Chips } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
@@ -85,8 +86,8 @@ const AD_OPTIONS = AD_RIGHTS_DAYS.map((d) => [String(d), d === 0 ? "ไม่ย
 export function AdRightsPicker({ value, onChange, hint }: { value: number; onChange: (days: number) => void; hint?: ReactNode }) {
   return (
     <div>
-      <p className="text-sm font-semibold">แบรนด์นำคลิปไปยิงแอดได้นานแค่ไหน</p>
-      {hint && <p className="mt-0.5 text-sm leading-snug text-ink-2">{hint}</p>}
+      <p className="text-sm font-medium">แบรนด์นำคลิปไปยิงแอดได้นานแค่ไหน</p>
+      {hint && <p className="mt-0.5 text-sm text-ink-2">{hint}</p>}
       <div className="mt-1.5">
         <Chips options={AD_OPTIONS} value={[String(value)]} onChange={(v) => onChange(Number(v[0] ?? 0))} single label="ระยะเวลาที่ยิงแอดได้" />
       </div>
@@ -96,7 +97,7 @@ export function AdRightsPicker({ value, onChange, hint }: { value: number; onCha
 
 /** someone paid to be shown first: always said, wherever it changes the order of a list */
 export function Promoted({ className }: { className?: string }) {
-  return <span className={cn("inline-flex h-5 shrink-0 items-center rounded-sm bg-n-100 px-1.5 text-xs font-medium leading-none text-ink-2", className)}>โปรโมต</span>;
+  return <Tag className={className}>โปรโมต</Tag>;
 }
 
 /** days from posting to the due date that make a job urgent */
@@ -106,7 +107,7 @@ export const RUSH_DAYS = 2;
 export function Rush({ job }: { job: Pick<JobPost, "due" | "createdAt" | "status"> }) {
   const posted = new Date(job.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
   if (job.status !== "open" || (Date.parse(job.due) - Date.parse(posted)) / 864e5 > RUSH_DAYS) return null;
-  return <span className="inline-flex h-5 shrink-0 items-center rounded-sm bg-ink px-1.5 text-xs font-medium leading-none text-white">งานด่วน</span>;
+  return <Tag tone="warn">งานด่วน</Tag>;
 }
 
 /* ---------------- buttons and windows ---------------- */
@@ -164,13 +165,13 @@ export function Confirm({
           <Button variant="quiet" onClick={onClose} disabled={busy}>
             ยังก่อน
           </Button>
-          <Button variant={danger ? "danger" : "ink"} onClick={onYes} disabled={busy}>
+          <Button variant={danger ? "delete" : "ink"} onClick={onYes} disabled={busy}>
             {busy ? "กำลังบันทึก…" : yes}
           </Button>
         </>
       }
     >
-      <div className="text-base leading-relaxed text-ink-2">{children}</div>
+      <div className="text-base text-n-700">{children}</div>
       <Problem className="mt-4">{error}</Problem>
     </Modal>
   );
@@ -214,10 +215,10 @@ export function BriefFacts({ details, evergreen, threeHooks, className }: { deta
   if (evergreen) rows.push(["อายุคลิป", EVERGREEN_SUB]);
   if (b.extra) rows.push(["เพิ่มเติม", b.extra]);
   return (
-    <dl className={cn("divide-y divide-line-2 border-y border-line-2 text-base", className)}>
+    <dl className={cn("divide-y divide-line-2 text-base", className)}>
       {rows.map(([k, v]) => (
-        <div key={k} className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[140px_minmax(0,1fr)]">
-          <dt className="text-sm text-ink-2">{k}</dt>
+        <div key={k} className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[140px_minmax(0,1fr)]">
+          <dt className="text-sm text-ink-2 sm:pt-0.5">{k}</dt>
           <dd className="min-w-0 whitespace-pre-line break-words">{v}</dd>
         </div>
       ))}
@@ -264,7 +265,7 @@ export function ComplianceHints({ text, className }: { text: string; className?:
   const shown = on ? found.filter((f) => t.includes(f.phrase)) : [];
   if (!shown.length) return null;
   return (
-    <div role="status" className={cn("rounded-xl bg-warn-tint px-3.5 py-3 text-sm leading-relaxed text-warn", className)}>
+    <div role="status" className={cn("rounded-2xl bg-warn-tint px-4 py-3 text-sm text-warn", className)}>
       <p className="font-semibold">คำเหล่านี้เสี่ยงผิดกฎโฆษณา</p>
       <ul className="mt-1.5 space-y-1.5">
         {shown.map((f) => (

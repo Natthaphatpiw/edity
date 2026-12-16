@@ -8,9 +8,11 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useApi } from "@/lib/api/hooks";
 import type { AdminMoney, AdminPayment, AdminPayout, PaymentMode } from "@/lib/api/types";
+import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Mark } from "@/components/ui/Marks";
 import { AdminPage } from "../AdminShell";
-import { ago, baht, dateTime, ErrorLine, Panel, Skeleton, Stat, Stats } from "../ui";
+import { ago, baht, dateTime, ErrorLine, Nothing, Panel, Skeleton, Stat, Stats } from "../ui";
 import { ConfirmPayment, PayPayout, RefundPayment, RejectPayment, SettleDispute, VoidPayout } from "./dialogs";
 import { OrderLook } from "./OrderLook";
 import { Royalties } from "./Royalties";
@@ -45,7 +47,8 @@ export function Money() {
     <AdminPage title="เงินเข้าและออก" sub="ตรวจสลิป โอนให้ครีเอเตอร์ คืนเงิน และตัดสินงานที่มีปัญหา ทุกการกดเก็บไว้ในบันทึกการแก้ไข">
       {error && <ErrorLine error={error} onRetry={reload} />}
       {done && (
-        <p role="status" className="mb-4 rounded-xl border border-line-2 bg-white px-4 py-3 text-sm font-medium">
+        <p role="status" className="flex items-center gap-2.5 rounded-2xl bg-good-tint px-4 py-3 text-sm font-medium text-good">
+          <Mark kind="tick" />
           {done}
         </p>
       )}
@@ -69,8 +72,12 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
   const settled = m.payouts.filter((p) => p.status !== "pending");
   const refundThb = due.reduce((s, p) => s + p.refundThb - p.refundedThb, 0);
 
+  // a queue with something in it takes the full width; the empty ones stand two by two
+  const empty = [m.review, m.disputes, owed, due].map((q) => q.length === 0);
+  const lone = empty.filter(Boolean).length % 2 ? empty.lastIndexOf(true) : -1;
+  const span = (i: number) => (!empty[i] || i === lone ? "@4xl:col-span-2" : undefined);
   return (
-    <div className="grid grid-cols-1 gap-10">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Stats>
         <Stat label="สลิปรอตรวจ" value={baht(m.totals.reviewThb)} sub={`${m.review.length} รายการ`} />
         <Stat label="รอโอนให้ผู้รับ" value={baht(m.totals.payoutsThb)} sub={`${owed.length} รายการ`} />
@@ -78,80 +85,83 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
         <Stat label="พักไว้ใน Safe Pay" value={baht(m.totals.heldThb)} sub="เงินของผู้จ้าง งานยังไม่จบ ไม่ใช่รายได้" />
       </Stats>
 
-      <Panel title="สลิปรอตรวจ" sub={MODE[m.mode]}>
-        <Rows empty="ไม่มีสลิปรอตรวจ">
-          {m.review.map((p) => (
-            <Row key={p.id} who={<Person u={p.user} />} what={p.label} meta={p.slipAt ? `ส่งสลิป ${ago(p.slipAt)}` : `เปิดรายการ ${ago(p.createdAt)}`} amount={p.amountThb}>
-              <Button size="sm" className="h-10" onClick={() => onOpen({ kind: "confirm", p })}>
-                ดูสลิปและยืนยัน
-              </Button>
-              <Button variant="quiet" size="sm" className="h-10" onClick={() => onOpen({ kind: "reject", p })}>
-                ไม่รับ
-              </Button>
-            </Row>
-          ))}
-        </Rows>
-      </Panel>
+      <div className="grid grid-flow-row-dense grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-2">
+        <Panel title="สลิปรอตรวจ" sub={MODE[m.mode]} className={span(0)}>
+          <Rows empty="ไม่มีสลิปรอตรวจ">
+            {m.review.map((p) => (
+              <Row key={p.id} who={<Person u={p.user} />} what={p.label} meta={p.slipAt ? `ส่งสลิป ${ago(p.slipAt)}` : `เปิดรายการ ${ago(p.createdAt)}`} amount={p.amountThb}>
+                <Button variant="line" size="sm" onClick={() => onOpen({ kind: "confirm", p })}>
+                  ดูสลิปและยืนยัน
+                </Button>
+                <Button variant="quiet" size="sm" onClick={() => onOpen({ kind: "reject", p })}>
+                  ไม่รับ
+                </Button>
+              </Row>
+            ))}
+          </Rows>
+        </Panel>
 
-      <Panel title="งานที่มีปัญหา รอตัดสิน" sub="สอบถามทั้งสองฝั่งก่อนตัดสิน เงินยังพักอยู่จนกว่าจะตัดสิน">
-        <Rows empty="ไม่มีงานที่รอตัดสิน">
-          {m.disputes.map((d) => (
-            <Row
-              key={d.id}
-              who={
-                <span className="font-medium">
-                  {d.buyerName} จ้าง {d.creatorName}
-                </span>
-              }
-              what={d.title}
-              meta={`แจ้ง ${ago(d.at)}, ออเดอร์ ${d.id}${d.note ? `, ${d.note}` : ""}`}
-              amount={d.amountThb}
-            >
-              <Button size="sm" className="h-10" onClick={() => onOpen({ kind: "look", d })}>
-                ดูงานและตัดสิน
-              </Button>
-            </Row>
-          ))}
-        </Rows>
-      </Panel>
+        <Panel title="งานที่มีปัญหา รอตัดสิน" sub="สอบถามทั้งสองฝั่งก่อนตัดสิน เงินยังพักอยู่จนกว่าจะตัดสิน" className={span(1)}>
+          <Rows empty="ไม่มีงานที่รอตัดสิน">
+            {m.disputes.map((d) => (
+              <Row
+                key={d.id}
+                who={
+                  <span className="font-medium">
+                    {d.buyerName} จ้าง {d.creatorName}
+                  </span>
+                }
+                what={d.title}
+                meta={`แจ้ง ${ago(d.at)}, ออเดอร์ ${d.id}${d.note ? `, ${d.note}` : ""}`}
+                amount={d.amountThb}
+              >
+                <Button variant="line" size="sm" onClick={() => onOpen({ kind: "look", d })}>
+                  ดูงานและตัดสิน
+                </Button>
+              </Row>
+            ))}
+          </Rows>
+        </Panel>
 
-      <Panel title="ต้องโอนให้ผู้รับ" sub="โอนในแอปธนาคารก่อน แล้วกลับมาบันทึกเลขอ้างอิง">
-        <Rows empty="ไม่มียอดค้างโอน">
-          {owed.map((y) => (
-            <Row
-              key={y.id}
-              who={<Person u={y.user} />}
-              what={`${SOURCE[y.source]}: ${y.label}`}
-              meta={
-                y.account && (y.account.promptPayId || y.account.bankAccount)
-                  ? `${y.account.fullName}, ${y.account.promptPayId ? `พร้อมเพย์ ${y.account.promptPayId}` : `${y.account.bankName} ${y.account.bankAccount}`}, ค้างมา ${ago(y.createdAt)}`
-                  : "ผู้รับยังไม่ได้กรอกบัญชีรับเงิน ติดต่อทางอีเมลก่อน"
-              }
-              amount={y.netThb}
-              sub={y.feeThb > 0 ? `จาก ${baht(y.grossThb)} หักค่าบริการ ${baht(y.feeThb)}` : undefined}
-            >
-              <Button size="sm" className="h-10" onClick={() => onOpen({ kind: "pay", y })}>
-                บันทึกว่าโอนแล้ว
-              </Button>
-              <Button variant="quiet" size="sm" className="h-10" onClick={() => onOpen({ kind: "void", y })}>
-                ยกเลิกยอด
-              </Button>
-            </Row>
-          ))}
-        </Rows>
-      </Panel>
+        <Panel title="ต้องโอนให้ผู้รับ" sub="โอนในแอปธนาคารก่อน แล้วกลับมาบันทึกเลขอ้างอิง" className={span(2)}>
+          <Rows empty="ไม่มียอดค้างโอน">
+            {owed.map((y) => (
+              <Row
+                key={y.id}
+                who={<Person u={y.user} />}
+                what={`${SOURCE[y.source]}: ${y.label}`}
+                meta={
+                  y.account && (y.account.promptPayId || y.account.bankAccount)
+                    ? `${y.account.fullName}, ${y.account.promptPayId ? `พร้อมเพย์ ${y.account.promptPayId}` : `${y.account.bankName} ${y.account.bankAccount}`}, ค้างมา ${ago(y.createdAt)}`
+                    : "ผู้รับยังไม่ได้กรอกบัญชีรับเงิน ติดต่อทางอีเมลก่อน"
+                }
+                amount={y.netThb}
+                sub={y.feeThb > 0 ? `จาก ${baht(y.grossThb)} หักค่าบริการ ${baht(y.feeThb)}` : undefined}
+              >
+                <Button variant="line" size="sm" onClick={() => onOpen({ kind: "pay", y })}>
+                  บันทึกว่าโอนแล้ว
+                </Button>
+                <Button variant="quiet" size="sm" onClick={() => onOpen({ kind: "void", y })}>
+                  ยกเลิกยอด
+                </Button>
+              </Row>
+            ))}
+          </Rows>
+        </Panel>
 
-      <Panel title="ต้องโอนคืนผู้ซื้อ" sub="งานที่ยกเลิกหรือแพ้ข้อพิพาท และเงินที่เข้ามาแล้วส่งของให้ไม่ได้">
-        <Rows empty="ไม่มียอดที่ต้องคืน">
-          {due.map((p) => (
-            <Row key={p.id} who={<Person u={p.user} />} what={p.label} meta={p.note || `จ่ายเข้ามา ${baht(p.amountThb)}`} amount={p.refundThb - p.refundedThb}>
-              <Button size="sm" className="h-10" onClick={() => onOpen({ kind: "refund", p })}>
-                บันทึกว่าคืนแล้ว
-              </Button>
-            </Row>
-          ))}
-        </Rows>
-      </Panel>
+        <Panel title="ต้องโอนคืนผู้ซื้อ" sub="งานที่ยกเลิกหรือแพ้ข้อพิพาท และเงินที่เข้ามาแล้วส่งของให้ไม่ได้" className={span(3)}>
+          <Rows empty="ไม่มียอดที่ต้องคืน">
+            {due.map((p) => (
+              <Row key={p.id} who={<Person u={p.user} />} what={p.label} meta={p.note || `จ่ายเข้ามา ${baht(p.amountThb)}`} amount={p.refundThb - p.refundedThb}>
+                <Button variant="line" size="sm" onClick={() => onOpen({ kind: "refund", p })}>
+                  บันทึกว่าคืนแล้ว
+                </Button>
+              </Row>
+            ))}
+          </Rows>
+        </Panel>
+
+      </div>
 
       <Royalties onShared={onShared} />
 
@@ -160,7 +170,7 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
           <Rows empty="">
             {m.unpaid.map((p) => (
               <Row key={p.id} who={<Person u={p.user} />} what={p.label} meta={`${PAY_STATUS[p.status]}, เปิดรายการ ${ago(p.createdAt)}`} amount={p.amountThb}>
-                <Button variant="quiet" size="sm" className="h-10" onClick={() => onOpen({ kind: "confirm", p })}>
+                <Button variant="line" size="sm" onClick={() => onOpen({ kind: "confirm", p })}>
                   เงินเข้าแล้ว ยืนยัน
                 </Button>
               </Row>
@@ -178,9 +188,10 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
               what={p.label}
               meta={[PAY_STATUS[p.status], p.provider === "simulated" && "โหมดทดสอบ ไม่มีเงินจริง", dateTime(p.paidAt ?? p.createdAt), p.refundedThb > 0 && `คืนไปแล้ว ${baht(p.refundedThb)}`, p.status === "rejected" && p.note].filter(Boolean).join(", ")}
               amount={p.amountThb}
+              slot={past.some((x) => x.status === "rejected")}
             >
               {p.status === "rejected" && (
-                <Button variant="quiet" size="sm" className="h-10" onClick={() => onOpen({ kind: "confirm", p })}>
+                <Button variant="line" size="sm" onClick={() => onOpen({ kind: "confirm", p })}>
                   เงินเข้าจริง ยืนยัน
                 </Button>
               )}
@@ -221,23 +232,30 @@ function Person({ u }: { u: AdminPayment["user"] }) {
 }
 
 function Rows({ empty, children }: { empty: string; children: ReactNode[] }) {
-  if (!children.length) return <p className="text-sm text-ink-2">{empty}</p>;
-  return <ul className="divide-y divide-line-2 border-t border-line-2">{children}</ul>;
+  if (!children.length) return <Nothing>{empty}</Nothing>;
+  return <ul className="-mb-2 -mt-2 divide-y divide-line-2">{children}</ul>;
 }
 
-function Row({ who, what, meta, amount, sub, children }: { who: ReactNode; what: string; meta: string; amount: number; sub?: string; children?: ReactNode }) {
+/** `slot` keeps the place of the buttons on a row that has none, so the amounts stay in one line */
+function Row({ who, what, meta, amount, sub, slot, children }: { who: ReactNode; what: string; meta: string; amount: number; sub?: string; slot?: boolean; children?: ReactNode }) {
+  const acts = !!children || slot;
   return (
-    <li className="grid grid-cols-1 gap-x-5 gap-y-2 py-3 text-sm @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto_auto] @3xl:items-center">
+    <li
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 gap-y-1.5 py-3 text-sm @3xl:items-center",
+        acts ? "@3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_9.5rem_15.5rem]" : "@3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_9.5rem]",
+      )}
+    >
       <div className="min-w-0">{who}</div>
-      <div className="min-w-0">
+      <div className="min-w-0 @max-3xl:col-span-2">
         <p className="break-words">{what}</p>
         <p className="break-words text-sm text-ink-2">{meta}</p>
       </div>
-      <div className="@3xl:text-right">
+      <div className="text-right @max-3xl:col-start-2 @max-3xl:row-start-1">
         <p className="tnum whitespace-nowrap text-base font-semibold">{baht(amount)}</p>
         {sub && <p className="tnum text-xs text-ink-2">{sub}</p>}
       </div>
-      {children && <div className="flex flex-wrap gap-1.5 @3xl:justify-end">{children}</div>}
+      {children && <div className="flex flex-wrap gap-1.5 @max-3xl:col-span-2 @max-3xl:pt-1 @3xl:justify-end">{children}</div>}
     </li>
   );
 }

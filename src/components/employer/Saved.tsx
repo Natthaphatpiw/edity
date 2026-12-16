@@ -34,9 +34,10 @@ export function EmployerSaved() {
           ) : undefined
         }
       />
-      <div className="mt-8">
+      <div className="mt-5 md:mt-6">
         {error && !data ? (
           <Empty
+            icon="star"
             title="โหลดรายชื่อที่เก็บไว้ไม่ได้"
             action={
               <Button variant="line" onClick={reload}>
@@ -49,7 +50,7 @@ export function EmployerSaved() {
         ) : !data ? (
           <RowsSkeleton rows={3} />
         ) : n === 0 ? (
-          <Empty title="ยังไม่ได้เก็บครีเอเตอร์คนไหน" action={<ButtonLink href="/employer/find">ไปหาครีเอเตอร์</ButtonLink>}>
+          <Empty icon="star" title="ยังไม่ได้เก็บครีเอเตอร์คนไหน" action={<ButtonLink href="/employer/find">ไปหาครีเอเตอร์</ButtonLink>}>
             กดรูปดาวท้ายแถวของครีเอเตอร์ หรือปุ่มเก็บไว้ก่อนในผลที่ AI หาให้
           </Empty>
         ) : (

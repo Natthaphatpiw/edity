@@ -48,7 +48,7 @@ export function SessionActions(props: { hasOtherSessions: boolean }) {
 
   return (
     <>
-      <div className="flex flex-wrap justify-end gap-2 border-t p-4">
+      <div className="flex flex-wrap justify-end gap-2.5 border-t px-(--card-spacing) py-4 max-sm:[&>button]:flex-1">
         <Button
           disabled={!props.hasOtherSessions || isPending}
           onClick={() => {
@@ -83,7 +83,7 @@ export function SessionActions(props: { hasOtherSessions: boolean }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
+            <AlertDialogMedia className="bg-bad-tint text-bad">
               <LogOut />
             </AlertDialogMedia>
             <AlertDialogTitle>
@@ -112,6 +112,7 @@ export function SessionActions(props: { hasOtherSessions: boolean }) {
               }}
               type="button"
               variant={isEverywhere ? "destructive" : "default"}
+              className={isEverywhere ? "bg-alert font-semibold text-white hover:bg-bad" : undefined}
             >
               {isPending && <Spinner />}
               {isEverywhere

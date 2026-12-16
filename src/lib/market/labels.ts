@@ -1,5 +1,7 @@
-import type { MarkKind } from "@/components/ui/Marks";
-import type { CampaignGoal, OrderAction, OrderStatus } from "@/lib/api/types";
+import type { CampaignGoal, OrderAction, OrderStatus } from "../api/types";
+
+/** the small sign in front of a state (components/ui/Marks.tsx draws it) */
+type MarkKind = "tick" | "now" | "wait" | "strike";
 
 export const ORDER_STATUS: Record<OrderStatus, { label: string; mark: MarkKind; hint: string }> = {
   awaiting_payment: { label: "รอชำระเงิน", mark: "wait", hint: "ชำระเข้า Safe Pay แล้วครีเอเตอร์จึงเริ่มงาน" },

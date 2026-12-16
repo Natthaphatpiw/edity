@@ -12,7 +12,7 @@ export default function HubLayout({ children }: { children: React.ReactNode }) {
   return (
     // the shell reads the current path; on a route with a dynamic segment that is known only at
     // request time, so it needs a boundary to prerender around
-    <Suspense fallback={<div className="min-h-dvh bg-white" aria-busy />}>
+    <Suspense fallback={<div className="min-h-dvh bg-desk" aria-busy />}>
       <WorkspaceShell area="hub" intro={<HubIntro />}>
         {children}
       </WorkspaceShell>

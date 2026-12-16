@@ -25,7 +25,7 @@ import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/shadcn/button"
-import { Card, CardContent, CardFooter } from "@/components/shadcn/card"
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/shadcn/card"
 import { Field, FieldError, FieldLabel } from "@/components/shadcn/field"
 import { Input } from "@/components/shadcn/input"
 import {
@@ -149,18 +149,19 @@ function SetPassword({ className }: { className?: string }) {
 
   return (
     <div>
-      <h2 className="mb-3 text-base font-semibold">
-        {localization.settings.changePassword}
-      </h2>
-
       <Card className={cn(className)}>
+        <CardHeader>
+          <h2 className="text-xl font-semibold">
+            {localization.settings.changePassword}
+          </h2>
+        </CardHeader>
         <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm/tight font-medium">
+            <p className="font-medium">
               {localization.settings.setPassword}
             </p>
 
-            <p className="text-muted-foreground text-xs mt-0.5">
+            <p className="mt-0.5 text-sm text-ink-2">
               {localization.settings.setPasswordDescription}
             </p>
           </div>
@@ -255,13 +256,14 @@ function ChangePasswordForm({
 
   return (
     <div>
-      <h2 className="mb-3 text-base font-semibold">
-        {localization.settings.changePassword}
-      </h2>
-
       <form.AppForm>
         <form.AuthFormRoot>
           <Card className={cn(className)}>
+            <CardHeader>
+              <h2 className="text-xl font-semibold">
+                {localization.settings.changePassword}
+              </h2>
+            </CardHeader>
             <CardContent className="flex flex-col gap-6">
               <form.AppField
                 name="currentPassword"

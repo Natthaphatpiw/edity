@@ -1,5 +1,4 @@
 import {
-  IBM_Plex_Sans_Thai,
   Noto_Sans_Thai,
   Kanit,
   Prompt,
@@ -11,14 +10,7 @@ import {
 } from "next/font/google";
 import { FONT_META, type VideoFontKey } from "@/lib/editor/font-meta";
 
-// UI font (Edity CI: IBM Plex Sans Thai), the hand face for sticky notes (Itim),
-// and the Thai-capable fonts offered for on-video text. All SIL Open Font License.
-export const plexThai = IBM_Plex_Sans_Thai({
-  subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-plex-thai",
-  display: "swap",
-});
+// Noto Sans Thai is the face of the app; the rest are offered for text on a video. All SIL Open Font License.
 export const notoSansThai = Noto_Sans_Thai({
   subsets: ["thai", "latin"],
   weight: ["400", "500", "600", "700", "800"],

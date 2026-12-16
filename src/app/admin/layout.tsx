@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     // the pages read the path and the ?days= range, known only in the browser
-    <Suspense fallback={<div className="min-h-dvh bg-white" aria-busy />}>
+    <Suspense fallback={<div className="min-h-dvh" aria-busy />}>
       <AdminShell>{children}</AdminShell>
     </Suspense>
   );

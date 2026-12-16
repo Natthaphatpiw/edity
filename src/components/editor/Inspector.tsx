@@ -97,8 +97,8 @@ export function Inspector() {
 
 function PanelHead({ title, note }: { title: string; note?: string }) {
   return (
-    <div className="hidden shrink-0 items-baseline justify-between gap-2 px-4 pb-1 pt-3 mouse:flex">
-      <h2 className="text-sm font-semibold text-ed-text">{title}</h2>
+    <div className="hidden shrink-0 items-baseline justify-between gap-2 px-4 pb-1 pt-4 dock:flex">
+      <h2 className="text-base font-semibold text-ed-text">{title}</h2>
       {note && <span className="truncate text-xs text-ed-muted">{note}</span>}
     </div>
   );
@@ -106,18 +106,38 @@ function PanelHead({ title, note }: { title: string; note?: string }) {
 
 /* ------------------------------ nothing selected: the project ------------------------------ */
 
+/** what shows around a clip that does not fill the frame (used here and on the library's "พื้นหลัง" page) */
+export function BackgroundControls() {
+  const bg = useEditor((s) => s.project.background);
+  const commit = useEditor((s) => s.commit);
+  const swatches = [
+    { v: "blur", l: "เบลอจากคลิป" },
+    { v: "#000000", l: "ดำ" },
+    { v: "#ffffff", l: "ขาว" },
+  ];
+  return (
+    <>
+      <p className="text-xs text-ed-muted">เห็นเมื่อวิดีโอไม่เต็มจอ เช่น คลิปแนวนอนในจอแนวตั้ง</p>
+      <div className="flex flex-wrap gap-1.5">
+        {swatches.map((o) => (
+          <Chip key={o.v} active={bg === o.v} onClick={() => commit((p) => ({ ...p, background: o.v }))}>
+            {o.l}
+          </Chip>
+        ))}
+      </div>
+      <Row label="สีอื่น">
+        <ColorField value={bg === "blur" ? "#000000" : bg} onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && commit((p) => ({ ...p, background: v }))} />
+      </Row>
+    </>
+  );
+}
+
 function ProjectDetails() {
   const project = useEditor((s) => s.project);
   const commit = useEditor((s) => s.commit);
   const setTime = useEditor((s) => s.setTime);
   const size = ASPECT_SIZES[project.aspectRatio];
   const markers = project.markers ?? [];
-  const bg = project.background;
-  const swatches = [
-    { v: "blur", l: "เบลอจากคลิป" },
-    { v: "#000000", l: "ดำ" },
-    { v: "#ffffff", l: "ขาว" },
-  ];
   return (
     <div className="flex h-full flex-col">
       <PanelHead title="รายละเอียดโปรเจกต์" />
@@ -146,17 +166,7 @@ function ProjectDetails() {
         </Section>
 
         <Section title="พื้นหลัง">
-          <p className="text-xs text-ed-muted">เห็นเมื่อวิดีโอไม่เต็มจอ เช่น คลิปแนวนอนในจอแนวตั้ง</p>
-          <div className="flex flex-wrap gap-1.5">
-            {swatches.map((o) => (
-              <Chip key={o.v} active={bg === o.v} onClick={() => commit((p) => ({ ...p, background: o.v }))}>
-                {o.l}
-              </Chip>
-            ))}
-          </div>
-          <Row label="สีอื่น">
-            <ColorField value={bg === "blur" ? "#000000" : bg} onChange={(v) => /^#[0-9a-f]{6}$/i.test(v) && commit((p) => ({ ...p, background: v }))} />
-          </Row>
+          <BackgroundControls />
         </Section>
 
         <Section
@@ -177,7 +187,7 @@ function ProjectDetails() {
                     type="button"
                     onClick={() => setTime(m.t)}
                     title="ไปที่หมุดนี้"
-                    className="flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs tabular-nums text-sky-deep hover:bg-sky-tint pointer-coarse:h-11"
+                    className="flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-xs tabular-nums text-sky-deep hover:bg-n-100 pointer-coarse:h-11"
                   >
                     <Flag size={12} fill="currentColor" aria-hidden /> {fmtTime(m.t, true)}
                   </button>
@@ -187,7 +197,7 @@ function ProjectDetails() {
                     placeholder={`หมุด ${i + 1}`}
                     maxLength={40}
                     onChange={(e) => commit((p) => updateMarker(p, m.id, { label: e.target.value || undefined }))}
-                    className="h-8 min-w-0 flex-1 rounded-md bg-ed-panel px-2 text-xs text-ed-text outline-none ring-1 ring-ed-line placeholder:text-n-500 focus:ring-ed-accent pointer-coarse:h-11"
+                    className="h-8 min-w-0 flex-1 rounded-lg bg-n-100 px-2.5 text-xs text-ed-text outline-none ring-1 ring-transparent placeholder:text-n-600 focus:bg-white focus:ring-ed-accent pointer-coarse:h-11"
                   />
                   <IconButton label={`ลบหมุดที่ ${fmtTime(m.t, true)}`} onClick={() => commit((p) => removeMarker(p, m.id))}>
                     <Trash2 size={14} />
@@ -324,11 +334,11 @@ function ClipInspector({ clip }: { clip: Clip }) {
             {fmtTime(clip.start, true)}
           </span>
         ) : (
-          <NumberField value={clip.start} min={0} suffix="วิ" onChange={(v) => patch({ start: Math.max(0, v) })} />
+          <NumberField value={clip.start} min={0} decimals={6} suffix="วิ" onChange={(v) => patch({ start: Math.max(0, v) })} />
         )}
       </Row>
       <Row label="ยาว">
-        <NumberField value={clip.duration} min={0.1} suffix="วิ" onChange={(v) => s().commit((p) => fitMain(updateClip(p, clip.id, { duration: Math.max(0.1, v) }), clip.id))} />
+        <NumberField value={clip.duration} min={0.1} decimals={6} suffix="วิ" onChange={(v) => s().commit((p) => fitMain(updateClip(p, clip.id, { duration: Math.max(0.1, v) }), clip.id))} />
       </Row>
     </Section>
   );
@@ -340,7 +350,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
       <div className="ed-scroll min-h-0 flex-1 overflow-y-auto pb-10">
         {clip.type === "image" && <SlotFiller clip={clip} />}
         {clip.aiNote && (
-          <p className="m-3 rounded-lg bg-sky-tint p-2.5 text-xs leading-relaxed text-sky-ink">น้อง Edity ใส่ให้: {clip.aiNote}</p>
+          <p className="mx-4 my-2 rounded-xl bg-note-sky px-3 py-2.5 text-xs leading-relaxed text-sky-ink">น้อง Edity ใส่ให้: {clip.aiNote}</p>
         )}
 
         {tab === "basic" && (
@@ -352,7 +362,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
                     value={clip.emoji}
                     aria-label="อีโมจิของสติกเกอร์"
                     onChange={(e) => patch({ emoji: e.target.value } as Partial<Clip>)}
-                    className="w-20 rounded-md bg-ed-panel px-2 py-1 text-lg outline-none ring-1 ring-ed-line focus:ring-ed-accent pointer-coarse:min-h-11"
+                    className="w-20 rounded-lg bg-n-100 px-2 py-1 text-lg outline-none ring-1 ring-transparent focus:bg-white focus:ring-ed-accent pointer-coarse:min-h-11"
                   />
                 </Row>
                 <Row label="ขนาด">
@@ -533,7 +543,7 @@ function CropSection({ clip, patch, livePatch, g }: { clip: VideoClip | ImageCli
     </Row>
   );
   return (
-    <div ref={ref} className={cx("transition-colors duration-500", open && "bg-sky-tint")}>
+    <div ref={ref} className={cx("transition-colors duration-500", open && "bg-note-sky/60")}>
       <Section
         title="ครอป"
         right={
@@ -602,7 +612,7 @@ function ZoomKeys({ clip, patch }: { clip: VideoClip | ImageClip; patch: (p: Par
             <span className="w-8" />
             {keys.map((k, i) => (
               <div key={i} className="contents">
-                <NumberField value={k.t} min={0} max={clip.duration} step={0.1} onChange={(v) => edit(i, { t: Math.max(0, Math.min(clip.duration, v)) })} />
+                <NumberField value={k.t} min={0} max={clip.duration} step={0.1} decimals={6} onChange={(v) => edit(i, { t: Math.max(0, Math.min(clip.duration, v)) })} />
                 <NumberField value={k.scale} min={1} max={4} step={0.05} onChange={(v) => edit(i, { scale: Math.max(1, Math.min(4, v)) })} />
                 <NumberField value={k.x * 100} min={0} max={100} step={1} onChange={(v) => edit(i, { x: Math.max(0, Math.min(100, v)) / 100 })} />
                 <NumberField value={k.y * 100} min={0} max={100} step={1} onChange={(v) => edit(i, { y: Math.max(0, Math.min(100, v)) / 100 })} />
@@ -660,7 +670,7 @@ function AnimRow({ label, value, showGroups, onChange }: { label: string; value?
         )}
       </Row>
       {showGroups && (
-        <div className="space-y-2 rounded-lg border border-ed-line bg-ed-panel/50 p-2">
+        <div className="space-y-2 rounded-xl bg-n-100 p-2.5 [&_input[type=number]]:bg-white">
           {ANIMATION_GROUPS.map((grp) => (
             <div key={grp.id}>
               <p className="mb-1 text-xs font-medium text-ed-muted">{grp.label}</p>
@@ -796,7 +806,7 @@ function TypedAccentFix({ text, onFix }: { text: string; onFix: (text: string) =
     <button
       type="button"
       onClick={() => onFix(fix.result)}
-      className="mt-1.5 w-full rounded-md bg-ed-panel px-2 py-1.5 text-left text-xs text-ed-text ring-1 ring-ed-accent hover:bg-ed-bg pointer-coarse:min-h-11"
+      className="mt-1.5 w-full rounded-xl bg-n-100 px-3 py-2 text-left text-xs text-ed-text hover:bg-n-200 pointer-coarse:min-h-11"
     >
       เปลี่ยน {typedAccentsLabel(fix.pairs)}
     </button>
@@ -817,7 +827,7 @@ function AccentKeys({ onPick }: { onPick: (ch: string) => void }) {
         {open ? "ซ่อนตัวอักษรมีเครื่องหมาย" : "ใส่ é à ç ñ"}
       </button>
       {open && (
-        <div className="mt-1 grid grid-cols-1 gap-1.5 rounded-md bg-ed-panel p-2 ring-1 ring-ed-line">
+        <div className="mt-1 grid grid-cols-1 gap-1.5 rounded-xl bg-n-100 p-2.5">
           <label className="flex items-center gap-2 text-xs text-ed-muted pointer-coarse:min-h-11">
             <input type="checkbox" checked={upper} onChange={(e) => setUpper(e.target.checked)} className="size-4 pointer-coarse:size-5" />
             ตัวพิมพ์ใหญ่
@@ -833,7 +843,7 @@ function AccentKeys({ onPick }: { onPick: (ch: string) => void }) {
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => onPick(ch)}
                     aria-label={`ใส่ ${ch}`}
-                    className="grid h-8 min-w-8 place-items-center rounded bg-ed-bg px-1 text-sm text-ed-text ring-1 ring-ed-line hover:ring-ed-accent pointer-coarse:h-11 pointer-coarse:min-w-11"
+                    className="grid h-8 min-w-8 place-items-center rounded-lg bg-white px-1 text-sm text-ed-text hover:bg-n-200 pointer-coarse:h-11 pointer-coarse:min-w-11"
                   >
                     {ch}
                   </button>
@@ -862,7 +872,7 @@ function TextSection({
   const st = clip.style;
   const setStyle = (p: Partial<TextStyle>) => patch({ style: { ...st, ...p } } as Partial<Clip>);
   const liveStyle = (p: Partial<TextStyle>) => livePatch({ style: { ...st, ...p } } as Partial<Clip>);
-  const input = "w-full rounded-md bg-ed-panel px-2 text-ed-text outline-none ring-1 ring-ed-line placeholder:text-n-500 focus:ring-ed-accent";
+  const input = "w-full rounded-lg bg-n-100 px-2.5 text-ed-text outline-none ring-1 ring-transparent placeholder:text-n-600 focus:bg-white focus:ring-ed-accent";
   const textRef = useRef<HTMLTextAreaElement>(null);
   // composed form: "e" + a combining acute becomes one "é", so it measures and draws as one letter
   const setText = (v: string) => {

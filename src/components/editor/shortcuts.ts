@@ -16,6 +16,7 @@ import {
   selectAll,
   splitSelectionAtPlayhead,
   stepFrames,
+  stepTick,
   togglePlay,
   zoomTimeline,
 } from "./actions";
@@ -37,6 +38,8 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ["space"], label: "เล่น / หยุด", group: "เล่นและเลื่อนดู", run: togglePlay },
   { keys: ["left"], label: "ถอยหนึ่งเฟรม", group: "เล่นและเลื่อนดู", run: () => stepFrames(-1), repeat: true },
   { keys: ["right"], label: "ไปข้างหน้าหนึ่งเฟรม", group: "เล่นและเลื่อนดู", run: () => stepFrames(1), repeat: true },
+  { keys: [","], label: "ถอยทีละขีดเล็กของไม้บรรทัด", group: "เล่นและเลื่อนดู", run: () => stepTick(-1), repeat: true },
+  { keys: ["."], label: "ไปข้างหน้าทีละขีดเล็กของไม้บรรทัด", group: "เล่นและเลื่อนดู", run: () => stepTick(1), repeat: true },
   { keys: ["shift+left"], label: "ถอย 1 วินาที", group: "เล่นและเลื่อนดู", run: () => st().setTime(st().currentTime - 1), repeat: true },
   { keys: ["shift+right"], label: "ไปข้างหน้า 1 วินาที", group: "เล่นและเลื่อนดู", run: () => st().setTime(st().currentTime + 1), repeat: true },
   { keys: ["up"], label: "ไปรอยตัดก่อนหน้า", group: "เล่นและเลื่อนดู", run: () => jumpToCut(-1), repeat: true },
@@ -70,6 +73,9 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ["mod+="], label: "ซูมไทม์ไลน์เข้า", group: "มุมมอง", run: () => zoomTimeline(1.25), repeat: true },
   { keys: ["mod+-"], label: "ซูมไทม์ไลน์ออก", group: "มุมมอง", run: () => zoomTimeline(1 / 1.25), repeat: true },
   { keys: ["shift+z"], label: "ให้ทั้งคลิปพอดีจอ", group: "มุมมอง", run: () => editorApi.fitTimeline?.() },
+  { keys: ["="], label: "ซูมจอพรีวิวเข้า", group: "มุมมอง", run: () => editorApi.zoomPreview?.(1.25), repeat: true },
+  { keys: ["-"], label: "ซูมจอพรีวิวออก", group: "มุมมอง", run: () => editorApi.zoomPreview?.(1 / 1.25), repeat: true },
+  { keys: ["0"], label: "จอพรีวิวพอดีจอ", group: "มุมมอง", run: () => editorApi.fitPreview?.() },
   { keys: ["n"], label: "เปิด / ปิดการดูดเข้าหาขอบคลิป", group: "มุมมอง", run: () => st().setSnapping(!st().snapping) },
   { keys: ["p"], label: "เปิด / ปิดแทร็กหลักชิดกันเอง", group: "มุมมอง", run: () => st().setMagnet(!st().magnet) },
   { keys: ["mod+shift+f"], label: "ดูตัวอย่างเต็มจอ", group: "มุมมอง", run: () => editorApi.toggleFullscreen?.() },
@@ -101,6 +107,8 @@ function combo(e: KeyboardEvent) {
   if (/^Key[A-Z]$/.test(e.code)) k = e.code.slice(3).toLowerCase();
   else if (e.code === "Equal" || e.code === "NumpadAdd") [k, shift] = ["=", false];
   else if (e.code === "Minus" || e.code === "NumpadSubtract") [k, shift] = ["-", false];
+  else if (e.code === "Comma" || e.code === "Period") k = e.code === "Comma" ? "," : ".";
+  else if (e.code === "Digit0" || e.code === "Numpad0") k = "0";
   else if (e.code === "Slash" || e.key === "?") [k, shift] = [e.shiftKey || e.key === "?" ? "?" : "/", false];
   else k = NAMED[e.key] ?? e.key.toLowerCase();
   return `${e.metaKey || e.ctrlKey ? "mod+" : ""}${e.altKey ? "alt+" : ""}${shift ? "shift+" : ""}${k}`;

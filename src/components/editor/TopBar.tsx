@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Check, Download, Keyboard, MessageCircle, Redo2, Undo2 } from "lucide-react";
+import { ChevronLeft, Keyboard, MessageCircle, Redo2, Undo2 } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { useAssistant } from "@/lib/editor/assistant-store";
 import { ASPECT_SIZES, type AspectRatio } from "@/lib/editor/types";
 import { BRAND } from "@/lib/brand";
-import { IconButton, btn, cx } from "./ui";
+import { btn, cx, keyLabel, useMod } from "./ui";
 
-/** the project's frame shape, as one compact menu (used in the top bar and under the player) */
-export function AspectSelect({ className, long }: { className?: string; long?: boolean }) {
+/** the project's frame shape, as one compact menu under the player */
+export function AspectSelect({ className }: { className?: string }) {
   const aspect = useEditor((s) => s.project.aspectRatio);
   return (
     <select
@@ -18,17 +18,24 @@ export function AspectSelect({ className, long }: { className?: string; long?: b
       value={aspect}
       onChange={(e) => useEditor.getState().commit((p) => ({ ...p, aspectRatio: e.target.value as AspectRatio }))}
       className={cx(
-        "h-8 cursor-pointer rounded-lg border border-ed-line bg-ed-panel px-2 text-xs text-ed-text outline-none transition-colors hover:border-n-400 focus:border-ed-accent pointer-coarse:h-11",
+        "tnum h-9 shrink-0 cursor-pointer appearance-none rounded-full bg-white px-3.5 text-center text-xs text-ed-text shadow-raise outline-none transition-colors hover:bg-raise-hover focus-visible:ring-2 focus-visible:ring-ed-accent pointer-coarse:h-11 pointer-coarse:text-sm",
         className,
       )}
     >
-      {Object.entries(ASPECT_SIZES).map(([k, v]) => (
+      {Object.keys(ASPECT_SIZES).map((k) => (
         <option key={k} value={k}>
-          {long ? v.label : k}
+          {k}
         </option>
       ))}
     </select>
   );
+}
+
+const round = "grid size-11 shrink-0 place-items-center rounded-full bg-white text-ed-text shadow-raise transition-colors hover:bg-raise-hover active:scale-[0.97] disabled:pointer-events-none disabled:text-n-400 short:size-10";
+
+function RoundButton({ label, keys, className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; keys: string }) {
+  const mod = useMod();
+  return <button type="button" aria-label={label} title={`${label} (${keyLabel(keys, mod)})`} className={cx(round, className)} {...rest} />;
 }
 
 export function TopBar({ saved }: { saved: boolean }) {
@@ -39,73 +46,54 @@ export function TopBar({ saved }: { saved: boolean }) {
   const { undo, redo, setExportOpen, setShortcutsOpen } = useEditor.getState();
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-ed-line bg-ed-panel px-2 sm:gap-2.5 sm:px-3">
-      <Link
-        href="/"
-        title="กลับไป Edity"
-        className="flex h-8 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-sm text-n-700 transition-colors hover:bg-n-100 hover:text-ed-text pointer-coarse:h-11 mouse:min-w-0"
-      >
-        <ArrowLeft size={16} aria-hidden />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/edity-wordmark@2x.png" alt={`กลับไป ${BRAND.short}`} className="hidden h-[18px] w-auto sm:block" />
-        <span className="sr-only sm:hidden">กลับไป {BRAND.short}</span>
-      </Link>
-      <span className="hidden h-5 w-px bg-ed-line sm:inline-block" aria-hidden />
-      <input
-        aria-label="ชื่อโปรเจกต์"
-        title="แก้ชื่อโปรเจกต์"
-        value={name}
-        maxLength={80}
-        onChange={(e) => useEditor.setState((s) => ({ project: { ...s.project, name: e.target.value } }))}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-2 text-sm font-medium pointer-coarse:h-11 text-ed-text outline-none ring-1 ring-transparent transition hover:bg-n-100 focus:bg-ed-panel focus:ring-ed-accent sm:w-52 sm:flex-none"
-      />
-      <span className="hidden items-center gap-1 text-xs text-ed-muted md:flex" role="status">
-        {saved ? (
-          <>
-            <Check size={13} className="text-good" aria-hidden /> บันทึกในเครื่องแล้ว
-          </>
-        ) : (
-          "กำลังบันทึก…"
-        )}
-      </span>
+    <header className="grid h-15 shrink-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-3 short:h-13 dock:h-16 dock:gap-4">
+      <div className="flex items-center gap-1.5 dock:gap-2">
+        <Link href="/" aria-label={`กลับไป ${BRAND.short}`} title={`กลับไป ${BRAND.short}`} className={round}>
+          <ChevronLeft size={20} aria-hidden />
+        </Link>
+        <RoundButton label="ย้อนกลับ" keys="mod+z" onClick={undo} disabled={!canUndo}>
+          <Undo2 size={18} />
+        </RoundButton>
+        <RoundButton label="ทำซ้ำ" keys="mod+shift+z" onClick={redo} disabled={!canRedo}>
+          <Redo2 size={18} />
+        </RoundButton>
+        <RoundButton label="คีย์ลัดทั้งหมด" keys="?" onClick={() => setShortcutsOpen(true)} className="undock:hidden">
+          <Keyboard size={18} />
+        </RoundButton>
+      </div>
 
-      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-        <div className="hidden items-center gap-0.5 dock:flex">
-          <IconButton label="ย้อนกลับ" keys="mod+z" onClick={undo} disabled={!canUndo}>
-            <Undo2 size={16} />
-          </IconButton>
-          <IconButton label="ทำซ้ำ" keys="mod+shift+z" onClick={redo} disabled={!canRedo}>
-            <Redo2 size={16} />
-          </IconButton>
-          <IconButton label="คีย์ลัดทั้งหมด" keys="?" onClick={() => setShortcutsOpen(true)}>
-            <Keyboard size={16} />
-          </IconButton>
-        </div>
+      <div className="flex min-w-0 flex-col items-center">
+        <input
+          aria-label="ชื่อโปรเจกต์"
+          title="แก้ชื่อโปรเจกต์"
+          value={name}
+          maxLength={80}
+          onChange={(e) => useEditor.setState((s) => ({ project: { ...s.project, name: e.target.value } }))}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="h-9 w-full min-w-0 max-w-96 truncate rounded-full bg-transparent px-3 text-center text-base font-medium text-ed-text outline-none transition-colors [field-sizing:content] hover:bg-white/60 focus:bg-white focus:ring-1 focus:ring-ed-accent"
+        />
+        <span className="-mt-1 hidden text-xs leading-4 text-n-700 dock:block" role="status">
+          {saved ? "บันทึกในเครื่องแล้ว" : "กำลังบันทึก…"}
+        </span>
+      </div>
+
+      <div className="flex items-center justify-end gap-1.5 dock:gap-2">
         {helperAway && (
           <span className="short:hidden">
-            <button
-              type="button"
-              onClick={() => useAssistant.getState().show()}
-              aria-label="เรียกน้อง Edity กลับมา"
-              title="เรียกน้อง Edity ผู้ช่วยตัดต่อกลับมา"
-              className={cx(btn.sky, "h-8 px-2.5 pointer-coarse:h-11")}
-            >
-              <MessageCircle size={15} aria-hidden />
-              <span className="hidden md:inline">เรียกน้อง Edity</span>
+            <button type="button" onClick={() => useAssistant.getState().show()} aria-label="เรียกน้อง Edity กลับมา" title="เรียกน้อง Edity ผู้ช่วยตัดต่อกลับมา" className={cx(round, "xl:w-auto xl:px-4")}>
+              <span className="flex items-center gap-1.5 text-sm">
+                <MessageCircle size={18} aria-hidden />
+                <span className="hidden xl:inline">เรียกน้อง Edity</span>
+              </span>
             </button>
           </span>
         )}
         {/* no room for the helper to stand on a screen this short: it is called from here instead */}
-        <span className="hidden short:block">
-          <button type="button" onClick={() => useAssistant.getState().setOpen(true)} aria-label="คุยกับน้อง Edity ผู้ช่วยตัดต่อ" className={cx(btn.sky, "h-8 px-2.5 pointer-coarse:h-11")}>
-            <MessageCircle size={15} aria-hidden />
-          </button>
-        </span>
-        <AspectSelect className="sm:hidden" />
-        <AspectSelect long className="hidden max-w-44 sm:block" />
-        <button type="button" onClick={() => setExportOpen(true)} title="ส่งออกวิดีโอ" className={cx(btn.ink, "h-8 px-3.5 pointer-coarse:h-11")}>
-          <Download size={15} aria-hidden /> ส่งออก
+        <button type="button" onClick={() => useAssistant.getState().setOpen(true)} aria-label="คุยกับน้อง Edity ผู้ช่วยตัดต่อ" className={cx(round, "hidden short:grid")}>
+          <MessageCircle size={18} aria-hidden />
+        </button>
+        <button type="button" onClick={() => setExportOpen(true)} title="ส่งออกวิดีโอ" className={cx(btn.ink, "h-11 whitespace-nowrap px-4 text-base font-medium sm:px-5 short:h-10")}>
+          ส่งออก
         </button>
       </div>
     </header>

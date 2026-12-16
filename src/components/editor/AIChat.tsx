@@ -105,7 +105,12 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
   }, []);
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+    const list = listRef.current;
+    if (!list) return;
+    // questions are read from the first one; anything else from the newest line
+    const ask = list.querySelector<HTMLElement>("[data-questions]");
+    const top = ask ? list.scrollTop + ask.getBoundingClientRect().top - list.getBoundingClientRect().top - 12 : list.scrollHeight;
+    list.scrollTo({ top, behavior: "smooth" });
   }, [msgs, pendingClarify]);
 
   const send = async (text: string) => {
@@ -140,7 +145,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
           m.role === "user" ? (
             <div key={m.id} className="ml-8 space-y-1">
               {m.context && <p className="text-right text-xs text-ink-2">อ้างถึง: {m.context}</p>}
-              <div className="ml-auto w-fit max-w-full break-words rounded-2xl rounded-tr-md bg-sky-tint px-3.5 py-2 text-sm leading-[1.6] text-sky-ink">{m.text}</div>
+              <div className="ml-auto w-fit max-w-full break-words rounded-2xl rounded-tr-md bg-note-sky px-3.5 py-2 text-sm leading-[1.6] text-sky-ink">{m.text}</div>
             </div>
           ) : (
             <AssistantMessage key={m.id} m={m} waiting={!!pendingClarify} />
@@ -148,7 +153,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
         )}
 
         {pendingClarify && (
-          <div className="-mx-2">
+          <div data-questions className="-mx-2">
             <ClarifyCards request={pendingClarify} theme="light" onSubmit={submitClarify} onSkip={skipClarifyWithDefaults} />
           </div>
         )}
@@ -182,7 +187,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
                 title={STYLE_PRESETS[s.id]}
                 aria-pressed={style === s.id}
                 onClick={() => setStyle((cur) => (cur === s.id ? null : s.id))}
-                className={cn(chip, style === s.id ? "border-sky-deep bg-sky-tint font-semibold text-sky-ink" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink")}
+                className={cn(chip, style === s.id ? "border-ink bg-ink font-medium text-white" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink")}
               >
                 {s.label}
               </button>
@@ -190,7 +195,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
           </div>
         )}
         {selected && (
-          <div className="mb-2 flex items-center gap-1.5 rounded-xl bg-sky-tint py-1 pl-3 pr-1 text-xs text-sky-ink">
+          <div className="mb-2 flex items-center gap-1.5 rounded-xl bg-note-sky py-1 pl-3 pr-1 text-xs text-sky-ink">
             <MousePointerClick size={14} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">กำลังเลือก: {clipLabel(selected)}</span>
             <button type="button" aria-label="ยกเลิกการเลือก" onClick={() => useEditor.getState().select([])} className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/70">
@@ -204,7 +209,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
             e.preventDefault();
             void send(input);
           }}
-          className="rounded-3xl bg-n-50 p-1.5 has-[textarea:focus-visible]:shadow-[0_0_0_5px_var(--lime)] has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ink"
+          className="rounded-3xl bg-n-50 p-1.5 has-[textarea:focus-visible]:shadow-[0_0_0_5px_var(--sky-2)] has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ink"
         >
           <textarea
             ref={inputRef}
@@ -223,7 +228,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
           />
           <div className="flex items-center gap-0.5 pl-0.5">
             {!edited && (
-              <button type="button" onClick={() => setShowStyles((v) => !v)} aria-pressed={showStyles} aria-label="เลือกแนวคลิป" title="เลือกแนวคลิป" className={cn(tool, (showStyles || style) && "bg-sky-tint text-sky-ink")}>
+              <button type="button" onClick={() => setShowStyles((v) => !v)} aria-pressed={showStyles} aria-label="เลือกแนวคลิป" title="เลือกแนวคลิป" className={cn(tool, (showStyles || style) && "bg-ink text-white")}>
                 <Palette size={17} />
               </button>
             )}
@@ -246,8 +251,8 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
             <div className="ml-1 flex rounded-full border border-line bg-white p-0.5 text-xs" role="radiogroup" aria-label="โหมดตัดต่อ">
               {(
                 [
-                  ["pro", "โปร", "ละเอียดระดับโปร — ดูคลิปและตรวจงานครบทุกขั้น"],
-                  ["balanced", "สมดุล", "สมดุล — ไวและประหยัดเครดิตลงราว 30%"],
+                  ["pro", "โปร", "ละเอียดระดับโปร ดูคลิปและตรวจงานครบทุกขั้น"],
+                  ["balanced", "สมดุล", "สมดุล ไวและประหยัดเครดิตลงราว 30%"],
                 ] as const
               ).map(([v, label, title]) => (
                 <button
@@ -350,7 +355,7 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
             </p>
           )}
           {r.fallbacks.length > 0 && (
-            <div className="rounded-xl bg-sky-tint px-3 py-2 text-sm text-sky-ink">
+            <div className="rounded-xl bg-note-sky px-3 py-2 text-sm text-sky-ink">
               <p className="font-semibold">ตอนนี้คนใช้เยอะ น้อง Edity เลยตัดแบบด่วนให้ก่อน</p>
               <button type="button" disabled={busy} onClick={() => void sendToAI("ลองตัดใหม่อีกครั้ง", { prompt: r.prompt, full: true })} className="mt-1 font-semibold underline underline-offset-2 disabled:opacity-40">
                 ลองตัดใหม่อีกครั้ง

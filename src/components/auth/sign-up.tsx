@@ -175,7 +175,7 @@ export function SignUp({
     <Card className={cn("w-full max-w-sm", className)}>
       <AuthPrompts view="signUp" />
       <CardHeader>
-        <CardTitle className="text-xl font-semibold">
+        <CardTitle>
           {localization.auth.signUp}
         </CardTitle>
       </CardHeader>
@@ -561,7 +561,7 @@ export function SignUp({
                   `${basePaths.auth}/${viewPaths.auth.signIn}`,
                   redirectTo
                 )}
-                className="underline underline-offset-4"
+                className="underline-offset-4"
               >
                 {localization.auth.signIn}
               </Link>

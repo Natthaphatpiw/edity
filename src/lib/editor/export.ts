@@ -161,11 +161,11 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
  * Rows of slanted text across the whole frame that drift as the clip plays, so it cannot be
  * cropped off or painted over once, and the picture under it can still be checked.
  */
-function drawWatermark(ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, text: string, W: number, H: number, t: number) {
+function drawWatermark(ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, text: string, W: number, H: number, t: number, font: string) {
   const size = Math.max(14, Math.round(Math.min(W, H) * 0.04));
   ctx.save();
   ctx.globalAlpha = 0.26;
-  ctx.font = `700 ${size}px "IBM Plex Sans Thai", sans-serif`;
+  ctx.font = `700 ${size}px ${font}, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#ffffff";
@@ -307,7 +307,7 @@ export async function exportProject(
           image: (id) => images.get(id) ?? null,
         },
       });
-      if (settings.watermarkText) drawWatermark(ctx, settings.watermarkText, W, H, t);
+      if (settings.watermarkText) drawWatermark(ctx, settings.watermarkText, W, H, t, fonts["noto-sans-thai"]);
       if (staged && !stageSupported()) throw new Error("การ์ดจอหยุดทำงานระหว่างส่งออก บางเฟรมจะไม่มีเส้นโค้งสี กรีนสกรีน หรือมาสก์ ลองส่งออกอีกครั้ง");
       await videoSource.add(t, 1 / fps);
       if (i % 5 === 0) onProgress(i / frames, `กำลังเรนเดอร์ ${i}/${frames} เฟรม`);

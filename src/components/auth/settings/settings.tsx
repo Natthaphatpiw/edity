@@ -2,7 +2,7 @@
 
 import type { SettingsView } from "@better-auth-ui/core"
 import { useAuth, useAuthenticate } from "@better-auth-ui/react"
-import { Shield, User2 } from "lucide-react"
+import { Duo } from "@/components/ui/Duo"
 import { useMemo } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/shadcn/tabs"
@@ -66,34 +66,34 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
   return (
     <Tabs
       value={currentView}
-      className={cn("w-full gap-7", className)}
+      className={cn("w-full gap-5", className)}
     >
       <div className={cn(hideNav && "hidden")}>
         <TabsList aria-label={localization.settings.settings}>
           <TabsTrigger
             value="account"
-            className="gap-1"
+            className="gap-2"
             onClick={() => {
               navigate({
                 to: `${basePaths.settings}/${viewPaths.settings.account}`
               })
             }}
           >
-            <User2 className="text-muted-foreground" />
+            <Duo name="user" size={18} />
 
             {localization.settings.account}
           </TabsTrigger>
 
           <TabsTrigger
             value="security"
-            className="gap-1"
+            className="gap-2"
             onClick={() => {
               navigate({
                 to: `${basePaths.settings}/${viewPaths.settings.security}`
               })
             }}
           >
-            <Shield className="text-muted-foreground" />
+            <Duo name="shield" size={18} />
 
             {localization.settings.security}
           </TabsTrigger>
@@ -104,7 +104,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
                 <TabsTrigger
                   key={`${plugin.id}-${settingsTab.view}`}
                   value={settingsTab.view}
-                  className="gap-1"
+                  className="gap-2"
                   onClick={() => {
                     navigate({
                       to: `${basePaths.settings}/${plugin.viewPaths?.settings?.[settingsTab.view]}`

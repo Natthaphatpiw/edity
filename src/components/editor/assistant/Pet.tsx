@@ -117,7 +117,7 @@ export function Pet({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | nu
     if (w.to === null) {
       if (t < w.next) return;
       const b = zone(wrap.current, BOX.w, BOX.h);
-      const reach = roam(wrap.current, STRETCH);
+      const reach = roam(wrap.current, STRETCH, BOX.w);
       const lo = Math.max(b.left, spot.current.x - reach);
       const hi = Math.min(b.right, spot.current.x + reach);
       const to = lo + Math.random() * (hi - lo);

@@ -12,8 +12,8 @@
  * Server only. DATABASE_URL and the other secrets here must never be NEXT_PUBLIC_*.
  */
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
-import { emailOTP } from "better-auth/plugins";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { bearer, emailOTP } from "better-auth/plugins";
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { sendCodeEmail } from "./auth-email";
@@ -24,7 +24,14 @@ const CODE_MINUTES = 10;
 /** codes one address / one network may be sent per day (on top of Better Auth's per-minute limits) */
 const CODES_PER_EMAIL = 12;
 const CODES_PER_IP = 60;
-/** days the per-address and per-IP send counters are kept after the day they count */
+/**
+ * Wrong passwords per account and day: from one network, and from all networks together. The right
+ * password, or a new one set with an emailed code, starts both again. Over the limit only the
+ * password is refused: an emailed code and Google still open the account.
+ */
+const PASSWORD_TRIES_PER_IP = 10;
+const PASSWORD_TRIES = 100;
+/** days the per-address and per-IP counters are kept after the day they count */
 const KEEP_COUNTERS_DAYS = 7;
 /** days a request-limiter row (keyed by IP and path) is kept after its last request */
 const KEEP_RATE_LIMITS_DAYS = 1;
@@ -60,6 +67,24 @@ const trustedOrigins = () => {
   return [...out];
 };
 
+const list = (v: string | undefined) => (v ?? "").split(/[\s,]+/).filter(Boolean);
+
+/** the network a request came from; "" when the host did not say */
+const ipOf = (headers: Headers | undefined) => headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+
+/**
+ * The phone apps have no cookie: they send the signed session token as `Authorization: Bearer …`
+ * and get it from the `set-auth-token` header of the answer that signed them in. Only the signed
+ * form counts here. The raw token, which pages hold and the API reads, cannot change an account.
+ * A browser never gets that header: its copy stays in the HttpOnly cookie, away from page scripts.
+ */
+const appTokens = () => {
+  const plugin = bearer({ requireSignature: true });
+  const browser = (h: Headers | undefined) => !!h && (h.has("sec-fetch-site") || h.has("origin") || h.has("cookie"));
+  const after = plugin.hooks.after.map((hook) => ({ ...hook, matcher: (c: { request?: Request; headers?: Headers }) => !browser(c.request?.headers ?? c.headers) }));
+  return { ...plugin, hooks: { ...plugin.hooks, after } };
+};
+
 /** what is still missing before sign-in can work (empty = ready) */
 export function authMissing(): string[] {
   const missing: string[] = [];
@@ -89,21 +114,29 @@ function create() {
   });
   pool.on("error", (e) => console.error("[auth] database connection:", e.message));
 
-  /** counts one send against a daily limit; false = over it. A missing table never blocks sign-in. */
-  const underDailyLimit = async (subject: string, max: number) => {
+  /** counts one use against a daily limit; false = over it. A missing table never blocks sign-in. */
+  const underDailyLimit = async (subject: string, max: number, kind = "auth-code") => {
     try {
       const { rows } = await pool.query<{ count: number }>(
         `insert into usage_counters (subject, day, kind, count)
-         values ($1, (now() at time zone 'Asia/Bangkok')::date, 'auth-code', 1)
+         values ($1, (now() at time zone 'Asia/Bangkok')::date, $2, 1)
          on conflict (subject, day, kind) do update set count = usage_counters.count + 1
          returning count`,
-        [subject],
+        [subject, kind],
       );
       return (rows[0]?.count ?? 0) <= max;
     } catch (e) {
-      console.error("[auth] could not count a sent code:", e instanceof Error ? e.message : e);
+      console.error(`[auth] could not count (${kind}):`, e instanceof Error ? e.message : e);
       return true;
     }
+  };
+
+  /** the password was right, or is a new one: wrong tries so far no longer count */
+  const forgetPasswordTries = async (email: string) => {
+    const subject = `email:${email.toLowerCase()}`;
+    await pool
+      .query("delete from usage_counters where kind = 'auth-password' and (subject = $1 or left(subject, length($1) + 1) = $1 || '|')", [subject])
+      .catch((e) => console.error("[auth] could not reset password tries:", e instanceof Error ? e.message : e));
   };
 
   /**
@@ -127,6 +160,7 @@ function create() {
   };
 
   const google = authMethods().google;
+  const appleBundle = process.env.APPLE_BUNDLE_ID?.trim();
 
   return betterAuth({
     appName: "Edity",
@@ -183,6 +217,7 @@ function create() {
       autoSignIn: true,
       // a new password signs every other device out
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: ({ user }) => forgetPasswordTries(user.email),
     },
     emailVerification: {
       sendOnSignUp: true,
@@ -190,11 +225,23 @@ function create() {
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
     },
-    socialProviders: google
-      ? { google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET!, prompt: "select_account" } }
-      : {},
+    socialProviders: {
+      ...(google
+        ? {
+            google: {
+              // the first id runs the browser sign-in; an app's ID token may name any of them
+              clientId: [process.env.GOOGLE_CLIENT_ID!, ...list(process.env.GOOGLE_NATIVE_CLIENT_IDS)],
+              clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+              prompt: "select_account" as const,
+            },
+          }
+        : {}),
+      // only the iPhone app signs in with Apple: it sends an ID token, which needs no client secret
+      ...(appleBundle ? { apple: { clientId: appleBundle, appBundleIdentifier: appleBundle } } : {}),
+    },
 
     plugins: [
+      appTokens(),
       emailOTP({
         otpLength: 6,
         expiresIn: CODE_MINUTES * 60,
@@ -207,7 +254,7 @@ function create() {
         sendVerificationOnSignUp: true,
         changeEmail: { enabled: true },
         async sendVerificationOTP({ email, otp, type }, ctx) {
-          const ip = ctx?.request ? (ctx.request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "") : "";
+          const ip = ipOf(ctx?.request?.headers);
           const ok = (await underDailyLimit(`email:${email.toLowerCase()}`, CODES_PER_EMAIL)) && (!ip || (await underDailyLimit(`ip:${ip}`, CODES_PER_IP)));
           if (!ok) throw new APIError("TOO_MANY_REQUESTS", { message: "ขอรหัสบ่อยเกินไปสำหรับวันนี้ ลองใหม่พรุ่งนี้ หรือเข้าสู่ระบบด้วยวิธีอื่น" });
           try {
@@ -236,6 +283,21 @@ function create() {
       session: { create: { after: forgetOldAddresses } },
     },
 
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-in/email" || typeof ctx.body?.email !== "string") return;
+        const subject = `email:${ctx.body.email.trim().toLowerCase().slice(0, 254)}`;
+        const ip = ipOf(ctx.request?.headers);
+        // counted before the password is read, so tries sent at the same moment all count
+        const ok = (!ip || (await underDailyLimit(`${subject}|${ip}`, PASSWORD_TRIES_PER_IP, "auth-password"))) && (await underDailyLimit(subject, PASSWORD_TRIES, "auth-password"));
+        if (!ok)
+          throw new APIError("TOO_MANY_REQUESTS", { code: "TOO_MANY_PASSWORDS", message: "ใส่รหัสผ่านผิดหลายครั้งเกินไปสำหรับวันนี้ กดลืมรหัสผ่านเพื่อตั้งใหม่ หรือเข้าสู่ระบบด้วยรหัสทางอีเมล" });
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-in/email" && ctx.context.newSession) await forgetPasswordTries(ctx.context.newSession.user.email);
+      }),
+    },
+
     rateLimit: {
       enabled: true,
       // serverless instances share nothing in memory
@@ -244,8 +306,19 @@ function create() {
       fields: { lastRequest: "last_request" },
       window: 60,
       max: 100,
-      // reading the session happens on every page load and gives an attacker nothing to guess
-      customRules: { "/get-session": false },
+      // These count per network, and a mobile carrier puts thousands of phones behind one address.
+      // Guessing is stopped per account instead: passwords above, codes by 5 tries each and 12 a day.
+      customRules: {
+        // reading the session happens on every page load and gives an attacker nothing to guess
+        "/get-session": false,
+        "/sign-in/*": { window: 10, max: 10 },
+        "/sign-up/*": { window: 10, max: 10 },
+        "/email-otp/verify-email": { window: 10, max: 10 },
+        "/email-otp/check-verification-otp": { window: 10, max: 10 },
+        "/email-otp/reset-password": { window: 10, max: 10 },
+        "/email-otp/send-verification-otp": { window: 60, max: 10 },
+        "/email-otp/request-password-reset": { window: 60, max: 10 },
+      },
     },
 
     // a failed Google sign-in lands on our own page, not Better Auth's plain one

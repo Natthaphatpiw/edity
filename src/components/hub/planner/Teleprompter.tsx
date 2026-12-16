@@ -92,8 +92,8 @@ export function Teleprompter({ text, onClose }: { text: string; onClose: () => v
           {text}
         </p>
       </div>
-      {count > 0 && <p className="tnum pointer-events-none absolute inset-0 grid place-items-center bg-black/55 text-[7rem] font-bold">{count}</p>}
-      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-white/15 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-sm">
+      {count > 0 && <p className="tnum pointer-events-none absolute inset-0 grid place-items-center bg-black/55 text-[7rem] font-semibold">{count}</p>}
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-white/15 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-sm">
         <button type="button" onClick={toggle} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 font-semibold text-ink">
           {running ? <Pause size={17} /> : <Play size={17} />} {running ? "หยุด" : "เริ่ม"}
         </button>
@@ -104,7 +104,7 @@ export function Teleprompter({ text, onClose }: { text: string; onClose: () => v
             setCount(0);
             box.current?.scrollTo({ top: 0 });
           }}
-          className="inline-flex h-11 items-center gap-2 px-2 text-white/80 hover:text-white"
+          className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
         >
           <RotateCcw size={16} /> ต้นบท
         </button>
@@ -113,7 +113,7 @@ export function Teleprompter({ text, onClose }: { text: string; onClose: () => v
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} className="size-4 accent-white" /> กลับด้านสำหรับกระจก
         </label>
-        <button type="button" onClick={onClose} className="inline-flex h-11 items-center gap-1.5 px-2 text-white/80 hover:text-white">
+        <button type="button" onClick={onClose} className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-white/80 transition-colors hover:bg-white/10 hover:text-white">
           <X size={17} /> ปิด
         </button>
       </div>
@@ -125,11 +125,11 @@ function Step({ label, value, less, more }: { label: string; value: number; less
   return (
     <span className="inline-flex items-center gap-1" role="group" aria-label={label}>
       <span className="mr-1 text-white/70">{label}</span>
-      <button type="button" onClick={less} aria-label={`ลด${label}`} className="grid size-10 place-items-center rounded-full hover:bg-white/10">
+      <button type="button" onClick={less} aria-label={`ลด${label}`} className="grid size-11 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
         <Minus size={16} />
       </button>
       <span className="tnum w-6 text-center">{value}</span>
-      <button type="button" onClick={more} aria-label={`เพิ่ม${label}`} className="grid size-10 place-items-center rounded-full hover:bg-white/10">
+      <button type="button" onClick={more} aria-label={`เพิ่ม${label}`} className="grid size-11 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
         <Plus size={16} />
       </button>
     </span>

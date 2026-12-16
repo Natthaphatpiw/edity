@@ -84,7 +84,7 @@ export function ExportDialog() {
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-n-900/40 p-4" role="dialog" aria-modal aria-label="ส่งออกวิดีโอ">
-      <div className="ed-scroll max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-ed-line bg-ed-panel p-4 text-ed-text shadow-lift sm:p-5">
+      <div className="ed-scroll max-h-[90dvh] w-full max-w-md overflow-y-auto pop p-5 text-ed-text sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold">ส่งออกวิดีโอ</h2>
           <button type="button" aria-label="ปิด" onClick={close} className="grid h-8 w-10 place-items-center rounded-lg text-n-700 hover:bg-n-100 hover:text-ed-text pointer-coarse:h-11 mouse:w-8">
@@ -133,7 +133,7 @@ export function ExportDialog() {
         )}
         {state.phase === "error" && <p role="alert" className="mt-4 rounded-lg bg-bad-tint p-2.5 text-xs text-bad">ส่งออกไม่สำเร็จ: {state.error}</p>}
         {out && (
-          <div className="mt-4 rounded-xl border border-ed-line p-2">
+          <div className="mt-4 rounded-2xl bg-n-100 p-2">
             <video src={out.url} controls className="mx-auto max-h-64 rounded-lg bg-n-900" />
             <p className="mt-2 text-center text-xs text-ed-muted">
               {(out.r.blob.size / 1024 / 1024).toFixed(1)} MB {out.r.ext.toUpperCase()}
@@ -187,7 +187,7 @@ function Pill({ on, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonEl
     <button
       type="button"
       aria-pressed={on}
-      className={cx("min-h-9 rounded-lg border px-2.5 py-1 text-xs transition-colors disabled:opacity-40 pointer-coarse:min-h-11", on ? "border-sky-deep/40 bg-sky-tint font-medium text-sky-ink" : "border-ed-line text-n-700 hover:border-n-400")}
+      className={cx("min-h-9 rounded-full border px-3.5 py-1 text-xs transition-colors disabled:opacity-40 pointer-coarse:min-h-11", on ? "border-transparent bg-ed-text font-medium text-white" : "border-transparent bg-n-100 text-n-700 hover:bg-n-200")}
       {...rest}
     >
       {children}

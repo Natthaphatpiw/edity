@@ -33,7 +33,7 @@ export function InquiryForm({ handle, name, onClose }: { handle: string; name: s
   if (state === "sent")
     return (
       <Modal title="ส่งให้ครีเอเตอร์แล้ว" onClose={onClose}>
-        <p className="text-base leading-relaxed">
+        <p className="text-base">
           {name} จะติดต่อกลับทาง {f.contact.trim()}
         </p>
         <Button className="mt-5 w-full" onClick={onClose}>
@@ -71,7 +71,7 @@ export function InquiryForm({ handle, name, onClose }: { handle: string; name: s
           </label>
         </div>
         {err && <Problem>{err}</Problem>}
-        <Button type="submit" disabled={state === "sending"}>
+        <Button type="submit" size="lg" disabled={state === "sending"}>
           {state === "sending" ? "กำลังส่ง…" : "ส่งคำขอ"}
         </Button>
       </form>

@@ -10,6 +10,8 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import type { PayStatus, PlannerItem, PlannerOrder, PlannerStatus } from "@/lib/api/types";
 import { PAY_STATUS, PLANNER_KIND } from "@/lib/market/labels";
 import { baht, cn } from "@/lib/util/format";
+import { Card } from "@/components/ui/Card";
+import { Segmented } from "@/components/ui/Pick";
 import { dayLabel, entryOfItem, entryOfOrder, hasMoney, isTemp, lateDays, lateText, MiniSelect, monthKey, Platforms, stateOf, STATUS_OPTIONS, type Entry } from "./shared";
 import type { ItemPatch } from "./usePlanner";
 
@@ -86,43 +88,41 @@ export function TableView({
   const amount = (e: Entry) => (e.order ? e.order.net : hasMoney(e.item!) ? e.item!.amount : 0);
 
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label="ช่วงที่แสดง" className="inline-flex rounded-full border border-line p-0.5">
-          {(
-            [
-              [false, monthName],
-              [true, "ทุกเดือน"],
-            ] as const
-          ).map(([v, label]) => (
-            <button key={label} type="button" aria-pressed={all === v} onClick={() => setAll(v)} className={cn("h-8 rounded-full px-3 text-sm transition-colors", all === v ? "bg-ink font-medium text-white" : "text-ink-2 hover:text-ink")}>
-              {label}
-            </button>
-          ))}
-        </div>
+    <Card as="div">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Segmented
+          size="sm"
+          label="ช่วงที่แสดง"
+          options={[
+            ["month", monthName],
+            ["all", "ทุกเดือน"],
+          ]}
+          value={all ? "all" : "month"}
+          onChange={(v) => setAll(v === "all")}
+        />
         <p className="tnum text-sm text-ink-2">{rows.length} รายการ</p>
-        <button type="button" onClick={() => setDesc(!desc)} className="ml-auto inline-flex h-8 items-center gap-1 rounded-full px-2 text-sm text-ink-2 hover:bg-n-100 hover:text-ink md:hidden">
+        <button type="button" onClick={() => setDesc(!desc)} className="-mr-2 ml-auto inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm text-n-700 hover:bg-n-100 hover:text-ink @4xl:hidden">
           วันที่ {desc ? "ใหม่ไปเก่า" : "เก่าไปใหม่"}
-          {desc ? <ArrowDown className="h-3.5 w-3.5" aria-hidden /> : <ArrowUp className="h-3.5 w-3.5" aria-hidden />}
+          {desc ? <ArrowDown size={15} aria-hidden /> : <ArrowUp size={15} aria-hidden />}
         </button>
       </div>
 
       {rows.length === 0 ? (
-        <p className="border-y border-line-2 py-6 text-sm text-ink-2">ยังไม่มีรายการใน{all ? "แพลนเนอร์" : monthName}</p>
+        <p className="py-8 text-center text-ink-2">ยังไม่มีรายการใน{all ? "แพลนเนอร์" : monthName}</p>
       ) : (
         <>
           {/* wide screens */}
-          <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
-            <table className="w-full min-w-[880px] border-collapse text-sm">
+          <div className="mt-3 hidden overflow-x-auto @4xl:block">
+            <table className="w-full min-w-[820px] border-collapse text-sm">
               <thead>
-                <tr className="bg-n-50 text-left text-xs text-ink-2 [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
+                <tr className="text-left text-ink-2 [&>th]:whitespace-nowrap [&>th]:py-2.5 [&>th]:pr-4 [&>th]:font-normal">
                   <th scope="col">ชื่อ</th>
                   <th scope="col">ประเภท</th>
                   <th scope="col">สถานะ</th>
                   <th scope="col" aria-sort={desc ? "descending" : "ascending"}>
-                    <button type="button" onClick={() => setDesc(!desc)} className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 font-medium hover:text-ink" title="สลับลำดับวันที่">
+                    <button type="button" onClick={() => setDesc(!desc)} className="-mx-2 inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-ink hover:bg-n-100" title="สลับลำดับวันที่">
                       วันที่
-                      {desc ? <ArrowDown className="h-3.5 w-3.5" aria-hidden /> : <ArrowUp className="h-3.5 w-3.5" aria-hidden />}
+                      {desc ? <ArrowDown size={14} aria-hidden /> : <ArrowUp size={14} aria-hidden />}
                     </button>
                   </th>
                   <th scope="col">แบรนด์</th>
@@ -130,22 +130,24 @@ export function TableView({
                   <th scope="col" className="text-right">
                     เงิน
                   </th>
-                  <th scope="col">รับเงิน</th>
+                  <th scope="col" className="!pr-0 pl-2">
+                    รับเงิน
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((e) => (
-                  <tr key={e.key} className="h-12 border-t border-line-2 align-middle [&>td]:px-3 [&>td]:py-1.5">
-                    <th scope="row" className="max-w-[260px] px-3 py-1.5 text-left font-medium">
+                  <tr key={e.key} className="h-14 border-t border-line-2 align-middle [&>td]:py-1.5 [&>td]:pr-4">
+                    <th scope="row" className="max-w-[260px] py-1.5 pr-4 text-left text-[0.9375rem] font-medium">
                       {title(e, "block max-w-full truncate")}
                     </th>
                     <td className="whitespace-nowrap text-ink-2">{kindOf(e)}</td>
                     <td>{statusCell(e)}</td>
                     <td>{dateCell(e, true)}</td>
                     <td className="max-w-[140px] truncate text-ink-2">{brandOf(e) || none}</td>
-                    <td>{e.item?.platforms.length ? <Platforms list={e.item.platforms} /> : none}</td>
-                    <td className="tnum text-right font-medium">{amount(e) ? baht(amount(e)) : none}</td>
-                    <td>{payCell(e)}</td>
+                    <td>{e.item?.platforms.length ? <Platforms list={e.item.platforms} size={16} /> : none}</td>
+                    <td className="tnum text-right text-[0.9375rem] font-semibold">{amount(e) ? baht(amount(e)) : none}</td>
+                    <td className="!pr-0 pl-2">{payCell(e)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -153,20 +155,20 @@ export function TableView({
           </div>
 
           {/* phones: the same rows, stacked */}
-          <ul className="divide-y divide-line-2 border-y border-line-2 md:hidden">
+          <ul className="mt-2 divide-y divide-line-2 @4xl:hidden">
             {rows.map((e) => (
-              <li key={e.key} className="py-3">
+              <li key={e.key} className="py-3 last:pb-0">
                 <div className="flex items-start justify-between gap-3">
-                  {title(e, "flex min-h-10 min-w-0 items-center text-base font-medium leading-snug")}
-                  {amount(e) > 0 && <span className="tnum shrink-0 text-sm font-semibold">{baht(amount(e))}</span>}
+                  {title(e, "flex min-h-11 min-w-0 items-center font-medium")}
+                  {amount(e) > 0 && <span className="tnum shrink-0 pt-2.5 font-semibold">{baht(amount(e))}</span>}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-2">
                   <span>{kindOf(e)}</span>
                   {brandOf(e) && <span>{brandOf(e)}</span>}
                   {dateCell(e, false)}
-                  {e.item && <Platforms list={e.item.platforms} size={13} />}
+                  {e.item && <Platforms list={e.item.platforms} size={15} />}
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-sm empty:hidden">
                   {e.item?.kind === "income" ? null : statusCell(e)}
                   {(e.order || (e.item && hasMoney(e.item))) && payCell(e)}
                 </div>
@@ -175,6 +177,6 @@ export function TableView({
           </ul>
         </>
       )}
-    </div>
+    </Card>
   );
 }

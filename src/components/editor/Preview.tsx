@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Maximize, Minimize, Pause, Play, ShieldCheck, StepBack, StepForward } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Hand, Maximize, Minimize, Minus, Pause, Play, Plus, ShieldCheck, StepBack, StepForward } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { ASPECT_SIZES, type Clip, type ClipMask, type Transform } from "@/lib/editor/types";
 import { projectDuration } from "@/lib/editor/ops";
@@ -11,7 +11,8 @@ import { clipTime, hasKeys, transformAt, writeValues } from "@/lib/editor/keyfra
 import { FONT_FAMILIES, ensureTextFonts, ensureVideoFonts, projectTexts } from "./fonts-client";
 import { AspectSelect } from "./TopBar";
 import { editorApi, stepFrames, togglePlay } from "./actions";
-import { IconButton, cx, fmtTime } from "./ui";
+import { fmtClock, parseClock, tickFor } from "@/lib/editor/timescale";
+import { IconButton, cx } from "./ui";
 import { safeAreaFor, type SafeSurface } from "@/lib/ai/catalog";
 
 /** the app screens a creator can check the frame against */
@@ -35,6 +36,18 @@ type Drag =
   | ({ mode: "mask-size" } & MaskDrag);
 type MaskDrag = { id: string; px: number; py: number; start: ClipMask; box: LayoutBox; flipH: boolean; flipV: boolean };
 
+/** how far the player zooms: 1 is the whole picture fitted to its panel */
+const ZOOM_MIN = 0.25;
+const ZOOM_MAX = 16;
+const ZOOMS = [0.5, 1, 2, 4, 8, 16];
+/** the zoom, and how far the picture's centre sits from the panel's centre (px) */
+interface View {
+  z: number;
+  x: number;
+  y: number;
+}
+const FIT: View = { z: 1, x: 0, y: 0 };
+
 function hasTransform(c: Clip): c is Clip & { transform: Transform } {
   return "transform" in c;
 }
@@ -47,7 +60,11 @@ export function Preview() {
   const engineRef = useRef<PreviewMedia | null>(null);
   const layoutRef = useRef<LayoutBox[]>([]);
   const dragRef = useRef<Drag | null>(null);
-  const [box, setBox] = useState({ w: 0, h: 0 });
+  /** the picture at its fitted size; `view` enlarges and moves it */
+  const [fit, setFit] = useState({ w: 0, h: 0 });
+  const [view, setView] = useState<View>(FIT);
+  const [hand, setHand] = useState(false);
+  const panRef = useRef<{ px: number; py: number; from: View } | null>(null);
   const [selBox, setSelBox] = useState<LayoutBox | null>(null);
   const [safe, setSafe] = useState(false);
   const [safeView, setSafeView] = useState(SAFE_VIEWS[0].id);
@@ -98,19 +115,123 @@ export function Preview() {
       const W = Math.max(40, el.clientWidth - pad),
         H = Math.max(40, el.clientHeight - pad);
       const s = Math.min(W / size.w, H / size.h);
-      setBox({ w: Math.max(10, Math.floor(size.w * s)), h: Math.max(10, Math.floor(size.h * s)) });
+      setFit({ w: Math.max(10, Math.floor(size.w * s)), h: Math.max(10, Math.floor(size.h * s)) });
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, [size.w, size.h]);
 
+  const box = { w: fit.w * view.z, h: fit.h * view.z };
+  // the picture is drawn as fine as the screen can show it, up to the size it exports at. While zooming
+  // the size goes up in steps, so the canvas is not rebuilt at every notch of the wheel
+  const dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
+  const wantW = Math.round(box.w * dpr);
+  const cw = Math.min(size.w, view.z === 1 ? wantW : Math.ceil(wantW / 160) * 160);
+  const ch = Math.round((cw * size.h) / size.w);
+
+  /** zoom around a point of the panel (px from its centre); the moment under the fingers stays under them */
+  const zoomTo = useCallback((next: (z: number) => number, cx = 0, cy = 0, dx = 0, dy = 0) => {
+    setView((v) => {
+      const z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next(v.z)));
+      if (z <= 1) return { z, x: 0, y: 0 };
+      const f = z / v.z;
+      // half the picture is the furthest it can be pushed, so it is never lost off the panel
+      const el = canvasRef.current;
+      const halfW = ((el?.clientWidth ?? 0) * f) / 2;
+      const halfH = ((el?.clientHeight ?? 0) * f) / 2;
+      const hold = (n: number, max: number) => Math.max(-max, Math.min(max, n));
+      return { z, x: hold(cx - (cx - v.x) * f + dx, halfW), y: hold(cy - (cy - v.y) * f + dy, halfH) };
+    });
+  }, []);
+
+  useEffect(() => {
+    editorApi.zoomPreview = (factor) => zoomTo((z) => z * factor);
+    editorApi.fitPreview = () => setView(FIT);
+    return () => {
+      editorApi.zoomPreview = undefined;
+      editorApi.fitPreview = undefined;
+    };
+  }, [zoomTo]);
+
+  // wheel with ctrl/cmd (and a trackpad pinch) zooms, a plain wheel moves a zoomed picture; two fingers do both
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const at = (x: number, y: number) => {
+      const r = el.getBoundingClientRect();
+      return [x - r.left - r.width / 2, y - r.top - r.height / 2] as const;
+    };
+    const onWheel = (e: WheelEvent) => {
+      const zooming = e.ctrlKey || e.metaKey;
+      e.preventDefault();
+      if (!zooming) return zoomTo((z) => z, 0, 0, -e.deltaX, -e.deltaY);
+      const step = Math.abs(e.deltaY) < 40 ? e.deltaY * 0.012 : Math.sign(e.deltaY) * 0.22;
+      zoomTo((z) => z * Math.exp(-step), ...at(e.clientX, e.clientY));
+    };
+    let last: { d: number; x: number; y: number } | null = null;
+    const read = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0], e.touches[1]];
+      return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      e.preventDefault();
+      // the first finger may have started to move a layer: put it back, this is a pinch
+      const st = useEditor.getState();
+      if (dragRef.current && st.gestureBase) useEditor.setState({ project: st.gestureBase });
+      if (dragRef.current) st.endGesture();
+      dragRef.current = null;
+      panRef.current = null;
+      last = read(e);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !last) return;
+      e.preventDefault();
+      const now = read(e);
+      const f = now.d / last.d;
+      zoomTo((z) => z * f, ...at(now.x, now.y), now.x - last.x, now.y - last.y);
+      last = now;
+    };
+    const onTouchEnd = () => {
+      last = null;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("touchstart", onTouchStart, { passive: false });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+    };
+  }, [zoomTo]);
+
+  /** the hand tool, the middle mouse button, and a drag on the ground around a zoomed picture move the picture */
+  const panDown = (e: React.PointerEvent) => {
+    const ground = e.target === e.currentTarget;
+    if (view.z <= 1 || !(hand || e.button === 1 || (ground && e.button === 0))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    panRef.current = { px: e.clientX, py: e.clientY, from: view };
+  };
+  const panMove = (e: React.PointerEvent) => {
+    const p = panRef.current;
+    if (!p) return;
+    e.stopPropagation();
+    setView({ ...p.from, x: Math.max(-box.w / 2, Math.min(box.w / 2, p.from.x + e.clientX - p.px)), y: Math.max(-box.h / 2, Math.min(box.h / 2, p.from.y + e.clientY - p.py)) });
+  };
+  const panUp = (e: React.PointerEvent) => {
+    if (!panRef.current) return;
+    e.stopPropagation();
+    panRef.current = null;
+  };
+
   // render loop
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || box.w === 0) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cw = Math.min(size.w, Math.round(box.w * dpr));
-    const ch = Math.round((cw * size.h) / size.w);
+    if (!canvas || cw <= 0) return;
     canvas.width = cw;
     canvas.height = ch;
     scratchRef.current ??= document.createElement("canvas");
@@ -169,7 +290,7 @@ export function Preview() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [box.w, box.h, size.w, size.h]);
+  }, [cw, ch]);
 
   useEffect(() => {
     if (!playing) engineRef.current?.pauseAll();
@@ -327,17 +448,24 @@ export function Preview() {
     dragRef.current = null;
   };
 
-  // canvas px per CSS px (same formula as the sizing effect)
-  const k = box.w ? Math.min(size.w, Math.round(box.w * Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1))) / box.w : 1;
+  // canvas px per CSS px
+  const k = box.w ? cw / box.w : 1;
   const showSafe = safe && aspect === "9:16";
 
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-ed-bg [&:fullscreen]:bg-n-900">
-      <div ref={wrapRef} className="relative grid min-h-0 flex-1 place-items-center overflow-hidden">
-        <div className="relative" style={{ width: box.w, height: box.h }}>
-          <canvas ref={canvasRef} role="img" aria-label="ภาพคลิปที่กำลังตัดต่อ" className="block h-full w-full rounded-md bg-black shadow-object ring-1 ring-n-900/10" />
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col [&:fullscreen]:bg-n-900">
+      <div
+        ref={wrapRef}
+        className={cx("relative min-h-0 flex-1 touch-none overflow-hidden", view.z > 1 && "cursor-grab active:cursor-grabbing")}
+        onPointerDownCapture={panDown}
+        onPointerMoveCapture={panMove}
+        onPointerUpCapture={panUp}
+        onPointerCancelCapture={panUp}
+      >
+        <div className="absolute left-1/2 top-1/2" style={{ width: box.w, height: box.h, transform: `translate(calc(-50% + ${view.x}px), calc(-50% + ${view.y}px))` }}>
+          <canvas ref={canvasRef} role="img" aria-label="ภาพคลิปที่กำลังตัดต่อ" className={cx("block h-full w-full bg-black shadow-lift", view.z > 1 ? "rounded-none" : "rounded-xl")} />
           <div
-            className={cx("absolute inset-0 touch-none", picking ? "cursor-crosshair" : "cursor-default")}
+            className={cx("absolute inset-0 touch-none", picking ? "cursor-crosshair" : hand && view.z > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-default")}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -384,7 +512,7 @@ export function Preview() {
           </div>
         </div>
       </div>
-      <PlayerBar playing={playing} safe={safe} setSafe={setSafe} canSafe={aspect === "9:16"} />
+      <PlayerBar playing={playing} safe={safe} setSafe={setSafe} canSafe={aspect === "9:16"} zoom={view.z} setZoom={(z) => zoomTo(() => z)} hand={hand} setHand={setHand} />
     </div>
   );
 }
@@ -396,7 +524,7 @@ function SafeOverlay({ view, setView }: { view: string; setView: (v: string) => 
   const pct = (n: number) => `${n * 100}%`;
   const band = "absolute border-dashed border-bad/80 bg-bad/15";
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-md">
+    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
       <div className={cx(band, "inset-x-0 top-0 border-b")} style={{ height: pct(a.top) }} />
       <div className={cx(band, "inset-x-0 bottom-0 border-t")} style={{ height: pct(a.bottom) }} />
       <div className={cx(band, "left-0 border-r")} style={{ top: pct(a.top), bottom: pct(a.bottom), width: pct(a.left) }} />
@@ -410,7 +538,7 @@ function SafeOverlay({ view, setView }: { view: string; setView: (v: string) => 
         <select
           value={v.id}
           onChange={(e) => setView(e.target.value)}
-          className="h-7 rounded-md border border-bad/60 bg-white px-1.5 text-xs text-ed-text shadow-object outline-none focus-visible:ring-2 focus-visible:ring-ed-accent pointer-coarse:h-11"
+          className="h-7 rounded-lg border border-bad/60 bg-white px-1.5 text-xs text-ed-text shadow-object outline-none focus-visible:ring-2 focus-visible:ring-ed-accent pointer-coarse:h-11"
         >
           {SAFE_VIEWS.map((o) => (
             <option key={o.id} value={o.id}>
@@ -423,47 +551,140 @@ function SafeOverlay({ view, setView }: { view: string; setView: (v: string) => 
   );
 }
 
-function PlayerBar({ playing, safe, setSafe, canSafe }: { playing: boolean; safe: boolean; setSafe: (v: boolean) => void; canSafe: boolean }) {
+/** the moment under the playhead. Click it to type one: 4.25, 1:02.5 or 00:04.123456 */
+function Clock({ decimals }: { decimals: number }) {
   const t = useEditor((s) => s.currentTime);
+  const [typed, setTyped] = useState<string | null>(null);
+  const go = () => {
+    const to = typed === null ? null : parseClock(typed);
+    if (to !== null) useEditor.getState().setTime(to);
+    setTyped(null);
+  };
+  if (typed !== null)
+    return (
+      <input
+        autoFocus
+        inputMode="decimal"
+        aria-label="ไปที่เวลา"
+        value={typed}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setTyped(e.target.value)}
+        onBlur={go}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") go();
+          if (e.key === "Escape") setTyped(null);
+        }}
+        className="tnum h-8 w-32 rounded-lg bg-white px-2 text-sm text-ed-text outline-none ring-1 ring-ed-accent pointer-coarse:h-11"
+      />
+    );
+  return (
+    <button
+      type="button"
+      aria-label={`เวลาปัจจุบัน ${fmtClock(t, decimals)} กดเพื่อพิมพ์เวลาที่จะไป`}
+      title="กดเพื่อพิมพ์เวลาที่จะไป ละเอียดได้ถึง 0.000001 วินาที"
+      onClick={() => {
+        useEditor.getState().setPlaying(false);
+        setTyped(fmtClock(t, decimals));
+      }}
+      className="tnum -mx-1 h-8 whitespace-nowrap rounded-lg px-1 text-sm text-ed-text transition-colors hover:bg-n-200/60 pointer-coarse:h-11"
+    >
+      {fmtClock(t, decimals)}
+    </button>
+  );
+}
+
+const zoomName = (z: number) => (z === 1 ? "พอดีจอ" : `${Math.round(z * 100)}%`);
+
+function PlayerBar({
+  playing,
+  safe,
+  setSafe,
+  canSafe,
+  zoom,
+  setZoom,
+  hand,
+  setHand,
+}: {
+  playing: boolean;
+  safe: boolean;
+  setSafe: (v: boolean) => void;
+  canSafe: boolean;
+  zoom: number;
+  setZoom: (z: number) => void;
+  hand: boolean;
+  setHand: (v: boolean) => void;
+}) {
   const dur = useEditor((s) => projectDuration(s.project));
+  // the clock reads as finely as the ruler: the closer the timeline, the more digits
+  const decimals = useEditor((s) => Math.max(2, tickFor(s.pxPerSec).decimals));
   const full = useSyncExternalStore(subscribeFullscreen, () => !!document.fullscreenElement, () => false);
   const canFull = useSyncExternalStore(subscribeFullscreen, () => !!document.fullscreenEnabled, () => false);
+  const known = ZOOMS.includes(zoom);
   return (
-    <div className="@container shrink-0 border-t border-ed-line bg-ed-panel">
-      <div className="grid h-12 grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 text-xs mouse:h-11 mouse:px-3 @max-[17rem]:px-1">
-        <span className="whitespace-nowrap text-xs tabular-nums text-ed-text" aria-label="เวลาปัจจุบันและความยาวทั้งหมด">
-          {fmtTime(t, true)} <span className="text-ed-muted @max-[17rem]:hidden">/ {fmtTime(dur, true)}</span>
+    <div className="@container shrink-0 [:fullscreen_&]:bg-white">
+      <div className="flex h-14 items-center gap-1 px-3 mouse:h-13 @max-[17rem]:h-12 @max-[17rem]:px-1.5">
+        <button
+          type="button"
+          aria-label={playing ? "หยุด" : "เล่น"}
+          title={playing ? "หยุด (Space)" : "เล่น (Space)"}
+          onClick={togglePlay}
+          className="mr-1.5 grid size-11 shrink-0 place-items-center rounded-full bg-white text-ed-text shadow-raise transition-colors hover:bg-raise-hover active:scale-[0.96] mouse:size-10"
+        >
+          {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="translate-x-px" />}
+        </button>
+        <Clock decimals={decimals} />
+        <span className="tnum whitespace-nowrap text-sm text-ed-muted @max-[26rem]:hidden">/ {fmtClock(dur, 2)}</span>
+        <span className="ml-1 flex items-center @max-[34rem]:hidden">
+          <IconButton label="ถอยหนึ่งเฟรม" keys="←" onClick={() => stepFrames(-1)}>
+            <StepBack size={16} />
+          </IconButton>
+          <IconButton label="ไปข้างหน้าหนึ่งเฟรม" keys="→" onClick={() => stepFrames(1)}>
+            <StepForward size={16} />
+          </IconButton>
         </span>
-        <div className="flex items-center gap-0.5">
-          <span className="@max-[17rem]:hidden">
-            <IconButton label="ถอยหนึ่งเฟรม" keys="←" onClick={() => stepFrames(-1)}>
-              <StepBack size={16} />
+
+        <div className="ml-auto flex items-center gap-1">
+          {zoom > 1 && (
+            <IconButton label="มือ ลากเพื่อเลื่อนภาพ" active={hand} onClick={() => setHand(!hand)}>
+              <Hand size={16} />
+            </IconButton>
+          )}
+          {/* narrow players: fingers zoom, and this puts the whole picture back */}
+          {zoom !== 1 && (
+            <button type="button" onClick={() => setZoom(1)} className="h-9 whitespace-nowrap rounded-full bg-white px-3 text-xs text-ed-text shadow-raise pointer-coarse:h-11 @min-[30rem]:hidden">
+              พอดีจอ
+            </button>
+          )}
+          <span className="flex items-center rounded-full bg-white shadow-raise @max-[30rem]:hidden">
+            <IconButton label="ซูมจอพรีวิวออก" keys="-" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(zoom / 1.25)}>
+              <Minus size={15} />
+            </IconButton>
+            <select
+              aria-label="ซูมจอพรีวิว"
+              title="ซูมจอพรีวิว (⌘ หรือ Ctrl พร้อมล้อเมาส์ก็ได้)"
+              value={known ? zoom : "now"}
+              onChange={(e) => e.target.value !== "now" && setZoom(parseFloat(e.target.value))}
+              className="tnum h-8 cursor-pointer appearance-none bg-transparent text-center text-xs text-ed-text outline-none [text-align-last:center] pointer-coarse:h-11"
+            >
+              {!known && <option value="now">{zoomName(zoom)}</option>}
+              {ZOOMS.map((z) => (
+                <option key={z} value={z}>
+                  {zoomName(z)}
+                </option>
+              ))}
+            </select>
+            <IconButton label="ซูมจอพรีวิวเข้า" keys="=" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(zoom * 1.25)}>
+              <Plus size={15} />
             </IconButton>
           </span>
-          <button
-            type="button"
-            aria-label={playing ? "หยุด" : "เล่น"}
-            title={playing ? "หยุด (Space)" : "เล่น (Space)"}
-            onClick={togglePlay}
-            className="mx-0.5 grid h-9 w-10 shrink-0 place-items-center rounded-full bg-ed-text text-white transition-colors hover:bg-n-700 active:scale-[0.96] pointer-coarse:h-11 mouse:w-9"
-          >
-            {playing ? <Pause size={16} /> : <Play size={16} className="translate-x-px" />}
-          </button>
-          <span className="@max-[17rem]:hidden">
-            <IconButton label="ไปข้างหน้าหนึ่งเฟรม" keys="→" onClick={() => stepFrames(1)}>
-              <StepForward size={16} />
-            </IconButton>
-          </span>
-        </div>
-        <div className="flex items-center justify-end gap-0.5">
-          <AspectSelect className="mr-1 hidden mouse:block" />
+          <AspectSelect />
           {canSafe && (
-            <IconButton label="แสดงเซฟโซน" active={safe} onClick={() => setSafe(!safe)}>
+            <IconButton label="แสดงเซฟโซน" active={safe} className="@max-[17rem]:hidden" onClick={() => setSafe(!safe)}>
               <ShieldCheck size={16} />
             </IconButton>
           )}
           {canFull && (
-            <IconButton label={full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"} keys="mod+shift+f" onClick={() => editorApi.toggleFullscreen?.()}>
+            <IconButton label={full ? "ออกจากเต็มจอ" : "ดูเต็มจอ"} keys="mod+shift+f" className="@max-[22rem]:hidden" onClick={() => editorApi.toggleFullscreen?.()}>
               {full ? <Minimize size={16} /> : <Maximize size={16} />}
             </IconButton>
           )}

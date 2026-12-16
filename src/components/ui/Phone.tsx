@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/util/format";
 
 /**
- * A clip standing on the desk at real proportions. `ratio` follows the footage
- * (9:16 by default); the frame is a hairline, not a device bezel.
+ * A clip at its real proportions. `ratio` follows the footage (9:16 by default).
  */
 export function Phone({
   ratio = "9/16",
@@ -22,7 +21,7 @@ export function Phone({
     <figure className={cn("flex flex-col gap-2", className)}>
       <div
         className={cn(
-          "relative overflow-hidden rounded-2xl bg-n-900 shadow-object ring-1 ring-ink/80",
+          "relative overflow-hidden rounded-2xl bg-n-900 shadow-object",
           dim && "opacity-90",
         )}
         style={{ aspectRatio: ratio }}

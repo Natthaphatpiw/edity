@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useApi } from "@/lib/api/hooks";
 import type { AdminSettings } from "@/lib/api/types";
 import { AdminPage } from "./AdminShell";
-import { ErrorLine, Panel, Skeleton, TIER_LABEL, bytes, kindLabel, num, usd } from "./ui";
+import { ErrorLine, Panel, Skeleton, TIER_LABEL, TableBox, bytes, kindLabel, num, usd } from "./ui";
 
 /** what the server charges with right now; changed through the backend's environment variables */
 export function Settings() {
@@ -16,11 +16,11 @@ export function Settings() {
     >
       {error && <ErrorLine error={error} onRetry={reload} />}
       {!data ? (
-        <Skeleton className="h-[480px]" />
+        !error && <Skeleton className="h-[480px]" />
       ) : (
-        <div className="grid grid-cols-1 gap-10">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <Panel title="เครดิตและเฟสราคา">
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm @md:grid-cols-2 @4xl:grid-cols-4">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm @md:grid-cols-2 @4xl:grid-cols-4">
               {data.pricingStage && <Item k="เฟสราคา" v={`เฟส ${data.pricingStage}`} env="PRICING_STAGE" />}
               <Item k="เครดิตต่อต้นทุน $1" v={num(data.creditsPerUsd)} env="CREDITS_PER_USD" />
               {data.proDiscountPct !== undefined && <Item k="ส่วนลดสมาชิก Pro (โหมดโปร)" v={`${data.proDiscountPct}%`} env="PRO_PLAN_DISCOUNT_PCT" />}
@@ -38,7 +38,7 @@ export function Settings() {
                 <Item k="ตัวคูณโหมด (สมดุล / โปร)" v={`${data.tierMultipliers.balanced}x / ${data.tierMultipliers.pro}x`} env="AI_TIER_MULT_*" />
               )}
             </dl>
-            <p className="mt-4 text-sm text-ink-2">
+            <p className="mt-4 rounded-2xl bg-n-100 px-4 py-3 text-sm text-ink-2">
               ทุก 1 บาทของต้นทุน AI หักผู้ใช้ประมาณ {(data.creditsPerUsd / data.usdThb).toFixed(1)} เครดิต ดูกำไรต่อแพ็กของแต่ละเฟสได้ที่{" "}
               <Link href="/admin/revenue" className="font-medium text-ink underline underline-offset-2">
                 รายได้และราคา
@@ -46,7 +46,7 @@ export function Settings() {
             </p>
           </Panel>
 
-          <div className="grid grid-cols-1 gap-x-10 gap-y-10 @4xl:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @4xl:grid-cols-2">
             <Panel title="ราคาโมเดลข้อความและวิดีโอ" sub="USD ต่อ 1 ล้านโทเคน">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-ink-2">
@@ -70,19 +70,43 @@ export function Settings() {
               </table>
               <p className="mt-3 text-sm text-ink-2">โทเคนที่โมเดลใช้คิด (thinking) นับเป็นโทเคนออก</p>
             </Panel>
-            <Panel title="ราคาสร้างภาพ" sub="USD ต่อภาพ">
-              <table className="w-full text-sm">
-                <tbody>
-                  {data.imagePrices.map((p) => (
-                    <tr key={p.model} className="border-t border-line-2 first:border-t-0">
-                      <td className="py-2 pr-2 font-mono text-sm">{p.model}</td>
-                      <td className="tnum py-2 text-right">{usd(p.usd)}</td>
+            <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4">
+              <Panel title="ราคาสร้างภาพ" sub="USD ต่อภาพ">
+                <table className="w-full text-sm">
+                  <tbody>
+                    {data.imagePrices.map((p) => (
+                      <tr key={p.model} className="border-t border-line-2 first:border-t-0">
+                        <td className="py-2 pr-2 font-mono text-sm">{p.model}</td>
+                        <td className="tnum py-2 text-right">{usd(p.usd)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="mt-3 text-sm text-ink-2">เปลี่ยนราคาได้ด้วย AI_PRICES_JSON</p>
+              </Panel>
+              <Panel title="แพ็กเกจ" sub={data.selfServePlans ? "ผู้ใช้สมัคร Pro เองได้" : "ผู้ใช้สมัคร Pro เองไม่ได้ ผู้ดูแลเปิดให้ทีละบัญชี"}>
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs text-ink-2">
+                    <tr>
+                      <th className="pb-2 font-medium">แพ็กเกจ</th>
+                      <th className="pb-2 text-right font-medium">ราคา/เดือน</th>
+                      <th className="pb-2 text-right font-medium">เครดิต/เดือน</th>
+                      <th className="pb-2 text-right font-medium">พื้นที่วิดีโอ</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="mt-3 text-sm text-ink-2">เปลี่ยนราคาได้ด้วย AI_PRICES_JSON</p>
-            </Panel>
+                  </thead>
+                  <tbody>
+                    {data.plans.map((p) => (
+                      <tr key={p.id} className="border-t border-line-2">
+                        <td className="py-2">{p.name}</td>
+                        <td className="tnum py-2 text-right">{p.priceThb ? `฿${num(p.priceThb)}` : "ฟรี"}</td>
+                        <td className="tnum py-2 text-right">{num(p.monthlyCredits)}</td>
+                        <td className="tnum py-2 text-right">{p.storageBytes ? bytes(p.storageBytes) : "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Panel>
+            </div>
           </div>
 
           <Panel
@@ -94,7 +118,7 @@ export function Settings() {
               .filter(Boolean)
               .join(", ")}
           >
-            <div className="relative overflow-x-auto">
+            <TableBox>
               <table className="w-full min-w-[720px] text-sm">
                 <thead className="text-left text-xs text-ink-2">
                   <tr>
@@ -128,33 +152,10 @@ export function Settings() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableBox>
             <p className="mt-3 text-sm text-ink-2">
               เปลี่ยนทีละขั้นด้วย <code className="font-mono">AI_MODEL_PRO_ชื่อขั้น</code> หรือ <code className="font-mono">AI_MODEL_BALANCED_ชื่อขั้น</code>
             </p>
-          </Panel>
-
-          <Panel title="แพ็กเกจ" sub={data.selfServePlans ? "ผู้ใช้สมัคร Pro เองได้" : "ผู้ใช้สมัคร Pro เองไม่ได้ ผู้ดูแลเปิดให้ทีละบัญชี"}>
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-ink-2">
-                <tr>
-                  <th className="pb-2 font-medium">แพ็กเกจ</th>
-                  <th className="pb-2 text-right font-medium">ราคา/เดือน</th>
-                  <th className="pb-2 text-right font-medium">เครดิต/เดือน</th>
-                  <th className="pb-2 text-right font-medium">พื้นที่วิดีโอ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.plans.map((p) => (
-                  <tr key={p.id} className="border-t border-line-2">
-                    <td className="py-2">{p.name}</td>
-                    <td className="tnum py-2 text-right">{p.priceThb ? `฿${num(p.priceThb)}` : "ฟรี"}</td>
-                    <td className="tnum py-2 text-right">{num(p.monthlyCredits)}</td>
-                    <td className="tnum py-2 text-right">{p.storageBytes ? bytes(p.storageBytes) : "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </Panel>
         </div>
       )}

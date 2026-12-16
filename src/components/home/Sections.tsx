@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Star } from "lucide-react";
 import { useApi } from "@/lib/api/hooks";
 import type { JobPost, MarketCategory, Paged, ServiceCard, Template } from "@/lib/api/types";
-import { MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
+import { MARKET_CATEGORIES } from "@/lib/api/types";
+import { useIntake, type DeskMode } from "@/lib/studio/intake";
 import { onePerKind } from "@/lib/templates/mix";
-import { baht, count, thDate } from "@/lib/util/format";
+import { baht, cn, count, thDate } from "@/lib/util/format";
 import { TemplateTile } from "@/components/templates/TemplateTile";
-import { PlatformIcon } from "@/components/ui/Platform";
+import { Duo, type DuoName } from "@/components/ui/Duo";
+import { chipClass } from "@/components/ui/Pick";
 import { Initial } from "@/components/shell/AccountButton";
 import { SampleTag } from "@/components/ui/Marks";
 
@@ -48,49 +49,124 @@ export function TemplatesRack() {
   const { data } = useApi<Paged<Template>>("/v1/templates?sort=popular");
   const items = onePerKind(data?.items.length ? data.items : FALLBACK_TEMPLATES, 6);
   return (
-    <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
-      {items.map((t, i) => (
-        <TemplateTile key={t.id} t={t} priority={i < 3} className="w-[42vw] shrink-0 snap-start sm:w-auto" />
+    <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+      {items.map((t) => (
+        <TemplateTile key={t.id} t={t} className="w-[38vw] shrink-0 snap-start sm:w-auto" />
       ))}
     </div>
   );
 }
 
-export function HireList() {
-  const { data, error } = useApi<Paged<ServiceCard>>("/v1/market/services?sort=recommended");
-  if (error) return <p className="border-y border-line-2 py-5 text-sm text-ink-2">ตอนนี้โหลดรายชื่อครีเอเตอร์ไม่ได้ ลองเปิดหน้า <Link href="/hire" className="underline">จ้างครีเอเตอร์</Link> อีกครั้ง</p>;
-  if (!data) return <ListSkeleton rows={4} />;
+const TOOLS: { label: string; icon: DuoName; href: string; mode?: DeskMode }[] = [
+  { label: "ตามต้นแบบ", icon: "reference", href: "/studio", mode: "reference" },
+  { label: "ให้ Edity คิดให้", icon: "bolt", href: "/studio", mode: "brief" },
+  { label: "ตัดเอง", icon: "scissors", href: "/editor" },
+  { label: "สร้างภาพ", icon: "image", href: "/images" },
+  { label: "เทมเพลต", icon: "templates", href: "/templates" },
+  { label: "สร้างเทมเพลต", icon: "post", href: "/templates/new" },
+  { label: "แพลนเนอร์", icon: "calendar", href: "/hub/planner" },
+  { label: "คลังวิดีโอ", icon: "folder", href: "/hub/videos" },
+  { label: "มีเดียคิท", icon: "card", href: "/hub/mediakit" },
+  { label: "การเงินและภาษี", icon: "receipt", href: "/hub/finance" },
+  { label: "หางาน", icon: "megaphone", href: "/jobs" },
+  { label: "พื้นที่นายจ้าง", icon: "store", href: "/employer" },
+];
+
+/** every place of Edity, one press away */
+export function ToolGrid() {
+  const prepare = useIntake((s) => s.prepare);
   return (
-    <ul className="divide-y divide-line-2 border-y border-line-2">
-      {data.items.slice(0, 4).map((s) => (
-        <li key={s.id}>
-          <Link href={`/hire/services/${s.id}`} className="-mx-3 flex items-center gap-3.5 rounded-xl px-3 py-3.5 transition-colors hover:bg-desk-2">
-            <Initial name={s.creator.name} size={40} image={s.creator.avatar} />
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-base font-semibold">
-                <span className="truncate">{s.creator.name}</span>
-                {s.creator.verified && <BadgeCheck size={15} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
-              </span>
-              <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm text-ink-2">
-                {s.creator.platforms.slice(0, 2).map((p) => (
-                  <span key={p.platform} className="flex items-center gap-1">
-                    <PlatformIcon p={p.platform} size={13} />
-                    <span className="tnum">{count(p.followers)}</span>
+    <nav aria-label="เครื่องมือ" className="card !px-2 !py-4 sm:!px-4">
+      <ul className="grid grid-cols-4 gap-y-1 lg:grid-cols-6">
+        {TOOLS.map((t) => (
+          <li key={t.label}>
+            <Link
+              href={t.href}
+              onClick={() => t.mode && prepare({ mode: t.mode })}
+              className="flex h-full min-h-[5.5rem] flex-col items-center justify-center gap-2 rounded-2xl px-1 py-3 text-center text-sm transition-colors hover:bg-n-100 sm:min-h-24 sm:text-[0.9375rem]"
+            >
+              <Duo name={t.icon} size={30} />
+              {t.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+const HIRE_KINDS: MarketCategory[] = ["beauty", "fashion", "food", "travel"];
+
+/** creators who take work, shown as the first lines of the hire card */
+export function HirePeople() {
+  const { data, error } = useApi<Paged<ServiceCard>>("/v1/market/services?sort=recommended");
+  return (
+    <>
+      <ul className="mt-4 flex flex-wrap gap-1.5">
+        {HIRE_KINDS.map((k) => (
+          <li key={k}>
+            <Link href={`/hire?cat=${k}`} className={chipClass(false)}>
+              {MARKET_CATEGORIES[k].split("/")[0]}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {error ? null : !data ? (
+        <ListSkeleton rows={3} />
+      ) : (
+        <ul className="mt-4 divide-y divide-[#c6dcf1]">
+          {data.items.slice(0, 3).map((s) => (
+            <li key={s.id}>
+              <Link href={`/hire/services/${s.id}`} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-white/70">
+                <Initial name={s.creator.name} size={44} image={s.creator.avatar} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1 text-[0.9375rem] font-medium">
+                    <span className="truncate">{s.creator.name}</span>
+                    {s.creator.verified && (
+                      <>
+                        <Duo name="shield" size={16} />
+                        <span className="sr-only">ยืนยันตัวตนแล้ว</span>
+                      </>
+                    )}
+                    {s.creator.demo && <SampleTag className="ml-1" />}
                   </span>
-                ))}
-                <span className="flex min-w-0 items-center gap-1.5 max-[420px]:basis-full">
-                  <span className="truncate">{MARKET_CATEGORIES[s.category as MarketCategory]}</span>
-                  {s.creator.demo && <SampleTag className="shrink-0" />}
+                  <span className="block truncate text-sm text-n-700">
+                    {MARKET_CATEGORIES[s.category as MarketCategory]} <span className="tnum">{s.creator.platforms[0] ? `${count(s.creator.platforms[0].followers)} ผู้ติดตาม` : ""}</span>
+                  </span>
                 </span>
-              </span>
+                <span className="text-right">
+                  <span className="block text-xs text-n-700">เริ่มต้น</span>
+                  <span className="tnum font-semibold">{baht(s.startingPrice)}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export function JobsList() {
+  const { data, error } = useApi<Paged<JobPost>>("/v1/market/jobs");
+  if (error) return <p className="mt-4 text-sm text-ink-2">ตอนนี้โหลดประกาศงานไม่ได้ ลองเปิดหน้านี้ใหม่อีกครั้ง</p>;
+  if (!data) return <ListSkeleton rows={4} />;
+  if (!data.items.length) return <p className="mt-4 text-sm text-ink-2">ยังไม่มีประกาศที่เปิดรับตอนนี้</p>;
+  return (
+    <ul className="mt-2">
+      {data.items.slice(0, 6).map((j) => (
+        <li key={j.id}>
+          <Link
+            href={`/jobs/${j.id}`}
+            className="-mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 rounded-2xl px-3 py-3.5 transition-colors hover:bg-n-100 sm:grid-cols-[minmax(0,1fr)_7rem_6rem_8.5rem]"
+          >
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{j.title}</span>
+              <span className="block truncate text-sm text-ink-2">{j.brandName}</span>
             </span>
-            <span className="hidden items-center gap-1 text-sm sm:flex">
-              <Star size={13} className="fill-current text-star" /> {s.rating.toFixed(1)}
-            </span>
-            <span className="w-20 text-right">
-              <span className="block text-xs text-muted">เริ่มต้น</span>
-              <span className="tnum text-base font-semibold">{baht(s.startingPrice)}</span>
-            </span>
+            <span className="truncate text-sm text-ink-2 max-sm:hidden">{MARKET_CATEGORIES[j.category as MarketCategory] ?? ""}</span>
+            <span className="text-sm text-ink-2 max-sm:hidden">ส่ง {thDate(j.due)}</span>
+            <span className="tnum text-right text-lg font-semibold">{j.budgetMin === j.budgetMax ? baht(j.budgetMax) : `${baht(j.budgetMin)}–${j.budgetMax.toLocaleString("en-US")}`}</span>
           </Link>
         </li>
       ))}
@@ -98,40 +174,11 @@ export function HireList() {
   );
 }
 
-export function JobsList() {
-  const { data } = useApi<Paged<JobPost>>("/v1/market/jobs");
-  if (!data) return <ListSkeleton rows={3} />;
+export function ListSkeleton({ rows, className }: { rows: number; className?: string }) {
   return (
-    <>
-      <ul className="divide-y divide-line-2 border-y border-line-2">
-        {data.items.slice(0, 4).map((j) => (
-          <li key={j.id}>
-            <Link href={`/jobs/${j.id}`} className="-mx-3 block rounded-xl px-3 py-3.5 transition-colors hover:bg-desk-2">
-              <span className="flex items-baseline justify-between gap-4">
-                <span className="text-base font-medium leading-snug">{j.title}</span>
-                <span className="tnum shrink-0 text-base font-semibold">
-                  {j.budgetMin === j.budgetMax ? baht(j.budgetMax) : `${baht(j.budgetMin)}–${count(j.budgetMax)}`}
-                </span>
-              </span>
-              <span className="mt-0.5 block text-sm text-ink-2">
-                {j.brandName} ลง {j.platforms.map((p) => PLATFORMS[p]).join(", ")} ส่งงาน {thDate(j.due)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <Link href="/jobs" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-ink underline underline-offset-4 hover:text-sky-deep">
-        ดูงานทั้งหมด
-      </Link>
-    </>
-  );
-}
-
-export function ListSkeleton({ rows }: { rows: number }) {
-  return (
-    <ul className="space-y-2" aria-busy="true" aria-label="กำลังโหลด">
+    <ul className={cn("mt-4 space-y-2", className)} aria-busy="true" aria-label="กำลังโหลด">
       {Array.from({ length: rows }, (_, i) => (
-        <li key={i} className="h-[68px] animate-pulse rounded-xl bg-n-100" />
+        <li key={i} className="h-16 animate-pulse rounded-2xl bg-ink/5" />
       ))}
     </ul>
   );

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Lost } from "@/components/shell/Lost";
 import { Logo } from "@/components/ui/Logo";
+import { SkyTop } from "@/components/ui/SkyTop";
 import { Button, ButtonLink } from "@/components/ui/Button";
 
 /** anything a page did not expect: say the work is safe, let the person try again */
@@ -12,8 +13,9 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
   }, [error]);
   const digest = error instanceof Error && "digest" in error ? String(error.digest) : "";
   return (
-    <main className="min-h-[60vh]">
-      <div className="mx-auto max-w-[1100px] px-4 pt-4 sm:px-6">
+    <main className="relative isolate min-h-dvh">
+      <SkyTop />
+      <div className="wrap pt-6">
         <Logo />
       </div>
       <Lost

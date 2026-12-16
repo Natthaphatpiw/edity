@@ -83,7 +83,7 @@ export function ForgotPassword({ className }: ForgotPasswordProps) {
   return (
     <Card className={cn("w-full max-w-sm", className)}>
       <CardHeader>
-        <CardTitle className="text-xl font-semibold">
+        <CardTitle>
           {localization.auth.forgotPassword}
         </CardTitle>
       </CardHeader>
@@ -154,7 +154,7 @@ export function ForgotPassword({ className }: ForgotPasswordProps) {
             {localization.auth.rememberYourPassword}{" "}
             <Link
               href={`${basePaths.auth}/${viewPaths.auth.signIn}`}
-              className="underline underline-offset-4"
+              className="underline-offset-4"
             >
               {localization.auth.signIn}
             </Link>

@@ -8,7 +8,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MessageSquare, Trash2, Upload } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { VIDEO_TYPES } from "@/lib/api/media";
@@ -19,6 +19,10 @@ import { saveClip } from "@/lib/clips/library";
 import { fileSize } from "@/lib/market/labels";
 import { clock, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { Card, IconTile, Tag } from "@/components/ui/Card";
+import { Duo } from "@/components/ui/Duo";
+import { Facts } from "@/components/ui/Facts";
+import { chipClass } from "@/components/ui/Pick";
 import { ClipWindow, type ClipView } from "@/components/clips/ClipWindow";
 import { CopyButton, reviewUrl } from "@/components/clips/ReviewForm";
 import { JobStatus, useJob } from "@/components/clips/useJob";
@@ -85,8 +89,8 @@ export function VideoLibraryPage() {
         title="คลังวิดีโอ"
         sub={order ? "เลือกคลิปที่จะส่งให้ผู้จ้างตรวจ" : "คลิปทุกตัวที่ทำเสร็จอยู่ที่นี่ แตะคลิปเพื่อส่งตรวจหรือทำเวอร์ชันใหม่"}
         action={
-          <Button variant="line" onClick={() => input.current?.click()} disabled={!!job}>
-            <Upload size={17} /> อัปโหลดคลิป
+          <Button variant={videos.length ? "ink" : "line"} onClick={() => input.current?.click()} disabled={!!job}>
+            <Duo name="upload" size={19} invert={videos.length > 0 && !job} /> อัปโหลดคลิป
           </Button>
         }
       />
@@ -103,41 +107,49 @@ export function VideoLibraryPage() {
         }}
       />
       {order && (
-        <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-sky-tint px-4 py-3 text-sm">
-          <span className="font-semibold">กำลังส่งร่างให้งานที่รับไว้</span>
-          <Link href={`/orders/${order}`} className="font-medium text-sky-deep underline-offset-4 hover:underline">
+        <p className="mt-5 flex flex-wrap items-center gap-x-4 rounded-2xl bg-note-sky py-1 pl-4 pr-2 text-[0.9375rem]">
+          <span className="font-medium">กำลังส่งร่างให้งานที่รับไว้</span>
+          <Link href={`/orders/${order}`} className="inline-flex min-h-11 items-center text-sm text-sky-deep hover:text-ink hover:underline">
             ดูรายละเอียดงาน
           </Link>
-          <button type="button" onClick={() => go({ order: null })} className="ml-auto min-h-9 text-ink-2 hover:text-ink">
+          <button type="button" onClick={() => go({ order: null })} className="ml-auto min-h-11 rounded-full px-3 text-sm text-n-700 hover:bg-white/70 hover:text-ink">
             ยกเลิก
           </button>
         </p>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line-2">
-        <div className="flex gap-5" role="tablist" aria-label="คลังวิดีโอ">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <div className="flex gap-1.5" role="tablist" aria-label="คลังวิดีโอ">
           {(
             [
-              ["clips", `คลิป${videos.length ? ` ${videos.length}` : ""}`],
-              ["links", `ลิงก์ตรวจงาน${count ? ` ${count}` : ""}`],
+              ["clips", "คลิป", videos.length],
+              ["links", "ลิงก์ตรวจงาน", count],
             ] as const
-          ).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go({ tab: k })} className={cn("tnum -mb-px min-h-11 border-b-2 text-base", tab === k ? "border-ink font-semibold" : "border-transparent text-ink-2 hover:text-ink")}>
+          ).map(([k, label, n]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go({ tab: k })} className={chipClass(tab === k, "text-[0.9375rem]")}>
               {label}
+              {n > 0 && <span className={cn("tnum font-normal", tab === k ? "text-white/70" : "text-ink-2")}>{n}</span>}
             </button>
           ))}
         </div>
         {st && (
-          <div className="ml-auto flex items-center gap-3 pb-2 text-sm text-ink-2">
-            <span className="tnum">
-              {fileSize(st.usedBytes)} จาก {fileSize(st.limitBytes)}
-              {st.maxVideos ? ` เก็บแล้ว ${st.videos} จาก ${st.maxVideos} คลิป` : ""}
-            </span>
-            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-n-100" role="meter" aria-label="พื้นที่ที่ใช้ไป" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used * 100)}>
-              <span className={cn("block h-full origin-left rounded-full", used > 0.9 ? "bg-warn" : "bg-ink")} style={{ transform: `scaleX(${used})` }} />
-            </span>
+          <div className="w-full text-sm sm:w-auto sm:min-w-72">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="tnum text-n-700">
+                <span className="text-[0.9375rem] font-semibold text-ink">{fileSize(st.usedBytes)}</span> จาก {fileSize(st.limitBytes)}
+              </span>
+              {st.maxVideos ? (
+                <span className="tnum text-ink-2">
+                  เก็บแล้ว {st.videos} จาก {st.maxVideos} คลิป
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-n-200" role="meter" aria-label="พื้นที่ที่ใช้ไป" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used * 100)}>
+              {/* a sliver stays visible however little is used */}
+              <div className={cn("h-full rounded-full", used > 0.9 ? "bg-warn" : "bg-ink")} style={{ width: `${Math.max(used * 100, used > 0 ? 3 : 0)}%` }} />
+            </div>
             {user.plan !== "pro" && (used > 0.7 || (st.maxVideos && st.videos >= st.maxVideos - 1)) && (
-              <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "คลังวิดีโอใหญ่ขึ้น" })} className="min-h-9 font-semibold text-ink underline underline-offset-4">
+              <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "คลังวิดีโอใหญ่ขึ้น" })} className="-mb-2 min-h-11 font-medium text-sky-deep hover:text-ink hover:underline">
                 เพิ่มพื้นที่
               </button>
             )}
@@ -152,7 +164,7 @@ export function VideoLibraryPage() {
       {tab === "links" ? (
         <Links data={links.data?.items} error={links.error} reload={links.reload} />
       ) : vids.error && !vids.data ? (
-        <div className="mt-6 grid justify-items-start gap-3">
+        <div className="mt-5 grid justify-items-start gap-3">
           <Problem>{vids.error}</Problem>
           <Button variant="line" size="sm" onClick={vids.reload}>
             ลองอีกครั้ง
@@ -161,31 +173,31 @@ export function VideoLibraryPage() {
       ) : !vids.data ? (
         <div className="mt-6 grid grid-cols-2 gap-4 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5" aria-busy>
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="aspect-[9/16] animate-pulse rounded-xl bg-n-50" />
+            <div key={i} className="aspect-[9/16] animate-pulse rounded-[1.25rem] bg-ink/5" />
           ))}
         </div>
       ) : videos.length === 0 ? (
-        <div className="mt-6">
-          <Empty title="ยังไม่มีคลิปในคลัง" action={<ButtonLink href={order ? `/studio?order=${encodeURIComponent(order)}` : "/studio"}>ตัดคลิปแรก</ButtonLink>}>
+        <div className="mt-5">
+          <Empty icon="video" title="ยังไม่มีคลิปในคลัง" action={<ButtonLink href={order ? `/studio?order=${encodeURIComponent(order)}` : "/studio"}>ตัดคลิปแรก</ButtonLink>}>
             ตัดคลิปเสร็จแล้วกด “เก็บเข้าคลังวิดีโอ” หรืออัปโหลดคลิปที่มีอยู่แล้ว
           </Empty>
         </div>
       ) : (
-        <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5">
+        <ul className="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-5 sm:gap-x-5 sm:gap-y-6 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5">
           {videos.map((v) => (
             <li key={v.id}>
-              <button type="button" onClick={() => go({ clip: v.id })} className="group block w-full text-left">
-                <span className="relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-xl bg-n-900">
+              <button type="button" onClick={() => go({ clip: v.id })} className="group block w-full rounded-[1.25rem] text-left">
+                <span className="relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-[1.25rem] bg-n-900 shadow-note transition-[translate,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-lift motion-reduce:group-hover:translate-y-0">
                   {v.thumb ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a poster frame the browser made at upload, served from the API
                     <img src={v.thumb} alt="" loading="lazy" className="h-full w-full object-contain" />
                   ) : (
                     <video src={`${v.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-contain" aria-hidden tabIndex={-1} />
                   )}
-                  {v.duration > 0 && <span className="tnum absolute bottom-2 right-2 rounded-md bg-ink/75 px-1.5 py-0.5 text-xs text-white">{clock(v.duration)}</span>}
+                  {v.duration > 0 && <span className="tnum absolute bottom-2.5 right-2.5 rounded-full bg-ink/75 px-2 py-0.5 text-xs text-white">{clock(v.duration)}</span>}
                 </span>
-                <span className="mt-2 block truncate text-sm font-medium group-hover:underline">{v.title}</span>
-                <span className="block truncate text-sm text-ink-2">{v.variantLabel || thDate(v.createdAt)}</span>
+                <span className="mt-2.5 block truncate px-1 text-[0.9375rem] font-medium">{v.title}</span>
+                <span className="block truncate px-1 text-sm text-ink-2">{v.variantLabel || thDate(v.createdAt)}</span>
               </button>
             </li>
           ))}
@@ -219,6 +231,9 @@ export function VideoLibraryPage() {
 
 const ACCESS: Record<ReviewLink["accessMode"], string> = { public: "ทุกคนที่มีลิงก์", password: "ต้องใส่รหัส", emails: "เฉพาะอีเมลที่เลือก" };
 
+/** the colour of a link's state: done, the client wants something, or nothing new */
+const toneOf = (r: ReviewLink) => (r.released || r.approvedAt ? "good" : r.changesRequestedAt && !(r.expiresAt && Date.parse(r.expiresAt) < Date.now()) ? "warn" : "plain");
+
 function stateOf(r: ReviewLink): string {
   if (r.released) return "ปล่อยไฟล์จริงแล้ว";
   if (r.approvedAt) return `${r.approvedBy || "ลูกค้า"} อนุมัติแล้ว`;
@@ -231,12 +246,12 @@ function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | n
   const [asking, setAsking] = useState<ReviewLink | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (error && !data) return <Problem className="mt-6">{error}</Problem>;
-  if (!data) return <div className="mt-6 h-24 animate-pulse rounded-2xl bg-n-50" aria-busy />;
+  if (error && !data) return <Problem className="mt-5">{error}</Problem>;
+  if (!data) return <div className="mt-5 h-40 animate-pulse rounded-3xl bg-ink/5" aria-busy />;
   if (!data.length)
     return (
-      <div className="mt-6">
-        <Empty title="ยังไม่มีลิงก์ตรวจงาน">เปิดคลิปในคลังแล้วกด “ส่งลิงก์ให้ลูกค้าตรวจ”</Empty>
+      <div className="mt-5">
+        <Empty icon="link" title="ยังไม่มีลิงก์ตรวจงาน">เปิดคลิปในคลังแล้วกด “ส่งลิงก์ให้ลูกค้าตรวจ”</Empty>
       </div>
     );
   const remove = async () => {
@@ -255,32 +270,35 @@ function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | n
   };
   return (
     <>
-      <ul className="mt-4 divide-y divide-line-2">
-        {data.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-            <div className="min-w-0 flex-1 basis-60">
-              <Link href={`/review/${r.token}`} className="block truncate text-base font-semibold hover:underline">
-                {r.title}
-              </Link>
-              <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-ink-2">
-                <span className={cn(r.approvedAt && "text-good", r.changesRequestedAt && !r.approvedAt && "text-warn")}>{stateOf(r)}</span>
-                <span>รอบที่ {r.round}</span>
-                <span>{r.orderId ? "ผูกกับออเดอร์" : ACCESS[r.accessMode]}</span>
-                {r.expiresAt && <span>ถึง {thDate(r.expiresAt)}</span>}
-                {!!r.commentCount && (
-                  <span className="inline-flex items-center gap-1 font-medium text-ink">
-                    <MessageSquare size={13} /> {r.commentCount} จุดที่ยังไม่แก้
-                  </span>
-                )}
-              </p>
-            </div>
-            <CopyButton size="sm" text={reviewUrl(r.token)} />
-            <button type="button" onClick={() => (setErr(null), setAsking(r))} aria-label={`ลบลิงก์ ${r.title}`} className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-n-100 hover:text-bad">
-              <Trash2 size={17} />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Card as="div" className="mt-5 !py-2 sm:!py-3">
+        <ul className="divide-y divide-line-2">
+          {data.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3.5">
+              <IconTile name="chatCheck" className="max-sm:hidden" />
+              <div className="min-w-0 flex-1 basis-60">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <Link href={`/review/${r.token}`} className="max-w-full truncate font-medium hover:text-sky-deep">
+                    {r.title}
+                  </Link>
+                  <Tag tone={toneOf(r)}>{stateOf(r)}</Tag>
+                </div>
+                <Facts className="tnum mt-0.5 text-sm text-ink-2">
+                  {`รอบที่ ${r.round}`}
+                  {r.orderId ? "ผูกกับออเดอร์" : ACCESS[r.accessMode]}
+                  {r.expiresAt && `ถึง ${thDate(r.expiresAt)}`}
+                  {!!r.commentCount && <span className="font-medium text-ink">{r.commentCount} จุดที่ยังไม่แก้</span>}
+                </Facts>
+              </div>
+              <div className="flex items-center gap-1">
+                <CopyButton size="sm" text={reviewUrl(r.token)} />
+                <button type="button" onClick={() => (setErr(null), setAsking(r))} aria-label={`ลบลิงก์ ${r.title}`} className="grid size-11 place-items-center rounded-full text-ink-2 transition-colors hover:bg-bad-tint hover:text-bad">
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
       {asking && (
         <Modal
           title="ลบลิงก์ตรวจงานนี้"
@@ -291,7 +309,7 @@ function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | n
               <Button variant="quiet" onClick={() => setAsking(null)} disabled={busy}>
                 ไม่ลบ
               </Button>
-              <Button variant="danger" onClick={() => void remove()} disabled={busy}>
+              <Button variant="delete" onClick={() => void remove()} disabled={busy}>
                 {busy ? "กำลังลบ…" : "ลบลิงก์"}
               </Button>
             </>

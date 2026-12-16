@@ -3,7 +3,7 @@
 import { getProviderId } from "@better-auth-ui/core"
 import { useAuth, useListAccounts } from "@better-auth-ui/react"
 import { Fragment } from "react"
-import { Card, CardContent } from "@/components/shadcn/card"
+import { Card, CardContent, CardHeader } from "@/components/shadcn/card"
 import {
   Item,
   ItemContent,
@@ -72,11 +72,12 @@ export function LinkedAccounts({ className }: LinkedAccountsProps) {
 
   return (
     <div>
-      <h2 className="mb-3 text-base font-semibold">
-        {localization.settings.linkedAccounts}
-      </h2>
-
-      <Card className={cn("p-0", className)}>
+      <Card className={cn("gap-0 p-0!", className)}>
+        <CardHeader className="pt-(--card-spacing) pb-1">
+          <h2 className="text-xl font-semibold">
+            {localization.settings.linkedAccounts}
+          </h2>
+        </CardHeader>
         <CardContent className="p-0">
           <ItemGroup className="gap-0">
             {isPending

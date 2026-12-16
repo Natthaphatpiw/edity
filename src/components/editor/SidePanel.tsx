@@ -1,27 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  AudioLines,
-  Clapperboard,
-  Film,
-  Image as ImageIcon,
-  ImagePlus,
-  Music2,
-  Palette,
-  Pause,
-  Play,
-  Plus,
-  Search,
-  Smile,
-  Sparkles,
-  TriangleAlert,
-  Type,
-  Upload,
-  Loader2,
-  MessageSquareText,
-} from "lucide-react";
-import type { MediaAsset } from "@/lib/editor/types";
+import { AudioLines, Image as ImageIcon, Loader2, MessageSquareText, Pause, Play, Plus, Search, TriangleAlert } from "lucide-react";
+import { Duo } from "@/components/ui/Duo";
+import { Segmented } from "@/components/ui/Pick";
+import { ASPECT_SIZES, type AspectRatio, type MediaAsset } from "@/lib/editor/types";
 import { blobForAsset } from "@/lib/editor/persist";
 import { mainTrack } from "@/lib/editor/ops";
 import { handOver, handOverOverlays } from "@/lib/studio/intake";
@@ -36,6 +19,7 @@ import { soundToItem, useSounds } from "@/lib/library/online";
 import { SOUND_CATEGORIES, type SoundKind } from "@/lib/api/types";
 import { FONT_FAMILIES } from "./fonts-client";
 import {
+  addAssetAsLayer,
   addAssetToTimeline,
   addEffect,
   addLibraryItem,
@@ -47,115 +31,100 @@ import {
 } from "./actions";
 import { Chip, btn, cx, fmtTime } from "./ui";
 import { AIImageTab } from "./AIImageTab";
+import { BackgroundControls } from "./Inspector";
+import type { LibraryPage } from "./tools";
 
-type Tab = "media" | "audio" | "text" | "stickers" | "effects" | "transitions" | "filters" | "ai-image";
-
-/** the category row: the order editors are used to (media, sound, text, decoration, colour), Edity's own AI pictures last */
-const TABS: { id: Tab; label: string; icon: typeof Film }[] = [
-  { id: "media", label: "สื่อ", icon: Film },
-  { id: "audio", label: "เสียง", icon: Music2 },
-  { id: "text", label: "ข้อความ", icon: Type },
-  { id: "stickers", label: "สติกเกอร์", icon: Smile },
-  { id: "effects", label: "เอฟเฟกต์", icon: Sparkles },
-  { id: "transitions", label: "ทรานสิชัน", icon: Clapperboard },
-  { id: "filters", label: "ฟิลเตอร์", icon: Palette },
-  { id: "ai-image", label: "ภาพ AI", icon: ImagePlus },
-];
-
-export function SidePanel() {
-  const [tab, setTab] = useState<Tab>("media");
+/** one page of the library: what it shows is picked on the rail (or the bottom dock of a phone) */
+export function SidePanel({ page }: { page: LibraryPage }) {
   const [audioKind, setAudioKind] = useState<SoundKind>("music");
-  const [textKind, setTextKind] = useState<"text" | "captions">("text");
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <nav className="ed-scroll flex shrink-0 items-stretch overflow-x-auto border-b border-ed-line bg-ed-panel px-1 dock:grid dock:grid-cols-4 dock:overflow-visible dock:xl:grid-cols-8" role="tablist" aria-label="หมวดของคลัง">
-        {TABS.map((t) => {
-          const on = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => setTab(t.id)}
-              className={cx(
-                "relative flex min-w-[58px] flex-1 shrink-0 flex-col items-center gap-0.5 rounded-lg px-0.5 pb-2.5 pt-2 text-xs transition-colors dock:min-w-0",
-                on ? "font-semibold text-ed-text" : "text-ed-muted hover:bg-n-100 hover:text-ed-text",
-              )}
-            >
-              <t.icon size={18} strokeWidth={on ? 2.3 : 2} aria-hidden />
-              <span className="whitespace-nowrap">{t.label}</span>
-              {on && <span aria-hidden className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-lime ring-1 ring-lime-deep" />}
-            </button>
-          );
-        })}
-      </nav>
-      <div className="ed-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-ed-panel">
-        {tab === "media" && <MediaTab />}
-        {tab === "ai-image" && <AIImageTab />}
-        {tab === "audio" && (
-          <>
-            <SubTabs
+    <div className="ed-scroll h-full min-w-0 overflow-y-auto">
+      {page === "media" && <MediaTab key="media" />}
+      {page === "overlay" && <MediaTab key="overlay" layer />}
+      {page === "ai-image" && <AIImageTab />}
+      {page === "audio" && (
+        <>
+          <PanelTitle hint="ใช้ในคลิปขายของได้ ไม่ต้องให้เครดิต ลากลงไทม์ไลน์หรือกดบวก">เสียง</PanelTitle>
+          <div className="px-4 pb-3">
+            <Segmented
               label="ชนิดของเสียง"
+              size="sm"
               value={audioKind}
               onChange={setAudioKind}
               options={[
-                { value: "music", label: "เพลงประกอบ" },
-                { value: "sfx", label: "เสียงเอฟเฟกต์" },
+                ["music", "เพลงประกอบ"],
+                ["sfx", "เสียงเอฟเฟกต์"],
               ]}
+              className="flex !bg-n-100"
             />
-            {audioKind === "music" ? (
-              <LibraryTab key="music" kind="music" builtIn={MUSIC_LIBRARY} title="เพลงประกอบ" />
-            ) : (
-              <LibraryTab key="sfx" kind="sfx" builtIn={SFX_LIBRARY} title="เสียงเอฟเฟกต์" />
-            )}
-          </>
-        )}
-        {tab === "text" && (
-          <>
-            <SubTabs
-              label="ชนิดของข้อความ"
-              value={textKind}
-              onChange={setTextKind}
-              options={[
-                { value: "text", label: "ข้อความ" },
-                { value: "captions", label: "ซับไตเติล" },
-              ]}
-            />
-            {textKind === "text" ? <TextTab /> : <CaptionsTab />}
-          </>
-        )}
-        {tab === "stickers" && <StickersTab />}
-        {tab === "effects" && <EffectsTab />}
-        {tab === "transitions" && <TransitionsTab />}
-        {tab === "filters" && <FiltersTab />}
+          </div>
+          {audioKind === "music" ? <LibraryTab key="music" kind="music" builtIn={MUSIC_LIBRARY} /> : <LibraryTab key="sfx" kind="sfx" builtIn={SFX_LIBRARY} />}
+        </>
+      )}
+      {page === "text" && <TextTab />}
+      {page === "captions" && <CaptionsTab />}
+      {page === "stickers" && <StickersTab />}
+      {page === "effects" && <EffectsTab />}
+      {page === "transitions" && <TransitionsTab />}
+      {page === "filters" && <FiltersTab />}
+      {page === "size" && <SizeTab />}
+      {page === "background" && (
+        <div>
+          <PanelTitle>พื้นหลัง</PanelTitle>
+          <div className="space-y-3 px-4 pb-4">
+            <BackgroundControls />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PanelTitle({ children, hint, action }: { children: React.ReactNode; hint?: string; action?: React.ReactNode }) {
+  return (
+    <div className="px-4 pb-3 pt-4 undock:pt-1">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-ed-text undock:sr-only">{children}</h2>
+        {action}
       </div>
-    </div>
-  );
-}
-
-function SubTabs<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
-  return (
-    <div className="flex gap-1.5 px-4 pt-3" role="group" aria-label={label}>
-      {options.map((o) => (
-        <Chip key={o.value} active={o.value === value} onClick={() => onChange(o.value)}>
-          {o.label}
-        </Chip>
-      ))}
-    </div>
-  );
-}
-
-function PanelTitle({ children, hint }: { children: React.ReactNode; hint?: string }) {
-  return (
-    <div className="px-4 pb-2 pt-3.5">
-      <h2 className="text-sm font-semibold text-ed-text">{children}</h2>
       {hint && <p className="mt-0.5 text-xs leading-relaxed text-ed-muted">{hint}</p>}
     </div>
   );
 }
 
-function MediaTab() {
+/** the frame shapes, drawn to scale so the choice can be seen before it is read */
+function SizeTab() {
+  const aspect = useEditor((s) => s.project.aspectRatio);
+  return (
+    <div>
+      <PanelTitle hint="คลิปบนไทม์ไลน์ปรับตามสัดส่วนที่เลือกทันที">ขนาด</PanelTitle>
+      <div className="grid grid-cols-2 gap-2 px-4 pb-4" role="radiogroup" aria-label="สัดส่วนภาพ">
+        {(Object.entries(ASPECT_SIZES) as [AspectRatio, (typeof ASPECT_SIZES)[AspectRatio]][]).map(([k, v]) => {
+          const on = k === aspect;
+          const f = 40 / Math.max(v.w, v.h);
+          return (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => useEditor.getState().commit((p) => ({ ...p, aspectRatio: k }))}
+              className={cx("flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 text-xs transition-colors", on ? "bg-ed-text font-medium text-white" : "bg-n-100 text-ed-text hover:bg-n-200")}
+            >
+              <span className="grid size-10 place-items-center">
+                <span className={cx("block rounded-[3px] border-2", on ? "border-white" : "border-ed-text")} style={{ width: v.w * f, height: v.h * f }} />
+              </span>
+              <span className="text-center leading-tight">{v.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** the files of this project. As the "ซ้อนคลิป" page, adding one puts it on a layer over the main clip */
+function MediaTab({ layer }: { layer?: boolean }) {
   const allAssets = useEditor((s) => s.project.assets);
   const assets = useMemo(() => allAssets.filter((a) => a.source === "upload"), [allAssets]);
   const signals = useEditor((s) => s.signals);
@@ -198,49 +167,61 @@ function MediaTab() {
   };
 
   return (
-    <div>
-      <PanelTitle hint="วิดีโอ เสียง หรือรูป แนะนำแนวตั้ง 9:16 ไฟล์อยู่ในเครื่องคุณ">คลังสื่อ</PanelTitle>
-      <div className="px-4">
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            void handle(e.dataTransfer.files);
-          }}
-          className={cx(
-            "flex w-full flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-6 text-xs transition",
-            over ? "border-ed-accent bg-sky-tint text-sky-ink" : "border-n-300 text-n-700 hover:border-n-400 hover:bg-ed-panel-2",
-          )}
-        >
-          {busy ? <Loader2 size={20} className="animate-spin" /> : <Upload size={20} />}
-          <span className="font-medium">{busy ? "กำลังนำเข้า…" : "นำเข้า / ลากไฟล์มาวาง"}</span>
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept="video/*,audio/*,image/*"
-          className="hidden"
-          onChange={(e) => {
-            void handle(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        {err.map((m) => (
-          <p key={m} role="alert" className="mt-2 text-xs text-bad">
-            {m}
-          </p>
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-2 p-4">
-        {assets.map((a) => {
+    <div
+      className={cx("min-h-full transition-colors", over && "bg-note-sky")}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(false);
+        void handle(e.dataTransfer.files);
+      }}
+    >
+      <PanelTitle
+        hint={layer ? "เลือกรูปหรือวิดีโอมาวางทับคลิปหลักตรงหัวอ่าน" : "วิดีโอ เสียง หรือรูป แนะนำแนวตั้ง 9:16 ไฟล์อยู่ในเครื่องคุณ"}
+        action={
+          assets.length > 0 && (
+            <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={cx(btn.ink, "h-9 shrink-0 font-medium undock:ml-auto pointer-coarse:h-11")}>
+              {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
+              {busy ? "กำลังนำเข้า" : "เพิ่มคลิป"}
+            </button>
+          )
+        }
+      >
+        {layer ? "ซ้อนคลิป" : "คลิปของฉัน"}
+      </PanelTitle>
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept="video/*,audio/*,image/*"
+        className="hidden"
+        onChange={(e) => {
+          void handle(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {assets.length === 0 && (
+        <div className="px-4">
+          <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className="dropzone flex w-full flex-col items-center gap-2 px-4 py-9 text-sm text-ed-text">
+            {busy ? <Loader2 size={26} className="animate-spin" /> : <Duo name="upload" size={30} />}
+            <span className="font-medium">{busy ? "กำลังนำเข้า…" : "เพิ่มคลิป"}</span>
+            {!busy && <span className="text-xs text-ed-muted undock:hidden">หรือลากไฟล์มาวางตรงนี้</span>}
+          </button>
+        </div>
+      )}
+      {err.map((m) => (
+        <p key={m} role="alert" className="mx-4 mt-2 rounded-xl bg-bad-tint px-3 py-2 text-xs text-bad">
+          {m}
+        </p>
+      ))}
+      <div className="grid grid-cols-2 gap-x-2.5 gap-y-3 px-4 pb-4 undock:grid-cols-3 sm:undock:grid-cols-5">
+        {assets.filter((a) => !layer || a.kind !== "audio").map((a) => {
           const sig = signals[a.id];
           const audioIssue =
             a.kind === "video"
@@ -260,24 +241,24 @@ function MediaTab() {
                 // the timeline can read only the types while dragging; this one opens its "new row" strip
                 if (a.kind !== "audio") e.dataTransfer.setData("application/x-edity-visual", "1");
               }}
-              className="group relative cursor-grab overflow-hidden rounded-lg bg-ed-panel-2 ring-1 ring-ed-line"
+              className="group relative min-w-0 cursor-grab"
             >
-              <div className="relative grid aspect-square place-items-center overflow-hidden bg-n-100">
-                {a.thumbnail ? (
+              <div className="relative grid aspect-[6/5] place-items-center overflow-hidden rounded-2xl bg-n-100">
+                {a.thumbnail || a.kind === "image" ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={a.thumbnail} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  <img src={a.thumbnail ?? a.url} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 ) : a.kind === "audio" ? (
                   <AudioLines size={22} className="text-ed-muted" />
                 ) : (
                   <ImageIcon size={22} className="text-ed-muted" />
                 )}
               </div>
-              <div className="flex items-center justify-between gap-1 px-1.5 py-1 text-xs text-ed-muted">
-                <span className="truncate">{a.name}</span>
-                {a.duration > 0 && <span className="shrink-0 tabular-nums">{fmtTime(a.duration)}</span>}
+              <div className="px-0.5 pt-1 text-xs">
+                <p className="truncate text-ed-text">{a.name}</p>
+                {a.duration > 0 && <p className="tnum text-ed-muted">{fmtTime(a.duration)}</p>}
               </div>
               {sig === "pending" && (
-                <span className="absolute left-1 top-1 rounded bg-n-900/75 px-1 text-xs text-white">วิเคราะห์เสียง…</span>
+                <span className="absolute left-1.5 top-1.5 rounded-md bg-n-900/75 px-1.5 text-xs text-white">วิเคราะห์เสียง…</span>
               )}
               {audioIssue && (
                 <span
@@ -286,7 +267,7 @@ function MediaTab() {
                       ? "ไฟล์ต้นฉบับนี้ไม่มีเสียงหรือเสียงเงียบสนิท กรุณาตรวจสอบไฟล์"
                       : `เสียงต้นฉบับเบาผิดปกติ (พีค ${peakDb ?? "?"} dBFS) แนะนำให้ตรวจสอบไฟล์ต้นฉบับ`
                   }
-                  className="absolute left-1 top-1 flex items-center gap-0.5 rounded bg-warn-tint px-1.5 py-0.5 text-xs font-semibold text-warn ring-1 ring-warn/30"
+                  className="absolute left-1.5 top-1.5 flex items-center gap-0.5 rounded-md bg-warn-tint px-1.5 py-0.5 text-xs font-medium text-warn"
                 >
                   <TriangleAlert size={10} />
                   {audioIssue === "no-audio" ? "ไม่มีเสียง" : "เสียงเบามาก"}
@@ -299,9 +280,9 @@ function MediaTab() {
                   title={a.userPrompt ? `สั่งไว้: ${a.userPrompt}` : "บอก AI ว่าจะวางตรงไหน"}
                   onClick={() => void askPlacement(a)}
                   className={cx(
-                    "absolute bottom-8 right-1 grid h-7 w-10 place-items-center rounded-full shadow-object transition pointer-coarse:h-11",
-                    a.userPrompt ? "bg-ed-accent text-white" : "bg-white text-ed-text ring-1 ring-ed-line hover:bg-ed-panel-2",
-                    !a.userPrompt && "mouse:w-7 mouse:opacity-0 mouse:focus-visible:opacity-100 mouse:group-hover:opacity-100",
+                    "absolute left-1.5 top-[calc(50%-1.25rem)] grid h-8 w-10 place-items-center rounded-full shadow-raise transition-opacity pointer-coarse:size-9 mouse:w-8",
+                    a.userPrompt ? "bg-ed-accent text-white" : "bg-white text-ed-text hover:bg-raise-hover",
+                    !a.userPrompt && "mouse:opacity-0 mouse:focus-visible:opacity-100 mouse:group-hover:opacity-100",
                   )}
                 >
                   <MessageSquareText size={14} />
@@ -310,10 +291,10 @@ function MediaTab() {
               <button
                 type="button"
                 aria-label={`เพิ่ม ${a.name} ลงไทม์ไลน์`}
-                onClick={() => addAssetToTimeline(a)}
-                className="absolute right-1 top-1 grid h-7 w-10 place-items-center rounded-full bg-ed-text text-white opacity-100 shadow-object transition hover:bg-n-700 pointer-coarse:h-11 mouse:w-7 mouse:opacity-0 mouse:focus-visible:opacity-100 mouse:group-hover:opacity-100"
+                onClick={() => (layer ? addAssetAsLayer(a) : addAssetToTimeline(a))}
+                className="absolute right-1.5 top-1.5 grid size-8 place-items-center rounded-full bg-ed-text text-white shadow-raise transition-opacity hover:bg-n-700 pointer-coarse:size-9 mouse:opacity-0 mouse:focus-visible:opacity-100 mouse:group-hover:opacity-100"
               >
-                <Plus size={14} />
+                <Plus size={16} />
               </button>
             </div>
           );
@@ -336,7 +317,7 @@ function TextTab() {
   ];
   return (
     <div>
-      <PanelTitle hint="กดเพื่อเพิ่มที่หัวอ่าน แล้วแก้ข้อความในแผงขวา">ข้อความ</PanelTitle>
+      <PanelTitle hint="กดเพื่อเพิ่มที่หัวอ่าน แล้วแก้ข้อความในแผงปรับแต่ง">ข้อความ</PanelTitle>
       {groups.map((g) => (
         <div key={g.title} className="px-4 pb-3">
           <h3 className="mb-2 text-xs font-medium text-n-700">{g.title}</h3>
@@ -348,7 +329,7 @@ function TextTab() {
                   key={id}
                   type="button"
                   onClick={() => addText(id)}
-                  className="grid h-14 place-items-center overflow-hidden rounded-lg bg-n-800 px-2 ring-1 ring-n-900/10 transition hover:ring-2 hover:ring-ed-accent"
+                  className="grid h-14 place-items-center overflow-hidden rounded-xl bg-n-700 px-2 transition-colors hover:bg-n-800"
                 >
                   <span
                     style={{
@@ -386,7 +367,7 @@ function CaptionsTab() {
   };
   return (
     <div>
-      <PanelTitle hint="ซับไทยตัดบรรทัดตามคำ ไม่ตัดกลางคำ เน้นคำสำคัญเป็นสีได้">ซับไตเติล</PanelTitle>
+      <PanelTitle hint="ซับไทยตัดบรรทัดตามคำ ไม่ตัดกลางคำ เน้นคำสำคัญเป็นสีได้">ซับ</PanelTitle>
       <div className="space-y-2 px-4">
         <button
           type="button"
@@ -414,7 +395,7 @@ function CaptionsTab() {
                 key={id}
                 type="button"
                 onClick={() => (captions ? applyStyle(id) : addText(id))}
-                className="grid h-12 place-items-center rounded-lg bg-n-700 ring-1 ring-n-900/10 transition hover:ring-2 hover:ring-ed-accent"
+                className="grid h-12 place-items-center overflow-hidden rounded-xl bg-n-700 transition-colors hover:bg-n-800"
               >
                 <span
                   style={{
@@ -467,7 +448,7 @@ interface SoundRow {
 
 const soundLength = (it: LibraryItem) => (it.kind === "music" ? fmtTime(it.duration) : `${it.duration.toFixed(1)} วิ`);
 
-function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: LibraryItem[]; title: string }) {
+function LibraryTab({ kind, builtIn }: { kind: SoundKind; builtIn: LibraryItem[] }) {
   const { sounds, failed, retry } = useSounds(kind);
   const [category, setCategory] = useState("");
   const [q, setQ] = useState("");
@@ -503,9 +484,8 @@ function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: Librar
 
   return (
     <div>
-      <PanelTitle hint="ใช้ในคลิปขายของได้ ไม่ต้องให้เครดิต ลากลงไทม์ไลน์หรือกด +">{title}</PanelTitle>
-      <div className="px-3">
-        <label className="flex h-9 items-center gap-2 rounded-lg bg-ed-panel px-2.5 ring-1 ring-ed-line focus-within:ring-ed-accent pointer-coarse:h-11">
+      <div className="px-4">
+        <label className="flex h-10 items-center gap-2 rounded-full bg-n-100 px-3.5 ring-1 ring-transparent focus-within:bg-white focus-within:ring-ed-accent pointer-coarse:h-11">
           <Search size={14} className="shrink-0 text-ed-muted" aria-hidden />
           <input
             type="search"
@@ -513,7 +493,7 @@ function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: Librar
             onChange={(e) => setQ(e.target.value)}
             placeholder={kind === "music" ? "ค้นหาเพลง เช่น ชิล, piano" : "ค้นหาเสียง เช่น ป๊อป, coin"}
             aria-label={kind === "music" ? "ค้นหาเพลง" : "ค้นหาเสียงเอฟเฟกต์"}
-            className="min-w-0 flex-1 bg-transparent text-xs text-ed-text outline-none placeholder:text-n-500"
+            className="min-w-0 flex-1 bg-transparent text-xs text-ed-text outline-none placeholder:text-n-600"
           />
         </label>
         {used.length > 1 && (
@@ -529,13 +509,13 @@ function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: Librar
           </div>
         )}
       </div>
-      <ul className="mt-3 space-y-1.5 px-3 pb-3">
+      <ul className="mt-2 px-2 pb-3">
         {shown.map(({ item: it, note }) => (
           <li
             key={it.id}
             draggable
             onDragStart={(e) => e.dataTransfer.setData("application/x-edity-library", it.id)}
-            className="flex cursor-grab items-center gap-2 rounded-lg bg-ed-panel px-2 py-2 ring-1 ring-ed-line transition-colors hover:bg-ed-panel-2"
+            className="flex cursor-grab items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-n-100"
           >
             <button
               type="button"
@@ -543,8 +523,8 @@ function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: Librar
               aria-pressed={playing === it.id}
               onClick={() => toggle(it)}
               className={cx(
-                "grid h-8 w-10 shrink-0 place-items-center rounded-full transition-colors pointer-coarse:h-11 mouse:w-8",
-                playing === it.id ? "bg-sky-tint text-sky-ink" : "bg-n-100 text-n-700 hover:bg-n-200",
+                "grid size-9 shrink-0 place-items-center rounded-full transition-colors pointer-coarse:size-11",
+                playing === it.id ? "bg-ed-text text-white" : "bg-tr-sound text-sky-ink hover:bg-sky-2",
               )}
             >
               {playing === it.id ? <Pause size={14} /> : <Play size={14} />}
@@ -560,9 +540,9 @@ function LibraryTab({ kind, builtIn, title }: { kind: SoundKind; builtIn: Librar
               type="button"
               aria-label={`เพิ่ม ${it.label}`}
               onClick={() => addLibraryItem(it)}
-              className="grid h-7 w-10 shrink-0 place-items-center rounded-full bg-ed-text text-white transition-colors hover:bg-n-700 pointer-coarse:h-11 mouse:w-7"
+              className="grid size-8 shrink-0 place-items-center rounded-full text-ed-text transition-colors hover:bg-ed-text hover:text-white pointer-coarse:size-11"
             >
-              <Plus size={14} />
+              <Plus size={17} />
             </button>
           </li>
         ))}
@@ -593,7 +573,7 @@ function StickersTab() {
       <PanelTitle hint="กดเพื่อวางที่หัวอ่าน แล้วลากย้ายในจอพรีวิว">สติกเกอร์</PanelTitle>
       <div className="grid grid-cols-5 gap-1.5 px-4 pb-4">
         {STICKER_SET.map((e) => (
-          <button key={e} type="button" onClick={() => addSticker(e)} className="grid aspect-square place-items-center rounded-lg bg-ed-panel-2 text-2xl ring-1 ring-ed-line transition-colors hover:bg-n-100">
+          <button key={e} type="button" onClick={() => addSticker(e)} className="grid aspect-square place-items-center rounded-xl bg-n-100 text-2xl transition-colors hover:bg-n-200">
             {e}
           </button>
         ))}
@@ -608,7 +588,7 @@ function EffectsTab() {
       <PanelTitle hint="วางเป็นเลเยอร์เอฟเฟกต์ที่หัวอ่าน ครอบทุกอย่างที่อยู่ข้างใต้">เอฟเฟกต์</PanelTitle>
       <div className="grid grid-cols-2 gap-2 px-4 pb-4">
         {(Object.keys(EFFECT_LABELS) as EffectKind[]).map((k) => (
-          <button key={k} type="button" onClick={() => addEffect(k)} className="min-h-11 rounded-lg bg-ed-panel px-3 py-3 text-xs text-ed-text ring-1 ring-ed-line transition hover:ring-n-400">
+          <button key={k} type="button" onClick={() => addEffect(k)} className="min-h-12 rounded-2xl bg-n-100 px-3 py-2.5 text-xs text-ed-text transition-colors hover:bg-n-200">
             {EFFECT_LABELS[k]}
           </button>
         ))}
@@ -628,7 +608,7 @@ function TransitionsTab() {
             key={k}
             type="button"
             onClick={() => setMsg(applyTransition(k) ? `ใส่ “${TRANSITION_LABELS[k]}” แล้ว` : "เลือกคลิปวิดีโอก่อน")}
-            className="min-h-11 rounded-lg bg-ed-panel px-3 py-3 text-xs text-ed-text ring-1 ring-ed-line transition hover:ring-n-400"
+            className="min-h-12 rounded-2xl bg-n-100 px-3 py-2.5 text-xs text-ed-text transition-colors hover:bg-n-200"
           >
             {TRANSITION_LABELS[k]}
           </button>
@@ -643,14 +623,14 @@ function FiltersTab() {
   const hasSel = useEditor((s) => s.selection.length > 0);
   return (
     <div>
-      <PanelTitle hint={hasSel ? "ใช้กับคลิปที่เลือก" : "ยังไม่ได้เลือกคลิป — ใช้กับวิดีโอทั้งหมด"}>ฟิลเตอร์</PanelTitle>
+      <PanelTitle hint={hasSel ? "ใช้กับคลิปที่เลือก" : "ยังไม่ได้เลือกคลิป จะใช้กับวิดีโอทั้งหมด"}>ฟิลเตอร์</PanelTitle>
       <div className="grid grid-cols-2 gap-2 px-4 pb-4">
         {Object.entries(FILTER_PRESETS).map(([id, f]) => (
           <button
             key={id}
             type="button"
             onClick={() => applyFilter(id, !hasSel)}
-            className="rounded-lg bg-ed-panel px-3 py-2.5 text-left ring-1 ring-ed-line transition hover:ring-n-400"
+            className="rounded-2xl bg-n-100 px-3 py-2.5 text-left transition-colors hover:bg-n-200"
           >
             <div className="text-xs font-medium text-ed-text">{f.label}</div>
             <div className="mt-0.5 text-xs leading-snug text-ed-muted">{f.desc}</div>

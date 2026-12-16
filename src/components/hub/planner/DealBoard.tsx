@@ -8,6 +8,7 @@ import Link from "next/link";
 import { CRM_STAGES, type CrmStage, type OrderStatus, type PlannerItem, type PlannerOrder } from "@/lib/api/types";
 import { ORDER_STATUS } from "@/lib/market/labels";
 import { baht, cn } from "@/lib/util/format";
+import { Lane, laneCard, Lanes, laneTitle } from "./BoardView";
 import { byDate, dayLabel, isTemp, lateWork, MiniSelect, monthKey, press, useDrag } from "./shared";
 
 export const STAGE_OPTIONS = (Object.entries(CRM_STAGES) as [CrmStage, string][]).map(([k, v]) => [k, v] as const);
@@ -40,50 +41,58 @@ export function DealBoard({ items, orders, month, today, onOpen, onStage }: { it
   const jobs = orders.filter((o) => ORDER_STAGE[o.status] && keep(ORDER_STAGE[o.status]!, o.date));
 
   return (
-    <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-3 sm:-mx-8 sm:scroll-px-8 sm:px-8 @4xl:mx-0 @4xl:px-0">
+    <Lanes>
       {STAGE_OPTIONS.map(([key, label]) => {
         const mine = deals.filter((i) => stageOf(i) === key);
         const theirs = jobs.filter((o) => ORDER_STAGE[o.status] === key);
         const sum = mine.reduce((s, i) => s + i.amount, 0) + theirs.reduce((s, o) => s + o.net, 0);
         return (
-          <section key={key} aria-label={`${label} ${mine.length + theirs.length} ดีล`} {...drag.target(key)} className="flex w-[72vw] max-w-[248px] shrink-0 snap-start flex-col sm:w-[212px]">
-            <h3 className="border-b border-line pb-2 text-sm font-semibold">
-              {label}
-              <span className="tnum ml-2 text-sm font-normal text-ink-2">{mine.length + theirs.length || ""}</span>
-              <span className="tnum block min-h-5 text-sm font-normal text-ink-2">{sum ? baht(sum) : ""}</span>
-            </h3>
-            <ul className={cn("-mx-1 mt-2 grid min-h-28 flex-1 content-start gap-2 rounded-xl p-1 transition-colors", drag.over === key && "bg-sky-tint")}>
-              {theirs.map((o) => (
-                <li key={o.id} className="relative rounded-xl bg-n-50 p-2.5 transition-colors hover:bg-n-100">
-                  <Link href={`/orders/${o.id}`} className="line-clamp-2 text-sm font-medium leading-snug hover:underline after:absolute after:inset-0 after:rounded-xl">
-                    {o.brand || o.title}
-                  </Link>
-                  <p className="mt-1 text-xs leading-snug text-ink-2">งานบน Edity {ORDER_STATUS[o.status].label}</p>
-                  <p className="tnum mt-1 text-sm font-semibold">{baht(o.net)}</p>
+          <Lane
+            key={key}
+            label={`${label} ${mine.length + theirs.length} ดีล`}
+            drop={drag.target(key)}
+            over={drag.over === key}
+            empty={!mine.length && !theirs.length && (drag.dragId ? "วางที่นี่" : "ยังไม่มี")}
+            className="w-[76vw] max-w-[272px] sm:w-[236px]"
+            head={
+              <h3 className="px-2 pt-1 font-semibold">
+                <span className="flex items-baseline justify-between gap-2">
+                  {label}
+                  <span className="tnum font-normal text-ink-2">{mine.length + theirs.length || ""}</span>
+                </span>
+                <span className="tnum block min-h-5 text-sm font-normal text-ink-2">{sum ? baht(sum) : ""}</span>
+              </h3>
+            }
+          >
+            {theirs.map((o) => (
+              <li key={o.id} className={laneCard}>
+                <Link href={`/orders/${o.id}`} className={cn(laneTitle, "line-clamp-2 text-[0.9375rem]")}>
+                  {o.brand || o.title}
+                </Link>
+                <p className="mt-0.5 text-sm text-ink-2">งานบน Edity {ORDER_STATUS[o.status].label}</p>
+                <p className="tnum mt-1.5 text-lg font-semibold">{baht(o.net)}</p>
+              </li>
+            ))}
+            {mine.map((it) => {
+              const temp = isTemp(it);
+              const late = lateWork(it, today);
+              return (
+                <li key={it.id} {...(temp ? {} : drag.source(it.id))} className={cn(laneCard, temp ? "opacity-60" : "cursor-grab active:cursor-grabbing", drag.dragId === it.id && "opacity-40")}>
+                  <div data-item={it.id} aria-disabled={temp || undefined} {...(temp ? {} : press((el) => onOpen(it, el)))} className={cn(laneTitle, "line-clamp-2 text-[0.9375rem]")}>
+                    {it.brand || it.title}
+                  </div>
+                  {it.brand && <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{it.title}</p>}
+                  <p className="tnum mt-1.5 flex flex-wrap items-baseline gap-x-2.5 text-sm text-ink-2">
+                    {it.amount > 0 && <span className="text-lg font-semibold text-ink">{baht(it.amount)}</span>}
+                    {it.date && <span className={cn(late && "text-bad")}>{late ? `เลยกำหนด ${dayLabel(it.date, today)}` : dayLabel(it.date, today)}</span>}
+                  </p>
+                  {!temp && <MiniSelect label={`ย้าย “${it.brand || it.title}” ไปขั้น`} value={key} onChange={(v) => onStage(it.id, v)} options={STAGE_OPTIONS} className="relative z-10 mt-3" />}
                 </li>
-              ))}
-              {mine.map((it) => {
-                const temp = isTemp(it);
-                const late = lateWork(it, today);
-                return (
-                  <li key={it.id} {...(temp ? {} : drag.source(it.id))} className={cn("relative rounded-xl border border-line bg-white p-2.5 transition-[border-color,opacity] hover:border-n-400", temp ? "opacity-60" : "cursor-grab active:cursor-grabbing", drag.dragId === it.id && "opacity-40")}>
-                    <div data-item={it.id} aria-disabled={temp || undefined} {...(temp ? {} : press((el) => onOpen(it, el)))} className="line-clamp-2 cursor-pointer rounded-md text-sm font-medium leading-snug hover:underline after:absolute after:inset-0 after:rounded-xl">
-                      {it.brand || it.title}
-                    </div>
-                    {it.brand && <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-ink-2">{it.title}</p>}
-                    <p className="tnum mt-1 text-xs text-ink-2">
-                      {it.amount > 0 && <span className="mr-2 text-sm font-semibold text-ink">{baht(it.amount)}</span>}
-                      {it.date && <span className={cn(late && "text-bad")}>{late ? `เลยกำหนด ${dayLabel(it.date, today)}` : dayLabel(it.date, today)}</span>}
-                    </p>
-                    {!temp && <MiniSelect label={`ย้าย “${it.brand || it.title}” ไปขั้น`} value={key} onChange={(v) => onStage(it.id, v)} options={STAGE_OPTIONS} className="relative z-10 mt-2" />}
-                  </li>
-                );
-              })}
-              {!mine.length && !theirs.length && <li className="px-1.5 pt-1 text-sm text-muted">{drag.dragId ? "วางที่นี่" : "ยังไม่มี"}</li>}
-            </ul>
-          </section>
+              );
+            })}
+          </Lane>
         );
       })}
-    </div>
+    </Lanes>
   );
 }

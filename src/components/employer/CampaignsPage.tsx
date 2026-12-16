@@ -4,24 +4,21 @@
  * /employer/campaigns: the list, one campaign (?id=), its editor (?id=&edit=1) and the form for a
  * new one (?new=1, or ?pack=<pack order> to run it on a clip pack already paid for).
  */
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
-import { CAMPAIGN_GOALS, type Campaign, type EmployerProfile, type UgcPackDef, type UgcPackOrder } from "@/lib/api/types";
-import { baht } from "@/lib/util/format";
+import type { Campaign, EmployerProfile, UgcPackDef, UgcPackOrder } from "@/lib/api/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Mark } from "@/components/ui/Marks";
-import { ListSkeleton } from "@/components/home/Sections";
+import { Card, CardHead } from "@/components/ui/Card";
+import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { CampaignForm } from "./campaigns/CampaignForm";
 import { CampaignView } from "./campaigns/CampaignView";
 import type { CampaignDetail } from "./campaigns/model";
+import { CampaignLine } from "./CampaignLine";
 import { useEmployerPlan } from "./plan-state";
-import { Facts } from "@/components/ui/Facts";
 
 type Packs = { packs: UgcPackDef[]; orders: UgcPackOrder[] };
 const HOME = "/employer/campaigns";
@@ -38,11 +35,12 @@ export function CampaignsPage() {
 /** loading and failure look the same wherever a campaign page waits for the server */
 function Wait({ title, error, retry }: { title: string; error?: string | null; retry: () => void }) {
   return (
-    <Page narrow>
+    <Page>
       <PageHead title={title} />
-      <div className="mt-8">
+      <div className="mt-5 md:mt-6">
         {error ? (
           <Empty
+            icon="megaphone"
             title="โหลดข้อมูลไม่ได้"
             action={
               <div className="flex flex-wrap justify-center gap-2">
@@ -58,7 +56,7 @@ function Wait({ title, error, retry }: { title: string; error?: string | null; r
             {error}
           </Empty>
         ) : (
-          <ListSkeleton rows={4} />
+          <RowsSkeleton rows={4} />
         )}
       </div>
     </Page>
@@ -87,10 +85,11 @@ function New({ packId }: { packId: string | null }) {
     );
   if (packId && (!order || !def || order.campaignId))
     return (
-      <Page narrow>
+      <Page>
         <PageHead title="สร้างแคมเปญจากแพ็ก" />
-        <div className="mt-8">
+        <div className="mt-5 md:mt-6">
           <Empty
+            icon="layers"
             title={order?.campaignId ? "แพ็กนี้เปิดแคมเปญไปแล้ว" : "ไม่พบแพ็กคลิปนี้ในบัญชีของคุณ"}
             action={<ButtonLink href={order?.campaignId ? `${HOME}?id=${order.campaignId}` : "/employer/packs"}>{order?.campaignId ? "ไปที่แคมเปญ" : "ดูแพ็กคลิป"}</ButtonLink>}
           />
@@ -160,56 +159,40 @@ function List() {
         sub="เขียนบรีฟครั้งเดียว จ้างครีเอเตอร์หลายคน แล้วตามสถานะทุกคนในหน้าเดียว"
         action={data.items.length > 0 ? <ButtonLink href={`${HOME}?new=1`}>สร้างแคมเปญ</ButtonLink> : undefined}
       />
-      {data.items.length === 0 ? (
-        <div className="mt-8">
-          <Empty title="ยังไม่มีแคมเปญ" action={<ButtonLink href={`${HOME}?new=1`}>สร้างแคมเปญแรก</ButtonLink>}>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-6 md:gap-5">
+        {data.items.length === 0 ? (
+          <Empty icon="megaphone" title="ยังไม่มีแคมเปญ" action={<ButtonLink href={`${HOME}?new=1`}>สร้างแคมเปญแรก</ButtonLink>}>
             เหมาะกับงานที่ใช้ครีเอเตอร์ตั้งแต่ 2 คนขึ้นไป ถ้าจ้างคนเดียว ลงประกาศงานหรือจ้างจากหน้าโปรไฟล์จะเร็วกว่า
           </Empty>
-        </div>
-      ) : (
-        <>
-          {running.length > 0 && <Rows title="กำลังเดินอยู่" items={running} />}
-          {ended.length > 0 && <Rows title="จบแล้ว" items={ended} />}
-        </>
-      )}
+        ) : (
+          <>
+            {running.length > 0 && <Rows id="running-h" title="กำลังเดินอยู่" items={running} />}
+            {ended.length > 0 && <Rows id="ended-h" title="จบแล้ว" items={ended} />}
+          </>
+        )}
+      </div>
     </Page>
   );
 }
 
-function Rows({ title, items }: { title: ReactNode; items: Campaign[] }) {
+function Rows({ id, title, items }: { id: string; title: string; items: Campaign[] }) {
   return (
-    <section className="mt-8">
-      <h2 className="text-lg font-bold">{title}</h2>
-      <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line bg-white">
+    <Card aria-labelledby={id}>
+      <CardHead
+        id={id}
+        title={
+          <>
+            {title} <span className="tnum font-normal text-ink-2">{items.length}</span>
+          </>
+        }
+      />
+      <ul className="-mb-2 mt-1.5 divide-y divide-line-2">
         {items.map((c) => (
-          <li key={c.id}>
-            <Link href={`${HOME}?id=${c.id}`} className="grid min-h-16 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 transition-colors hover:bg-n-50 sm:px-5">
-              <Mark kind={c.status === "completed" ? "tick" : c.status === "active" ? "now" : "wait"} className={c.status === "active" ? undefined : "text-n-500"} />
-              <span className="min-w-0">
-                <span className="block text-base font-semibold leading-snug">{c.title}</span>
-                <Facts as="span" className="tnum mt-0.5 text-sm text-ink-2">
-                  {CAMPAIGN_GOALS[c.goal]}
-                  {c.budgetPerCreator > 0 ? `${baht(c.budgetPerCreator)} ต่อคน` : "แลกสินค้า"}
-                </Facts>
-              </span>
-              <span className="inline-flex items-center gap-1 text-right text-sm text-ink-2">
-                <span>
-                  <span className="block whitespace-nowrap">
-                    จ้างแล้ว{" "}
-                    <b className="tnum font-semibold text-ink">
-                      {c.hiredCount ?? 0}/{c.creatorsWanted}
-                    </b>
-                  </span>
-                  <span className="block whitespace-nowrap">
-                    ในรายชื่อ <span className="tnum">{c.memberCount ?? 0}</span>
-                  </span>
-                </span>
-                <ChevronRight size={16} aria-hidden />
-              </span>
-            </Link>
+          <li key={c.id} className="py-0.5">
+            <CampaignLine c={c} />
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

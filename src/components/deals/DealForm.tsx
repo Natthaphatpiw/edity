@@ -95,12 +95,12 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
   if (made)
     return (
       <Modal title="ลิงก์พร้อมส่งให้ลูกค้า" sub={`ใช้ได้ถึง ${thDate(made.expiresAt)} ใครมีลิงก์นี้เปิดอ่านได้ คนแรกที่กดรับจะเป็นผู้จ้าง`} onClose={onClose}>
-        <p className="break-all rounded-xl border border-line bg-n-50 px-4 py-3 text-base">{dealUrl(made.token)}</p>
+        <p className="break-all rounded-2xl bg-n-100 px-4 py-3 text-base">{dealUrl(made.token)}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <CopyButton text={dealUrl(made.token)} label="คัดลอกลิงก์" variant="ink" />
           <CopyButton text={dealMessage(made)} label="คัดลอกพร้อมข้อความ" />
         </div>
-        <p className="mt-4 text-sm leading-relaxed text-ink-2">ลูกค้ากดรับและชำระเงินแล้ว งานจะขึ้นใน “งานที่กำลังทำ” หน้านี้ เริ่มถ่ายหลังเงินเข้า Safe Pay เท่านั้น</p>
+        <p className="mt-4 text-sm text-ink-2">ลูกค้ากดรับและชำระเงินแล้ว งานจะขึ้นใน “งานที่กำลังทำ” หน้านี้ เริ่มถ่ายหลังเงินเข้า Safe Pay เท่านั้น</p>
       </Modal>
     );
 
@@ -143,7 +143,7 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
           </Field>
         </div>
         {price >= PRICE.min && (
-          <div className="rounded-xl bg-n-50 px-4 py-3 text-sm leading-relaxed">
+          <div className="rounded-2xl bg-n-100 px-4 py-3 text-sm">
             <p>
               ลูกค้าจ่าย <b className="tnum font-semibold">{baht(price + (handoff ? FEES.editableHandoffThb : 0))}</b> คุณได้รับ{" "}
               <b className="tnum font-semibold">{baht(price - fee + (handoff ? FEES.editableHandoffCreatorThb : 0))}</b>

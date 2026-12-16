@@ -196,7 +196,7 @@ export function AIImageTab() {
             rows={2}
             maxLength={200}
             placeholder={picked?.asset?.credit?.query ? `เช่น ${short(picked.asset.credit.query, 24)}` : "เช่น ขวดน้ำหอมสีชมพู, ดอกกุหลาบ"}
-            className="w-full resize-none rounded-lg border border-ed-line bg-ed-panel px-3 py-2 text-sm leading-relaxed text-ed-text placeholder:text-n-500 focus:border-ed-accent focus:outline-none"
+            className="w-full resize-none rounded-2xl border border-transparent bg-n-100 px-3.5 py-2.5 text-sm leading-relaxed text-ed-text placeholder:text-n-600 focus:border-ed-accent focus:bg-white focus:outline-none"
           />
           {onScreen.length > 0 && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
@@ -206,7 +206,7 @@ export function AIImageTab() {
                   key={t}
                   type="button"
                   onClick={() => setText(t)}
-                  className="max-w-full truncate rounded-full border border-ed-line px-2 py-0.5 text-xs text-ed-text transition hover:border-n-400"
+                  className="max-w-full truncate rounded-full bg-n-100 px-2.5 py-1 text-xs text-ed-text transition-colors hover:bg-n-200"
                 >
                   {short(t)}
                 </button>
@@ -231,7 +231,7 @@ export function AIImageTab() {
                   onClick={() => pickSource(s.id)}
                   className={cx(
                     "rounded-md px-1 py-1.5 text-xs font-medium transition pointer-coarse:min-h-11",
-                    source === s.id ? "bg-ed-panel font-medium text-ed-text shadow-sm ring-1 ring-ed-line" : "text-ed-muted hover:text-ed-text",
+                    source === s.id ? "bg-white font-medium text-ed-text shadow-knob" : "text-ed-muted hover:text-ed-text",
                     off && "cursor-not-allowed opacity-40 hover:text-ed-muted",
                   )}
                 >
@@ -309,7 +309,7 @@ export function AIImageTab() {
                 <button
                   type="button"
                   onClick={() => void make(true)}
-                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full border border-ed-line px-3 py-2 text-xs text-ed-text transition-colors hover:border-n-400"
+                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full bg-n-100 px-3 py-2 text-xs text-ed-text transition-colors hover:bg-n-200"
                 >
                   <RefreshCw size={13} />
                   แทนภาพที่เลือกอยู่
@@ -323,7 +323,7 @@ export function AIImageTab() {
       </div>
 
       {made.length > 0 && (
-        <div className="mt-5 border-t border-ed-line px-4 pt-4">
+        <div className="mx-4 mt-5 border-t border-line-2 pt-4">
           <h3 className="text-xs font-medium text-ed-muted">ภาพในงานนี้ กดเพื่อวางที่ {fmtTime(time)}</h3>
           <div className="mt-2 grid grid-cols-3 gap-1.5">
             {made.slice(0, 18).map((a) => (
@@ -372,7 +372,7 @@ function MadeTile({ asset }: { asset: MediaAsset }) {
         e.dataTransfer.setData("application/x-edity-visual", "1");
       }}
       title={asset.credit?.query || asset.name}
-      className="group relative overflow-hidden rounded-lg border border-ed-line bg-ed-panel-2 transition hover:border-n-400"
+      className="group relative overflow-hidden rounded-xl bg-n-100"
     >
       <span className="grid aspect-square place-items-center">
         {asset.thumbnail && (

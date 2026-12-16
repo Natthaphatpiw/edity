@@ -6,27 +6,26 @@
  */
 import { SCORE_MIN_ORDERS, type CreatorCard } from "@/lib/api/types";
 import { baht } from "@/lib/util/format";
+import { Tag } from "@/components/ui/Card";
 import { topPlatform } from "@/components/market/CreatorCard";
-
-const tag = "inline-flex min-h-6 items-center rounded-full border border-line px-2.5 text-xs leading-none text-ink-2";
 
 /** short facts from work finished on Edity */
 export function CreatorFacts({ c }: { c: CreatorCard }) {
   return (
     <span className="flex flex-wrap gap-1.5">
       {c.score !== undefined ? (
-        <span className={tag}>
-          คะแนนบน Edity <b className="tnum ml-1 font-semibold text-ink">{c.score}</b>
-        </span>
+        <Tag>
+          คะแนนบน Edity <b className="tnum font-semibold text-ink">{c.score}</b>
+        </Tag>
       ) : (
-        <span className={tag}>ใหม่บน Edity</span>
+        <Tag>ใหม่บน Edity</Tag>
       )}
       {c.completedOrders > 0 && (
-        <span className={tag}>
-          จบงานแล้ว <b className="tnum mx-1 font-semibold text-ink">{c.completedOrders}</b> งาน
-        </span>
+        <Tag>
+          จบงานแล้ว <b className="tnum font-semibold text-ink">{c.completedOrders}</b> งาน
+        </Tag>
       )}
-      {c.boosted && <span className={tag}>โปรโมต</span>}
+      {c.boosted && <Tag>โปรโมต</Tag>}
     </span>
   );
 }
@@ -55,11 +54,11 @@ export function FactsHelp() {
   ];
   return (
     <details className="group text-sm">
-      <summary className="inline-flex min-h-10 cursor-pointer items-center text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink">ป้ายและตัวเลขเหล่านี้หมายถึงอะไร</summary>
-      <dl className="mt-1 grid gap-x-5 gap-y-2 rounded-xl bg-n-50 px-4 py-3.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sky-deep hover:text-ink hover:underline">ป้ายและตัวเลขเหล่านี้หมายถึงอะไร</summary>
+      <dl className="mt-1 grid gap-x-5 gap-y-2 rounded-2xl bg-n-100 px-4 py-3.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
-            <dt className="font-semibold">{k}</dt>
+            <dt className="font-medium">{k}</dt>
             <dd className="text-ink-2 max-sm:mb-1.5">{v}</dd>
           </div>
         ))}

@@ -25,7 +25,8 @@ import {
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { AVAILABILITY, PROFILE_FIELD } from "@/lib/market/labels";
 import { baht, cn } from "@/lib/util/format";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { SaveBar } from "@/components/ui/SaveBar";
 import { Mark } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
@@ -33,6 +34,7 @@ import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { areaClass, Chips, Field, Group, inputClass, NumberInput, PicturePicker, SaveNote } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { askCoach, RATES_NOTE, type Coach, type Rates } from "./finance/rates";
+import { Offer } from "./Offer";
 
 type Row = { platform: Platform; followers: string; avgViews: string; url: string };
 type Form = {
@@ -96,7 +98,15 @@ export function ProfileForm() {
   const user = useSession((s) => s.user);
   const { data, error } = useApi<HubProfile>("/v1/hub/profile");
   if (error && !data) return <Page narrow><p className="text-bad">{error}</p></Page>;
-  if (!data || !user) return <Page narrow><div className="h-[60vh] animate-pulse rounded-2xl bg-n-50" aria-busy /></Page>;
+  if (!data || !user)
+    return (
+      <Page>
+        <div className="mt-20 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]" aria-busy>
+          <div className="h-[60vh] animate-pulse rounded-3xl bg-ink/5" />
+          <div className="h-64 animate-pulse rounded-3xl bg-ink/5 max-lg:hidden" />
+        </div>
+      </Page>
+    );
   return <Editor first={data} user={user} />;
 }
 
@@ -167,7 +177,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
   const canPublish = missing.length === 0;
 
   return (
-    <Page className="max-w-[1040px]">
+    <Page>
       <PageHead
         title={published ? "โปรไฟล์ครีเอเตอร์" : "ลงทะเบียนครีเอเตอร์"}
         sub={
@@ -177,14 +187,14 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
         }
         action={
           published && data.creator ? (
-            <Link href={`/hire/creators/${data.creator.handle}`} className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-sky-deep hover:underline">
-              ดูแบบที่นายจ้างเห็น <ArrowUpRight size={15} />
+            <Link href={`/hire/creators/${data.creator.handle}`} className={buttonClass("line")}>
+              ดูแบบที่นายจ้างเห็น <ArrowUpRight size={17} />
             </Link>
           ) : undefined
         }
       />
 
-      <div className="mt-6 grid gap-x-12 @3xl:grid-cols-[minmax(0,1fr)_264px]">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]">
         <form
           className="min-w-0"
           onSubmit={(e) => {
@@ -194,7 +204,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
         >
           <Group title="ตัวตน" sub="ชื่อ รูป และคำแนะนำตัวสั้น ๆ ที่ขึ้นบนสุดของโปรไฟล์">
             <PicturePicker value={f.avatar} onChange={(v) => set("avatar", v)} userId={user.id} shape="round" label="ใส่รูปโปรไฟล์" />
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 items-end gap-5 sm:grid-cols-2">
               <Field label="ชื่อที่ใช้ในวงการ" hint="ชื่อช่องหรือชื่อที่คนดูรู้จัก">
                 <input value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={60} className={inputClass} autoComplete="nickname" />
               </Field>
@@ -228,7 +238,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
 
           <Group title="แนวคอนเทนต์" sub="นายจ้างกรองหาครีเอเตอร์จากสองอย่างนี้ เลือกเฉพาะที่ทำจริง">
             <div>
-              <p className="text-sm font-semibold">
+              <p className="text-sm font-medium">
                 หมวดที่ทำ <span className="tnum ml-1 text-xs font-normal text-muted">{f.categories.length}/4</span>
               </p>
               <div className="mt-2">
@@ -236,7 +246,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
               </div>
             </div>
             <div>
-              <p className="text-sm font-semibold">
+              <p className="text-sm font-medium">
                 สไตล์คลิป <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
                 <span className="tnum ml-2 text-xs font-normal text-muted">{f.styles.length}/4</span>
               </p>
@@ -265,10 +275,10 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
               )}
             />
             {f.platforms.length > 0 && (
-              <ul className="divide-y divide-line-2 border-y border-line-2">
+              <ul className="divide-y divide-line-2 border-t border-line-2">
                 {f.platforms.map((r) => (
-                  <li key={r.platform} className="grid grid-cols-1 gap-3 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
-                    <p className="flex items-center gap-2 text-base font-medium sm:pb-2.5">
+                  <li key={r.platform} className="grid grid-cols-1 gap-3.5 py-4 last:pb-0 sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
+                    <p className="flex items-center gap-2 text-base font-medium sm:pb-3">
                       <PlatformIcon p={r.platform} size={18} /> {PLATFORMS[r.platform]}
                     </p>
                     <Field label="ผู้ติดตาม">
@@ -292,7 +302,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
                 <NumberInput value={f.femalePct} onChange={(v) => set("femalePct", v === "" ? "" : String(Math.min(100, Number(v))))} suffix="%" />
               </Field>
               <div>
-                <p className="text-sm font-semibold">
+                <p className="text-sm font-medium">
                   ช่วงอายุหลัก <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
                 </p>
                 <div className="mt-1.5">
@@ -307,7 +317,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
 
           <Group title="การรับงาน">
             <div>
-              <p className="text-sm font-semibold">รูปแบบที่รับ</p>
+              <p className="text-sm font-medium">รูปแบบที่รับ</p>
               <p className="mt-0.5 text-sm text-ink-2">เลือกได้หลายแบบ นายจ้างที่จ่ายเป็นค่าคอมหรือส่งของแลกรีวิวจะเห็นว่าคุณรับหรือไม่</p>
               <div className="mt-2">
                 <Chips label="รูปแบบที่รับ" options={entries(DEAL_TYPES)} value={f.dealTypes} onChange={(v) => set("dealTypes", v)} />
@@ -318,7 +328,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
             </Field>
             <RateHelp f={f} onUse={(n) => set("rateFrom", String(n))} />
             <div>
-              <p className="text-sm font-semibold">ตอนนี้รับงานไหม</p>
+              <p className="text-sm font-medium">ตอนนี้รับงานไหม</p>
               <div className="mt-2">
                 <Chips
                   single
@@ -345,58 +355,56 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
             </div>
           </Group>
 
-          <SaveBar stick={dirty || !published} className="mt-2">
+          <SaveBar stick={dirty || !published} className="mt-5">
             {published ? (
               <Button type="submit" disabled={state === "saving" || !dirty}>
                 บันทึก
               </Button>
             ) : (
               <>
-                <Button type="button" onClick={() => void save(true)} disabled={state === "saving" || !canPublish} title={canPublish ? undefined : "กรอกข้อที่จำเป็นให้ครบก่อน"}>
+                <Button type="button" className="max-sm:!px-4" onClick={() => void save(true)} disabled={state === "saving" || !canPublish} title={canPublish ? undefined : "กรอกข้อที่จำเป็นให้ครบก่อน"}>
                   บันทึกและเปิดโปรไฟล์
                 </Button>
-                <Button type="submit" variant="line" disabled={state === "saving" || !dirty}>
+                <Button type="submit" variant="line" className="max-sm:!px-4" disabled={state === "saving" || !dirty}>
                   บันทึกฉบับร่าง
                 </Button>
               </>
             )}
             <SaveNote state={dirty && state === "saved" ? "idle" : state} error={err} />
             {!published && !canPublish && state !== "error" && (
-              <span className="text-sm text-ink-2 @3xl:hidden">เหลืออีก {missing.length} ข้อก่อนเปิดโปรไฟล์ได้</span>
+              <span className="text-sm text-ink-2 @4xl:hidden">เหลืออีก {missing.length} ข้อก่อนเปิดโปรไฟล์ได้</span>
             )}
             {published && (
-              <button type="button" onClick={() => void save(false)} disabled={state === "saving"} className="ml-auto inline-flex min-h-10 items-center text-sm text-ink-2 underline underline-offset-4 hover:text-ink">
+              <button type="button" onClick={() => void save(false)} disabled={state === "saving"} className="ml-auto inline-flex min-h-11 items-center rounded-full px-3 text-sm text-ink-2 hover:bg-ink/5 hover:text-ink">
                 ซ่อนโปรไฟล์ชั่วคราว
               </button>
             )}
           </SaveBar>
         </form>
 
-        <aside className="hidden @3xl:block">
-          <div className="sticky top-8 low:static">
-            <h2 className="text-base font-semibold">{published ? "สถานะ" : "ต้องมีก่อนเปิดโปรไฟล์"}</h2>
+        <Card as="aside" aria-labelledby="need-h" className="hidden @4xl:sticky @4xl:top-28 @4xl:block low:static">
+            <h2 id="need-h" className="text-lg font-semibold">{published ? "สถานะ" : "ต้องมีก่อนเปิดโปรไฟล์"}</h2>
             {published && (
-              <p className="mt-2 flex items-center gap-2 text-sm">
-                <Mark kind="tick" className="h-[18px] w-[18px] text-good" /> นายจ้างค้นเจอได้
+              <p className="mt-1.5 flex items-center gap-2">
+                <Mark kind="tick" className="text-good" /> นายจ้างค้นเจอได้
               </p>
             )}
-            <ul className="mt-3 grid gap-2 text-sm">
+            <ul className={cn("mt-3 grid gap-2.5 text-[0.9375rem]", published && "border-t border-line-2 pt-4")}>
               {Object.entries(PROFILE_FIELD).map(([k, label]) => {
                 const done = !missing.includes(k);
                 return (
-                  <li key={k} className={cn("flex items-start gap-2", done ? "text-ink-2" : "font-medium")}>
-                    <Mark kind={done ? "tick" : "wait"} className={cn("mt-px h-[18px] w-[18px]", done ? "text-good" : "text-n-500")} />
+                  <li key={k} className={cn("flex items-start gap-2.5", done ? "text-ink-2" : "font-medium")}>
+                    <Mark kind={done ? "tick" : "wait"} className={cn("mt-0.5", done ? "text-good" : "text-n-500")} />
                     {label}
                   </li>
                 );
               })}
             </ul>
-            <p className="mt-5 border-t border-line-2 pt-4 text-sm leading-relaxed text-ink-2">
+            <p className="mt-4 border-t border-line-2 pt-4 text-sm text-ink-2">
               ที่เหลือไม่บังคับ แต่โปรไฟล์ที่บอกสไตล์คลิป คนดู และราคา จะถูกจับคู่กับงานได้ตรงกว่า
             </p>
             {published && missing.length > 0 && <p className="mt-3 text-sm text-bad">ถ้าบันทึกตอนนี้ โปรไฟล์จะกลับเป็นฉบับร่างจนกว่าจะกรอกครบ</p>}
-          </div>
-        </aside>
+        </Card>
       </div>
     </Page>
   );
@@ -433,18 +441,21 @@ function BioDraft({ f, onUse }: { f: Form; onUse: (p: { tagline?: string; bio?: 
   };
 
   return (
-    <div className="-mt-1 rounded-xl bg-n-50 px-4 py-3.5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 basis-[240px] text-sm">
-          นึกไม่ออก ให้ AI ร่างคำโปรยและแนะนำตัวให้เลือก <span className="text-ink-2">ใช้เครดิตตามจริง</span>
-        </p>
+    <Offer
+      text={
+        <>
+          นึกไม่ออก ให้ AI ร่างคำโปรยและแนะนำตัวให้เลือก <span className="text-n-700">ใช้เครดิตตามจริง</span>
+        </>
+      }
+      action={
         <Button type="button" size="sm" variant="line" disabled={busy} onClick={() => void write()}>
           {busy ? "กำลังร่าง…" : draft ? "ร่างใหม่" : "ให้ AI ช่วยร่าง"}
         </Button>
-      </div>
+      }
+    >
       {err && <Problem className="mt-2">{err}</Problem>}
       {draft && (
-        <dl className="mt-3 grid gap-3 border-t border-line pt-3">
+        <dl className="mt-3.5 grid gap-3.5 border-t border-[#bcd6f0] pt-3.5">
           {(
             [
               ["คำโปรย", draft.tagline, { tagline: draft.tagline }, f.tagline === draft.tagline.slice(0, 80)],
@@ -453,8 +464,8 @@ function BioDraft({ f, onUse }: { f: Form; onUse: (p: { tagline?: string; bio?: 
           ).map(([label, text, patch, used]) => (
             <div key={label} className="flex flex-wrap items-start gap-x-4 gap-y-1.5">
               <div className="min-w-0 flex-1 basis-[260px]">
-                <dt className="text-sm text-ink-2">{label}</dt>
-                <dd className="text-sm leading-relaxed">{text}</dd>
+                <dt className="text-sm text-n-700">{label}</dt>
+                <dd className="text-[0.9375rem] leading-relaxed">{text}</dd>
               </div>
               <Button type="button" size="sm" variant="line" disabled={used} onClick={() => onUse(patch)}>
                 {used ? "ใช้อยู่" : "ใช้ข้อความนี้"}
@@ -463,7 +474,7 @@ function BioDraft({ f, onUse }: { f: Form; onUse: (p: { tagline?: string; bio?: 
           ))}
         </dl>
       )}
-    </div>
+    </Offer>
   );
 }
 
@@ -491,20 +502,21 @@ function RateHelp({ f, onUse }: { f: Form; onUse: (price: number) => void }) {
     }
   };
   return (
-    <div className="-mt-1 rounded-xl bg-n-50 px-4 py-3.5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 basis-[240px] text-sm">ไม่แน่ใจว่าควรตั้งเท่าไร ให้ Edity ประเมินจากผู้ติดตามและยอดดูที่กรอกไว้ ไม่ใช้เครดิต</p>
+    <Offer
+      text="ไม่แน่ใจว่าควรตั้งเท่าไร ให้ Edity ประเมินจากผู้ติดตามและยอดดูที่กรอกไว้ ไม่ใช้เครดิต"
+      action={
         <Button type="button" size="sm" variant="line" disabled={busy} onClick={() => void work()}>
           {busy ? "กำลังคิดราคา…" : r ? "ประเมินใหม่" : "ช่วยประเมินราคา"}
         </Button>
-      </div>
+      }
+    >
       {err && <Problem className="mt-2">{err}</Problem>}
       {r && (
         <>
-          <dl className="tnum mt-3 grid gap-x-8 gap-y-1.5 border-t border-line pt-3 text-sm sm:grid-cols-2">
+          <dl className="tnum mt-3.5 grid gap-x-8 gap-y-2 border-t border-[#bcd6f0] pt-3.5 text-[0.9375rem] sm:grid-cols-2">
             {RATE_ROWS.map(([k, label]) => (
               <div key={k} className="flex justify-between gap-3">
-                <dt className="text-ink-2">{label}</dt>
+                <dt className="text-n-700">{label}</dt>
                 <dd className="font-semibold">
                   {k === "sparkAds30d" && "+"}
                   {baht(r.rates[k])}
@@ -516,12 +528,12 @@ function RateHelp({ f, onUse }: { f: Form; onUse: (price: number) => void }) {
             <Button type="button" size="sm" variant="line" disabled={f.rateFrom === String(r.rates.ugc)} onClick={() => onUse(r.rates.ugc)}>
               ใช้ {baht(r.rates.ugc)} เป็นราคาเริ่มต้น
             </Button>
-            <p className="tnum min-w-0 flex-1 basis-[240px] text-sm text-ink-2">
+            <p className="tnum min-w-0 flex-1 basis-[240px] text-sm text-n-700">
               คิดจากผู้ติดตาม {r.followers.toLocaleString("th-TH")} คน ยอดดู {r.avgViews.toLocaleString("th-TH")} ครั้ง {RATES_NOTE}
             </p>
           </div>
         </>
       )}
-    </div>
+    </Offer>
   );
 }

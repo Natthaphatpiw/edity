@@ -9,6 +9,7 @@ import type { User } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/workspace/Modal";
+import { Stage } from "./Stage";
 
 export function OutOfCredits({
   user,
@@ -37,54 +38,58 @@ export function OutOfCredits({
   const suspended = user?.status === "suspended";
   const free = useApi<{ available: boolean; nextAt: string | null }>(user && !suspended && canPreview ? "/v1/ai/preview" : null, [user?.credits]);
   const back = (
-    <button type="button" onClick={onBack} className="mt-6 min-h-10 text-sm text-ink-2 underline-offset-4 hover:underline">
+    <Button variant="quiet" size="sm" className="mt-3" onClick={onBack}>
       {backLabel}
-    </button>
+    </Button>
   );
   if (suspended)
     return (
-      <div className="mx-auto max-w-[560px] px-4 py-14">
-        <h1 className="text-2xl font-bold leading-snug">บัญชีนี้ถูกพักการใช้ AI</h1>
-        <p className="mt-2 text-ink-2">ติดต่อทีม Edity เพื่อเปิดใช้อีกครั้ง ระหว่างนี้ตัดต่อเองและใช้เทมเพลตได้ตามปกติ</p>
+      <Stage star title="บัญชีนี้ถูกพักการใช้ AI" sub="ติดต่อทีม Edity เพื่อเปิดใช้อีกครั้ง ระหว่างนี้ตัดต่อเองและใช้เทมเพลตได้ตามปกติ">
         {onManual && (
-          <Button variant="line" className="mt-6" onClick={onManual}>
+          <Button size="lg" variant="line" className="mt-6 max-sm:w-full" onClick={onManual}>
             ตัดต่อเองใน Editor
           </Button>
         )}
-        {back}
-      </div>
+        <div>{back}</div>
+      </Stage>
     );
   const balance = Math.max(0, user?.credits ?? 0);
   return (
-    <div className="mx-auto max-w-[560px] px-4 py-14">
-      <h1 className="text-2xl font-bold leading-snug">เครดิตไม่พอสำหรับคลิปนี้</h1>
-      <p className="mt-2 text-ink-2">
-        {typical ? `คลิปหนึ่งใช้ราว ${typical} เครดิต ตอนนี้มี ${balance}` : `ตอนนี้มี ${balance} เครดิต`} {canPreview ? "คลิปที่เลือกไว้ยังอยู่ครบ" : "งานที่ทำไว้ยังอยู่ครบ"}
-      </p>
-      <div className="mt-6 grid gap-3">
+    <Stage
+      star
+      title="เครดิตไม่พอสำหรับคลิปนี้"
+      sub={
+        <>
+          {typical ? `คลิปหนึ่งใช้ราว ${typical} เครดิต ตอนนี้มี ${balance}` : `ตอนนี้มี ${balance} เครดิต`} {canPreview ? "คลิปที่เลือกไว้ยังอยู่ครบ" : "งานที่ทำไว้ยังอยู่ครบ"}
+        </>
+      }
+    >
+      <div className="mt-6 grid gap-2.5">
         <Button size="lg" onClick={() => openCheckout({ kind: "credits", sub: canPreview ? "จ่ายแล้ว Edity ตัดคลิปนี้ต่อให้ทันที" : undefined, onSuccess: onPaid })}>
           {canPreview ? "เติมเครดิตแล้วตัดต่อเลย" : "เติมเครดิต"}
         </Button>
-        {canPreview && free.data?.available && (
-          <div className="rounded-2xl border border-line px-4 py-4">
-            <p className="text-base font-semibold">ขอดูก่อนได้ 15 วินาทีแรก ไม่คิดเงิน</p>
-            <p className="mt-1 text-sm leading-relaxed text-ink-2">Edity ตัดช่วงต้นของคลิปให้ดู มีลายน้ำ ถ้าชอบค่อยเติมเครดิตแล้วตัดทั้งคลิป</p>
-            <Button variant="line" className="mt-3" onClick={onPreview}>
-              ดูตัวอย่างฟรี
-            </Button>
-          </div>
-        )}
-        {canPreview && free.data && !free.data.available && free.data.nextAt && (
-          <p className="text-sm text-ink-2">ใช้ตัวอย่างฟรีไปแล้ว ดูตัวอย่างฟรีได้อีกครั้งวันที่ {new Date(free.data.nextAt).toLocaleDateString("th-TH", { day: "numeric", month: "long" })}</p>
-        )}
         {onManual && (
-          <Button variant="quiet" onClick={onManual}>
+          <Button size="lg" variant="line" onClick={onManual}>
             ตัดต่อเองใน Editor ไม่ใช้เครดิต
           </Button>
         )}
       </div>
-      <Problem className="mt-4">{message}</Problem>
+      {canPreview && free.data?.available && (
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-note-sky p-4 text-left text-note-ink sm:px-5">
+          <div className="min-w-0 flex-1 basis-60">
+            <p className="font-medium">ขอดูก่อนได้ 15 วินาทีแรก ไม่คิดเงิน</p>
+            <p className="mt-0.5 text-sm">Edity ตัดช่วงต้นของคลิปให้ดู มีลายน้ำ ถ้าชอบค่อยเติมเครดิตแล้วตัดทั้งคลิป</p>
+          </div>
+          <Button variant="line" className="[--raise:var(--n-0)] max-sm:w-full" onClick={onPreview}>
+            ดูตัวอย่างฟรี
+          </Button>
+        </div>
+      )}
+      {canPreview && free.data && !free.data.available && free.data.nextAt && (
+        <p className="mt-4 text-sm text-ink-2">ใช้ตัวอย่างฟรีไปแล้ว ดูตัวอย่างฟรีได้อีกครั้งวันที่ {new Date(free.data.nextAt).toLocaleDateString("th-TH", { day: "numeric", month: "long" })}</p>
+      )}
+      <Problem className="mt-4 text-left">{message}</Problem>
       {back}
-    </div>
+    </Stage>
   );
 }

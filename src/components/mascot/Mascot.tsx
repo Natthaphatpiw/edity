@@ -36,7 +36,6 @@ export function actionPose(action: MascotAction, t: number): Pose {
       return {
         bodyY: Math.sin(t * 1.8) * 2.5,
         bodyRot: -2.5 + sway * 1.2,
-        eye2: "open",
         lookX: -0.35 + sway * 0.25,
         lookY: -0.75,
         blink: blink(t, 5.1),
@@ -79,7 +78,7 @@ export function actionPose(action: MascotAction, t: number): Pose {
 }
 
 /** one calm frame of each action, for readers who asked for no motion */
-const STILL_AT: Record<MascotAction, number> = { idle: 1, walk: 0.11, think: 0.6, cheer: 0.27, sleep: 0.4 };
+const STILL_AT: Record<MascotAction, number> = { idle: 1, walk: 0.3, think: 0.6, cheer: 0.27, sleep: 0.4 };
 
 export function Mascot({ size = 88, action = "idle", facing = 1, paused = false, className }: MascotProps) {
   const svg = useRef<SVGSVGElement>(null);
@@ -119,7 +118,7 @@ export function Mascot({ size = 88, action = "idle", facing = 1, paused = false,
   return (
     <svg
       ref={svg}
-      viewBox={`-225 -507 ${PICTURE.w} ${PICTURE.h}`}
+      viewBox={`${PICTURE.x} ${PICTURE.y} ${PICTURE.w} ${PICTURE.h}`}
       width={size}
       height={(size * PICTURE.h) / PICTURE.w}
       aria-hidden

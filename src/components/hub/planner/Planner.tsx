@@ -5,29 +5,33 @@
  * due, kept as one list and looked at three ways (calendar, board, table).
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CalendarDays, Columns3, Download, Handshake, Plus, Rows3, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { DEAL_TYPES, PLANNER_STATUS, PLATFORMS, type PlannerItem, type PlannerKind } from "@/lib/api/types";
 import { ORDER_STATUS, PAY_STATUS, PLANNER_KIND } from "@/lib/market/labels";
 import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Duo } from "@/components/ui/Duo";
+import { Segmented } from "@/components/ui/Pick";
 import { inputClass } from "@/components/workspace/form";
+import { Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { BoardView } from "./BoardView";
 import { DealBoard } from "./DealBoard";
 import { CalendarView } from "./CalendarView";
 import { EditSheet, NewSheet, TEMPLATES } from "./ItemSheet";
 import { addDays, byDate, csvCell, hasMoney, monthKey, monthLabel, monthShort, summarise, useStored, ymd, type Filter } from "./shared";
-import { DrillList, MonthSummary } from "./Summary";
+import { DrillList, MonthBar, MonthSummary } from "./Summary";
 import { TableView } from "./TableView";
 import { Upcoming } from "./Upcoming";
 import { ScriptStudio } from "./ScriptStudio";
 import { newId, usePlanner, type NewItem } from "./usePlanner";
 
 const VIEWS = [
-  ["calendar", "ปฏิทิน", CalendarDays],
-  ["board", "บอร์ด", Columns3],
-  ["deals", "ดีล", Handshake],
-  ["table", "ตาราง", Rows3],
+  ["calendar", "ปฏิทิน"],
+  ["board", "บอร์ด"],
+  ["deals", "ดีล"],
+  ["table", "ตาราง"],
 ] as const;
 type View = (typeof VIEWS)[number][0];
 const VIEW_KEYS = VIEWS.map((v) => v[0]);
@@ -101,7 +105,7 @@ export function Planner() {
       if (shown(el)) return el!.focus();
       // the opener is gone (its item moved or was deleted): the item's new row, else the view switch
       const again = was?.mode === "edit" ? [...document.querySelectorAll<HTMLElement>(`[data-item="${was.id}"]`)].find(shown) : null;
-      (again ?? document.querySelector<HTMLElement>('[data-views] button[aria-pressed="true"]') ?? quick.current)?.focus({ preventScroll: true });
+      (again ?? document.querySelector<HTMLElement>('[data-views] button[aria-checked="true"]') ?? quick.current)?.focus({ preventScroll: true });
     });
   };
 
@@ -158,152 +162,155 @@ export function Planner() {
   const editing = sheet?.mode === "edit" ? list.find((i) => i.id === sheet.id) : undefined;
   const inMonth = list.filter((i) => !i.date || monthKey(i.date) === month);
 
+  const beside = !filter && view === "calendar";
+
   return (
     <Page>
       <PageHead
         title="แพลนเนอร์"
         sub="คลิปที่จะทำ งานที่รับไว้ และเงินที่ต้องได้ อยู่ในที่เดียว"
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             {!blank && items && (
-              <Button variant="quiet" size="sm" onClick={downloadCsv} title={`ดาวน์โหลดรายการของ${name}เป็นไฟล์ CSV`}>
-                <Download className="h-4 w-4" aria-hidden />
+              <Button variant="quiet" onClick={downloadCsv} title={`ดาวน์โหลดรายการของ${name}เป็นไฟล์ CSV`}>
+                <Duo name="download" size={18} />
                 CSV {monthShort(month)}
               </Button>
             )}
-            <Button variant="line" size="sm" disabled={!items} onClick={() => setScriptOpen(true)}>
+            <Button variant="line" disabled={!items} onClick={() => setScriptOpen(true)}>
               เขียนสคริปต์ก่อนถ่าย
             </Button>
-          </div>
+          </>
         }
       />
 
       {p.notice && (
-        <div role="alert" className="mt-4 flex items-start gap-2 text-sm text-bad">
-          <p className="min-w-0 flex-1">{p.notice}</p>
-          <button type="button" onClick={() => p.say(null)} aria-label="ปิดข้อความนี้" className="-my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-bad-tint">
-            <X className="h-4 w-4" aria-hidden />
+        <div role="alert" className="mt-4 flex items-start gap-2 rounded-2xl bg-bad-tint py-1.5 pl-4 pr-1.5 text-sm text-bad">
+          <p className="min-w-0 flex-1 py-2">{p.notice}</p>
+          <button type="button" onClick={() => p.say(null)} aria-label="ปิดข้อความนี้" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-white pointer-coarse:size-11">
+            <X size={16} aria-hidden />
           </button>
         </div>
       )}
 
       {/* quick add */}
-      <div className="mt-6 flex flex-wrap items-start gap-2">
+      <Card as="div" className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-2.5 !p-3 sm:!p-3.5">
         <form onSubmit={quickAdd} className="flex min-w-0 flex-1 basis-[320px] gap-2">
           <input ref={quick} value={text} onChange={(e) => setText(e.target.value)} maxLength={120} disabled={!items} placeholder="เพิ่มไอเดียหรืองาน…" aria-label="เพิ่มไอเดียหรืองาน" aria-describedby="quick-hint" enterKeyHint="done" className={inputClass} />
           <Button type="submit" disabled={!items || !text.trim()} className="shrink-0">
             เพิ่ม
           </Button>
         </form>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
           <Button variant="line" disabled={!items} onClick={(e) => openNew("job", e.currentTarget)}>
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus size={16} aria-hidden />
             งานจ้าง
           </Button>
           <Button variant="line" disabled={!items} onClick={(e) => openNew("income", e.currentTarget)}>
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus size={16} aria-hidden />
             รายรับ
           </Button>
         </div>
-        <p id="quick-hint" className="w-full text-sm text-ink-2">
+        <p id="quick-hint" className="w-full px-1.5 text-sm text-ink-2">
           พิมพ์แล้วกด Enter เก็บเป็นไอเดียไว้ก่อน วันและรายละเอียดใส่ทีหลังได้
         </p>
-      </div>
+      </Card>
 
       {p.loadError && !items && (
-        <div role="alert" className="mt-8">
-          <p className="text-base text-bad">โหลดแพลนเนอร์ไม่ได้ ({p.loadError})</p>
+        <div className="mt-5">
+          <Problem>โหลดแพลนเนอร์ไม่ได้ ({p.loadError})</Problem>
           <Button variant="line" size="sm" className="mt-3" onClick={p.reload}>
             ลองอีกครั้ง
           </Button>
         </div>
       )}
       {p.loading && (
-        <div aria-busy="true" aria-label="กำลังโหลด" className="mt-8 grid gap-3">
-          <div className="h-[92px] animate-pulse rounded-2xl bg-n-100" />
-          <div className="h-[320px] animate-pulse rounded-xl bg-n-100" />
+        <div aria-busy="true" aria-label="กำลังโหลด" className="mt-6 grid gap-4 md:gap-5">
+          <div className="h-11 w-64 animate-pulse rounded-full bg-ink/5" />
+          <div className="h-30 animate-pulse rounded-3xl bg-ink/5" />
+          <div className="h-[26rem] animate-pulse rounded-3xl bg-ink/5" />
         </div>
       )}
 
       {empty && (
-        <section aria-labelledby="empty-h" className="mt-8 rounded-2xl bg-desk-2 px-5 py-6 sm:px-7 sm:py-7">
-          <h2 id="empty-h" className="text-lg font-bold leading-tight">
-            แพลนเนอร์ยังว่างอยู่
-          </h2>
-          <p className="mt-1.5 max-w-[64ch] text-sm text-ink-2">ที่นี่เก็บคลิปที่คุณจะทำพร้อมขั้นตอนของแต่ละคลิป งานจ้างพร้อมวันส่ง และเงินที่ได้รับแล้วหรือยังรออยู่</p>
-          <p className="mt-1 max-w-[64ch] text-sm text-ink-2">พิมพ์ไอเดียแรกในช่องด้านบน หรือใส่ตัวอย่าง 3 รายการดูก่อนก็ได้ ลบออกได้ทุกเมื่อ</p>
-          <Button variant="line" className="mt-4" onClick={addSamples} disabled={seeding}>
+        <Card aria-labelledby="empty-h" className="mt-4 grid grid-cols-[minmax(0,1fr)] items-center gap-x-8 gap-y-5 md:mt-5 @2xl:grid-cols-[minmax(0,1fr)_auto]">
+          <div>
+            <h2 id="empty-h" className="text-xl font-semibold">
+              แพลนเนอร์ยังว่างอยู่
+            </h2>
+            <p className="mt-1.5 max-w-[64ch] text-ink-2">ที่นี่เก็บคลิปที่คุณจะทำพร้อมขั้นตอนของแต่ละคลิป งานจ้างพร้อมวันส่ง และเงินที่ได้รับแล้วหรือยังรออยู่</p>
+            <p className="mt-1 max-w-[64ch] text-ink-2">พิมพ์ไอเดียแรกในช่องด้านบน หรือใส่ตัวอย่าง 3 รายการดูก่อนก็ได้ ลบออกได้ทุกเมื่อ</p>
+          </div>
+          <Button variant="line" onClick={addSamples} disabled={seeding} className="justify-self-start">
             {seeding ? "กำลังใส่ตัวอย่าง…" : "ลองใส่ตัวอย่างให้ดู"}
           </Button>
-        </section>
+        </Card>
       )}
 
       {items && !blank && (
         <>
-          {sampleRows.length > 0 && (
-            <p className="mt-4 text-sm text-ink-2">
-              มีรายการตัวอย่าง {sampleRows.length} รายการ และตัวเลขด้านล่างนับรวมอยู่ด้วย{" "}
-              <button type="button" onClick={() => sampleRows.forEach((i) => void p.remove(i.id))} className="font-medium text-ink underline">
-                ลบตัวอย่างออก
-              </button>
-            </p>
-          )}
-
-          <div className="mt-8">
-            <MonthSummary month={month} today={today} sum={sum} filter={filter} onFilter={setFilter} onMonth={setMonth} />
-          </div>
-
-          <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div role="group" aria-label="มุมมอง" data-views className="inline-flex rounded-full border border-line p-0.5">
-              {VIEWS.map(([key, label, Icon]) => {
-                const on = !filter && view === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      setView(key);
-                      setFilter(null);
-                    }}
-                    className={cn("inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", on ? "bg-ink font-medium text-white" : "text-ink-2 hover:text-ink")}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden />
-                    {label}
-                  </button>
-                );
-              })}
+          <div className="mb-4 mt-7 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+            <div className="max-sm:w-full">
+              <MonthBar month={month} today={today} onMonth={setMonth} />
             </div>
-            {!filter && view === "board" && <p className="text-sm text-ink-2">งานของ{name} และที่ยังไม่ลงวัน</p>}
-            {!filter && view === "deals" && <p className="text-sm text-ink-2">งานจ้างทุกเดือนที่ยังไม่จบ และที่จบใน{name}</p>}
-          </div>
-
-          <div className="mt-4">
-            {filter ? (
-              <DrillList filter={filter} sum={sum} month={month} today={today} onOpen={openItem} onClear={() => setFilter(null)} />
-            ) : view === "calendar" ? (
-              <CalendarView
-                month={month}
-                day={day}
-                today={today}
-                items={list}
-                orders={orders}
-                onDay={setDay}
-                onOpen={openItem}
-                onAdd={(date, el) => openNew("content", el, date)}
-                onMove={(id, date) => void p.patch(id, date ? { date } : { date: null, time: null })}
+            <div data-views className="max-sm:w-full">
+              <Segmented
+                size="sm"
+                label="มุมมอง"
+                options={VIEWS}
+                // a figure is being looked into: no view is picked, and pressing any of them goes back to it
+                value={filter ? ("" as View) : view}
+                onChange={(v) => {
+                  setView(v);
+                  setFilter(null);
+                }}
+                className="max-sm:flex [&>button]:!min-h-10 pointer-coarse:[&>button]:!min-h-11"
               />
-            ) : view === "board" ? (
-              <BoardView items={inMonth} today={today} onOpen={openItem} onStatus={(id, status) => void p.patch(id, { status })} />
-            ) : view === "deals" ? (
-              <DealBoard items={list} orders={orders} month={month} today={today} onOpen={openItem} onStage={(id, crmStage) => void p.patch(id, { crmStage })} />
-            ) : (
-              <TableView items={list} orders={orders} month={month} monthName={name} today={today} onOpen={openItem} onPatch={(id, patch) => void p.patch(id, patch)} />
-            )}
+            </div>
           </div>
 
-          <div className="mt-12">
-            <Upcoming items={list} orders={orders} today={today} onOpen={openItem} />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
+            <MonthSummary month={month} today={today} sum={sum} filter={filter} onFilter={setFilter} />
+
+            {sampleRows.length > 0 && (
+              <p className="px-1 text-sm text-ink-2">
+                มีรายการตัวอย่าง {sampleRows.length} รายการ และตัวเลขด้านบนนับรวมอยู่ด้วย{" "}
+                <button type="button" onClick={() => sampleRows.forEach((i) => void p.remove(i.id))} className="-my-2 min-h-11 font-medium text-sky-deep hover:text-ink hover:underline">
+                  ลบตัวอย่างออก
+                </button>
+              </p>
+            )}
+
+            {!filter && (view === "board" || view === "deals") && (
+              <p className="-mb-1 px-1 text-sm text-ink-2">{view === "board" ? `งานของ${name} และที่ยังไม่ลงวัน` : `งานจ้างทุกเดือนที่ยังไม่จบ และที่จบใน${name}`}</p>
+            )}
+
+            <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5", beside && "@5xl:grid-cols-[minmax(0,1fr)_356px]")}>
+              <div className="min-w-0">
+                {filter ? (
+                  <DrillList filter={filter} sum={sum} month={month} today={today} onOpen={openItem} onClear={() => setFilter(null)} />
+                ) : view === "calendar" ? (
+                  <CalendarView
+                    month={month}
+                    day={day}
+                    today={today}
+                    items={list}
+                    orders={orders}
+                    onDay={setDay}
+                    onOpen={openItem}
+                    onAdd={(date, el) => openNew("content", el, date)}
+                    onMove={(id, date) => void p.patch(id, date ? { date } : { date: null, time: null })}
+                  />
+                ) : view === "board" ? (
+                  <BoardView items={inMonth} today={today} onOpen={openItem} onStatus={(id, status) => void p.patch(id, { status })} />
+                ) : view === "deals" ? (
+                  <DealBoard items={list} orders={orders} month={month} today={today} onOpen={openItem} onStage={(id, crmStage) => void p.patch(id, { crmStage })} />
+                ) : (
+                  <TableView items={list} orders={orders} month={month} monthName={name} today={today} onOpen={openItem} onPatch={(id, patch) => void p.patch(id, patch)} />
+                )}
+              </div>
+              <Upcoming items={list} orders={orders} today={today} onOpen={openItem} />
+            </div>
           </div>
         </>
       )}

@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { useApi } from "@/lib/api/hooks";
 import type { CreditEntry, CreditSummary, User } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { cn, thDate } from "@/lib/util/format";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { Card, CardHead, Pair } from "@/components/ui/Card";
 import { ListSkeleton } from "@/components/home/Sections";
+import { Problem } from "@/components/workspace/Modal";
 
 const WHAT: Record<string, string> = {
   clip: "ให้ AI ตัดคลิป",
@@ -22,6 +25,9 @@ const WHAT: Record<string, string> = {
   other: "งาน AI",
 };
 
+/** how much of the history shows before it is asked for, so the rest of the page stays near */
+const FIRST = 8;
+
 /** a LINE or mail link for questions about an account */
 const SUPPORT_URL = process.env.NEXT_PUBLIC_SUPPORT_URL;
 
@@ -30,130 +36,130 @@ export function CreditsSection({ user }: { user: User }) {
   const openCheckout = useCheckout((s) => s.openCheckout);
   const { data: hist, loading, error, reload: reloadHist } = useApi<{ entries: CreditEntry[] }>("/v1/credits/history");
   const rows = hist?.entries;
+  const [all, setAll] = useState(false);
   const credits = sum?.credits ?? user.credits;
   const status = sum?.status ?? user.status;
   const t = sum?.typical;
   const clips = t && credits > 0 ? Math.floor(credits / t.clip) : 0;
 
   return (
-    <section id="credits" className="scroll-mt-32 pt-10" aria-labelledby="credits-h">
-      <h2 id="credits-h" className="text-xl font-bold">
-        เครดิต
-      </h2>
-      <p className="mt-1 max-w-[62ch] text-ink-2">
-        เครดิตใช้เฉพาะตอนให้ AI ทำงาน คิดตามงานที่ทำสำเร็จ งานที่ไม่สำเร็จไม่คิด ตัดต่อเองใน Editor และเทมเพลตฟรีไม่ใช้เครดิต
-      </p>
+    <section id="credits" className="grid scroll-mt-40 grid-cols-[minmax(0,1fr)] gap-4 short:scroll-mt-24 md:gap-5" aria-labelledby="credits-h">
+      <Card tone="sky" as="div">
+        <h2 id="credits-h" className="font-medium text-n-700">
+          {status === "trial" ? "เครดิต" : "เครดิตคงเหลือ"}
+        </h2>
+        {status === "trial" ? (
+          <>
+            <p className="mt-1 text-3xl font-semibold">ทดลองใช้ฟรี</p>
+            <p className="mt-2 text-n-700">บัญชีนี้ใช้ AI ได้โดยไม่หักเครดิต ประวัติบนหน้านี้บอกว่าแต่ละงานจะใช้กี่เครดิตถ้าคิดตามปกติ</p>
+          </>
+        ) : (
+          <>
+            <p className={cn("tnum mt-1 text-4xl font-semibold", credits <= 0 && "text-bad")}>{credits.toLocaleString("th-TH")}</p>
+            <p className="mt-1.5 text-n-700">
+              {status === "suspended"
+                ? "บัญชีนี้ถูกพักการใช้ AI ไว้ ติดต่อทีม Edity เพื่อเปิดใช้อีกครั้ง"
+                : credits <= 0
+                  ? "เครดิตหมดแล้ว เติมเครดิตเพื่อให้ AI ทำงานต่อ"
+                  : clips > 0
+                    ? `พอให้ AI ตัดคลิปได้อีกราว ${clips} คลิป`
+                    : "เหลือพอสำหรับงานเล็ก เช่น ขอแก้คลิปหรือทำรูปประกอบ"}
+            </p>
+          </>
+        )}
 
-      <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <div>
-          {status === "trial" ? (
-            <>
-              <p className="text-3xl font-bold leading-none">ทดลองใช้ฟรี</p>
-              <p className="mt-3 max-w-[40ch] text-base text-ink-2">บัญชีนี้ใช้ AI ได้โดยไม่หักเครดิต ประวัติด้านข้างบอกว่าแต่ละงานจะใช้กี่เครดิตถ้าคิดตามปกติ</p>
-            </>
-          ) : (
-            <>
-              <p className="flex items-baseline gap-2">
-                <span className={cn("tnum text-4xl font-bold leading-none", credits <= 0 && "text-bad")}>{credits.toLocaleString("th-TH")}</span>
-                <span className="text-base font-medium text-ink-2">เครดิตคงเหลือ</span>
-              </p>
-              <p className="mt-3 max-w-[40ch] text-base text-ink-2">
-                {status === "suspended"
-                  ? "บัญชีนี้ถูกพักการใช้ AI ไว้ ติดต่อทีม Edity เพื่อเปิดใช้อีกครั้ง"
-                  : credits <= 0
-                    ? "เครดิตหมดแล้ว เติมเครดิตเพื่อให้ AI ทำงานต่อ"
-                    : clips > 0
-                      ? `พอให้ AI ตัดคลิปได้อีกราว ${clips} คลิป`
-                      : "เหลือพอสำหรับงานเล็ก เช่น ขอแก้คลิปหรือทำรูปประกอบ"}
-              </p>
-            </>
-          )}
+        {status !== "trial" && status !== "suspended" && (
+          <Button
+            variant={credits <= 0 ? "ink" : "line"}
+            size="lg"
+            className="mt-5 w-full"
+            onClick={() =>
+              openCheckout({
+                kind: "credits",
+                onSuccess: () => {
+                  reloadSum();
+                  reloadHist();
+                },
+              })
+            }
+          >
+            เติมเครดิต
+          </Button>
+        )}
+        {status === "suspended" && SUPPORT_URL && (
+          <a href={SUPPORT_URL} target="_blank" rel="noreferrer" className={buttonClass("line", "lg", "mt-5 w-full")}>
+            ติดต่อทีม Edity
+          </a>
+        )}
+      </Card>
 
-          {status !== "trial" && status !== "suspended" && (
-            <Button
-              variant={credits <= 0 ? "ink" : "line"}
-              className="mt-5"
-              onClick={() =>
-                openCheckout({
-                  kind: "credits",
-                  onSuccess: () => {
-                    reloadSum();
-                    reloadHist();
-                  },
-                })
-              }
-            >
-              เติมเครดิต
+      <Card as="div">
+        <CardHead as="h3" title="งานหนึ่งใช้กี่เครดิต" />
+        <p className="mt-1.5 text-sm text-ink-2">เครดิตใช้เฉพาะตอนให้ AI ทำงาน คิดตามงานที่ทำสำเร็จ งานที่ไม่สำเร็จไม่คิด ตัดต่อเองใน Editor และเทมเพลตฟรีไม่ใช้เครดิต</p>
+        {t && (
+          <dl className="mt-3 divide-y divide-line-2">
+            {(
+              [
+                ...(t.tiers
+                  ? ([
+                      [
+                        user.plan === "pro" && sum?.proDiscountPct
+                          ? `ตัดคลิป โหมดละเอียด (ลด ${sum.proDiscountPct}%)`
+                          : "ตัดคลิป โหมดละเอียด",
+                        t.tiers.pro.clip,
+                      ],
+                      ["ตัดคลิป โหมดสมดุล", t.tiers.balanced.clip],
+                      ["ตัดตามคลิปต้นแบบ ละเอียด / สมดุล", `${t.tiers.pro.clipWithReference} / ${t.tiers.balanced.clipWithReference}`],
+                    ] as const)
+                  : ([
+                      ["ให้ AI ตัดคลิปหนึ่งคลิป", t.clip],
+                      ["ตัดตามคลิปต้นแบบ", t.clipWithReference],
+                    ] as const)),
+                ["ให้ AI วางเทมเพลต", t.template],
+                ["รูปประกอบที่ AI วาด หนึ่งรูป", t.image],
+                ["ขอแก้คลิป หนึ่งครั้ง", t.revise],
+              ] as const
+            ).map(([label, n]) => (
+              <Pair key={label} name={label}>
+                <span className="whitespace-nowrap">ราว {n}</span>
+              </Pair>
+            ))}
+          </dl>
+        )}
+        <p className="mt-2 text-sm text-ink-2">ตัวเลขเป็นค่าโดยประมาณ คลิปยาวหรือคำสั่งละเอียดใช้มากกว่านี้ งานที่เริ่มแล้วจะทำจนจบแม้เครดิตจะหมดระหว่างทาง</p>
+      </Card>
+
+      <Card as="div">
+        <CardHead as="h3" title="ประวัติการใช้" />
+        {loading && !rows ? (
+          <ListSkeleton rows={2} />
+        ) : error ? (
+          <Problem className="mt-3">{error}</Problem>
+        ) : rows?.length ? (
+          <>
+          <ol className="mt-2 divide-y divide-line-2">
+            {(all ? rows : rows.slice(0, FIRST)).map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-4 py-2.5">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{r.what === "grant" ? (r.note ?? WHAT.grant) : (WHAT[r.what] ?? WHAT.other)}</span>
+                  <span className="tnum block text-sm text-ink-2">{thDate(r.at)}</span>
+                </span>
+                <span className={cn("tnum shrink-0 text-sm font-medium", r.credits > 0 ? "text-good" : r.free && "text-ink-2")}>
+                  {r.free ? `ฟรี (ปกติ ${Math.abs(r.credits)})` : r.credits > 0 ? `+${r.credits}` : r.credits === 0 ? "น้อยกว่า 1" : r.credits}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {rows.length > FIRST && !all && (
+            <Button variant="line" size="sm" className="mt-3 w-full" onClick={() => setAll(true)}>
+              ดูทั้งหมด {rows.length} รายการ
             </Button>
           )}
-
-          {t && (
-            <dl className="mt-7 max-w-[360px] divide-y divide-line-2 border-y border-line-2 text-sm">
-              {(
-                [
-                  ...(t.tiers
-                    ? ([
-                        [
-                          user.plan === "pro" && sum?.proDiscountPct
-                            ? `ตัดคลิป โหมดละเอียด (ลด ${sum.proDiscountPct}%)`
-                            : "ตัดคลิป โหมดละเอียด",
-                          t.tiers.pro.clip,
-                        ],
-                        ["ตัดคลิป โหมดสมดุล", t.tiers.balanced.clip],
-                        ["ตัดตามคลิปต้นแบบ ละเอียด / สมดุล", `${t.tiers.pro.clipWithReference} / ${t.tiers.balanced.clipWithReference}`],
-                      ] as const)
-                    : ([
-                        ["ให้ AI ตัดคลิปหนึ่งคลิป", t.clip],
-                        ["ตัดตามคลิปต้นแบบ", t.clipWithReference],
-                      ] as const)),
-                  ["ให้ AI วางเทมเพลต", t.template],
-                  ["รูปประกอบที่ AI วาด หนึ่งรูป", t.image],
-                  ["ขอแก้คลิป หนึ่งครั้ง", t.revise],
-                ] as const
-              ).map(([label, n]) => (
-                <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="text-ink-2">{label}</dt>
-                  <dd className="tnum shrink-0 font-medium">ราว {n}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          <p className="mt-3 max-w-[40ch] text-sm text-ink-2">ตัวเลขเป็นค่าโดยประมาณ คลิปยาวหรือคำสั่งละเอียดใช้มากกว่านี้ งานที่เริ่มแล้วจะทำจนจบแม้เครดิตจะหมดระหว่างทาง</p>
-
-          {status === "suspended" && SUPPORT_URL && (
-            <p className="mt-6 text-sm">
-              <a href={SUPPORT_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center font-semibold text-ink underline underline-offset-4 hover:text-sky-deep">
-                ติดต่อทีม Edity
-              </a>
-            </p>
-          )}
-        </div>
-
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold">ประวัติการใช้</h3>
-          {loading && !rows ? (
-            <div className="mt-4">
-              <ListSkeleton rows={2} />
-            </div>
-          ) : error ? (
-            <p className="mt-3 text-sm text-bad">{error}</p>
-          ) : rows?.length ? (
-            <ol className="mt-2 divide-y divide-line-2">
-              {rows.map((r) => (
-                <li key={r.id} className="grid grid-cols-[84px_minmax(0,1fr)_auto] items-baseline gap-3 py-2.5 text-sm">
-                  <span className="tnum text-muted">{thDate(r.at)}</span>
-                  <span className="min-w-0 truncate">{r.what === "grant" ? (r.note ?? WHAT.grant) : (WHAT[r.what] ?? WHAT.other)}</span>
-                  <span className={cn("tnum shrink-0 font-medium", r.credits > 0 ? "text-good" : r.free && "text-ink-2")}>
-                    {r.free ? `ฟรี (ปกติ ${Math.abs(r.credits)})` : r.credits > 0 ? `+${r.credits}` : r.credits === 0 ? "น้อยกว่า 1" : r.credits}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="mt-3 text-sm text-ink-2">ยังไม่มีรายการ ให้ AI ตัดคลิปแรกแล้วจะเห็นว่าใช้ไปกี่เครดิต</p>
-          )}
-        </div>
-      </div>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-ink-2">ยังไม่มีรายการ ให้ AI ตัดคลิปแรกแล้วจะเห็นว่าใช้ไปกี่เครดิต</p>
+        )}
+      </Card>
     </section>
   );
 }

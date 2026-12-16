@@ -15,8 +15,11 @@ import { FEES, STYLE_PACK_PRICE, type CreatorMemory, type CreatorVideo, type Pag
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { baht, cn, count } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { areaClass, Chips, Empty, Field, inputClass, NumberInput } from "@/components/workspace/form";
+import { Card, CardHead, IconTile, Row, Tag } from "@/components/ui/Card";
+import { Duo } from "@/components/ui/Duo";
+import { areaClass, Chips, Empty, Field, inputClass, NumberInput, Switch } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
+import { RACK } from "./TemplateTile";
 
 export function StylePacks() {
   const user = useSession((s) => s.user);
@@ -31,19 +34,21 @@ export function StylePacks() {
   const others = (data?.items ?? []).filter((p) => p.authorId !== user?.id);
 
   return (
-    <div className="mt-7">
+    <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-8">
       {error && !data ? (
         <Problem>{error}</Problem>
       ) : !data ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-busy>
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="aspect-[9/16] animate-pulse rounded-xl bg-n-100" />
+        <div className={RACK} aria-busy>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="aspect-[9/16] animate-pulse rounded-2xl bg-ink/5" />
           ))}
         </div>
       ) : others.length === 0 ? (
-        <Empty title="ยังไม่มีสไตล์ให้เลือก">สไตล์ที่ครีเอเตอร์คนอื่นแบ่งปันจะขึ้นที่นี่ ระหว่างนี้ให้ Edity เรียนสไตล์จากคลิปของคุณเองได้ในสตูดิโอ</Empty>
+        <Empty icon="filter" title="ยังไม่มีสไตล์ให้เลือก">
+          สไตล์ที่ครีเอเตอร์คนอื่นแบ่งปันจะขึ้นที่นี่ ระหว่างนี้ให้ Edity เรียนสไตล์จากคลิปของคุณเองได้ในสตูดิโอ
+        </Empty>
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className={RACK}>
           {others.map((p) => (
             <Pack key={p.id} pack={p} onGot={refresh} />
           ))}
@@ -51,42 +56,53 @@ export function StylePacks() {
       )}
 
       {user && (
-        <section aria-labelledby="my-packs" className="mt-14 border-t border-line-2 pt-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 id="my-packs" className="text-lg font-bold">
-              สไตล์ที่ฉันแบ่งปัน
-            </h2>
-            <Button size="sm" variant="line" className="ml-auto" onClick={() => setEditing("new")}>
-              <Plus size={16} /> แบ่งปันหรือขายสไตล์
-            </Button>
-          </div>
-          {made.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-2">แจกฟรี หรือขาย {STYLE_PACK_PRICE.min} ถึง {STYLE_PACK_PRICE.max} บาท ได้รับ {100 - FEES.stylePackPct}% ของทุกยอดขาย</p>
-          ) : (
-            <>
-              {!!mine.data?.earningsNetThb && (
-                <p className="mt-1 text-sm text-ink-2">
-                  ได้รับจากการขายแล้ว <span className="tnum font-semibold text-ink">{baht(mine.data.earningsNetThb)}</span>
-                </p>
-              )}
-              <ul className="mt-3 divide-y divide-line-2 border-y border-line-2">
-                {made.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-medium">{p.title}</p>
-                      <p className="tnum text-sm text-ink-2">
-                        {p.price ? baht(p.price) : "ฟรี"} มีคนใช้ {count(p.sales)} คน{p.status === "draft" ? " ปิดการขายอยู่" : ""}
-                      </p>
-                    </div>
-                    <Button size="sm" variant="quiet" onClick={() => setEditing(p)}>
-                      แก้ไข
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </>
+        <Card aria-labelledby="my-packs">
+          <CardHead
+            id="my-packs"
+            title="สไตล์ที่ฉันแบ่งปัน"
+            className="max-sm:flex-col"
+            sub={
+              made.length === 0 ? (
+                <>
+                  แจกฟรี หรือขาย {STYLE_PACK_PRICE.min} ถึง {STYLE_PACK_PRICE.max} บาท ได้รับ {100 - FEES.stylePackPct}% ของทุกยอดขาย
+                </>
+              ) : mine.data?.earningsNetThb ? (
+                <>
+                  ได้รับจากการขายแล้ว <span className="tnum font-medium text-ink">{baht(mine.data.earningsNetThb)}</span>
+                </>
+              ) : undefined
+            }
+            action={
+              <Button variant="line" size="sm" onClick={() => setEditing("new")}>
+                <Plus size={17} /> แบ่งปันหรือขายสไตล์
+              </Button>
+            }
+          />
+          {made.length > 0 && (
+            <div className="mt-2 divide-y divide-line-2">
+              {made.map((p) => (
+                <Row
+                  key={p.id}
+                  media={p.sampleAfter ? <span className="block h-14 w-11 shrink-0 overflow-hidden rounded-lg"><Sample url={p.sampleAfter} /></span> : <IconTile name="filter" />}
+                  title={<span className="block truncate">{p.title}</span>}
+                  sub={
+                    <span className="tnum">
+                      {p.price ? baht(p.price) : "ฟรี"} มีคนใช้ {count(p.sales)} คน
+                    </span>
+                  }
+                  right={
+                    <>
+                      {p.status === "draft" && <Tag>ปิดการขายอยู่</Tag>}
+                      <Button size="sm" variant="line" onClick={() => setEditing(p)}>
+                        แก้ไข
+                      </Button>
+                    </>
+                  }
+                />
+              ))}
+            </div>
           )}
-        </section>
+        </Card>
       )}
       {editing && (
         <PackForm
@@ -122,7 +138,7 @@ function Sample({ url, label }: { url: string; label?: string }) {
         // eslint-disable-next-line @next/next/no-img-element -- a sample the author uploaded, served from the API
         <img src={url} alt="" className="h-full w-full object-cover" />
       )}
-      {label && <span className="absolute bottom-2 left-2 rounded-full bg-ink/70 px-2 py-0.5 text-xs text-white">{label}</span>}
+      {label && <span className="absolute bottom-2 left-2 rounded-full bg-ink/75 px-2.5 py-0.5 text-xs text-white">{label}</span>}
     </span>
   );
 }
@@ -144,41 +160,50 @@ function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
       setBusy(false);
     }
   };
+  const full = "w-full !px-3";
   return (
     <li className="flex flex-col">
-      <div className={cn("grid grid-cols-1 aspect-[9/16] gap-0.5 overflow-hidden rounded-xl bg-n-50", p.sampleBefore && p.sampleAfter && "grid-cols-2")}>
+      <div className={cn("grid aspect-[9/16] gap-0.5 overflow-hidden rounded-2xl bg-white shadow-object", p.sampleBefore && p.sampleAfter ? "grid-cols-2" : "grid-cols-1")}>
         {p.sampleBefore && p.sampleAfter && <Sample url={p.sampleBefore} label="ก่อน" />}
-        {p.sampleAfter ? <Sample url={p.sampleAfter} label={p.sampleBefore ? "หลัง" : undefined} /> : <p className="grid place-items-center p-5 text-center text-sm leading-relaxed text-ink-2">{p.summary || "ยังไม่มีคลิปตัวอย่าง"}</p>}
+        {p.sampleAfter ? (
+          <Sample url={p.sampleAfter} label={p.sampleBefore ? "หลัง" : undefined} />
+        ) : (
+          <p className="grid place-items-center content-center gap-3 p-5 text-center text-sm text-ink-2">
+            <Duo name="filter" size={34} />
+            {p.summary || "ยังไม่มีคลิปตัวอย่าง"}
+          </p>
+        )}
       </div>
-      <p className="mt-2.5 truncate text-base font-semibold">{p.title}</p>
-      <p className="truncate text-sm text-ink-2">
+      <p className="mt-2 truncate text-[0.9375rem] font-medium">{p.title}</p>
+      <p className="flex items-baseline justify-between gap-2 text-sm text-ink-2">
         {p.authorHandle ? (
-          <Link href={`/hire/creators/${p.authorHandle}`} className="hover:underline">
+          <Link href={`/hire/creators/${p.authorHandle}`} className="truncate hover:text-ink hover:underline">
             @{p.authorHandle}
           </Link>
         ) : (
-          p.authorName
+          <span className="truncate">{p.authorName}</span>
         )}
-        {p.sales > 0 && <span className="tnum ml-3">ใช้แล้ว {count(p.sales)} คน</span>}
+        {p.sales > 0 && <span className="tnum shrink-0">ใช้แล้ว {count(p.sales)} คน</span>}
       </p>
-      {p.description && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-2">{p.description}</p>}
+      {p.description && <p className="mt-1 line-clamp-2 text-sm text-ink-2">{p.description}</p>}
       <div className="mt-auto pt-3">
         {p.owned ? (
-          <ButtonLink href="/studio" variant="line" size="sm" className="w-full">
-            <Check size={15} className="text-good" /> ใช้ในสตูดิโอ
+          <ButtonLink href="/studio" variant="line" size="sm" className={full}>
+            <Check size={16} className="text-good" /> ใช้ในสตูดิโอ
           </ButtonLink>
         ) : !user ? (
-          <ButtonLink href={signInHref("/templates?tab=styles")} variant="line" size="sm" className="w-full">
+          <ButtonLink href={signInHref("/templates?tab=styles")} variant="line" size="sm" className={full}>
             เข้าสู่ระบบเพื่อรับสไตล์
           </ButtonLink>
         ) : p.price === 0 ? (
-          <Button size="sm" variant="line" className="w-full" disabled={busy} onClick={() => void claim()}>
+          <Button size="sm" variant="line" className={full} disabled={busy} onClick={() => void claim()}>
             {busy ? "กำลังเก็บ…" : "เก็บฟรี"}
           </Button>
         ) : (
           <Button
             size="sm"
-            className="w-full"
+            variant="line"
+            className={full}
             onClick={() => openCheckout({ kind: "style_pack", itemId: p.id, heading: `ซื้อสไตล์ ${p.title}`, sub: "จ่ายครั้งเดียว เก็บไว้ในบัญชีตลอด", onSuccess: onGot })}
           >
             ซื้อ {baht(p.price)}
@@ -246,7 +271,7 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
       footer={
         <>
           {pack && (
-            <Button variant="quiet" className="mr-auto" disabled={busy} onClick={() => void remove()}>
+            <Button variant="danger" className="mr-auto" disabled={busy} onClick={() => void remove()}>
               {pack.sales > 0 ? "หยุดแจกหรือขาย" : "ลบ"}
             </Button>
           )}
@@ -259,11 +284,11 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
       <form id="pack-form" onSubmit={(e) => void send(e)} className="grid grid-cols-1 gap-5">
         {!pack && (
           <div>
-            <p className="text-sm font-semibold">สไตล์ไหน</p>
+            <p className="text-sm font-medium">สไตล์ไหน</p>
             {mem.data && own.length === 0 ? (
               <p className="mt-1.5 text-sm text-ink-2">
                 ยังไม่มีสไตล์ของตัวเอง{" "}
-                <Link href="/studio" className="font-medium text-sky-deep underline-offset-4 hover:underline">
+                <Link href="/studio" className="font-medium text-sky-deep hover:text-ink hover:underline">
                   ให้ Edity เรียนจากคลิปของคุณก่อน
                 </Link>
               </p>
@@ -296,11 +321,7 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
         </Field>
         <Clips label="คลิปตัวอย่างที่ตัดด้วยสไตล์นี้" hint={price > 0 ? "จำเป็นเมื่อตั้งราคา คนซื้อดูจากคลิปนี้" : undefined} clips={clips} value={after} onChange={setAfter} />
         {after && <Clips label="คลิปก่อนตัด" hint="ไม่บังคับ ใส่แล้วคนเห็นความต่างชัดขึ้น" clips={clips} value={before} onChange={setBefore} />}
-        {pack && (
-          <label className="flex min-h-10 items-center gap-2.5 text-sm">
-            <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} className="size-4 accent-[var(--ink)]" /> แสดงให้คนอื่นเห็น
-          </label>
-        )}
+        {pack && <Switch checked={live} onChange={setLive} label="แสดงให้คนอื่นเห็น" />}
         <Problem>{err}</Problem>
       </form>
     </Modal>
@@ -310,17 +331,17 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
 function Clips({ label, hint, clips, value, onChange }: { label: string; hint?: string; clips: CreatorVideo[]; value: string; onChange: (url: string) => void }) {
   return (
     <div>
-      <p className="text-sm font-semibold">{label}</p>
+      <p className="text-sm font-medium">{label}</p>
       {hint && <p className="mt-0.5 text-sm text-ink-2">{hint}</p>}
       {clips.length === 0 ? (
         <p className="mt-1.5 text-sm text-ink-2">
           ยังไม่มีคลิปใน{" "}
-          <Link href="/hub/videos" className="font-medium text-sky-deep underline-offset-4 hover:underline">
+          <Link href="/hub/videos" className="font-medium text-sky-deep hover:text-ink hover:underline">
             คลังวิดีโอ
           </Link>
         </p>
       ) : (
-        <ul className="mt-2 flex gap-2 overflow-x-auto pb-2">
+        <ul className="no-scrollbar -mx-1 mt-1.5 flex gap-2.5 overflow-x-auto px-1 py-1.5">
           {clips.map((v) => (
             <li key={v.id}>
               <button
@@ -329,7 +350,7 @@ function Clips({ label, hint, clips, value, onChange }: { label: string; hint?: 
                 aria-label={v.title}
                 title={v.title}
                 onClick={() => onChange(value === v.url ? "" : v.url)}
-                className={cn("block aspect-[9/16] w-16 overflow-hidden rounded-lg bg-n-900 ring-offset-2", value === v.url ? "ring-2 ring-ink" : "opacity-80 hover:opacity-100")}
+                className={cn("block aspect-[9/16] w-18 overflow-hidden rounded-xl bg-n-900 ring-offset-2", value === v.url ? "ring-2 ring-ink" : "opacity-80 hover:opacity-100")}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- poster frame served from the API */}
                 {v.thumb ? <img src={v.thumb} alt="" className="h-full w-full object-cover" /> : <video src={`${v.url}#t=0.5`} muted preload="metadata" className="h-full w-full object-cover" />}

@@ -138,7 +138,7 @@ export function VerifyEmailOtp({ className }: VerifyEmailOtpProps) {
   return (
     <Card className={cn("w-full max-w-sm", className)}>
       <CardHeader>
-        <CardTitle className="text-2xl font-bold leading-tight">
+        <CardTitle>
           {localization.auth.verifyEmail}
         </CardTitle>
 
@@ -245,7 +245,7 @@ export function VerifyEmailOtp({ className }: VerifyEmailOtpProps) {
                 `${basePaths.auth}/${viewPaths.auth.signIn}`,
                 redirectTo
               )}
-              className="underline underline-offset-4"
+              className="underline-offset-4"
             >
               {localization.auth.signIn}
             </Link>

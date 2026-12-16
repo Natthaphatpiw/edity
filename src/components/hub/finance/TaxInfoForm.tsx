@@ -64,7 +64,7 @@ export function TaxInfoForm({ first, onSaved }: { first: CreatorTaxInfo; onSaved
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={state === "saving" || badTax || badPay}>
+        <Button type="submit" variant="line" disabled={state === "saving" || badTax || badPay}>
           บันทึก
         </Button>
         <SaveNote state={state} error={err} />

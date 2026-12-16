@@ -91,7 +91,7 @@ export function WaitingTips({ run, className }: { run: string | number; classNam
   return (
     <div className={cn("flex items-start gap-3", className)}>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-ink-2">
+        <p className="text-sm text-ink-2">
           เกร็ดระหว่างรอ{" "}
           <span className="tnum font-normal text-muted">
             {at + 1}/{tips.length}
@@ -99,7 +99,7 @@ export function WaitingTips({ run, className }: { run: string | number; classNam
         </p>
         <p
           aria-live="polite"
-          className={cn("mt-1 min-h-[3.3em] text-base leading-[1.65] text-ink transition-opacity duration-300 ease-out motion-reduce:transition-none", shown ? "opacity-100" : "opacity-0")}
+          className={cn("mt-0.5 min-h-[3.2em] text-base text-ink transition-opacity duration-300 ease-out motion-reduce:transition-none", shown ? "opacity-100" : "opacity-0")}
         >
           {tips[at]}
         </p>
@@ -109,7 +109,7 @@ export function WaitingTips({ run, className }: { run: string | number; classNam
           type="button"
           onClick={next}
           aria-label="เกร็ดถัดไป"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line text-ink-2 transition-colors hover:border-n-400 hover:text-ink"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-ink-2 shadow-note transition-colors hover:text-ink"
         >
           <ChevronRight size={18} />
         </button>

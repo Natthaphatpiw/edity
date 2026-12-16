@@ -8,8 +8,8 @@ import { baht } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { areaClass, Chips } from "@/components/workspace/form";
 import { Modal } from "@/components/workspace/Modal";
+import { Card, CardHead, Tag } from "@/components/ui/Card";
 import { daysLate, reminder } from "./money";
-import { Facts } from "@/components/ui/Facts";
 
 export function LatePayments({ items, tax, onOpen }: { items: PlannerItem[]; tax: CreatorTaxInfo; onOpen: (it: PlannerItem) => void }) {
   const [now] = useState(() => Date.now());
@@ -17,29 +17,32 @@ export function LatePayments({ items, tax, onOpen }: { items: PlannerItem[]; tax
   if (!items.length) return null;
   const total = items.reduce((s, it) => s + it.amount, 0);
   return (
-    <section aria-labelledby="late-h" className="mt-8 rounded-2xl bg-warn-tint px-4 py-4 sm:px-5">
-      <h2 id="late-h" className="text-lg font-bold">
-        ลงคลิปแล้วเกิน 15 วัน ยังไม่ได้เงิน
-      </h2>
-      <p className="tnum mt-0.5 text-sm text-ink-2">
-        {items.length} งาน รวม {baht(total)} นับทุกปี
-      </p>
-      <ul className="mt-3 divide-y divide-ink/10">
+    <Card aria-labelledby="late-h">
+      <CardHead
+        id="late-h"
+        title="ลงคลิปแล้วเกิน 15 วัน ยังไม่ได้เงิน"
+        sub={
+          <span className="tnum">
+            {items.length} งาน รวม {baht(total)} นับทุกปี
+          </span>
+        }
+      />
+      <ul className="mt-2 divide-y divide-line-2">
         {items.map((it) => (
-          <li key={it.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
-            <span className="min-w-0 flex-1 basis-[220px]">
-              <span className="block truncate text-base font-medium">{it.title}</span>
-              <Facts as="span" className="tnum text-sm text-ink-2">
+          <li key={it.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2.5 py-3.5 last:pb-0 sm:grid-cols-[minmax(0,1fr)_6.5rem_auto]">
+            <span className="min-w-0">
+              <span className="line-clamp-2 font-medium">{it.title}</span>
+              <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-2">
                 {it.brand}
-                {baht(it.amount)}
-                {`${daysLate(it, now)} วันแล้ว`}
-              </Facts>
+                <Tag tone="bad" className="tnum">{`${daysLate(it, now)} วันแล้ว`}</Tag>
+              </span>
             </span>
-            <span className="flex gap-2">
+            <span className="tnum self-start text-right text-lg font-semibold sm:self-center">{baht(it.amount)}</span>
+            <span className="col-span-2 flex gap-2 max-sm:[&>*]:flex-1 sm:col-span-1">
               <Button size="sm" variant="line" onClick={() => setAsking(it)}>
                 ข้อความตามเงิน
               </Button>
-              <Button size="sm" variant="quiet" onClick={() => onOpen(it)}>
+              <Button size="sm" variant="line" onClick={() => onOpen(it)}>
                 ได้เงินแล้ว
               </Button>
             </span>
@@ -47,7 +50,7 @@ export function LatePayments({ items, tax, onOpen }: { items: PlannerItem[]; tax
         ))}
       </ul>
       {asking && <Reminder item={asking} days={daysLate(asking, now)} tax={tax} onClose={() => setAsking(null)} />}
-    </section>
+    </Card>
   );
 }
 

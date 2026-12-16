@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "ข้อตกลงระหว่างคุณกับ Edity: บัญชี เครดิตสำหรับงาน AI เทมเพลต การจ้างงานผ่าน Safe Pay และเนื้อหาของคุณ",
 };
 
-const link = "font-medium underline underline-offset-4 hover:text-sky-deep";
+const link = "font-medium text-sky-deep hover:text-ink hover:underline";
 
 export default function TermsPage() {
   return (

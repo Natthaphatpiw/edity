@@ -11,6 +11,8 @@ import { PAY_STATUS, PLANNER_KIND } from "@/lib/market/labels";
 import { baht, cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Mark } from "@/components/ui/Marks";
+import { chipClass } from "@/components/ui/Pick";
+import { Dropdown } from "@/components/workspace/form";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { areaClass, Chips, Field, inputClass, NumberInput, SaveNote } from "@/components/workspace/form";
 import { daysBetween, KIND_OPTIONS, STATUS_OPTIONS } from "./shared";
@@ -211,19 +213,19 @@ function Sheet({
       onClick={(e) => {
         if (e.target === e.currentTarget && !keep) onClose();
       }}
-      className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-none flex-col border-0 bg-white p-0 text-ink shadow-lift transition-[translate,opacity] duration-300 ease-out-expo backdrop:bg-ink/25 open:flex motion-reduce:transition-none sm:w-[460px] sm:border-l sm:border-line starting:open:translate-x-8 starting:open:opacity-0"
+      className="pop fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden p-0 text-ink transition-[translate,opacity] duration-250 ease-out-expo backdrop:bg-[rgb(30_42_60/0.42)] max-sm:!rounded-none max-sm:!border-0 open:flex motion-reduce:transition-none sm:inset-y-3 sm:right-3 sm:h-[calc(100dvh-1.5rem)] sm:w-[480px] starting:open:translate-x-8 starting:open:opacity-0"
     >
-      <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line-2 pl-5 pr-3">
-        <h2 id={hid} className="truncate text-lg font-bold">
+      <header className="flex shrink-0 items-center gap-3 pb-2 pl-5 pr-3.5 pt-3.5 sm:pl-6">
+        <h2 id={hid} className="truncate text-xl font-semibold">
           {heading}
         </h2>
         <span className="ml-auto shrink-0">{note}</span>
-        <button type="button" onClick={onClose} aria-label="ปิด" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-2 transition-colors hover:bg-n-100 hover:text-ink">
-          <X className="h-5 w-5" aria-hidden />
+        <button type="button" onClick={onClose} aria-label="ปิด" className="grid size-11 shrink-0 place-items-center rounded-full bg-n-100 text-ink transition-colors hover:bg-n-200">
+          <X size={20} aria-hidden />
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-5">{children}</div>
-      {footer && <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line-2 px-5 py-3">{footer}</footer>}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-3 sm:px-6">{children}</div>
+      {footer && <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line-2 px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 sm:px-6">{footer}</footer>}
     </dialog>
   );
 }
@@ -232,7 +234,7 @@ function Sheet({
 function Block({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div>
-      <p className="text-sm font-semibold">{label}</p>
+      <p className="text-sm font-medium">{label}</p>
       {hint && <p className="mt-0.5 text-sm leading-snug text-ink-2">{hint}</p>}
       <div className="mt-1.5">{children}</div>
     </div>
@@ -310,10 +312,7 @@ function Fields({
                 type="button"
                 aria-pressed={template === t.key}
                 onClick={() => onTemplate(t.key)}
-                className={cn(
-                  "inline-flex min-h-9 items-center rounded-full border px-3.5 py-1.5 text-sm transition-colors",
-                  template === t.key ? "border-ink bg-ink font-medium text-white" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink",
-                )}
+                className={chipClass(template === t.key)}
               >
                 {t.label}
               </button>
@@ -360,7 +359,7 @@ function Fields({
           {d.date && (
             <>
               {" "}
-              <button type="button" onClick={() => set("date", "", true)} className="underline hover:text-ink">
+              <button type="button" onClick={() => set("date", "", true)} className="-my-2 min-h-9 font-medium text-sky-deep hover:text-ink hover:underline pointer-coarse:min-h-11">
                 เอาวันออก
               </button>
             </>
@@ -398,25 +397,12 @@ function Fields({
                 <input value={d.clientContact} onChange={(e) => set("clientContact", e.target.value.slice(0, 120))} onBlur={commit} maxLength={120} placeholder="เช่น LINE หรือเบอร์ของคนที่คุยด้วย" className={inputClass} />
               </Field>
               <Field label="ดีลถึงขั้นไหน">
-                <select value={d.crmStage || "lead"} onChange={(e) => set("crmStage", e.target.value as CrmStage, true)} className={inputClass}>
-                  {STAGE_OPTIONS.map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                <Dropdown value={(d.crmStage || "lead") as CrmStage} onChange={(v) => set("crmStage", v, true)} options={STAGE_OPTIONS} />
               </Field>
             </>
           )}
           <Field label="รูปแบบค่าตอบแทน" optional>
-            <select value={d.dealType} onChange={(e) => set("dealType", e.target.value as DealType | "", true)} className={inputClass}>
-              <option value="">ไม่ระบุ</option>
-              {(Object.entries(DEAL_TYPES) as [DealType, string][]).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
+            <Dropdown<DealType | ""> value={d.dealType} onChange={(v) => set("dealType", v, true)} options={[["", "ไม่ระบุ"], ...(Object.entries(DEAL_TYPES) as [DealType, string][])]} />
           </Field>
           <div>
             <Field label="จำนวนเงิน" hint={d.kind === "job" ? "ถ้าเป็นสินค้าแลกรีวิว เว้นว่างไว้ได้" : undefined}>
@@ -437,16 +423,18 @@ function Fields({
       {work && (
         <Block label="เช็กลิสต์" hint={d.checklist.length ? `ทำแล้ว ${done} จาก ${d.checklist.length} ขั้น` : "แตกงานเป็นขั้นเล็กๆ แล้วติ๊กทีละขั้น"}>
           {d.checklist.length > 0 && (
-            <ul className="mb-2 grid gap-0.5">
+            <ul className="-mx-2 mb-2 grid gap-0.5">
               {d.checklist.map((c, i) => (
-                <li key={c.id} className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
-                    checked={c.done}
-                    onChange={(e) => set("checklist", d.checklist.map((x) => (x.id === c.id ? { ...x, done: e.target.checked } : x)), true)}
-                    aria-label={`ทำแล้ว: ${c.text}`}
-                    className="h-[18px] w-[18px] shrink-0 accent-ink"
-                  />
+                <li key={c.id} className="flex items-center">
+                  <label className="grid size-11 shrink-0 cursor-pointer place-items-center">
+                    <input
+                      type="checkbox"
+                      checked={c.done}
+                      onChange={(e) => set("checklist", d.checklist.map((x) => (x.id === c.id ? { ...x, done: e.target.checked } : x)), true)}
+                      aria-label={`ทำแล้ว: ${c.text}`}
+                      className="size-5 accent-ink"
+                    />
+                  </label>
                   <input
                     value={c.text}
                     onChange={(e) => set("checklist", d.checklist.map((x) => (x.id === c.id ? { ...x, text: e.target.value.slice(0, 160) } : x)))}
@@ -457,15 +445,15 @@ function Fields({
                       e.currentTarget.blur();
                     }}
                     aria-label={`ขั้นที่ ${i + 1}`}
-                    className={cn("h-9 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-sm outline-none transition-colors hover:border-line focus:border-sky-deep", c.done && "text-ink-2 line-through")}
+                    className={cn("h-11 min-w-0 flex-1 rounded-xl bg-transparent px-2.5 text-[0.9375rem] outline-none transition-[background-color,box-shadow] hover:bg-n-100 focus:bg-white focus:shadow-[inset_0_0_0_2px_var(--ink)]", c.done && "text-ink-2 line-through")}
                   />
                   <button
                     type="button"
                     onClick={() => set("checklist", d.checklist.filter((x) => x.id !== c.id), true)}
                     aria-label={`ลบขั้น: ${c.text}`}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-n-100 hover:text-bad"
+                    className="grid size-11 shrink-0 place-items-center rounded-full text-ink-2 transition-colors hover:bg-bad-tint hover:text-bad"
                   >
-                    <Trash2 className="h-4 w-4" aria-hidden />
+                    <Trash2 size={17} aria-hidden />
                   </button>
                 </li>
               ))}
@@ -484,10 +472,10 @@ function Fields({
                 maxLength={160}
                 placeholder="เพิ่มขั้นตอน…"
                 aria-label="เพิ่มขั้นตอน"
-                className={cn(inputClass, "h-10")}
+                className={inputClass}
               />
-              <Button variant="line" size="sm" className="h-10" onClick={addStep} disabled={!step.trim()}>
-                <Plus className="h-4 w-4" aria-hidden />
+              <Button variant="line" className="shrink-0" onClick={addStep} disabled={!step.trim()}>
+                <Plus size={17} aria-hidden />
                 เพิ่ม
               </Button>
             </div>
@@ -614,7 +602,7 @@ function ClientHistory({ brand, id, items }: { brand: string; id: string; items:
   const waits = past.filter((i) => i.paidAt && i.postedAt).map((i) => Math.max(0, (Date.parse(i.paidAt!) - Date.parse(i.postedAt!)) / 86_400_000));
   const contact = past.find((i) => i.clientContact)?.clientContact;
   return (
-    <p className="-mt-2 rounded-xl bg-n-50 px-3.5 py-2.5 text-sm leading-relaxed">
+    <p className="-mt-2 rounded-2xl bg-n-100 px-4 py-3 text-sm leading-relaxed">
       เคยทำงานด้วยกัน {past.length} ครั้ง
       {last ? ` ล่าสุด ${baht(last.amount)}` : ""}
       {waits.length ? ` จ่ายเงินหลังโพสต์เฉลี่ย ${Math.round(waits.reduce((a, b) => a + b, 0) / waits.length)} วัน` : ""}
@@ -688,9 +676,9 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
       }
     >
       {fail && busy === 0 && (
-        <div role="alert" className="mb-5 rounded-xl border border-bad/30 bg-bad-tint px-3.5 py-3 text-sm text-bad">
+        <div role="alert" className="mb-5 rounded-2xl bg-bad-tint px-4 py-3.5 text-sm text-bad">
           <p>ที่แก้ล่าสุดยังไม่ได้บันทึก ({fail.error})</p>
-          <Button variant="danger" size="sm" className="mt-2" onClick={retry}>
+          <Button variant="line" size="sm" className="mt-2.5 !bg-white !text-ink" onClick={retry}>
             ลองบันทึกอีกครั้ง
           </Button>
         </div>
@@ -702,12 +690,12 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
         }}
       >
         {d.kind !== "income" && (
-          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-n-50 px-4 py-3">
-            <p className="min-w-0 flex-1 text-sm">
-              <span className="font-semibold">สคริปต์</span>
-              <span className="block truncate text-sm text-ink-2">{item.scriptData?.hooks[0]?.text ?? "ยังไม่มีบทสำหรับคลิปนี้"}</span>
+          <div className="mb-5 flex items-center gap-3 rounded-2xl bg-note-sky py-3 pl-4 pr-3">
+            <p className="min-w-0 flex-1 text-[0.9375rem]">
+              <span className="font-medium">สคริปต์</span>
+              <span className="block truncate text-sm text-n-700">{item.scriptData?.hooks[0]?.text ?? "ยังไม่มีบทสำหรับคลิปนี้"}</span>
             </p>
-            <Button variant="line" size="sm" onClick={() => (flush(), setScript(true))}>
+            <Button variant="line" size="sm" className="shrink-0 !bg-white hover:!bg-n-50" onClick={() => (flush(), setScript(true))}>
               {item.scriptData ? "เปิดบท" : "ให้ Edity เขียน"}
             </Button>
           </div>
@@ -739,7 +727,7 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
           <div className="flex flex-wrap items-center gap-2">
             <p className="w-full text-sm">ลบ “{item.title}” เลยไหม ลบแล้วกู้คืนไม่ได้</p>
             <Button
-              variant="danger"
+              variant="delete"
               size="sm"
               onClick={() => {
                 dirty.current.clear();
@@ -754,8 +742,8 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
             </Button>
           </div>
         ) : (
-          <Button variant="quiet" size="sm" className="-ml-2" onClick={() => setAsking(true)}>
-            <Trash2 className="h-4 w-4" aria-hidden />
+          <Button variant="quiet" size="sm" className="-ml-3" onClick={() => setAsking(true)}>
+            <Trash2 size={17} aria-hidden />
             ลบรายการนี้
           </Button>
         )}

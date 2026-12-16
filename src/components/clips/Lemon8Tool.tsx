@@ -2,7 +2,6 @@
 
 /** the 3:4 version of a clip for Lemon8, with its cover picture and the words to post with it */
 import { useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
@@ -12,6 +11,7 @@ import { forget, renderProject, tempAsset } from "@/lib/clips/render";
 import { lemon8Cover, lemon8Project, linesOf } from "@/lib/clips/variants";
 import type { MediaAsset, Project } from "@/lib/editor/types";
 import { Button, buttonClass } from "@/components/ui/Button";
+import { Duo } from "@/components/ui/Duo";
 import { Field, inputClass } from "@/components/workspace/form";
 import { CopyButton } from "./ReviewForm";
 import { JobStatus, useJob } from "./useJob";
@@ -66,14 +66,14 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
   if (made && copy && !job)
     return (
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-[220px_minmax(0,1fr)]">
-        <div>
+        <div className="max-sm:mx-auto max-sm:w-full max-sm:max-w-[240px]">
           {cover && (
             // eslint-disable-next-line @next/next/no-img-element -- drawn in this browser
-            <img src={cover} alt={`รูปปก ${title}`} className="aspect-[3/4] w-full rounded-xl border border-line bg-n-50 object-cover" />
+            <img src={cover} alt={`รูปปก ${title}`} className="aspect-[3/4] w-full rounded-2xl bg-n-100 object-cover" />
           )}
           {cover && (
             <a href={cover} download={`${video.title}-cover.jpg`} className={buttonClass("line", "sm", "mt-2 w-full")}>
-              <Download size={15} /> ดาวน์โหลดรูปปก
+              <Duo name="download" size={18} /> ดาวน์โหลดรูปปก
             </a>
           )}
         </div>
@@ -82,11 +82,11 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
             <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => void draw(title, at)} maxLength={40} className={inputClass} />
           </Field>
           <Field label="ภาพปกจากวินาทีที่">
-            <input type="range" min={0} max={Math.max(0.5, video.duration - 0.2)} step={0.1} value={at} onChange={(e) => setAt(Number(e.target.value))} onPointerUp={() => void draw(title, at)} onKeyUp={() => void draw(title, at)} className="w-full accent-[var(--ink)]" />
+            <input type="range" min={0} max={Math.max(0.5, video.duration - 0.2)} step={0.1} value={at} onChange={(e) => setAt(Number(e.target.value))} onPointerUp={() => void draw(title, at)} onKeyUp={() => void draw(title, at)} className="h-11 w-full accent-[var(--ink)]" />
           </Field>
           <div>
-            <p className="text-sm font-semibold">แคปชัน</p>
-            <p className="mt-1.5 whitespace-pre-line rounded-xl bg-n-50 px-3.5 py-3 text-sm leading-relaxed">
+            <p className="text-sm font-medium">แคปชัน</p>
+            <p className="mt-1.5 whitespace-pre-line rounded-xl bg-n-100 px-4 py-3 text-sm">
               {copy.caption}
               {"\n\n"}
               {copy.tags.map((x) => `#${x.replace(/\s+/g, "")}`).join(" ")}
@@ -95,7 +95,7 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
           <div className="flex flex-wrap gap-2">
             <CopyButton label="คัดลอกแคปชัน" text={`${copy.caption}\n\n${copy.tags.map((x) => `#${x.replace(/\s+/g, "")}`).join(" ")}`} />
             <a href={made.url} download={`${made.title}.mp4`} className={buttonClass("ink", "md")}>
-              <Download size={17} /> ดาวน์โหลดคลิป 3:4
+              <Duo name="download" size={20} invert /> ดาวน์โหลดคลิป 3:4
             </a>
           </div>
         </div>
@@ -104,7 +104,7 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <p className="max-w-[60ch] text-sm leading-relaxed">ได้คลิป 3:4 ที่ข้อความไม่หลุดกรอบ รูปปกพร้อมหัวเรื่อง และแคปชันสำหรับ Lemon8 เก็บแยกเป็นคลิปใหม่ ของเดิมไม่เปลี่ยน</p>
+      <p className="max-w-[60ch] text-ink-2">ได้คลิป 3:4 ที่ข้อความไม่หลุดกรอบ รูปปกพร้อมหัวเรื่อง และแคปชันสำหรับ Lemon8 เก็บแยกเป็นคลิปใหม่ ของเดิมไม่เปลี่ยน</p>
       <Field label="สินค้าหรือเรื่องในคลิป" optional>
         <input value={product} onChange={(e) => setProduct(e.target.value)} maxLength={160} disabled={!!job} placeholder="เช่น เซรั่มวิตามินซี" className={inputClass} />
       </Field>

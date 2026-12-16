@@ -8,19 +8,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
-import { BadgeCheck, ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { api, needsPlan } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { CreatorCard, DealType, MarketCategory, MatchRequest, MatchResponse, MatchResult, Platform } from "@/lib/api/types";
 import { baht, cn, count } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { Dash, SampleTag } from "@/components/ui/Marks";
+import { chipClass } from "@/components/ui/Pick";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Initial } from "@/components/shell/AccountButton";
-import { Empty, Field, NumberInput } from "@/components/workspace/form";
+import { areaClass, Dropdown, Empty, Field, NumberInput } from "@/components/workspace/form";
+import { Verified } from "@/components/market/Cover";
 import { CreatorAvailability, CreatorRating, SaveToggle, topPlatform } from "@/components/market/CreatorCard";
-import { CATEGORY_OPTIONS, DEAL_OPTIONS, Dropdown, FOLLOWER_STEPS, PLATFORM_OPTIONS } from "./controls";
+import { CATEGORY_OPTIONS, DEAL_OPTIONS, FOLLOWER_STEPS, PLATFORM_OPTIONS } from "./controls";
 import { checksOf, CreatorFacts, FactsHelp } from "./CreatorFacts";
 import { InviteBar } from "./InviteBar";
 import { PlanLimit, useEmployerPlan } from "./plan-state";
@@ -90,7 +93,9 @@ export function useLastMatch() {
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* ---------------- the brief ---------------- */
+/* ---------------- the brief ----------------
+ * It sits on a card its page draws. `compact` is the box on the employer home: the conditions stay
+ * folded there; on the find page a wide screen shows them beside the text. */
 export function BriefBox({ compact }: { compact?: boolean }) {
   const router = useRouter();
   const user = useSession((s) => s.user);
@@ -162,11 +167,11 @@ export function BriefBox({ compact }: { compact?: boolean }) {
   };
 
   return (
-    <form onSubmit={submit} noValidate aria-busy={busy}>
-      <label htmlFor={id} className="block text-sm font-semibold">
-        เล่าว่าขายอะไร ขายให้ใคร และอยากได้คลิปแบบไหน
-      </label>
-      <div className="mt-2 rounded-2xl border border-line bg-white transition-colors focus-within:border-sky-deep">
+    <form onSubmit={submit} noValidate aria-busy={busy} className={cn("grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-5", !compact && "@4xl:grid-cols-[minmax(0,1fr)_25rem]")}>
+      <div className="min-w-0">
+        <label htmlFor={id} className="block text-sm font-medium">
+          เล่าว่าขายอะไร ขายให้ใคร และอยากได้คลิปแบบไหน
+        </label>
         <textarea
           id={id}
           ref={area}
@@ -175,78 +180,22 @@ export function BriefBox({ compact }: { compact?: boolean }) {
             setBrief(e.target.value);
             if (error) setError(null);
           }}
-          rows={compact ? 3 : 4}
+          rows={compact ? 4 : 5}
           maxLength={BRIEF_MAX}
           readOnly={busy}
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-err` : `${id}-cost`}
           placeholder="เช่น ขายสบู่สมุนไพรทำมือ ลูกค้าเป็นคนผิวแพ้ง่ายอายุ 25-40 อยากได้คลิปรีวิวใช้จริง พูดตรง ๆ ลง TikTok งบคนละไม่เกิน 3,000 บาท"
-          className="block w-full resize-none rounded-t-2xl bg-transparent px-4 pb-2 pt-3.5 text-base leading-relaxed text-ink outline-none placeholder:text-muted"
+          className={cn(areaClass, "mt-1.5 block resize-none")}
         />
-
-        {more && (
-          <div id={`${id}-more`} className="grid grid-cols-1 gap-x-3 gap-y-4 border-t border-line-2 px-4 py-4 @md:grid-cols-2 @2xl:grid-cols-3">
-            <Field label="หมวดสินค้า">
-              <Dropdown value={category} onChange={setCategory} options={[["", "ไม่กำหนด"], ...CATEGORY_OPTIONS]} />
-            </Field>
-            <Field label="ช่องทางที่อยากให้ลง">
-              <Dropdown value={platform} onChange={setPlatform} options={[["", "ไม่กำหนด"], ...PLATFORM_OPTIONS]} />
-            </Field>
-            <Field label="งบต่อครีเอเตอร์ 1 คน">
-              <NumberInput value={budgetMax} onChange={setBudgetMax} suffix="บาท" placeholder="ไม่กำหนด" />
-            </Field>
-            <Field label="ผู้ติดตามขั้นต่ำ">
-              <Dropdown value={followerMin} onChange={setFollowerMin} options={[["", "ไม่กำหนด"], ...FOLLOWER_STEPS]} />
-            </Field>
-            <Field label="รูปแบบค่าตอบแทน">
-              <Dropdown value={dealType} onChange={setDealType} options={[["", "ไม่กำหนด"], ...DEAL_OPTIONS]} />
-            </Field>
-          </div>
+        {error && (
+          <p id={`${id}-err`} role="alert" className="mt-1.5 text-sm text-bad">
+            {error}
+          </p>
         )}
-
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-2 px-2.5 py-2.5">
-          <button
-            type="button"
-            aria-expanded={more}
-            aria-controls={`${id}-more`}
-            onClick={() => setMore((v) => !v)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-n-100 hover:text-ink"
-          >
-            ตั้งเงื่อนไขเพิ่ม
-            {set > 0 && <span className="tnum">({set})</span>}
-            <ChevronDown size={16} className={cn("transition-transform", more && "rotate-180")} aria-hidden />
-          </button>
-          <Button type="submit" disabled={busy} className="max-sm:w-full">
-            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-            {busy ? "กำลังหา" : "หาครีเอเตอร์จากบรีฟนี้"}
-          </Button>
-        </div>
-      </div>
-
-      <div role="status" className="mt-2.5 text-sm">
-        {busy && <p className="font-medium">กำลังอ่านบรีฟและโปรไฟล์ครีเอเตอร์ ใช้เวลาราว 10 วินาที</p>}
-      </div>
-      {error && (
-        <p id={`${id}-err`} role="alert" className="text-sm text-bad">
-          {error}
-        </p>
-      )}
-      {limit && (
-        <div className="mb-3">
-          <PlanLimit
-            message={limit}
-            onUpgraded={() => {
-              setLimit(null);
-              plan.reload();
-            }}
-          />
-        </div>
-      )}
-
-      {!busy && (
-        <>
-          <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
-            <span>ลองจากตัวอย่าง</span>
+        {!busy && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1.5 text-sm text-ink-2">ลองจากตัวอย่าง</span>
             {EXAMPLES.map(([label, text]) => (
               <button
                 key={label}
@@ -256,33 +205,85 @@ export function BriefBox({ compact }: { compact?: boolean }) {
                   setError(null);
                   area.current?.focus();
                 }}
-                className="inline-flex min-h-10 items-center text-left font-medium text-ink underline decoration-n-300 underline-offset-4 hover:decoration-ink"
+                className={chipClass(false, "!min-h-9 !px-3.5 pointer-coarse:!min-h-11")}
               >
                 {label}
               </button>
             ))}
-          </p>
-          <p id={`${id}-cost`} className="mt-1 max-w-[70ch] text-sm leading-relaxed text-ink-2">
-            {plan.data && perMonth >= 0 && (
-              <>
-                เดือนนี้ใช้ไป{" "}
-                <span className="tnum">
-                  {Math.min(plan.data.matchesThisMonth, perMonth)} จาก {perMonth}
-                </span>{" "}
-                ครั้ง{" "}
-              </>
+          </div>
+        )}
+      </div>
+
+      <div id={`${id}-more`} className={cn("grid-cols-[minmax(0,1fr)] content-start gap-x-3 gap-y-4 @md:grid-cols-2", more ? "grid" : "hidden", !compact && "@4xl:grid")}>
+        <Field label="หมวดสินค้า">
+          <Dropdown value={category} onChange={setCategory} options={[["", "ไม่กำหนด"], ...CATEGORY_OPTIONS]} />
+        </Field>
+        <Field label="ช่องทางที่อยากให้ลง">
+          <Dropdown value={platform} onChange={setPlatform} options={[["", "ไม่กำหนด"], ...PLATFORM_OPTIONS]} />
+        </Field>
+        <Field label="งบต่อครีเอเตอร์ 1 คน">
+          <NumberInput value={budgetMax} onChange={setBudgetMax} suffix="บาท" placeholder="ไม่กำหนด" />
+        </Field>
+        <Field label="ผู้ติดตามขั้นต่ำ">
+          <Dropdown value={followerMin} onChange={setFollowerMin} options={[["", "ไม่กำหนด"], ...FOLLOWER_STEPS]} />
+        </Field>
+        <Field label="รูปแบบค่าตอบแทน" className="@md:col-span-2">
+          <Dropdown value={dealType} onChange={setDealType} options={[["", "ไม่กำหนด"], ...DEAL_OPTIONS]} />
+        </Field>
+      </div>
+
+      <div className="col-span-full grid grid-cols-[minmax(0,1fr)] gap-3 border-t border-line-2 pt-4">
+        {limit && (
+          <PlanLimit
+            message={limit}
+            onUpgraded={() => {
+              setLimit(null);
+              plan.reload();
+            }}
+          />
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-1 basis-72 text-sm">
+            <button
+              type="button"
+              aria-expanded={more}
+              aria-controls={`${id}-more`}
+              onClick={() => setMore((v) => !v)}
+              className={cn("-ml-3 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-medium transition-colors hover:bg-n-100", !compact && "@4xl:hidden")}
+            >
+              ตั้งเงื่อนไขเพิ่ม
+              {set > 0 && <span className="tnum">({set})</span>}
+              <ChevronDown size={16} className={cn("transition-transform", more && "rotate-180")} aria-hidden />
+            </button>
+            <div role="status">{busy && <p className="font-medium">กำลังอ่านบรีฟและโปรไฟล์ครีเอเตอร์ ใช้เวลาราว 10 วินาที</p>}</div>
+            {!busy && (
+              <p id={`${id}-cost`} className="max-w-[70ch] text-ink-2">
+                {plan.data && perMonth >= 0 && (
+                  <>
+                    เดือนนี้ใช้ไป{" "}
+                    <span className="tnum">
+                      {Math.min(plan.data.matchesThisMonth, perMonth)} จาก {perMonth}
+                    </span>{" "}
+                    ครั้ง{" "}
+                  </>
+                )}
+                {user?.status === "trial" ? (
+                  "บัญชีทดลองใช้ฟรี หาครีเอเตอร์ด้วย AI ได้โดยไม่ตัดเครดิต"
+                ) : (
+                  <>
+                    ใช้ประมาณ 2 เครดิตต่อครั้ง{user ? <> ตอนนี้คุณมี <span className="tnum">{user.credits.toLocaleString("th-TH")}</span> เครดิต</> : null} ถ้าเครดิตไม่พอ
+                    Edity ยังจัดอันดับให้จากข้อมูลในโปรไฟล์ แต่ AI จะไม่ได้อ่านบรีฟ
+                  </>
+                )}
+              </p>
             )}
-            {user?.status === "trial" ? (
-              "บัญชีทดลองใช้ฟรี หาครีเอเตอร์ด้วย AI ได้โดยไม่ตัดเครดิต"
-            ) : (
-              <>
-                ใช้ประมาณ 2 เครดิตต่อครั้ง{user ? <> ตอนนี้คุณมี <span className="tnum">{user.credits.toLocaleString("th-TH")}</span> เครดิต</> : null} ถ้าเครดิตไม่พอ
-                Edity ยังจัดอันดับให้จากข้อมูลในโปรไฟล์ แต่ AI จะไม่ได้อ่านบรีฟ
-              </>
-            )}
-          </p>
-        </>
-      )}
+          </div>
+          <Button type="submit" disabled={busy} className="max-sm:w-full">
+            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
+            {busy ? "กำลังหา" : "หาครีเอเตอร์จากบรีฟนี้"}
+          </Button>
+        </div>
+      </div>
     </form>
   );
 }
@@ -299,9 +300,9 @@ export function MatchResults() {
   const savedIds = savedNow.data ? new Set(savedNow.data.items.map((c) => c.id)) : null;
 
   return (
-    <section id={MATCH_RESULT_ID} aria-labelledby={`${MATCH_RESULT_ID}-h`} className="mt-8 scroll-mt-28 lg:scroll-mt-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 id={`${MATCH_RESULT_ID}-h`} data-result-heading tabIndex={-1} className="text-lg font-bold leading-tight outline-none">
+    <section id={MATCH_RESULT_ID} aria-labelledby={`${MATCH_RESULT_ID}-h`} className="mt-7 scroll-mt-28 md:mt-9">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 px-1 sm:px-2">
+        <h3 id={`${MATCH_RESULT_ID}-h`} data-result-heading tabIndex={-1} className="text-2xl font-semibold outline-none">
           {n > 0 ? (
             <>
               ครีเอเตอร์ที่เข้ากับบรีฟนี้ <span className="tnum">{n}</span> คน
@@ -310,7 +311,7 @@ export function MatchResults() {
             "ผลการหาจากบรีฟ"
           )}
         </h3>
-        <button type="button" onClick={() => keep(null)} className="inline-flex min-h-10 items-center text-sm text-ink-2 underline decoration-n-300 underline-offset-4 hover:text-ink hover:decoration-ink">
+        <button type="button" onClick={() => keep(null)} className="inline-flex min-h-11 items-center text-sm text-sky-deep hover:text-ink hover:underline">
           ล้างผลนี้
         </button>
       </div>
@@ -318,55 +319,57 @@ export function MatchResults() {
       {n === 0 ? (
         <div className="mt-3">
           {res.considered === 0 ? (
-            <Empty title="ยังไม่มีครีเอเตอร์ที่เปิดโปรไฟล์ให้เทียบ" action={<ButtonLink href="/employer/jobs/new">ลงประกาศงาน</ButtonLink>}>
+            <Empty icon="users" title="ยังไม่มีครีเอเตอร์ที่เปิดโปรไฟล์ให้เทียบ" action={<ButtonLink href="/employer/jobs/new">ลงประกาศงาน</ButtonLink>}>
               ครีเอเตอร์กำลังทยอยเปิดโปรไฟล์ ระหว่างนี้ลงประกาศงานไว้ได้ คนที่สนใจจะยื่นข้อเสนอเข้ามาเอง ครั้งนี้ไม่ได้ใช้เครดิต
             </Empty>
           ) : (
-            <Empty title="ไม่พบคนที่เข้ากับบรีฟนี้">
+            <Empty icon="search" title="ไม่พบคนที่เข้ากับบรีฟนี้">
               เทียบจากครีเอเตอร์ <span className="tnum">{res.considered}</span> คนแล้วยังไม่มีใครตรง ลองเล่าบรีฟให้กว้างขึ้น เอาเงื่อนไขออกบางข้อ หรือเลือกดูเองด้านล่าง
             </Empty>
           )}
         </div>
       ) : (
         <>
-          {res.summary && (
-            <p className="mt-2 max-w-[72ch] text-base leading-relaxed">
-              <span className="font-semibold">Edity เข้าใจว่า</span> {res.summary.replace(/^Edity\s*เข้าใจว่า\s*/, "")}
+          <Card as="div" className="mt-3">
+            {res.summary && (
+              <p className="max-w-[78ch]">
+                <span className="font-medium">Edity เข้าใจว่า</span> {res.summary.replace(/^Edity\s*เข้าใจว่า\s*/, "")}
+              </p>
+            )}
+            {res.by === "rules" && (
+              <p className="mt-3 max-w-[78ch] rounded-2xl bg-warn-tint px-4 py-3 text-sm">
+                {res.fallback === "credits" ? (
+                  <>
+                    เครดิตไม่พอให้ AI อ่านบรีฟ อันดับนี้จึงเรียงจากข้อมูลในโปรไฟล์เท่านั้น คือหมวด ช่องทาง ผู้ติดตาม และราคา{" "}
+                    <Link href="/account#credits" className="font-medium underline underline-offset-4">
+                      ดูเครดิตและวิธีเติม
+                    </Link>{" "}
+                    แล้วกดหาอีกครั้งเพื่อให้ AI อ่านบรีฟ
+                  </>
+                ) : res.fallback === "unavailable" ? (
+                  "ตอนนี้ AI ใช้ไม่ได้ อันดับนี้จึงเรียงจากข้อมูลในโปรไฟล์เท่านั้น คือหมวด ช่องทาง ผู้ติดตาม และราคา ลองกดหาอีกครั้งในอีกสักครู่"
+                ) : (
+                  "อันดับนี้เรียงจากข้อมูลในโปรไฟล์เท่านั้น คือหมวด ช่องทาง ผู้ติดตาม และราคา AI ไม่ได้อ่านบรีฟ"
+                )}
+                {/* without a category the rules cannot tell a snack brief from a serum brief */}
+                {!k.req.category && " ถ้าอยากได้อันดับที่ตรงขึ้นตอนนี้ เลือกหมวดสินค้าใน “ตั้งเงื่อนไขเพิ่ม” แล้วกดหาอีกครั้ง"}
+              </p>
+            )}
+            <p className="mt-2 text-sm text-ink-2">
+              เทียบจากครีเอเตอร์ที่เปิดโปรไฟล์อยู่ <span className="tnum">{res.considered}</span> คน คะแนนบอกว่าเข้ากับบรีฟนี้แค่ไหน ไม่ได้บอกว่าใครเก่งกว่า
             </p>
-          )}
-          {res.by === "rules" && (
-            <p className="mt-3 max-w-[72ch] rounded-xl bg-n-50 px-4 py-3 text-sm leading-relaxed">
-              {res.fallback === "credits" ? (
-                <>
-                  เครดิตไม่พอให้ AI อ่านบรีฟ อันดับนี้จึงเรียงจากข้อมูลในโปรไฟล์เท่านั้น คือหมวด ช่องทาง ผู้ติดตาม และราคา{" "}
-                  <Link href="/account#credits" className="font-semibold underline underline-offset-4">
-                    ดูเครดิตและวิธีเติม
-                  </Link>{" "}
-                  แล้วกดหาอีกครั้งเพื่อให้ AI อ่านบรีฟ
-                </>
-              ) : res.fallback === "unavailable" ? (
-                "ตอนนี้ AI ใช้ไม่ได้ อันดับนี้จึงเรียงจากข้อมูลในโปรไฟล์เท่านั้น คือหมวด ช่องทาง ผู้ติดตาม และราคา ลองกดหาอีกครั้งในอีกสักครู่"
-              ) : (
-                "อันดับนี้เรียงจากข้อมูลในโปรไฟล์เท่านั้น คือหมวด ช่องทาง ผู้ติดตาม และราคา AI ไม่ได้อ่านบรีฟ"
-              )}
-              {/* without a category the rules cannot tell a snack brief from a serum brief */}
-              {!k.req.category && " ถ้าอยากได้อันดับที่ตรงขึ้นตอนนี้ เลือกหมวดสินค้าใน “ตั้งเงื่อนไขเพิ่ม” แล้วกดหาอีกครั้ง"}
-            </p>
-          )}
-          <p className="mt-2 text-sm text-ink-2">
-            เทียบจากครีเอเตอร์ที่เปิดโปรไฟล์อยู่ <span className="tnum">{res.considered}</span> คน คะแนนบอกว่าเข้ากับบรีฟนี้แค่ไหน ไม่ได้บอกว่าใครเก่งกว่า
-          </p>
 
-          <ol className="mt-4 divide-y divide-line-2 rounded-2xl border border-line bg-white">
-            {res.results.map((r, i) => (
-              <ResultRow key={r.creator.id} r={r} rank={i + 1} budgetMax={k.req.budgetMax} saved={savedIds ? savedIds.has(r.creator.id) : !!r.creator.saved} onSaved={(v) => markSaved(r.creator.id, v)} />
-            ))}
-          </ol>
-          <div className="mt-2">
-            <FactsHelp />
-          </div>
+            <ol className="mt-4 divide-y divide-line-2 border-t border-line-2">
+              {res.results.map((r, i) => (
+                <ResultRow key={r.creator.id} r={r} rank={i + 1} budgetMax={k.req.budgetMax} saved={savedIds ? savedIds.has(r.creator.id) : !!r.creator.saved} onSaved={(v) => markSaved(r.creator.id, v)} />
+              ))}
+            </ol>
+            <div className="-mb-1 border-t border-line-2 pt-2">
+              <FactsHelp />
+            </div>
+          </Card>
           <InviteBar key={res.results.map((r) => r.creator.id).join()} creators={res.results.map((r) => r.creator)} />
-          <p className="mt-3 text-sm text-ink-2">ยังไม่ใช่คนที่มองหา แก้บรีฟด้านบนแล้วกดหาอีกครั้ง หรือเลือกดูเองจากรายชื่อด้านล่าง</p>
+          <p className="mt-3 px-1 text-sm text-ink-2 sm:px-2">ยังไม่ใช่คนที่มองหา แก้บรีฟด้านบนแล้วกดหาอีกครั้ง หรือเลือกดูเองจากรายชื่อด้านล่าง</p>
         </>
       )}
     </section>
@@ -381,8 +384,8 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
   const checks = [...(r.caution ? [r.caution] : []), ...checksOf(c, budgetMax)].slice(0, 3);
 
   return (
-    <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 p-4 sm:p-5 md:grid-cols-[2.25rem_minmax(0,1fr)_10.5rem] md:gap-x-5">
-      <p className="tnum pt-1.5 text-2xl font-bold leading-none">
+    <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 py-5 @3xl:grid-cols-[2rem_minmax(0,1fr)_11rem] @3xl:gap-x-5">
+      <p className="tnum pt-2 text-2xl font-semibold leading-none">
         <span className="sr-only">อันดับ </span>
         {rank}
       </p>
@@ -390,9 +393,9 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
       <div className="flex min-w-0 items-start gap-3">
         <Initial name={c.name} size={44} image={c.avatar} />
         <div className="min-w-0 pt-0.5">
-          <p className="flex flex-wrap items-center gap-x-1.5 text-base font-semibold leading-snug">
+          <p className="flex flex-wrap items-center gap-x-1.5 font-medium">
             <span className="min-w-0 break-words">{c.name}</span>
-            {c.verified && <BadgeCheck size={16} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
+            {c.verified && <Verified />}
             {c.demo && <SampleTag className="shrink-0" />}
           </p>
           <p className="line-clamp-2 text-sm text-ink-2">{c.tagline || `@${c.handle}`}</p>
@@ -402,17 +405,17 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
         </div>
       </div>
 
-      <div className="col-span-2 mt-3.5 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0.5">
+      <div className="col-span-2 mt-3.5 @3xl:col-span-1 @3xl:col-start-3 @3xl:row-span-2 @3xl:row-start-1 @3xl:mt-0.5">
         <p className="flex items-baseline gap-1.5">
-          <span className="tnum text-2xl font-bold leading-none">{score}</span>
+          <span className="tnum text-2xl font-semibold leading-none">{score}</span>
           <span className="tnum text-sm text-ink-2">/ 100 เข้ากับบรีฟ</span>
         </p>
-        <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-n-100">
+        <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-n-100">
           <div className="h-full rounded-full bg-ink" style={{ width: `${score}%` }} />
         </div>
       </div>
 
-      <div className="col-span-2 mt-3.5 min-w-0 md:col-span-1 md:col-start-2">
+      <div className="col-span-2 mt-3.5 min-w-0 @3xl:col-span-1 @3xl:col-start-2">
         {r.reasons.length > 0 && (
           <ul className="grid grid-cols-1 gap-1.5 text-base leading-snug">
             {r.reasons.map((t) => (
@@ -424,8 +427,8 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
           </ul>
         )}
         {checks.length > 0 && (
-          <div className="mt-3 border-t border-dashed border-line pt-3 text-sm leading-snug">
-            <p className="font-semibold">ควรเช็กก่อนจ้าง</p>
+          <div className="mt-3.5 rounded-2xl bg-n-100 px-4 py-3 text-sm">
+            <p className="font-medium">ควรเช็กก่อนจ้าง</p>
             <ul className="mt-1 grid gap-1 text-ink-2">
               {checks.map((t) => (
                 <li key={t} className="flex gap-2.5">
@@ -442,7 +445,7 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
             <span className="inline-flex items-center gap-1.5">
               <PlatformIcon p={top.platform} size={15} />
               <span>
-                ผู้ติดตาม <span className="tnum font-semibold text-ink">{count(top.followers)}</span>
+                ผู้ติดตาม <span className="tnum font-medium text-ink">{count(top.followers)}</span>
               </span>
             </span>
           )}
@@ -465,7 +468,7 @@ function ResultRow({ r, rank, budgetMax, saved, onSaved }: { r: MatchResult; ran
         </p>
 
         <div className="mt-3.5 flex flex-wrap items-center gap-2">
-          <ButtonLink href={`/hire/creators/${c.handle}`} variant="line" size="sm" className="h-10 px-4">
+          <ButtonLink href={`/hire/creators/${c.handle}`} variant="line" size="sm">
             ดูโปรไฟล์
           </ButtonLink>
           <SaveToggle creatorId={c.id} name={c.name} saved={saved} withText onChange={onSaved} onError={setSaveError} />

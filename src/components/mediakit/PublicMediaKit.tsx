@@ -11,6 +11,8 @@ import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import type { PublicMediaKit as Kit } from "@/lib/api/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { IconTile } from "@/components/ui/Card";
+import { SkyTop } from "@/components/ui/SkyTop";
 import { InquiryForm } from "./InquiryForm";
 import { KitPage } from "./KitPage";
 
@@ -31,20 +33,22 @@ export function PublicMediaKit({ handle, initial }: { handle: string; initial: K
 
   if (!kit)
     return (
-      <main className="mx-auto grid min-h-dvh max-w-[440px] content-center px-5 text-center">
+      <main className="relative isolate grid min-h-dvh content-center px-4 py-10">
+        <SkyTop />
         {error ? (
-          <>
-            <h1 className="text-2xl font-bold">เปิดหน้านี้ไม่ได้</h1>
-            <p className="mt-2 text-base text-ink-2">{error} ลองตรวจลิงก์อีกครั้ง หรือหน้านี้อาจยังไม่เปิดให้คนอื่นดู</p>
-            <div className="mt-5 flex justify-center gap-2">
+          <div className="card mx-auto flex w-full max-w-[480px] flex-col items-center !py-9 text-center">
+            <IconTile name="link" size={56} />
+            <h1 className="mt-4 text-2xl font-semibold">เปิดหน้านี้ไม่ได้</h1>
+            <p className="mt-1 text-base text-ink-2">{error} ลองตรวจลิงก์อีกครั้ง หรือหน้านี้อาจยังไม่เปิดให้คนอื่นดู</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
               <Button variant="line" onClick={reload}>
                 ลองอีกครั้ง
               </Button>
               <ButtonLink href="/hire">ดูครีเอเตอร์คนอื่น</ButtonLink>
             </div>
-          </>
+          </div>
         ) : (
-          <p role="status" className="text-ink-2">
+          <p role="status" className="text-center text-n-700">
             กำลังเปิดหน้า…
           </p>
         )}
@@ -57,7 +61,7 @@ export function PublicMediaKit({ handle, initial }: { handle: string; initial: K
         @media print {
           @page { size: A4; margin: 12mm; }
           /* on paper every theme is black on white */
-          .kit-page { --k-bg: #fff !important; --k-ink: #16191d !important; --k-soft: #525c67 !important; --k-line: #cfd8e0 !important; --k-fill: #fff !important; }
+          .kit-page { --k-bg: #fff !important; --k-ink: #16191d !important; --k-soft: #525c67 !important; --k-line: #cfd8e0 !important; --k-fill: #fff !important; --k-plate: #f2f5f8 !important; }
         }
       `}</style>
       <KitPage
@@ -66,8 +70,8 @@ export function PublicMediaKit({ handle, initial }: { handle: string; initial: K
         onClip={(id) => count("clip", id)}
         onRates={() => count("ratecard")}
         tools={
-          <button type="button" onClick={() => window.print()} className="inline-flex min-h-10 items-center gap-1.5 text-sm text-(--k-soft) hover:text-(--k-ink)">
-            <Printer size={16} /> บันทึกเป็น PDF
+          <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-(--k-line) bg-(--k-fill) px-4 text-sm font-medium transition-colors hover:bg-(--k-plate)">
+            <Printer size={16} aria-hidden /> บันทึกเป็น PDF
           </button>
         }
       />

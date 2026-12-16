@@ -141,7 +141,7 @@ export function SignIn({
       <AuthPrompts view="signIn" />
       <ReauthenticationNotice />
       <CardHeader>
-        <CardTitle className="text-xl font-semibold">
+        <CardTitle>
           {localization.auth.signIn}
         </CardTitle>
       </CardHeader>
@@ -368,7 +368,7 @@ export function SignIn({
           {emailAndPassword.enabled && emailAndPassword.forgotPassword && (
             <Link
               href={`${basePaths.auth}/${viewPaths.auth.forgotPassword}`}
-              className="inline-flex items-center self-center text-sm underline-offset-4 hover:underline pointer-coarse:min-h-11"
+              className="inline-flex items-center self-center text-sm font-medium text-sky-deep hover:text-ink hover:underline pointer-coarse:min-h-11"
             >
               {localization.auth.forgotPasswordLink}
             </Link>
@@ -379,7 +379,7 @@ export function SignIn({
               {localization.auth.needToCreateAnAccount}{" "}
               <Link
                 href={`${basePaths.auth}/${viewPaths.auth.signUp}`}
-                className="underline underline-offset-4"
+                className="underline-offset-4"
               >
                 {localization.auth.signUp}
               </Link>

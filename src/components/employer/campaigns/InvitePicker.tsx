@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck } from "lucide-react";
 import { api, needsPlan } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import type { Campaign, CampaignMember, CreatorCard, MarketCategory } from "@/lib/api/types";
 import { baht, cn, count } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { SampleTag } from "@/components/ui/Marks";
+import { Segmented } from "@/components/ui/Pick";
+import { Verified } from "@/components/market/Cover";
 import { Initial } from "@/components/shell/AccountButton";
 import { topPlatform } from "@/components/market/CreatorCard";
-import { Chips, Field, inputClass } from "@/components/workspace/form";
+import { Dropdown, Empty, Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { useLastMatch } from "../Brief";
-import { CATEGORY_OPTIONS, Dropdown } from "../controls";
+import { CATEGORY_OPTIONS } from "../controls";
 import { PlanLimit } from "../plan-state";
 
 type Source = "search" | "saved" | "match";
@@ -89,9 +90,9 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
       }
     >
       <div className="grid grid-cols-1 gap-4">
-        <Chips options={sources} value={[source]} onChange={(v) => setSource(v[0] ?? "search")} single label="ดูรายชื่อจาก" />
+        <Segmented options={sources} value={source} onChange={setSource} label="ดูรายชื่อจาก" size="sm" className="justify-self-start max-sm:w-full" />
         {source === "search" && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:grid-cols-[minmax(0,1fr)_200px]">
             <input value={q} onChange={(e) => setQ(e.target.value)} type="search" aria-label="ค้นหาครีเอเตอร์" placeholder="ชื่อ หรือสิ่งที่ทำ เช่น สกินแคร์" className={inputClass} />
             <Dropdown value={category} onChange={setCategory} options={[["", "ทุกหมวด"], ...CATEGORY_OPTIONS]} label="หมวด" />
           </div>
@@ -100,31 +101,35 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
         {list.error ? (
           <div className="grid grid-cols-1 justify-items-start gap-2">
             <Problem className="w-full">{list.error}</Problem>
-            <Button variant="line" size="sm" className="h-10" onClick={list.reload}>
+            <Button variant="line" size="sm" onClick={list.reload}>
               ลองอีกครั้ง
             </Button>
           </div>
         ) : !list.data ? (
-          <div className="h-60 animate-pulse rounded-xl bg-n-100" aria-busy />
+          <div className="grid gap-2.5" aria-busy="true" aria-label="กำลังโหลดรายการ">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-14 animate-pulse rounded-2xl bg-ink/5" />
+            ))}
+          </div>
         ) : list.data.items.length === 0 ? (
-          <p className="border-y border-line-2 py-6 text-sm text-ink-2">
-            {source === "saved" ? "ยังไม่ได้เก็บใครไว้" : "ไม่พบครีเอเตอร์ที่รับงานอยู่ตามที่ค้น ลองเปลี่ยนคำหรือเลือกทุกหมวด"}
-          </p>
+          <Empty plain icon={source === "saved" ? "star" : "search"} title={source === "saved" ? "ยังไม่ได้เก็บใครไว้" : "ไม่พบครีเอเตอร์ที่รับงานอยู่ตามที่ค้น"}>
+            {source === "saved" ? undefined : "ลองเปลี่ยนคำหรือเลือกทุกหมวด"}
+          </Empty>
         ) : (
-          <ul className="divide-y divide-line-2 rounded-xl border border-line">
+          <ul className="divide-y divide-line-2 border-y border-line-2">
             {list.data.items.map((c) => {
               const top = topPlatform(c);
               const there = inside.has(c.id);
               const on = picked.has(c.id);
               return (
                 <li key={c.id}>
-                  <label className={cn("flex min-h-14 items-center gap-3 px-3.5 py-2.5", there ? "opacity-60" : "cursor-pointer hover:bg-n-50")}>
+                  <label className={cn("-mx-2 my-0.5 flex min-h-15 items-center gap-3 rounded-2xl px-2 py-2 transition-colors", there ? "opacity-60" : on ? "cursor-pointer bg-n-100" : "cursor-pointer hover:bg-n-100")}>
                     <input type="checkbox" checked={on} disabled={there || (!on && picked.size >= MAX)} onChange={() => toggle(c)} className="size-5 shrink-0 accent-ink" />
-                    <Initial name={c.name} size={36} image={c.avatar} />
+                    <Initial name={c.name} size={40} image={c.avatar} />
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 text-base font-medium">
+                      <span className="flex items-center gap-1.5 font-medium">
                         <span className="truncate">{c.name}</span>
-                        {c.verified && <BadgeCheck size={15} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
+                        {c.verified && <Verified />}
                         {c.demo && <SampleTag className="shrink-0" />}
                       </span>
                       <span className="block truncate text-sm text-ink-2">

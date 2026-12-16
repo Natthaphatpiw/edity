@@ -8,8 +8,8 @@
  */
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronDown, MapPin, Play } from "lucide-react";
-import { DEAL_TYPES, MARKET_CATEGORIES, PLATFORMS, type MediaKitConfig, type PortfolioItem, type PublicMediaKit, type ServiceCard } from "@/lib/api/types";
+import { ArrowUpRight, ChevronDown, Play } from "lucide-react";
+import { DEAL_TYPES, MARKET_CATEGORIES, PLATFORMS, type MediaKitConfig, type PlatformStat, type PortfolioItem, type PublicMediaKit, type ServiceCard } from "@/lib/api/types";
 import { baht, cn, count } from "@/lib/util/format";
 import { SampleTag } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
@@ -17,11 +17,12 @@ import { PlatformIcon } from "@/components/ui/Platform";
 /** the same as the server's, for a page that was never changed */
 export const KIT_DEFAULT: MediaKitConfig = { theme: "clean", accent: "#1E7FC2", layout: "grid", headline: "", showRateCard: true, showStats: true, showInquiry: true, featuredIds: [] };
 
+/** `--k-plate` is the quiet fill inside a card */
 export const THEMES: Record<MediaKitConfig["theme"], { name: string; vars: Record<string, string> }> = {
-  clean: { name: "ขาว", vars: { "--k-bg": "#ffffff", "--k-ink": "#16191d", "--k-soft": "#525c67", "--k-line": "#dfe6ec", "--k-fill": "#f6f9fb" } },
-  editorial: { name: "เทาอ่อน", vars: { "--k-bg": "#edf2f6", "--k-ink": "#16191d", "--k-soft": "#4b5560", "--k-line": "#cfd8e0", "--k-fill": "#ffffff" } },
-  warm: { name: "โทนอุ่น", vars: { "--k-bg": "#fbf1ea", "--k-ink": "#2a1d16", "--k-soft": "#6b564a", "--k-line": "#e8d6ca", "--k-fill": "#ffffff" } },
-  contrast: { name: "พื้นเข้ม", vars: { "--k-bg": "#16191d", "--k-ink": "#ffffff", "--k-soft": "#b4bec8", "--k-line": "#3a424b", "--k-fill": "#262b31" } },
+  clean: { name: "ขาว", vars: { "--k-bg": "#ffffff", "--k-ink": "#16191d", "--k-soft": "#555f6b", "--k-line": "#e1e7ed", "--k-fill": "#ffffff", "--k-plate": "#f2f5f8" } },
+  editorial: { name: "เทาอ่อน", vars: { "--k-bg": "#f0f3f6", "--k-ink": "#16191d", "--k-soft": "#555f6b", "--k-line": "#e1e7ed", "--k-fill": "#ffffff", "--k-plate": "#eff2f5" } },
+  warm: { name: "โทนอุ่น", vars: { "--k-bg": "#fbf1ea", "--k-ink": "#2a1d16", "--k-soft": "#6b564a", "--k-line": "#eddccf", "--k-fill": "#fffdfb", "--k-plate": "#f8ece3" } },
+  contrast: { name: "พื้นเข้ม", vars: { "--k-bg": "#16191d", "--k-ink": "#ffffff", "--k-soft": "#b4bec8", "--k-line": "#3a424b", "--k-fill": "#21262b", "--k-plate": "#2d333a" } },
 };
 
 /** black or white, whichever reads better on the colour the creator picked */
@@ -72,128 +73,153 @@ export function KitPage({
     : [];
 
   return (
-    <div style={vars} className={cn("kit-page @container bg-(--k-bg) text-(--k-ink) [print-color-adjust:exact]", preview ? "min-h-full" : "min-h-dvh print:min-h-0")}>
-      <div className="mx-auto max-w-[920px] px-4 pb-16 pt-5 @2xl:px-8 print:px-0 print:pb-0 print:pt-0">
+    <div style={vars} className={cn("kit-page @container relative isolate bg-(--k-bg) text-(--k-ink) [print-color-adjust:exact]", preview ? "min-h-full" : "min-h-dvh print:min-h-0")}>
+      {/* the creator's own sky: the colour they picked, fading into the ground */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-96 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--k-accent)_38%,var(--k-bg))_0,var(--k-bg)_100%)] print:hidden" />
+      <div className="mx-auto max-w-[1160px] px-4 pb-5 pt-5 @2xl:px-8 @4xl:pb-12 print:px-0 print:pb-0 print:pt-0">
         {tools && <div className="mb-4 flex justify-end gap-2 print:hidden">{tools}</div>}
 
-        <header className="flex flex-col items-center text-center @2xl:flex-row @2xl:items-start @2xl:gap-7 @2xl:text-left">
-          {cr.avatar ? (
-            // eslint-disable-next-line @next/next/no-img-element -- a picture the creator uploaded, served from the API
-            <img src={cr.avatar} alt="" className="size-24 shrink-0 rounded-full object-cover @2xl:size-28" />
-          ) : (
-            <span aria-hidden className="grid size-24 shrink-0 place-items-center rounded-full bg-(--k-accent) text-3xl font-bold text-(--k-on) @2xl:size-28">
-              {cr.name.slice(0, 1)}
-            </span>
-          )}
-          <div className="mt-4 min-w-0 flex-1 @2xl:mt-1">
-            <Name className="text-2xl font-bold leading-tight @2xl:text-3xl">{cr.name}</Name>
-            <p className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-(--k-soft) @2xl:justify-start">
-              <span>@{cr.handle}</span>
-              {cr.city && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin size={14} /> {cr.city}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-[340px_minmax(0,1fr)] @4xl:gap-5 print:grid-cols-[minmax(0,1fr)]">
+          <header className={cn(CARD, "self-start @4xl:sticky @4xl:top-5 short:static print:static")}>
+            <div className="flex items-center gap-4">
+              {cr.avatar ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a picture the creator uploaded, served from the API
+                <img src={cr.avatar} alt="" className="size-20 shrink-0 rounded-full object-cover @2xl:size-24" />
+              ) : (
+                <span aria-hidden className="grid size-20 shrink-0 place-items-center rounded-full bg-(--k-accent) text-3xl font-semibold text-(--k-on) @2xl:size-24">
+                  {cr.name.slice(0, 1)}
                 </span>
               )}
-              {cr.verified && <span>ยืนยันตัวตนกับ Edity แล้ว</span>}
-              {cr.demo && <SampleTag />}
-            </p>
-            {line && <p className="mx-auto mt-3 max-w-[44ch] text-lg font-medium leading-snug @2xl:mx-0">{line}</p>}
-            {cr.categories.length > 0 && <p className="mt-2 text-sm text-(--k-soft)">{cr.categories.map((c) => MARKET_CATEGORIES[c]).join(", ")}</p>}
+              <div className="min-w-0">
+                <Name className="text-2xl font-semibold break-words">{cr.name}</Name>
+                <p className="truncate text-sm text-(--k-soft)">@{cr.handle}</p>
+                {cr.city && <p className="text-sm text-(--k-soft)">{cr.city}</p>}
+                {cr.demo && <SampleTag className="mt-1" />}
+              </div>
+            </div>
+            {line && <p className="mt-4 max-w-[44ch] text-lg font-medium">{line}</p>}
+            {cr.categories.length > 0 && <p className="mt-1 text-sm text-(--k-soft)">{cr.categories.map((c) => MARKET_CATEGORIES[c]).join(", ")}</p>}
+            {cr.verified && <p className="mt-1 text-sm text-(--k-soft)">ยืนยันตัวตนกับ Edity แล้ว</p>}
+
+            {stats.length > 0 && (
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5 border-t border-(--k-line) pt-4 @2xl:@max-4xl:grid-cols-4 print:grid-cols-4">
+                {stats.map((s) => (
+                  <div key={s.label} className="flex flex-col">
+                    <dt className="text-sm text-(--k-soft)">{s.label}</dt>
+                    <dd className="tnum order-first text-2xl font-semibold">{s.n}</dd>
+                    {s.note && <dd className="tnum text-xs text-(--k-soft)">{s.note}</dd>}
+                  </div>
+                ))}
+              </dl>
+            )}
             {ask && (
-              <button type="button" onClick={onInquire} disabled={preview} className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-full bg-(--k-accent) px-7 text-base font-semibold text-(--k-on) transition-transform active:scale-[0.98] @md:w-auto print:hidden">
+              <button type="button" onClick={onInquire} disabled={preview} className={cn(ASK, "mt-5 hidden w-full @4xl:flex print:hidden")}>
                 ขอใบเสนอราคา
               </button>
             )}
+          </header>
+
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 @4xl:gap-5">
+            {kit.topClips.length > 0 && (
+              <section aria-labelledby="kit-clips" className={CARD}>
+                <h2 id="kit-clips" className="text-xl font-semibold">
+                  ผลงาน
+                </h2>
+                <Clips clips={kit.topClips} big={cfg.layout === "spotlight"} preview={preview} onClip={onClip} />
+              </section>
+            )}
+
+            {kit.services.length > 0 && <Rates services={kit.services} demo={cr.demo} preview={preview} onRates={onRates} />}
+
+            {cr.platforms.length > 0 && <Channels platforms={cr.platforms} figures={cfg.showStats} preview={preview} />}
+
+            {(cr.bio || cr.dealTypes.length > 0) && (
+              <section aria-labelledby="kit-about" className={cn(CARD, "[break-inside:avoid]")}>
+                <h2 id="kit-about" className="text-xl font-semibold">
+                  เกี่ยวกับงานที่รับ
+                </h2>
+                {cr.bio && <p className="mt-2 max-w-[66ch] whitespace-pre-line text-base">{cr.bio}</p>}
+                {cr.dealTypes.length > 0 && <p className="mt-3 text-sm text-(--k-soft)">รับงานแบบ {cr.dealTypes.map((d) => DEAL_TYPES[d]).join(", ")}</p>}
+              </section>
+            )}
           </div>
-        </header>
-
-        {stats.length > 0 && (
-          <dl className={cn("mt-8 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-(--k-line) py-5 text-center @2xl:text-left", stats.length >= 4 ? "@2xl:grid-cols-4" : stats.length === 3 ? "@2xl:grid-cols-3" : "")}>
-            {stats.map((s) => (
-              <div key={s.label} className={cn(stats.length === 3 && "last:col-span-2 @2xl:last:col-span-1", stats.length === 1 && "col-span-2")}>
-                <dt className="text-sm text-(--k-soft)">{s.label}</dt>
-                <dd className="tnum text-2xl font-bold leading-tight">{s.n}</dd>
-                {s.note && <dd className="tnum text-sm text-(--k-soft)">{s.note}</dd>}
-              </div>
-            ))}
-          </dl>
-        )}
-
-        {kit.topClips.length > 0 && (
-          <section aria-labelledby="kit-clips" className="mt-9">
-            <h2 id="kit-clips" className="text-lg font-bold">
-              ผลงาน
-            </h2>
-            <Clips clips={kit.topClips} big={cfg.layout === "spotlight"} preview={preview} onClip={onClip} />
-          </section>
-        )}
-
-        {kit.services.length > 0 && <Rates services={kit.services} demo={cr.demo} preview={preview} onRates={onRates} />}
-
-        {cr.platforms.length > 0 && (
-          <section aria-labelledby="kit-links" className="mt-9">
-            <h2 id="kit-links" className="text-lg font-bold">
-              ช่องทาง
-            </h2>
-            <ul className="mt-3 grid gap-2 @2xl:grid-cols-2">
-              {cr.platforms.map((p) => {
-                const inner = (
-                  <>
-                    <PlatformIcon p={p.platform} size={22} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-base font-medium">{PLATFORMS[p.platform]}</span>
-                      {cfg.showStats && p.followers > 0 && <span className="tnum block text-sm text-(--k-soft)">ผู้ติดตาม {count(p.followers)}</span>}
-                    </span>
-                    {p.url && <ArrowUpRight size={17} className="shrink-0 text-(--k-soft) print:hidden" />}
-                  </>
-                );
-                const box = "flex min-h-14 items-center gap-3 rounded-xl border border-(--k-line) bg-(--k-fill) px-4 py-2.5";
-                return (
-                  <li key={p.platform}>
-                    {p.url && !preview ? (
-                      <a href={p.url} target="_blank" rel="noreferrer nofollow" className={cn(box, "transition-colors hover:border-(--k-soft)")}>
-                        {inner}
-                      </a>
-                    ) : (
-                      <span className={box}>{inner}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        {(cr.bio || cr.dealTypes.length > 0) && (
-          <section aria-labelledby="kit-about" className="mt-9">
-            <h2 id="kit-about" className="text-lg font-bold">
-              เกี่ยวกับงานที่รับ
-            </h2>
-            {cr.bio && <p className="mt-2 max-w-[68ch] whitespace-pre-line text-base leading-relaxed">{cr.bio}</p>}
-            {cr.dealTypes.length > 0 && <p className="mt-3 text-sm text-(--k-soft)">รับงานแบบ {cr.dealTypes.map((d) => DEAL_TYPES[d]).join(", ")}</p>}
-          </section>
-        )}
-
-        {ask && (
-          <button type="button" onClick={onInquire} disabled={preview} className="mx-auto mt-10 flex h-12 w-full items-center justify-center rounded-full bg-(--k-accent) px-7 text-base font-semibold text-(--k-on) transition-transform active:scale-[0.98] @md:w-auto print:hidden">
-            ขอใบเสนอราคา
-          </button>
-        )}
+        </div>
 
         {!kit.hideBranding && (
-          <p className="mt-12 border-t border-(--k-line) pt-5 text-center text-sm text-(--k-soft)">
+          <p className="mt-8 text-center text-sm text-(--k-soft)">
             ทำมีเดียคิทของคุณฟรีที่{" "}
             {preview ? (
-              <span className="font-semibold">Edity</span>
+              <span className="font-medium">Edity</span>
             ) : (
-              <Link href="/for-creators" className="font-semibold text-(--k-ink) underline underline-offset-4">
+              <Link href="/for-creators" className="inline-flex min-h-11 items-center font-medium text-(--k-ink) underline underline-offset-4">
                 Edity
               </Link>
             )}
           </p>
         )}
+        {/* one column: asking for a price stays under the thumb the whole way down */}
+        {ask && (
+          <div className="sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 mt-5 @4xl:hidden print:hidden">
+            <button type="button" onClick={onInquire} disabled={preview} className={cn(ASK, "flex w-full shadow-lift @md:mx-auto @md:w-72")}>
+              ขอใบเสนอราคา
+            </button>
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+const CARD = "rounded-3xl border border-(--k-line) bg-(--k-fill) p-4.5 shadow-object @2xl:p-6 print:p-4 print:shadow-none";
+const ASK = "h-13.5 items-center justify-center rounded-full bg-(--k-accent) px-7 text-base font-semibold text-(--k-on) transition-transform active:scale-[0.98]";
+
+/** where the audience is, largest first figure as the full bar */
+function Channels({ platforms, figures, preview }: { platforms: PlatformStat[]; figures: boolean; preview?: boolean }) {
+  const most = Math.max(...platforms.map((p) => p.followers || 0));
+  const bars = figures && most > 0 && platforms.filter((p) => p.followers > 0).length > 1;
+  return (
+    <section aria-labelledby="kit-links" className={cn(CARD, "[break-inside:avoid]")}>
+      <h2 id="kit-links" className="text-xl font-semibold">
+        ช่องทาง
+      </h2>
+      <ul className="mt-2 divide-y divide-(--k-line)">
+        {platforms.map((p) => {
+          const inner = (
+            <>
+              <PlatformIcon p={p.platform} size={24} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-4">
+                  <span className="text-base font-medium">{PLATFORMS[p.platform]}</span>
+                  {figures && p.followers > 0 && (
+                    <span className="tnum text-sm text-(--k-soft)">
+                      ผู้ติดตาม <b className="text-base font-semibold text-(--k-ink)">{count(p.followers)}</b>
+                    </span>
+                  )}
+                </span>
+                {bars && (
+                  <span aria-hidden className="mt-1.5 block h-2 overflow-hidden rounded-full bg-(--k-plate)">
+                    <span className="block h-full rounded-full bg-(--k-accent)" style={{ width: `${Math.max(2, ((p.followers || 0) / most) * 100)}%` }} />
+                  </span>
+                )}
+              </span>
+              <ArrowUpRight size={17} aria-hidden className={cn("shrink-0 text-(--k-soft) print:hidden", !p.url && "invisible")} />
+            </>
+          );
+          const box = "flex min-h-14 items-center gap-3.5 py-3";
+          return (
+            <li key={p.platform}>
+              {p.url && !preview ? (
+                <a href={p.url} target="_blank" rel="noreferrer nofollow" className={cn(box, "-mx-2 rounded-2xl px-2 transition-colors hover:bg-(--k-plate)")}>
+                  {inner}
+                </a>
+              ) : (
+                <span className={box}>{inner}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -201,7 +227,7 @@ export function KitPage({
 function Clips({ clips, big, preview, onClip }: { clips: PortfolioItem[]; big: boolean; preview?: boolean; onClip?: (id: string) => void }) {
   const [playing, setPlaying] = useState<number | null>(null);
   return (
-    <ul className={cn("mt-3 grid grid-cols-2 gap-x-3 gap-y-5 print:grid-cols-6", big ? "@2xl:grid-cols-2 @2xl:gap-x-5" : "@2xl:grid-cols-3 @2xl:gap-x-5")}>
+    <ul className={cn("mt-4 grid gap-x-3 gap-y-5 print:grid-cols-6", clips.length === 3 && !big ? "grid-cols-3" : "grid-cols-2", big ? (clips.length > 3 ? "@2xl:grid-cols-4" : "@2xl:grid-cols-3") : "@2xl:grid-cols-3 @2xl:gap-x-4")}>
       {clips.map((c, i) => {
         const open = () => {
           if (c.id) onClip?.(c.id);
@@ -227,7 +253,7 @@ function Clips({ clips, big, preview, onClip }: { clips: PortfolioItem[]; big: b
         );
         const frame = "group relative block aspect-[9/16] w-full overflow-hidden rounded-2xl bg-n-800";
         return (
-          <li key={c.id ?? i} className={cn("min-w-0 [break-inside:avoid]", big && i === 0 && "col-span-2 mx-auto w-full max-w-[340px] print:col-span-1 print:max-w-none")}>
+          <li key={c.id ?? i} className={cn("min-w-0 [break-inside:avoid]", big && i === 0 && "col-span-2 row-span-2 print:col-span-1 print:row-span-1")}>
             {playing === i && c.videoUrl ? (
               <video src={c.videoUrl} poster={c.thumb || undefined} controls autoPlay playsInline className={cn(frame, "object-contain")} />
             ) : preview || (!c.videoUrl && !c.url) ? (
@@ -241,7 +267,7 @@ function Clips({ clips, big, preview, onClip }: { clips: PortfolioItem[]; big: b
                 {still}
               </a>
             )}
-            <p className="mt-2 line-clamp-2 text-sm font-medium leading-snug">{c.title}</p>
+            <p className="mt-2 line-clamp-2 text-sm font-medium">{c.title}</p>
             <p className="tnum text-sm text-(--k-soft)">
               {PLATFORMS[c.platform]}
               {c.views > 0 && ` ${count(c.views)} วิว`}
@@ -258,15 +284,15 @@ function Clips({ clips, big, preview, onClip }: { clips: PortfolioItem[]; big: b
 function Rates({ services, demo, preview, onRates }: { services: ServiceCard[]; demo: boolean; preview?: boolean; onRates?: () => void }) {
   const [open, setOpen] = useState<string | null>(services.length === 1 ? services[0].id : null);
   return (
-    <section aria-labelledby="kit-rates" className="mt-9">
-      <h2 id="kit-rates" className="text-lg font-bold">
+    <section aria-labelledby="kit-rates" className={CARD}>
+      <h2 id="kit-rates" className="text-xl font-semibold">
         เรตการ์ด
       </h2>
-      <ul className="mt-3 grid gap-2">
+      <ul className="mt-2 divide-y divide-(--k-line)">
         {services.map((s) => {
           const on = open === s.id;
           return (
-            <li key={s.id} className="rounded-xl border border-(--k-line) bg-(--k-fill) [break-inside:avoid]">
+            <li key={s.id} className="[break-inside:avoid]">
               <button
                 type="button"
                 aria-expanded={on}
@@ -274,17 +300,17 @@ function Rates({ services, demo, preview, onRates }: { services: ServiceCard[]; 
                   setOpen(on ? null : s.id);
                   if (!on) onRates?.();
                 }}
-                className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+                className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] items-center gap-3 rounded-2xl px-2 py-3.5 text-left transition-colors hover:bg-(--k-plate)"
               >
-                <span className="min-w-0 flex-1 text-base font-semibold leading-snug">{s.title}</span>
-                <span className="tnum shrink-0 text-base">
-                  {s.packages.length > 1 && <span className="text-sm text-(--k-soft)">เริ่ม </span>}
+                <span className="min-w-0 flex-1 text-base font-medium">{s.title}</span>
+                <span className="tnum shrink-0 text-lg font-semibold">
+                  {s.packages.length > 1 && <span className="text-sm font-normal text-(--k-soft)">เริ่ม </span>}
                   {baht(s.startingPrice)}
                 </span>
-                <ChevronDown size={18} className={cn("shrink-0 text-(--k-soft) transition-transform print:hidden", on && "rotate-180")} />
+                <ChevronDown size={18} aria-hidden className={cn("shrink-0 text-(--k-soft) transition-transform print:hidden", on && "rotate-180")} />
               </button>
-              <div className={cn("px-4 pb-4 print:block", !on && "hidden")}>
-                <ul className="divide-y divide-(--k-line) border-t border-(--k-line)">
+              <div className={cn("pb-4 print:block", !on && "hidden")}>
+                <ul className="divide-y divide-(--k-line) rounded-2xl bg-(--k-plate) px-4">
                   {s.packages.map((p) => (
                     <li key={p.tier} className="flex items-start justify-between gap-4 py-3">
                       <span className="min-w-0">
@@ -300,8 +326,8 @@ function Rates({ services, demo, preview, onRates }: { services: ServiceCard[]; 
                   ))}
                 </ul>
                 {!demo && !preview && (
-                  <Link href={`/hire/services/${s.id}`} className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold underline underline-offset-4 print:hidden">
-                    จ้างผ่าน Edity เงินพักไว้จนงานเสร็จ <ArrowUpRight size={15} />
+                  <Link href={`/hire/services/${s.id}`} className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium underline underline-offset-4 print:hidden">
+                    จ้างผ่าน Edity เงินพักไว้จนงานเสร็จ <ArrowUpRight size={15} aria-hidden />
                   </Link>
                 )}
               </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { BadgeCheck, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import type { CreatorCard, PlatformStat } from "@/lib/api/types";
@@ -12,8 +12,8 @@ import { baht, cn, count } from "@/lib/util/format";
 import { buttonClass } from "@/components/ui/Button";
 import { Mark, SampleTag } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
-import { Initial } from "@/components/shell/AccountButton";
 import { Promoted } from "@/components/deals/shared";
+import { Face, listCard, listRow, Verified } from "./Cover";
 
 /** the channel an employer looks at first: the one with the most followers */
 export const topPlatform = (c: Pick<CreatorCard, "platforms">) =>
@@ -93,7 +93,7 @@ export function SaveToggle({
   const star = <Star size={withText ? 16 : 20} strokeWidth={1.9} className={cn("shrink-0", on && "fill-current")} aria-hidden />;
   if (withText)
     return (
-      <button type="button" aria-pressed={on} onClick={() => void toggle()} className={buttonClass("line", "sm", cn("h-10 px-4", className))}>
+      <button type="button" aria-pressed={on} onClick={() => void toggle()} className={buttonClass("line", "sm", className)}>
         {star}
         {on ? "เก็บไว้แล้ว" : "เก็บไว้ก่อน"}
       </button>
@@ -105,7 +105,7 @@ export function SaveToggle({
       aria-label={on ? `เอา ${name} ออกจากที่เก็บไว้` : `เก็บ ${name} ไว้ก่อน`}
       title={on ? "เก็บไว้แล้ว กดเพื่อเอาออก" : "เก็บไว้ก่อน"}
       onClick={() => void toggle()}
-      className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-n-100", on ? "text-ink" : "text-n-500 hover:text-ink", className)}
+      className={cn("grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-n-200/60", on ? "text-ink" : "text-n-500 hover:text-ink", className)}
     >
       {star}
     </button>
@@ -146,27 +146,27 @@ export function CreatorRow({ c, onSavedChange }: { c: CreatorCard; onSavedChange
   const about = [...c.categories.slice(0, 2).map((k) => MARKET_CATEGORIES[k]), ...c.styles.slice(0, 2).map((k) => CONTENT_STYLES[k])].filter(Boolean);
 
   return (
-    <li className="relative -mx-3 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3.5 gap-y-2.5 rounded-xl px-3 py-4 transition-colors hover:bg-desk-2 @3xl:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_7.5rem_auto] @3xl:gap-x-5">
-      <Initial name={c.name} size={48} image={c.avatar} />
+    <li className={cn(listRow, "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3.5 gap-y-2.5 py-4 @3xl:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_7.5rem_auto] @3xl:gap-x-5")}>
+      <Face name={c.name} size={52} image={c.avatar} />
 
       <div className="min-w-0">
-        <p className="flex items-center gap-1.5 text-base font-semibold leading-snug">
-          <Link href={`/hire/creators/${c.handle}`} className="min-w-0 truncate after:absolute after:inset-0 after:rounded-xl">
+        <p className="flex items-center gap-1.5 text-base font-medium">
+          <Link href={`/hire/creators/${c.handle}`} className="min-w-0 truncate after:absolute after:inset-0 after:rounded-2xl">
             {c.name}
           </Link>
-          {c.verified && <BadgeCheck size={16} className="shrink-0 text-sky-deep" aria-label="ยืนยันตัวตนแล้ว" />}
-          {c.demo && <SampleTag className="shrink-0" />}
+          {c.verified && <Verified />}
+          {c.demo && <SampleTag />}
           {c.boosted && <Promoted />}
         </p>
         <p className="truncate text-sm text-ink-2">
           @{c.handle}
           {c.city && <span className="ml-2.5">{c.city}</span>}
         </p>
-        <p className="mt-1.5 line-clamp-2 text-sm leading-snug">{c.tagline || c.bio}</p>
-        {about.length > 0 && <p className="mt-1 line-clamp-1 text-sm text-ink-2">{about.join(", ")}</p>}
+        <p className="mt-1 line-clamp-2 text-sm">{c.tagline || c.bio}</p>
+        {about.length > 0 && <p className="mt-0.5 line-clamp-1 text-sm text-ink-2">{about.join(", ")}</p>}
       </div>
 
-      <div className="col-start-2 grid min-w-0 content-start gap-1 text-sm text-ink-2 @3xl:col-start-3 @3xl:pt-0.5">
+      <div className="col-span-2 grid min-w-0 content-start gap-1 text-sm text-ink-2 @3xl:col-span-1 @3xl:col-start-3 @3xl:pt-0.5">
         {top ? (
           <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
             <span className="inline-flex items-center gap-1.5 text-ink">
@@ -196,10 +196,10 @@ export function CreatorRow({ c, onSavedChange }: { c: CreatorCard; onSavedChange
         <CreatorAvailability c={c} />
       </div>
 
-      <p className="tnum col-start-2 text-lg font-semibold leading-tight @3xl:col-start-4 @3xl:pt-0.5 @3xl:text-right">
+      <p className="tnum self-end text-right text-lg font-semibold @3xl:col-start-4 @3xl:self-start">
         {c.rateFrom > 0 ? (
           <>
-            <span className="text-xs font-normal text-ink-2 @3xl:mb-0.5 @3xl:block">เริ่มต้น </span>
+            <span className="block text-xs font-normal text-ink-2">เริ่มต้น</span>
             {baht(c.rateFrom)}
           </>
         ) : (
@@ -213,7 +213,7 @@ export function CreatorRow({ c, onSavedChange }: { c: CreatorCard; onSavedChange
         saved={c.saved}
         onChange={onSavedChange}
         onError={setSaveError}
-        className="relative z-10 col-start-3 row-start-1 -mr-2 -mt-1.5 @3xl:col-start-5"
+        className="relative z-10 col-start-3 row-start-1 -mr-3 -mt-1.5 justify-self-end @3xl:col-start-5"
       />
 
       {saveError && (
@@ -225,9 +225,10 @@ export function CreatorRow({ c, onSavedChange }: { c: CreatorCard; onSavedChange
   );
 }
 
+/** draws its own card on the ground; inside a card it is plain rows */
 export function CreatorRows({ items, className, busy }: { items: CreatorCard[]; className?: string; busy?: boolean }) {
   return (
-    <ul aria-busy={busy} className={cn("divide-y divide-line-2 border-y border-line-2", className)}>
+    <ul aria-busy={busy} className={cn(listCard, className)}>
       {items.map((c) => (
         <CreatorRow key={c.id} c={c} />
       ))}

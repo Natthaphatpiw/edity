@@ -6,14 +6,15 @@
  * released.
  */
 import { useState } from "react";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { CreatorVideo, Order, ReviewAccessMode, ReviewLink } from "@/lib/api/types";
 import { clipFile, uploadReviewCopy } from "@/lib/clips/library";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { areaClass, Chips, Field, inputClass, Switch } from "@/components/workspace/form";
+import { Duo } from "@/components/ui/Duo";
+import { areaClass, Chips, Dropdown, Field, inputClass, Switch } from "@/components/workspace/form";
 import { JobStatus, useJob } from "./useJob";
 
 const ACCESS: readonly (readonly [ReviewAccessMode, string])[] = [
@@ -124,14 +125,14 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
         <p className="flex items-center gap-2 text-base font-semibold">
           <Check size={18} className="text-good" /> {made.orderId ? "ส่งร่างให้ผู้จ้างแล้ว" : made.round > 1 ? `อัปเดตเป็นรอบที่ ${made.round} แล้ว ลิงก์เดิมใช้ได้เลย` : "ลิงก์พร้อมส่งแล้ว"}
         </p>
-        <p className="mt-3 select-all break-all rounded-xl bg-n-50 px-3.5 py-3 text-sm">{url}</p>
+        <p className="mt-4 select-all break-all rounded-xl bg-n-100 px-4 py-3 text-sm">{url}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <CopyButton text={url} />
           <ButtonLink href={`/review/${made.token}`} variant="quiet">
-            <ExternalLink size={16} /> ดูแบบที่ลูกค้าเห็น
+            <Duo name="screen" size={20} /> ดูแบบที่ลูกค้าเห็น
           </ButtonLink>
         </div>
-        <p className="mt-4 max-w-[58ch] text-sm leading-relaxed text-ink-2">
+        <p className="mt-4 max-w-[58ch] text-sm text-ink-2">
           {made.orderId ? "ผู้จ้างเปิดดูและอนุมัติในห้องตรวจงานได้เลย พออนุมัติแล้วไฟล์จริงจะเปิดให้ดาวน์โหลดเอง เพราะเงินอยู่ใน Safe Pay แล้ว" : "ลูกค้าปักคอมเมนต์ตามวินาทีได้โดยไม่ต้องสมัคร ได้รับเงินแล้วค่อยกดปล่อยไฟล์จริงในห้องตรวจงาน"}
         </p>
       </div>
@@ -144,15 +145,15 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
       <fieldset disabled={busy} className="grid grid-cols-1 gap-5">
         {(jobs.length > 0 || orderId) && (
           <Field label="ส่งให้งานไหน">
-            <select value={order} onChange={(e) => (setOrder(e.target.value), setReplace(""))} className={inputClass}>
-              <option value="">ไม่ผูกกับออเดอร์ ส่งลิงก์เอง</option>
-              {jobs.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.title} ({o.buyerName})
-                </option>
-              ))}
-              {orderId && !job$ && <option value={orderId}>{orders.loading ? "กำลังโหลดงาน…" : "งานนี้ยังไม่ถึงขั้นส่งร่าง"}</option>}
-            </select>
+            <Dropdown
+              value={order}
+              onChange={(v) => (setOrder(v), setReplace(""))}
+              options={[
+                ["", "ไม่ผูกกับออเดอร์ ส่งลิงก์เอง"],
+                ...jobs.map((o) => [o.id, `${o.title} (${o.buyerName})`] as const),
+                ...(orderId && !job$ ? [[orderId, orders.loading ? "กำลังโหลดงาน…" : "งานนี้ยังไม่ถึงขั้นส่งร่าง"] as const] : []),
+              ]}
+            />
           </Field>
         )}
         {order ? (
@@ -163,14 +164,7 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
           <>
             {open.length > 0 && (
               <Field label="ลิงก์">
-                <select value={replace} onChange={(e) => setReplace(e.target.value)} className={inputClass}>
-                  <option value="">สร้างลิงก์ใหม่</option>
-                  {open.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      อัปเดตลิงก์เดิม: {r.title} (รอบที่ {r.round + 1})
-                    </option>
-                  ))}
-                </select>
+                <Dropdown value={replace} onChange={setReplace} options={[["", "สร้างลิงก์ใหม่"], ...open.map((r) => [r.id, `อัปเดตลิงก์เดิม: ${r.title} (รอบที่ ${r.round + 1})`] as const)]} />
               </Field>
             )}
             {!replace && (
@@ -179,7 +173,7 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
                   <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={inputClass} />
                 </Field>
                 <div>
-                  <p className="mb-1.5 text-sm font-semibold">ใครเปิดดูได้</p>
+                  <p className="mb-1.5 text-sm font-medium">ใครเปิดดูได้</p>
                   <Chips label="ใครเปิดดูได้" options={ACCESS} value={[access]} onChange={([v]) => setAccess(v)} single />
                   {access === "password" && (
                     <Field label="รหัสผ่าน" className="mt-3" error={bad.password} hint="ส่งรหัสให้ลูกค้าแยกจากลิงก์">
@@ -193,7 +187,7 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
                   )}
                 </div>
                 <div>
-                  <p className="mb-1.5 text-sm font-semibold">เปิดได้นานแค่ไหน</p>
+                  <p className="mb-1.5 text-sm font-medium">เปิดได้นานแค่ไหน</p>
                   <Chips label="อายุลิงก์" options={EXPIRES} value={[expires as "30"]} onChange={([v]) => setExpires(v)} single />
                 </div>
               </>

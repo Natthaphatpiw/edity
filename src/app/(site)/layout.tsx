@@ -1,15 +1,5 @@
-import { SiteFooter } from "@/components/shell/SiteFooter";
-import { SiteHeader } from "@/components/shell/SiteHeader";
-import { MAIN_TARGET } from "@/components/shell/SkipLink";
+import { SiteFrame } from "@/components/shell/SiteFrame";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <SiteHeader />
-      <main {...MAIN_TARGET} className="min-h-[60vh]">
-        {children}
-      </main>
-      <SiteFooter />
-    </>
-  );
+  return <SiteFrame>{children}</SiteFrame>;
 }

@@ -50,11 +50,11 @@ export function JobStatus({ job, error, cancel, onPaid }: { job: { label: string
   const openCheckout = useCheckout((s) => s.openCheckout);
   if (job)
     return (
-      <div className="rounded-xl bg-n-50 px-4 py-3.5">
+      <div className="rounded-2xl bg-n-50 px-4 pb-1.5 pt-3.5">
         <Progress label={job.label} pct={job.pct} />
-        <p className="mt-2 flex items-center justify-between gap-3 text-sm text-ink-2">
+        <p className="mt-1 flex items-center justify-between gap-3 text-sm text-ink-2">
           เปิดหน้านี้ค้างไว้จนเสร็จ
-          <button type="button" onClick={cancel} className="min-h-9 font-medium text-ink underline-offset-4 hover:underline">
+          <button type="button" onClick={cancel} className="min-h-11 font-medium text-ink hover:underline">
             ยกเลิก
           </button>
         </p>

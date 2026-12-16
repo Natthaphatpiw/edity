@@ -5,7 +5,7 @@
  * LLMs decide WHAT to do; this code guarantees it is executable and maps source
  * times onto the final timeline.
  */
-import { IMAGE_FRAMES, LOOP_MOTIONS, OVERLAY_LAYOUTS, type EditScript, type OverlayLayout, type PictureLayout, type PlanOp, type PlanSegment, type TimedText, type VideoUnderstanding } from "./contracts";
+import { IMAGE_FRAMES, LOOP_MOTIONS, OVERLAY_LAYOUTS, type CompileStats, type EditScript, type OverlayLayout, type PictureLayout, type PlanOp, type PlanSegment, type TimedText, type VideoUnderstanding } from "./contracts";
 import { FACE_BOX, LAYOUT_RULES, PICTURE_AREA, boxOf, layoutFor, placeCard, placeCenterPop, placePackshot, placePicture, secondsFor, shapeFor, type Busy, type Placement } from "./picture-layout";
 import type { AnimationType, AspectRatio, AudioClip, Clip, ClipAnimation, ClipKeys, EffectKind, ImageFrame, LoopMotion, LoopMotionType, MediaAsset, Project, TextClip, TransitionType, VideoClip } from "../editor/types";
 import { ASPECT_SIZES } from "../editor/types";
@@ -307,23 +307,7 @@ function placeX(op: PlanOp) {
   return op.position === "custom" && isNum(op.x) ? clamp(op.x / 100, SAFE_ZONE.xMin, SAFE_ZONE.xMax) : 0.5;
 }
 
-export interface CompileStats {
-  originalDuration: number;
-  finalDuration: number;
-  segments: number;
-  captions: number;
-  texts: number;
-  sfx: number;
-  music: number;
-  zooms: number;
-  stickers: number;
-  effects: number;
-  images?: number;
-  /** how many of those are the user's own pictures */
-  ownPictures?: number;
-  /** secondary overlay video clips placed (PiP / cutaway / split) */
-  overlays?: number;
-}
+export type { CompileStats };
 
 /**
  * Gently snaps segment edges to nearby silence OR transcript sentence boundaries so speech is

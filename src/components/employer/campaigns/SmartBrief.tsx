@@ -99,16 +99,16 @@ export function SmartBrief({ draft, fixedPrice, onUse, onClose }: { draft: Campa
       }
     >
       {out ? (
-        <div className="grid grid-cols-1 gap-5 text-base leading-relaxed">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           <div>
-            <p className="font-semibold">{out.title}</p>
+            <p className="text-lg font-semibold">{out.title}</p>
             <p className="mt-1.5 whitespace-pre-line">{out.body}</p>
           </div>
           <Part title="แนวเปิดคลิป" items={out.hookSuggestions} />
           <Part title="ข้อควรระวังของสินค้าหมวดนี้" items={out.complianceWarnings} />
           {!fixedPrice && out.recommendedBudgetMin > 0 && (
-            <p>
-              <span className="font-semibold">งบตั้งต้นที่ AI เสนอ</span>{" "}
+            <p className="rounded-2xl bg-n-100 px-4 py-3">
+              <span className="font-medium">งบตั้งต้นที่ AI เสนอ</span>{" "}
               <span className="tnum">
                 {baht(out.recommendedBudgetMin)} ถึง {baht(out.recommendedBudgetMax)}
               </span>{" "}
@@ -135,7 +135,6 @@ export function SmartBrief({ draft, fixedPrice, onUse, onClose }: { draft: Campa
                 <Button
                   variant="line"
                   size="sm"
-                  className="h-10"
                   // the payment window opens over this one, so what was typed stays
                   onClick={() => openCheckout({ kind: "credits", onSuccess: () => (setError(null), setNoCredits(false)) })}
                 >
@@ -154,7 +153,7 @@ function Part({ title, items }: { title: string; items: string[] }) {
   if (!items.length) return null;
   return (
     <div>
-      <p className="font-semibold">{title}</p>
+      <p className="font-medium">{title}</p>
       <ul className="mt-1 grid gap-1">
         {items.map((t) => (
           <li key={t} className="flex gap-2.5">

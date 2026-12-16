@@ -14,10 +14,10 @@ const STRENGTH_SEGMENTS = [1, 2, 3, 4] as const
 type FilledLevel = Exclude<PasswordStrengthLevel, "empty">
 
 const segmentColors: Record<FilledLevel, string> = {
-  weak: "bg-destructive",
-  fair: "bg-amber-500",
-  good: "bg-sky-500",
-  strong: "bg-emerald-500"
+  weak: "bg-alert",
+  fair: "bg-star",
+  good: "bg-sky",
+  strong: "bg-good"
 }
 
 export type PasswordStrengthMeterProps = {

@@ -2,14 +2,16 @@
 
 /** One job's money: has it come in, was tax taken off, and the 50 ทวิ that proves it. */
 import { useRef, useState } from "react";
-import { FileText, Loader2, Upload } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import { uploadDocument } from "@/lib/api/media";
 import { useSession } from "@/lib/api/session";
 import type { PlannerItem } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { baht, cn } from "@/lib/util/format";
+import { Dropdown } from "@/components/workspace/form";
 import { Button } from "@/components/ui/Button";
+import { Duo } from "@/components/ui/Duo";
 import { Chips, Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { be, dayOf, thaiDay, whtOf } from "./money";
@@ -96,7 +98,7 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
     >
       <div className="grid grid-cols-1 gap-6">
         <div>
-          <p className="text-sm font-semibold">เงินเข้าหรือยัง</p>
+          <p className="text-sm font-medium">เงินเข้าหรือยัง</p>
           <div className="mt-2">
             <Chips
               single
@@ -119,30 +121,33 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
         </div>
 
         <div>
-          <p className="text-sm font-semibold">ลูกค้าหักภาษี ณ ที่จ่ายกี่เปอร์เซ็นต์</p>
+          <p className="text-sm font-medium">ลูกค้าหักภาษี ณ ที่จ่ายกี่เปอร์เซ็นต์</p>
           <p className="mt-0.5 text-sm text-ink-2">ดูจากยอดที่โอนมาจริงหรือใบ 50 ทวิ ลูกค้าบุคคลธรรมดามักไม่หัก</p>
           <div className="mt-2">
             <Chips single label="ภาษีหัก ณ ที่จ่าย" options={RATES.map((r) => [String(r), r ? `${r}%` : "ไม่หัก"] as const)} value={[String(pct)]} onChange={(v) => setPct(Number(v[0]))} />
           </div>
           {pct > 0 && (
-            <p className="tnum mt-2 text-sm">
-              ถูกหัก {baht(wht)} รับสุทธิ {baht(item.amount - wht)}
+            <p className="tnum mt-3 flex flex-wrap items-baseline justify-between gap-x-4 rounded-2xl bg-n-100 px-4 py-3">
+              <span className="text-sm text-ink-2">ถูกหัก {baht(wht)}</span>
+              <span>
+                <span className="text-sm text-ink-2">รับสุทธิ</span> <span className="text-lg font-semibold">{baht(item.amount - wht)}</span>
+              </span>
             </p>
           )}
         </div>
 
         <div>
-          <p className="text-sm font-semibold">ใบ 50 ทวิ</p>
+          <p className="text-sm font-medium">ใบ 50 ทวิ</p>
           <p className="mt-0.5 text-sm text-ink-2">หนังสือรับรองที่ลูกค้าออกให้เมื่อหักภาษี ใช้ตอนยื่นภาษีเพื่อขอเครดิตหรือขอคืน</p>
           <input ref={file} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => (void attach(e.target.files?.[0]), (e.target.value = ""))} />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {doc && (
-              <a href={doc} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold underline underline-offset-4">
-                <FileText size={16} /> เปิดใบ 50 ทวิ
+              <a href={doc} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 pr-2 text-sm font-medium text-sky-deep hover:text-ink hover:underline">
+                <Duo name="receipt" size={18} /> เปิดใบ 50 ทวิ
               </a>
             )}
             <Button size="sm" variant="line" disabled={busy !== null} onClick={() => (isPro ? file.current?.click() : askPro())}>
-              {busy === "file" ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+              {busy === "file" ? <Loader2 size={15} className="animate-spin" /> : <Duo name="upload" size={18} />}
               {busy === "file" ? "กำลังเก็บไฟล์…" : doc ? "เปลี่ยนไฟล์" : "แนบไฟล์"}
             </Button>
             {doc && (
@@ -155,15 +160,16 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
         </div>
 
         <Field label="นับเข้าปีภาษี" hint="ปกติใช้ปีที่ได้รับเงิน เปลี่ยนเฉพาะเมื่อใบ 50 ทวิ ระบุปีอื่น" className="max-w-[280px]">
-          <select value={year} onChange={(e) => setYear(e.target.value)} className={cn(inputClass, "tnum")}>
-            <option value="">ตามวันที่ได้รับเงิน ({be(auto)})</option>
-            {[auto + 1, auto, auto - 1, auto - 2].map((y) => (
-              <option key={y} value={y}>
-                {be(y)}
-              </option>
-            ))}
-            {year && ![auto + 1, auto, auto - 1, auto - 2].includes(Number(year)) && <option value={year}>{be(Number(year))}</option>}
-          </select>
+          <Dropdown
+            value={year}
+            onChange={setYear}
+            className="tnum"
+            options={[
+              ["", `ตามวันที่ได้รับเงิน (${be(auto)})`],
+              ...[auto + 1, auto, auto - 1, auto - 2].map((y) => [String(y), String(be(y))] as const),
+              ...(year && ![auto + 1, auto, auto - 1, auto - 2].includes(Number(year)) ? [[year, String(be(Number(year)))] as const] : []),
+            ]}
+          />
         </Field>
         {err && <Problem>{err}</Problem>}
       </div>

@@ -11,8 +11,9 @@ import { MARKET_CATEGORIES } from "@/lib/api/types";
 import { JOB_GOAL } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Mark } from "@/components/ui/Marks";
-import { ListSkeleton } from "@/components/home/Sections";
+import { Card, CardHead, Tag } from "@/components/ui/Card";
+import { Facts } from "@/components/ui/Facts";
+import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { FeatureJob, useFeatureAddon } from "@/components/deals/FeatureJob";
@@ -38,9 +39,10 @@ export function EmployerJobs() {
         action={posted && posted.length > 0 ? <ButtonLink href="/employer/jobs/new">ลงประกาศงาน</ButtonLink> : undefined}
       />
 
-      <div className="mt-8">
+      <div className="mt-5 md:mt-6">
         {error && !data ? (
           <Empty
+            icon="megaphone"
             title="โหลดประกาศของคุณไม่ได้"
             action={
               <Button variant="line" onClick={reload}>
@@ -51,64 +53,68 @@ export function EmployerJobs() {
             {error}
           </Empty>
         ) : !posted ? (
-          <ListSkeleton rows={3} />
+          <RowsSkeleton rows={3} />
         ) : posted.length === 0 ? (
-          <Empty title="ยังไม่มีประกาศงาน" action={<ButtonLink href="/employer/jobs/new">ลงประกาศงาน</ButtonLink>}>
+          <Empty icon="megaphone" title="ยังไม่มีประกาศงาน" action={<ButtonLink href="/employer/jobs/new">ลงประกาศงาน</ButtonLink>}>
             <span className="block">เล่างานครั้งเดียว บอกงบและวันส่งงาน ครีเอเตอร์ที่สนใจจะยื่นข้อเสนอพร้อมราคาเข้ามา</span>
             <span className="block">คุณเลือกคนที่ชอบ แล้วจ่ายผ่าน Safe Pay ลงประกาศไม่มีค่าใช้จ่าย</span>
           </Empty>
         ) : (
-          <>
-            <section aria-labelledby="open-h">
-              <h2 id="open-h" className="text-lg font-bold leading-tight">
-                เปิดรับข้อเสนออยู่ <span className="tnum font-normal text-ink-2">{open.length}</span>
-              </h2>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
+            <Card aria-labelledby="open-h">
+              <CardHead
+                id="open-h"
+                title={
+                  <>
+                    เปิดรับข้อเสนออยู่ <span className="tnum font-normal text-ink-2">{open.length}</span>
+                  </>
+                }
+              />
               {open.length === 0 ? (
-                <p className="mt-2 text-sm text-ink-2">ตอนนี้ไม่มีประกาศที่เปิดอยู่ ลงประกาศใหม่ได้จากปุ่มด้านบน</p>
+                <p className="mt-1.5 text-ink-2">ตอนนี้ไม่มีประกาศที่เปิดอยู่ ลงประกาศใหม่ได้จากปุ่มด้านบน</p>
               ) : (
-                <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line bg-white">
+                <ul className="-mb-3 mt-1.5 divide-y divide-line-2">
                   {open.map((j) => (
                     <OpenRow key={j.id} j={j} addon={addon} onClosed={closedOne} onFeatured={reload} />
                   ))}
                 </ul>
               )}
-            </section>
+            </Card>
 
             {closed.length > 0 && (
-              <section className="mt-8">
+              <Card as="section" aria-label="ประกาศที่ปิดรับแล้ว" className="!py-2.5">
                 <h2>
                   <button
                     type="button"
                     aria-expanded={showClosed}
                     aria-controls="closed-jobs"
                     onClick={() => setShowClosed((v) => !v)}
-                    className="-ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-base font-semibold text-ink-2 transition-colors hover:bg-n-100 hover:text-ink"
+                    className="flex min-h-12 w-full items-center gap-2 text-left text-lg font-semibold transition-colors hover:text-sky-deep"
                   >
-                    ประกาศที่ปิดรับแล้ว <span className="tnum font-normal">{closed.length}</span>
-                    <ChevronDown size={16} className={cn("transition-transform", showClosed && "rotate-180")} aria-hidden />
+                    ประกาศที่ปิดรับแล้ว <span className="tnum font-normal text-ink-2">{closed.length}</span>
+                    <ChevronDown size={18} className={cn("ml-auto text-n-500 transition-transform", showClosed && "rotate-180")} aria-hidden />
                   </button>
                 </h2>
                 {showClosed && (
-                  <ul id="closed-jobs" className="mt-2 divide-y divide-line-2 border-y border-line-2">
+                  <ul id="closed-jobs" className="divide-y divide-line-2 border-t border-line-2">
                     {closed.map((j) => (
                       <li key={j.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-base font-medium">{j.title}</p>
-                          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-ink-2">
-                            <Mark kind="strike" className="h-4 w-4 text-n-500" />
+                        <div className="min-w-0 flex-1 basis-60">
+                          <p className="font-medium">{j.title}</p>
+                          <p className="text-sm text-ink-2">
                             ปิดรับแล้ว ได้ <span className="tnum">{j.proposalCount}</span> ข้อเสนอ ลงเมื่อ {thDate(j.createdAt)}
                           </p>
                         </div>
-                        <Link href={`/jobs/${j.id}`} className="inline-flex min-h-10 items-center text-sm font-medium underline decoration-n-300 underline-offset-4 hover:decoration-ink">
+                        <ButtonLink href={`/jobs/${j.id}`} variant="line" size="sm">
                           เปิดดูประกาศ
-                        </Link>
+                        </ButtonLink>
                       </li>
                     ))}
                   </ul>
                 )}
-              </section>
+              </Card>
             )}
-          </>
+          </div>
         )}
       </div>
     </Page>
@@ -133,23 +139,26 @@ function OpenRow({ j, addon, onClosed, onFeatured }: { j: JobPost; addon: Return
   };
 
   return (
-    <li className="p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-        <div className="min-w-0 flex-1 basis-[260px]">
-          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-2">
-            <span>{MARKET_CATEGORIES[j.category]}</span>
-            {j.goal && <span>{JOB_GOAL[j.goal].label}</span>}
-            {j.featured && <Promoted />}
-            <Rush job={j} />
-          </p>
-          <h3 className="mt-0.5 text-base font-semibold leading-snug">
+    <li className="py-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-[280px]">
+          <h3 className="font-medium">
             <Link href={`/jobs/${j.id}`} className="hover:underline">
               {j.title}
             </Link>
           </h3>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-2">
-            <span className={cn("inline-flex items-center gap-1.5", j.proposalCount > 0 && "font-semibold text-ink")}>
-              <Mark kind={j.proposalCount > 0 ? "now" : "wait"} className="h-4 w-4" />
+          <Facts className="mt-0.5 text-sm text-ink-2">
+            {MARKET_CATEGORIES[j.category]}
+            {j.goal && JOB_GOAL[j.goal].label}
+            {
+              <>
+                งบ <span className="tnum text-ink">{budget(j)}</span>
+              </>
+            }
+            {`ส่งงานภายใน ${thDate(j.due)}`}
+          </Facts>
+          <p className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Tag tone={j.proposalCount > 0 ? "sky" : "plain"}>
               {j.proposalCount > 0 ? (
                 <>
                   <span className="tnum">{j.proposalCount}</span> ข้อเสนอ
@@ -157,18 +166,16 @@ function OpenRow({ j, addon, onClosed, onFeatured }: { j: JobPost; addon: Return
               ) : (
                 "ยังไม่มีข้อเสนอ"
               )}
-            </span>
-            <span>
-              งบ <span className="tnum">{budget(j)}</span>
-            </span>
-            <span>ส่งงานภายใน {thDate(j.due)}</span>
+            </Tag>
+            {j.featured && <Promoted />}
+            <Rush job={j} />
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <ButtonLink href={`/jobs/${j.id}`} variant={j.proposalCount > 0 ? "ink" : "line"} size="sm" className="h-10 px-4">
+          <ButtonLink href={`/jobs/${j.id}`} variant="line" size="sm">
             {j.proposalCount > 0 ? "ดูข้อเสนอ" : "ดูประกาศ"}
           </ButtonLink>
-          <Button variant="quiet" size="sm" className="h-10" onClick={() => setAsking(true)}>
+          <Button variant="quiet" size="sm" onClick={() => setAsking(true)}>
             ปิดรับ
           </Button>
         </div>

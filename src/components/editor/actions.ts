@@ -34,6 +34,7 @@ import { getAssetPrompt } from "@/lib/studio/intake";
 import { blobForAsset } from "@/lib/editor/persist";
 import { analyzeAudio } from "@/lib/editor/audio-analysis";
 import { clipTime, propAt, writeValues } from "@/lib/editor/keyframes";
+import { roundTime, tickFor } from "@/lib/editor/timescale";
 import { DEFAULT_FILTER, DEFAULT_TRANSFORM, FILTER_PRESETS, MOTION_DEFAULTS, textPreset } from "@/lib/editor/presets";
 import {
   ASPECT_SIZES,
@@ -481,6 +482,37 @@ export function rotateSelection() {
   }));
 }
 
+/** opens the speed controls of the selected clip (or the one under the playhead) */
+export function openSpeed() {
+  const s = st();
+  const c = cutTargets().find((x) => x.type === "video" || x.type === "audio");
+  if (!c) return s.say("เลือกคลิปวิดีโอหรือเสียงก่อน");
+  s.select([c.id]);
+  s.setInspectorTab("speed");
+  editorApi.openInspector?.();
+}
+
+/** opens the colour controls of the selected picture (or the one under the playhead) */
+export function openColour() {
+  const s = st();
+  const c = cutTargets().find((x) => x.type === "video" || x.type === "image");
+  if (!c) return s.say("เลือกคลิปวิดีโอหรือรูปก่อน");
+  s.select([c.id]);
+  s.setInspectorTab("adjust");
+  editorApi.openInspector?.();
+}
+
+/** mutes the selected clips, or brings their sound back when all of them are silent already */
+export function muteSelection() {
+  const s = st();
+  const hits = cutTargets().filter((c) => c.type === "video" || c.type === "audio");
+  if (!hits.length) return s.say("เลือกคลิปวิดีโอหรือเสียงก่อน");
+  const ids = new Set(hits.map((c) => c.id));
+  const muted = !hits.every((c) => "muted" in c && c.muted);
+  s.commit((p) => ({ ...p, clips: p.clips.map((c) => (ids.has(c.id) && (c.type === "video" || c.type === "audio") ? { ...c, muted } : c)) }));
+  s.say(muted ? "ปิดเสียงคลิปแล้ว" : "เปิดเสียงคลิปแล้ว");
+}
+
 /** opens the crop controls for the selected picture */
 export function openCrop() {
   const s = st();
@@ -489,6 +521,7 @@ export function openCrop() {
   s.select([c.id]);
   s.setInspectorTab("basic");
   useEditor.setState({ cropOpen: true });
+  editorApi.openInspector?.();
 }
 
 /**
@@ -563,13 +596,30 @@ export function stepFrames(n: number) {
   s.setTime(Math.round(s.currentTime * fps + n) / fps);
 }
 
+/** one small mark of the ruler, whatever the zoom: from whole seconds down to 0.000001 s */
+export function stepTick(n: number) {
+  const s = st();
+  s.setPlaying(false);
+  const { step, minor } = tickFor(s.pxPerSec);
+  const unit = step / minor;
+  s.setTime(roundTime((Math.round(s.currentTime / unit) + n) * unit));
+}
+
 export function zoomTimeline(factor: number) {
   const s = st();
   s.setPxPerSec(s.pxPerSec * factor);
 }
 
 /** things only a mounted component can do (it knows its own size); the component registers them */
-export const editorApi: { fitTimeline?: () => void; toggleFullscreen?: () => void } = {};
+export const editorApi: {
+  fitTimeline?: () => void;
+  toggleFullscreen?: () => void;
+  /** on a small screen the settings are a sheet; on a wide one they are always on show and this does nothing */
+  openInspector?: () => void;
+  /** the player's own zoom: a factor, or back to the whole picture */
+  zoomPreview?: (factor: number) => void;
+  fitPreview?: () => void;
+} = {};
 
 export function assetName(id: string) {
   return getAsset(st().project, id)?.name ?? "";

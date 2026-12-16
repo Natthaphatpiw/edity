@@ -3,44 +3,46 @@
 import type { FinanceSummary, Payout } from "@/lib/api/types";
 import { baht, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Card, CardHead, Tag } from "@/components/ui/Card";
 import { be, monthName, payoutYear } from "./money";
 
-const th = "py-2.5 pl-4 text-right font-medium text-ink-2 first:pl-0 first:text-left";
+const th = "pb-2 pl-4 text-right font-normal text-ink-2 first:pl-0 first:text-left";
 const td = "tnum py-2.5 pl-4 text-right first:pl-0 first:text-left";
+const payDays = (n?: number) => (n === undefined ? "–" : n === 0 ? "วันเดียวกัน" : `${n} วัน`);
 
 /** month by month and client by client: part of Pro; the free plan sees what it would hold, not numbers */
 export function YearTables({ f, onPro }: { f: FinanceSummary; onPro: () => void }) {
   if (!f.isPro)
     return (
-      <section className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line px-5 py-5">
+      <Card className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 md:mt-5">
         <div className="min-w-0 flex-1 basis-[300px]">
-          <h2 className="text-lg font-bold">สรุปทั้งปีและเอกสารอยู่ในแพ็กเกจ Pro</h2>
-          <p className="mt-1 max-w-[60ch] text-sm text-ink-2">รายได้รายเดือน ลูกค้ารายไหนจ่ายเร็ว ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ เก็บใบ 50 ทวิ และไฟล์ Excel ไว้ใช้ตอนยื่นภาษี</p>
+          <h2 className="text-xl font-semibold">สรุปทั้งปีและเอกสารอยู่ในแพ็กเกจ Pro</h2>
+          <p className="mt-1 max-w-[66ch] text-sm text-ink-2">รายได้รายเดือน ลูกค้ารายไหนจ่ายเร็ว ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ เก็บใบ 50 ทวิ และไฟล์ Excel ไว้ใช้ตอนยื่นภาษี</p>
         </div>
-        <Button onClick={onPro}>ดูแพ็กเกจ Pro</Button>
-      </section>
+        <Button variant="line" onClick={onPro}>
+          ดูแพ็กเกจ Pro
+        </Button>
+      </Card>
     );
   if (!f.byMonth.length && !f.byBrand.length) return null;
   return (
-    <div className="mt-10 grid gap-10 @3xl:grid-cols-2">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:mt-5 md:gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
       {f.byMonth.length > 0 && (
-        <section aria-labelledby="months-h" className="min-w-0">
-          <h2 id="months-h" className="text-lg font-bold">
-            เงินที่ได้รับรายเดือน
-          </h2>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+        <Card aria-labelledby="months-h">
+          <CardHead id="months-h" title="เงินที่ได้รับรายเดือน" />
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full border-collapse text-[0.9375rem]">
               <thead>
-                <tr className="border-b border-line">
+                <tr className="border-b border-line-2 text-sm">
                   <th scope="col" className={th}>เดือน</th>
                   <th scope="col" className={th}>ก่อนหัก</th>
                   <th scope="col" className={th}>ถูกหัก</th>
                   <th scope="col" className={th}>รับสุทธิ</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-line-2">
                 {f.byMonth.map((m) => (
-                  <tr key={m.month} className="border-b border-line-2">
+                  <tr key={m.month}>
                     <td className={td}>{monthName(m.month)}</td>
                     <td className={td}>{baht(m.gross)}</td>
                     <td className={td}>{m.wht ? baht(m.wht) : "–"}</td>
@@ -50,17 +52,15 @@ export function YearTables({ f, onPro }: { f: FinanceSummary; onPro: () => void 
               </tbody>
             </table>
           </div>
-        </section>
+        </Card>
       )}
       {f.byBrand.length > 0 && (
-        <section aria-labelledby="brands-h" className="min-w-0">
-          <h2 id="brands-h" className="text-lg font-bold">
-            แยกตามลูกค้า
-          </h2>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+        <Card aria-labelledby="brands-h">
+          <CardHead id="brands-h" title="แยกตามลูกค้า" />
+          <div className="mt-3 hidden overflow-x-auto sm:block">
+            <table className="w-full border-collapse text-[0.9375rem]">
               <thead>
-                <tr className="border-b border-line">
+                <tr className="border-b border-line-2 text-sm">
                   <th scope="col" className={th}>ลูกค้า</th>
                   <th scope="col" className={th}>งาน</th>
                   <th scope="col" className={th}>จ่ายแล้ว</th>
@@ -68,21 +68,46 @@ export function YearTables({ f, onPro }: { f: FinanceSummary; onPro: () => void 
                   <th scope="col" className={th}>จ่ายภายใน</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-line-2">
                 {f.byBrand.map((b) => (
-                  <tr key={b.brand} className="border-b border-line-2">
-                    <td className={`${td} max-w-[160px] truncate`}>{b.brand || "ไม่ระบุชื่อ"}</td>
+                  <tr key={b.brand}>
+                    <td className={`${td} max-w-[180px] truncate`}>{b.brand || "ไม่ระบุชื่อ"}</td>
                     <td className={td}>{b.deals}</td>
                     <td className={td}>{baht(b.paid)}</td>
                     <td className={td}>{b.waiting ? baht(b.waiting) : "–"}</td>
-                    <td className={td}>{b.avgPayDays === undefined ? "–" : b.avgPayDays === 0 ? "วันเดียวกัน" : `${b.avgPayDays} วัน`}</td>
+                    <td className={td}>{payDays(b.avgPayDays)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-sm text-ink-2">จ่ายภายใน นับเฉลี่ยจากวันที่ลงคลิปถึงวันที่ได้รับเงิน</p>
-        </section>
+          {/* phones: a client a row, with the same five figures */}
+          <ul className="mt-1.5 divide-y divide-line-2 sm:hidden">
+            {f.byBrand.map((b) => (
+              <li key={b.brand} className="tnum py-3">
+                <p className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate font-medium">{b.brand || "ไม่ระบุชื่อ"}</span>
+                  <span className="shrink-0 text-sm text-ink-2">{b.deals} งาน</span>
+                </p>
+                <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-sm [&_dd]:inline [&_dt]:inline [&_dt]:text-ink-2">
+                  <div>
+                    <dt>จ่ายแล้ว </dt>
+                    <dd className="font-medium">{baht(b.paid)}</dd>
+                  </div>
+                  <div>
+                    <dt>ค้างอยู่ </dt>
+                    <dd className="font-medium">{b.waiting ? baht(b.waiting) : "–"}</dd>
+                  </div>
+                  <div>
+                    <dt>จ่ายภายใน </dt>
+                    <dd className="font-medium">{payDays(b.avgPayDays)}</dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-ink-2">จ่ายภายใน นับเฉลี่ยจากวันที่ลงคลิปถึงวันที่ได้รับเงิน</p>
+        </Card>
       )}
     </div>
   );
@@ -95,37 +120,37 @@ export function Payouts({ f, hasAccount }: { f: FinanceSummary; hasAccount: bool
   const rows = f.payouts.filter((p) => p.status === "pending" || payoutYear(p) === f.year);
   if (!rows.length) return null;
   return (
-    <section aria-labelledby="edity-h" className="mt-10">
-      <h2 id="edity-h" className="text-lg font-bold">
-        เงินจาก Edity
-      </h2>
-      <p className="mt-1 max-w-[66ch] text-sm text-ink-2">งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี {be(f.year)} รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน</p>
+    <Card aria-labelledby="edity-h">
+      <CardHead id="edity-h" title="เงินจาก Edity" />
+      <p className="mt-0.5 max-w-[66ch] text-sm text-ink-2">งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี {be(f.year)} รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน</p>
       {!hasAccount && rows.some((p) => p.status === "pending") && (
-        <p className="mt-3 rounded-xl bg-warn-tint px-4 py-3 text-sm">
+        <p className="mt-3 rounded-2xl bg-warn-tint px-4 py-3 text-sm">
           ใส่พร้อมเพย์หรือเลขบัญชีก่อน Edity จึงโอนให้ได้{" "}
-          <a href="#issuer" className="font-semibold underline underline-offset-4">
+          <a href="#issuer" className="-my-2 inline-flex min-h-9 items-center font-medium underline underline-offset-4 pointer-coarse:min-h-11">
             ไปใส่เลย
           </a>
         </p>
       )}
-      <ul className="mt-3 divide-y divide-line-2 border-y border-line-2">
+      <ul className="mt-1.5 divide-y divide-line-2">
         {rows.map((p) => (
-          <li key={p.id} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 py-3 text-sm">
-            <span className="min-w-0 flex-1 basis-[220px]">
-              <span className="block truncate font-medium">{p.label}</span>
-              <span className="tnum block text-sm text-ink-2">
+          <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 py-3.5 last:pb-0">
+            <span className="min-w-0">
+              <span className="line-clamp-2 font-medium">{p.label}</span>
+              <span className="tnum mt-0.5 block text-sm text-ink-2">
                 ยอดเต็ม {baht(p.grossThb)} ค่าบริการ {baht(p.feeThb)}
                 {p.whtThb > 0 && ` ภาษีหัก ณ ที่จ่าย ${baht(p.whtThb)}`}
               </span>
             </span>
-            <span className="text-sm text-ink-2">
-              {STATUS[p.status]}
-              {p.paidAt && ` ${thDate(p.paidAt)}`}
+            <span className="flex flex-col items-end gap-1">
+              <span className="tnum text-lg font-semibold">{baht(p.netThb - p.whtThb)}</span>
+              <Tag tone={p.status === "paid" ? "good" : "plain"}>
+                {STATUS[p.status]}
+                {p.paidAt && ` ${thDate(p.paidAt)}`}
+              </Tag>
             </span>
-            <span className="tnum w-[92px] text-right font-semibold">{baht(p.netThb - p.whtThb)}</span>
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

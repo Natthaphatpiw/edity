@@ -3,6 +3,7 @@
 import { useApi } from "@/lib/api/hooks";
 import type { AdminOrder } from "@/lib/api/types";
 import { ORDER_STATUS } from "@/lib/market/labels";
+import { cn } from "@/lib/util/format";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { Button } from "@/components/ui/Button";
 import { baht, dateTime, Skeleton } from "../ui";
@@ -36,7 +37,7 @@ export function OrderLook({ id, onSettle, onClose }: { id: string; onSettle: () 
         !error && <Skeleton className="h-64" />
       ) : (
         <div className="grid grid-cols-1 gap-7 text-sm">
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 rounded-2xl bg-n-100 px-4 py-3.5 sm:grid-cols-2">
             {(
               [
                 ["ผู้จ้าง", o.buyerName],
@@ -57,14 +58,14 @@ export function OrderLook({ id, onSettle, onClose }: { id: string; onSettle: () 
           {o.termsText && (
             <details>
               <summary className="inline-flex min-h-10 cursor-pointer items-center font-semibold">สัญญาที่ตกลงกัน</summary>
-              <p className="mt-1 whitespace-pre-line break-words rounded-xl border border-line px-4 py-3 leading-relaxed">{o.termsText}</p>
+              <p className="mt-1 whitespace-pre-line break-words rounded-2xl bg-n-100 px-4 py-3 leading-relaxed">{o.termsText}</p>
             </details>
           )}
 
           <section>
             <h3 className="text-base font-semibold">งานที่ส่ง</h3>
             {o.deliveries.length ? (
-              <ul className="mt-2 divide-y divide-line-2 border-y border-line-2">
+              <ul className="mt-1 divide-y divide-line-2">
                 {o.deliveries.map((d) => (
                   <li key={`${d.at}-${d.link}`} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2.5">
                     <span className="tnum text-ink-2">{dateTime(d.at)}</span>
@@ -105,8 +106,8 @@ export function OrderLook({ id, onSettle, onClose }: { id: string; onSettle: () 
             {o.messages.length ? (
               <ul className="mt-2 grid gap-2.5">
                 {o.messages.map((m) => (
-                  <li key={m.id}>
-                    <span className="tnum text-sm text-ink-2">
+                  <li key={m.id} className={cn("w-fit max-w-[90%] rounded-2xl px-4 py-2.5", m.from === "creator" ? "bg-note-sky" : "bg-n-100")}>
+                    <span className="tnum text-xs text-ink-2">
                       {BY[m.from]}, {dateTime(m.at)}
                     </span>
                     <span className="block whitespace-pre-line break-words">{m.text}</span>

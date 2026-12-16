@@ -46,10 +46,10 @@ export function ReauthenticationAction({
   }
 
   return (
-    <div className={cn("flex flex-col items-start gap-3 p-4", className)}>
+    <div className={cn("flex flex-col items-start gap-3 px-(--card-spacing) pb-(--card-spacing) pt-2", className)}>
       <div className="flex flex-col gap-1">
         {showTitle ? (
-          <h3 className="text-sm font-medium">
+          <h3 className="font-medium">
             {auth.localization.settings.reauthenticationTitle}
           </h3>
         ) : null}
@@ -76,7 +76,7 @@ export function ReauthenticationNotice() {
 
   return (
     // oxlint-disable-next-line shadcn/no-restyle -- Card size="sm" sets data-size on the card group, and no named variant reads it.
-    <Alert className="mx-4 w-auto group-data-[size=sm]/card:mx-3">
+    <Alert className="mx-(--card-spacing) w-auto">
       <AlertTitle>
         {auth.localization.settings.reauthenticationTitle}
       </AlertTitle>

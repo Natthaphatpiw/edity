@@ -27,7 +27,7 @@ export function DraftSample({ className }: { className?: string }) {
       <div>
         <ul className="grid grid-cols-1 gap-4">
           {PINS.map(([time, , text], i) => (
-            <Note key={time} as="li" tone={i === 2 ? "lime" : "sky"} tilt={i % 2 ? 1.2 : -1.2} className="text-base">
+            <Note key={time} as="li" tone={i === 2 ? "sky" : "white"} className="text-base">
               <span className="tnum mr-1.5 font-semibold">{time}</span>
               {text}
             </Note>

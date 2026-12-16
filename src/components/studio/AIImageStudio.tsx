@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Check, Download, ImagePlus, Loader2, PenLine, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import {
   IMAGE_STUDIO_ASPECTS,
   IMAGE_STUDIO_STYLES,
@@ -28,6 +28,11 @@ import { useCheckout } from "@/lib/billing/checkout-store";
 import { handOver, useIntake } from "@/lib/studio/intake";
 import { dropShelf, loadShelf, putShelf, type ShelfImage } from "@/lib/studio/image-shelf";
 import { Button } from "@/components/ui/Button";
+import { Duo } from "@/components/ui/Duo";
+import { Page, PageHead } from "@/components/ui/PageHead";
+import { chipClass, Options, Segmented } from "@/components/ui/Pick";
+import { SaveBar } from "@/components/ui/SaveBar";
+import { areaClass, Empty } from "@/components/workspace/form";
 import { cn } from "@/lib/util/format";
 
 type StudioImage = ShelfImage & { previewUrl: string };
@@ -76,6 +81,9 @@ const EDIT_STARTERS = [
   "ปรับแสงให้สว่างนุ่มขึ้น สีผิวเป็นธรรมชาติ",
 ];
 
+export const IMAGE_STUDIO_TITLE = "สร้างภาพสำหรับคลิป";
+export const IMAGE_STUDIO_SUB = "วาดภาพประกอบ ภาพบรรยากาศ หรือภาพไดคัท แก้ภาพที่ได้ต่อจนถูกใจ หรืออัปโหลดรูปสินค้ามาแต่งให้สะอาด แล้วดาวน์โหลดหรือใส่เข้าคลิปได้เลย";
+
 const PROVIDER_NAME: Record<ShelfImage["provider"], string> = { gemini: "Gemini", openai: "OpenAI", upload: "รูปของคุณ" };
 
 const newId = () => `img_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -84,14 +92,12 @@ export function AIImageStudio({
   mode = "page",
   onAttachToClip,
   remainingSlots,
-  onClose,
 }: {
   mode?: "page" | "modal";
   /** modal mode: adds the chosen File straight into the studio's pictures */
   onAttachToClip?: (file: File, suggestedPrompt?: string) => void;
   /** modal mode: how many picture slots remain in the studio */
   remainingSlots?: number;
-  onClose?: () => void;
 }) {
   const router = useRouter();
   const user = useSession((s) => s.user);
@@ -119,6 +125,7 @@ export function AIImageStudio({
 
   const abortRef = useRef<AbortController | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  const shelfRef = useRef<HTMLElement>(null);
   /** every preview URL made here, released when the picture leaves or the studio closes */
   const urls = useRef(new Map<string, string>());
   const withUrl = (img: ShelfImage): StudioImage => {
@@ -250,6 +257,11 @@ export function AIImageStudio({
         ...(src ? { editedFrom: src.id } : {}),
       });
       if (src) setEditText("");
+      // in one column the picture lands below the form: go and show it
+      if (mode === "page" && window.matchMedia("(width < 56rem)").matches) {
+        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        requestAnimationFrame(() => shelfRef.current?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" }));
+      }
       void useSession.getState().refreshCredits();
     } catch (e) {
       fail(e);
@@ -354,421 +366,359 @@ export function AIImageStudio({
   };
 
   const modal = mode === "modal";
-  const tabClass = (on: boolean) =>
-    cn(
-      "h-10 rounded-full px-4 text-sm font-semibold transition-colors pointer-coarse:h-11 disabled:cursor-not-allowed disabled:opacity-40",
-      on ? "bg-ink text-white" : "text-ink-2 hover:text-ink",
-    );
-  const chip = "rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink pointer-coarse:min-h-11";
-  const field =
-    "mt-2 w-full resize-none rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-relaxed text-ink outline-none transition-colors placeholder:text-muted focus:border-ink";
+  const small = "!min-h-9 !px-3 pointer-coarse:!min-h-11";
 
-  return (
-    <div className={cn(modal ? "flex min-h-0 flex-col" : "mx-auto max-w-[1240px] px-4 pb-14 pt-8 sm:px-6 md:pt-10")}>
-      <div className={cn("flex items-start justify-between gap-3", modal ? "border-b border-line-2 px-5 py-4" : "mb-6")}>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className={cn("font-bold leading-tight tracking-[-0.01em] text-ink", modal ? "text-xl" : "text-2xl md:text-3xl")}>สร้างภาพสำหรับคลิป</h1>
-            {imageCreditHint ? (
-              <span className="rounded-full bg-n-100 px-2.5 py-0.5 text-xs font-medium tabular-nums text-ink-2">ราว {imageCreditHint} เครดิตต่อภาพ</span>
-            ) : null}
-          </div>
-          <p className="mt-1 max-w-[66ch] text-sm text-ink-2">
-            วาดภาพประกอบ ภาพบรรยากาศ หรือภาพไดคัท แก้ภาพที่ได้ต่อจนถูกใจ หรืออัปโหลดรูปสินค้ามาแต่งให้สะอาด แล้วดาวน์โหลดหรือใส่เข้าคลิปได้เลย
-          </p>
-        </div>
-        {modal && onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="ปิดหน้าต่าง"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-n-100 hover:text-ink"
-          >
-            <X size={18} />
-          </button>
-        )}
-      </div>
-
-      <div className={cn("grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]", modal && "min-h-0 overflow-y-auto px-5 py-5")}>
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-full bg-n-100 p-1" role="radiogroup" aria-label="จะทำอะไรกับภาพ">
-              <button type="button" role="radio" aria-checked={task === "draw"} onClick={() => setTask("draw")} className={tabClass(task === "draw")}>
-                วาดภาพใหม่
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={task === "edit"}
-                disabled={!activeImage}
-                onClick={() => setTask("edit")}
-                className={tabClass(task === "edit")}
-              >
+  const form = (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented<"draw" | "edit">
+          label="จะทำอะไรกับภาพ"
+          value={task}
+          // there is nothing to change until a picture is here
+          onChange={(v) => (v === "draw" || activeImage) && setTask(v)}
+          className="max-sm:w-full [&>button]:!px-4"
+          options={[
+            ["draw", "วาดภาพใหม่"],
+            [
+              "edit",
+              <span key="e" className={activeImage ? undefined : "opacity-45"}>
                 แก้ภาพที่เลือก
-              </button>
-            </div>
-            <Button size="sm" variant="line" onClick={() => uploadRef.current?.click()}>
-              <Upload size={15} />
-              อัปโหลดรูปมาแก้
-            </Button>
-            <input
-              ref={uploadRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden
-              onChange={(e) => {
-                void bringPhoto(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </div>
-
-          {editing ? (
-            <div>
-              <div className="flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={activeImage.previewUrl} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-line object-cover" />
-                <p className="min-w-0 text-sm text-ink-2">แก้จากภาพนี้ ภาพเดิมยังอยู่ และจะได้ภาพใหม่เพิ่มอีกหนึ่งภาพ</p>
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <label htmlFor="ai-studio-edit" className="text-sm font-semibold text-ink">
-                  อยากแก้ตรงไหน
-                </label>
-                <span className="text-xs tabular-nums text-muted">{editText.length}/300</span>
-              </div>
-              <textarea
-                id="ai-studio-edit"
-                value={editText}
-                onChange={(e) => setEditText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy) void run();
-                }}
-                rows={3}
-                maxLength={300}
-                placeholder="เช่น เปลี่ยนพื้นหลังเป็นสีชมพูอ่อน หรือ ลบโลโก้มุมขวาออก"
-                className={field}
-              />
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {EDIT_STARTERS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => {
-                      setEditText(s);
-                      setError(null);
-                    }}
-                    className={chip}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <>
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="ai-studio-prompt" className="text-sm font-semibold text-ink">
-                    อธิบายภาพที่อยากได้ (ไทยหรืออังกฤษ)
-                  </label>
-                  <span className="text-xs tabular-nums text-muted">{prompt.length}/400</span>
-                </div>
-                <textarea
-                  id="ai-studio-prompt"
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy) void run();
-                  }}
-                  rows={3}
-                  maxLength={400}
-                  placeholder="เช่น หยดเซรั่มใสบนกระจก แสงเช้านุ่ม หรือ ผลราสป์เบอร์รีสดกับดอกกุหลาบชมพู"
-                  className={field}
-                />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {STARTER_PROMPTS.map((s) => (
-                    <button
-                      key={s.label}
-                      type="button"
-                      onClick={() => {
-                        setPrompt(s.prompt);
-                        setStyle(s.style);
-                        setAspect(s.aspect);
-                        setError(null);
-                      }}
-                      className={chip}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-sm font-semibold text-ink">สไตล์ภาพ</p>
-                <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="สไตล์ภาพ">
-                  {STYLE_KEYS.map((k) => {
-                    const item = IMAGE_STUDIO_STYLES[k];
-                    const active = style === k;
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => setStyle(k)}
-                        className={cn(
-                          "rounded-xl border p-3 text-left transition-colors",
-                          active ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-n-400",
-                        )}
-                      >
-                        <p className="text-sm font-semibold leading-snug">{item.label}</p>
-                        <p className={cn("mt-0.5 text-xs leading-snug", active ? "text-n-300" : "text-ink-2")}>{item.desc}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-ink-2">สัดส่วนภาพ</p>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="radiogroup" aria-label="สัดส่วนภาพ">
-                  {IMAGE_STUDIO_ASPECTS.map((a) => (
-                    <button
-                      key={a}
-                      type="button"
-                      role="radio"
-                      aria-checked={aspect === a}
-                      onClick={() => setAspect(a)}
-                      className={cn(
-                        "rounded-xl border px-2.5 py-2 text-left text-xs transition-colors",
-                        aspect === a ? "border-ink bg-ink font-semibold text-white" : "border-line bg-white text-ink hover:border-n-400",
-                      )}
-                    >
-                      <span className="block font-semibold">{ASPECT_LABELS[a].label}</span>
-                      <span className={cn("block text-xs", aspect === a ? "text-n-300" : "text-muted")}>{ASPECT_LABELS[a].hint}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
-          <div>
-            <p className="text-xs font-semibold text-ink-2">ใช้ AI ตัวไหน</p>
-            <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2" role="radiogroup" aria-label="AI ที่ใช้สร้างภาพ">
-              {(
-                [
-                  { id: "gemini" as const, label: "Gemini", desc: "เร็ว สมจริง ทำพื้นหลังโปร่งได้" },
-                  { id: "openai" as const, label: "OpenAI", desc: "รายละเอียดแน่น คุมองค์ประกอบได้ดี" },
-                ] as const
-              ).map((m) => {
-                const disabled = ready !== null && !ready[m.id];
-                const active = provider === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    disabled={disabled}
-                    onClick={() => setProvider(m.id)}
-                    className={cn(
-                      "w-full rounded-xl border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                      active ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-n-400",
-                    )}
-                  >
-                    <span className="block text-sm font-semibold">{m.label}</span>
-                    <span className={cn("block text-xs", active ? "text-n-300" : "text-muted")}>{disabled ? "ยังไม่ได้ตั้งค่าบนเซิร์ฟเวอร์" : m.desc}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2 pt-1">
-            {busy ? (
-              <div className="flex items-center gap-3 rounded-2xl border border-line bg-n-50 px-4 py-3 text-sm" role="status">
-                <Loader2 size={18} className="shrink-0 animate-spin text-ink motion-reduce:animate-none" />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-ink">{editing ? "กำลังแก้ภาพ" : "กำลังวาดภาพ"}</p>
-                  <p className="text-xs tabular-nums text-ink-2">ผ่านไป {elapsedSec} วินาที</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => abortRef.current?.abort()}
-                  className="rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-ink-2 hover:text-ink pointer-coarse:min-h-11"
-                >
-                  ยกเลิก
-                </button>
-              </div>
-            ) : (
-              <Button size="lg" onClick={() => void run()} disabled={noProvider} className="w-full justify-center">
-                {editing ? <PenLine size={17} /> : <ImagePlus size={17} />}
-                {editing ? "แก้ภาพนี้" : gallery.length > 0 ? "วาดภาพใหม่อีกภาพ" : "วาดภาพ"}
-              </Button>
-            )}
-
-            {error && (
-              <div role="alert" className="rounded-xl bg-bad-tint px-3.5 py-2.5 text-sm text-bad">
-                <p>{error}</p>
-                {authNeeded && (
-                  <Link href={signInHref(mode === "page" ? "/images" : "/studio")} className="mt-1 inline-block font-semibold underline">
-                    ไปหน้าเข้าสู่ระบบ
-                  </Link>
-                )}
-              </div>
-            )}
-
-            {user && <p className="text-xs text-muted">คุณมี {user.credits.toLocaleString("th-TH")} เครดิต คิดเครดิตเฉพาะภาพที่สร้างสำเร็จ</p>}
-            {!kept && <p className="text-xs text-muted">เบราว์เซอร์นี้เก็บภาพไว้ให้ไม่ได้ ดาวน์โหลดภาพที่ชอบไว้ก่อนปิดหน้า</p>}
-          </div>
-        </div>
-
-        <div className="flex flex-col rounded-2xl border border-line bg-n-50/60 p-4 sm:p-5">
-          {activeImage ? (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-ink">ภาพของคุณ ({gallery.length})</p>
-                <p className="text-xs text-muted">
-                  {activeImage.provider === "upload"
-                    ? "รูปที่อัปโหลด"
-                    : `${IMAGE_STUDIO_STYLES[activeImage.style].label} สัดส่วน ${activeImage.aspect} จาก ${PROVIDER_NAME[activeImage.provider]}`}
-                </p>
-              </div>
-
-              <div
-                className={cn(
-                  "mt-3 flex min-h-[300px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-line-2 bg-white p-3",
-                  activeImage.transparent && "bg-[conic-gradient(var(--n-100)_25%,white_0_50%,var(--n-100)_0_75%,white_0)] bg-[length:18px_18px]",
-                )}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={activeImage.previewUrl} alt={activeImage.prompt} className="max-h-[400px] w-auto rounded-lg object-contain shadow-sm" />
-              </div>
-
-              <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-ink-2">
-                {activeImage.editedFrom ? "แก้ตามคำสั่ง: " : activeImage.provider === "upload" ? "ไฟล์: " : "คำสั่ง: "}
-                {activeImage.prompt}
-              </p>
-              {activeImage.enhancedPrompt && activeImage.enhancedPrompt !== activeImage.prompt && !activeImage.editedFrom && (
-                <details className="mt-1 text-xs text-muted">
-                  <summary className="cursor-pointer select-none py-1 hover:text-ink pointer-coarse:py-3">ดูคำที่ส่งให้ AI วาดจริง</summary>
-                  <p className="mt-1 whitespace-pre-line leading-relaxed">{activeImage.enhancedPrompt}</p>
-                </details>
-              )}
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                {modal && onAttachToClip && (
-                  <Button
-                    size="md"
-                    disabled={remainingSlots !== undefined && remainingSlots <= 0 && !attachedIds.has(activeImage.id)}
-                    onClick={() => handleAttach(activeImage)}
-                  >
-                    {attachedIds.has(activeImage.id) ? <Check size={16} /> : <ImagePlus size={16} />}
-                    {attachedIds.has(activeImage.id) ? "ใส่เข้าคลิปแล้ว" : "ใช้รูปนี้ในคลิป"}
-                  </Button>
-                )}
-                <Button size="md" variant="line" onClick={() => setTask("edit")} disabled={task === "edit"}>
-                  <PenLine size={16} />
-                  แก้ภาพนี้
-                </Button>
-                <Button size="md" variant="line" onClick={() => downloadImage(activeImage)}>
-                  <Download size={16} />
-                  ดาวน์โหลด
-                </Button>
-                {activeImage.provider !== "upload" && !activeImage.editedFrom && (
-                  <Button size="md" variant="quiet" onClick={() => reuse(activeImage)}>
-                    <RefreshCw size={15} />
-                    ใช้คำสั่งนี้อีกครั้ง
-                  </Button>
-                )}
-                <Button size="md" variant="quiet" onClick={() => remove(activeImage)}>
-                  <Trash2 size={15} />
-                  ลบภาพนี้
-                </Button>
-              </div>
-
-              {gallery.length > 1 && (
-                <div className="mt-5 border-t border-line-2 pt-4">
-                  <p className="text-xs font-medium text-ink-2">
-                    {mode === "page" ? "แตะภาพเพื่อดู ติ๊กมุมขวาบนเพื่อเลือกส่งไปตัดคลิปพร้อมกัน" : "แตะภาพเพื่อดูหรือเลือกใส่คลิป"}
-                  </p>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2 sm:grid-cols-5">
-                    {gallery.map((g) => {
-                      const isCur = g.id === activeImage.id;
-                      const isPicked = mode === "page" ? pickedForStudio.has(g.id) : attachedIds.has(g.id);
-                      return (
-                        <div key={g.id} className="relative">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedId(g.id)}
-                            aria-label={`ดูภาพ ${g.prompt}`}
-                            aria-pressed={isCur}
-                            className={cn(
-                              "block aspect-square w-full overflow-hidden rounded-xl border bg-white transition-[border-color,box-shadow]",
-                              isCur ? "border-ink ring-2 ring-ink/20" : "border-line hover:border-n-400",
-                            )}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={g.previewUrl} alt="" className="h-full w-full object-cover" />
-                          </button>
-                          {mode === "page" ? (
-                            <button
-                              type="button"
-                              onClick={() => togglePick(g.id)}
-                              aria-label={isPicked ? "เอาออกจากการส่งไปตัดคลิป" : "เลือกส่งไปตัดคลิป"}
-                              aria-pressed={isPicked}
-                              className="absolute right-0 top-0 grid h-9 w-9 place-items-center pointer-coarse:h-11 pointer-coarse:w-11"
-                            >
-                              <span
-                                className={cn(
-                                  "grid h-6 w-6 place-items-center rounded-full border text-white transition-colors",
-                                  isPicked ? "border-ink bg-ink" : "border-line bg-white text-transparent",
-                                )}
-                              >
-                                <Check size={13} strokeWidth={3} />
-                              </span>
-                            </button>
-                          ) : isPicked ? (
-                            <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-good text-white">
-                              <Check size={13} strokeWidth={3} />
-                            </span>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {mode === "page" && (
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
-                  <p className="text-sm text-ink-2">
-                    เลือกไว้ <b className="font-semibold text-ink">{Math.min(6, pickedForStudio.size || 1)}</b> รูป ส่งไปใช้ในคลิปได้ครั้งละไม่เกิน 6 รูป
-                  </p>
-                  <Button size="sm" onClick={sendToStudio}>
-                    นำไปตัดคลิป
-                    <ArrowRight size={15} />
-                  </Button>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="flex min-h-[340px] flex-1 flex-col items-center justify-center px-6 text-center">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-ink shadow-sm ring-1 ring-line">
-                <ImagePlus size={20} />
-              </span>
-              <p className="mt-4 text-base font-semibold text-ink">ยังไม่มีภาพ</p>
-              <p className="mt-1 max-w-[38ch] text-sm leading-relaxed text-ink-2">
-                พิมพ์บอกภาพที่อยากได้แล้วกดวาดภาพ หรืออัปโหลดรูปสินค้ามาแต่ง ภาพที่ได้จะเก็บไว้ในเครื่องนี้ กลับมาเปิดใหม่ก็ยังอยู่
-              </p>
-            </div>
-          )}
-        </div>
+              </span>,
+            ],
+          ]}
+        />
+        <Button variant="line" onClick={() => uploadRef.current?.click()} className="max-sm:w-full">
+          <Duo name="upload" size={20} />
+          อัปโหลดรูปมาแก้
+        </Button>
+        <input
+          ref={uploadRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            void bringPhoto(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
       </div>
+
+      {editing ? (
+        <div className="mt-5">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={activeImage.previewUrl} alt="" className="size-14 shrink-0 rounded-xl bg-n-100 object-cover" />
+            <p className="min-w-0 text-sm text-ink-2">แก้จากภาพนี้ ภาพเดิมยังอยู่ และจะได้ภาพใหม่เพิ่มอีกหนึ่งภาพ</p>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between gap-2">
+            <label htmlFor="ai-studio-edit" className="text-sm font-medium">
+              อยากแก้ตรงไหน
+            </label>
+            <span className="tnum text-xs text-muted">{editText.length}/300</span>
+          </div>
+          <textarea
+            id="ai-studio-edit"
+            value={editText}
+            onChange={(e) => setEditText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy) void run();
+            }}
+            rows={3}
+            maxLength={300}
+            placeholder="เช่น เปลี่ยนพื้นหลังเป็นสีชมพูอ่อน หรือ ลบโลโก้มุมขวาออก"
+            className={cn(areaClass, "mt-1.5 block resize-none")}
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {EDIT_STARTERS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => {
+                  setEditText(s);
+                  setError(null);
+                }}
+                className={chipClass(false, cn(small, "!whitespace-normal text-left"))}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="mt-5 flex items-baseline justify-between gap-2">
+            <label htmlFor="ai-studio-prompt" className="text-sm font-medium">
+              อธิบายภาพที่อยากได้ (ไทยหรืออังกฤษ)
+            </label>
+            <span className="tnum text-xs text-muted">{prompt.length}/400</span>
+          </div>
+          <textarea
+            id="ai-studio-prompt"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !busy) void run();
+            }}
+            rows={3}
+            maxLength={400}
+            placeholder="เช่น หยดเซรั่มใสบนกระจก แสงเช้านุ่ม หรือ ผลราสป์เบอร์รีสดกับดอกกุหลาบชมพู"
+            className={cn(areaClass, "mt-1.5 block resize-none")}
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {STARTER_PROMPTS.map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                onClick={() => {
+                  setPrompt(s.prompt);
+                  setStyle(s.style);
+                  setAspect(s.aspect);
+                  setError(null);
+                }}
+                className={chipClass(false, small)}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          <p className="mb-2 mt-5 text-sm font-medium">สไตล์ภาพ</p>
+          <Options<ImageStudioStyle> label="สไตล์ภาพ" value={style} onChange={setStyle} className="!gap-2.5" options={STYLE_KEYS.map((k) => ({ key: k, title: IMAGE_STUDIO_STYLES[k].label, text: IMAGE_STUDIO_STYLES[k].desc }))} />
+
+          <p className="mb-2 mt-5 text-sm font-medium">สัดส่วนภาพ</p>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" role="radiogroup" aria-label="สัดส่วนภาพ">
+            {IMAGE_STUDIO_ASPECTS.map((a) => {
+              const on = aspect === a;
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setAspect(a)}
+                  className={cn("flex flex-col items-center rounded-2xl border-[1.5px] bg-white px-2 pb-3 pt-3.5 text-center transition-[border-color,box-shadow]", on ? "border-ink" : "border-line shadow-note hover:border-n-300")}
+                >
+                  {/* the shape itself, drawn to scale */}
+                  <span aria-hidden className="grid h-11 place-items-center">
+                    <span className={cn("block rounded-[5px]", on ? "bg-ink" : "bg-n-300")} style={{ aspectRatio: a.replace(":", "/"), [a === "4:3" ? "width" : "height"]: a === "1:1" ? 32 : 40 }} />
+                  </span>
+                  <span className="mt-2 block text-sm font-medium">{ASPECT_LABELS[a].label}</span>
+                  <span className="mt-0.5 block text-xs text-ink-2">{ASPECT_LABELS[a].hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <p className="mb-2 mt-5 text-sm font-medium">ใช้ AI ตัวไหน</p>
+      <Options<ImageProvider>
+        label="AI ที่ใช้สร้างภาพ"
+        value={provider}
+        onChange={setProvider}
+        className="!gap-2.5"
+        options={(
+          [
+            { id: "gemini", label: "Gemini", desc: "เร็ว สมจริง ทำพื้นหลังโปร่งได้" },
+            { id: "openai", label: "OpenAI", desc: "รายละเอียดแน่น คุมองค์ประกอบได้ดี" },
+          ] as const
+        ).map((m) => {
+          const disabled = ready !== null && !ready[m.id];
+          return { key: m.id, title: m.label, text: disabled ? "ยังไม่ได้ตั้งค่าบนเซิร์ฟเวอร์" : m.desc, disabled };
+        })}
+      />
+    </>
+  );
+
+  // the button stays in reach while the form is on screen
+  const go = (
+    <SaveBar className="mt-4 sm:!rounded-3xl sm:!pl-3">
+      {error && (
+        <div role="alert" className="w-full rounded-2xl bg-bad-tint px-4 py-3 text-sm text-bad">
+          <p>{error}</p>
+          {authNeeded && (
+            <Link href={signInHref(mode === "page" ? "/images" : "/studio")} className="inline-flex min-h-11 items-center font-medium underline">
+              ไปหน้าเข้าสู่ระบบ
+            </Link>
+          )}
+        </div>
+      )}
+      {busy ? (
+        <div className="flex min-h-12 w-full items-center gap-3 pl-2" role="status">
+          <Loader2 size={20} className="shrink-0 animate-spin text-ink motion-reduce:animate-none" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">{editing ? "กำลังแก้ภาพ" : "กำลังวาดภาพ"}</p>
+            <p className="tnum text-sm text-ink-2">ผ่านไป {elapsedSec} วินาที</p>
+          </div>
+          <Button size="sm" variant="line" onClick={() => abortRef.current?.abort()}>
+            ยกเลิก
+          </Button>
+        </div>
+      ) : (
+        <>
+          {imageCreditHint ? <p className="tnum flex-1 whitespace-nowrap pl-2 text-sm text-ink-2">ราว {imageCreditHint} เครดิตต่อภาพ</p> : null}
+          <Button size="lg" onClick={() => void run()} disabled={noProvider} className={cn("grow max-sm:!px-4", !!imageCreditHint && "sm:grow-0")}>
+            {editing ? "แก้ภาพนี้" : gallery.length > 0 ? "วาดภาพใหม่อีกภาพ" : "วาดภาพ"}
+          </Button>
+        </>
+      )}
+    </SaveBar>
+  );
+  const notes = (user || !kept) && (
+    <div className="mt-3 grid gap-1 px-2 text-sm text-ink-2">
+      {user && <p>คุณมี {user.credits.toLocaleString("th-TH")} เครดิต คิดเครดิตเฉพาะภาพที่สร้างสำเร็จ</p>}
+      {!kept && <p>เบราว์เซอร์นี้เก็บภาพไว้ให้ไม่ได้ ดาวน์โหลดภาพที่ชอบไว้ก่อนปิดหน้า</p>}
     </div>
+  );
+
+  const shelf = activeImage ? (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-xl font-semibold">
+          ภาพของคุณ <span className="tnum font-medium text-ink-2">{gallery.length}</span>
+        </h2>
+        <p className="text-sm text-ink-2">
+          {activeImage.provider === "upload" ? "รูปที่อัปโหลด" : `${IMAGE_STUDIO_STYLES[activeImage.style].label} สัดส่วน ${activeImage.aspect} จาก ${PROVIDER_NAME[activeImage.provider]}`}
+        </p>
+      </div>
+
+      <div
+        className={cn(
+          "mt-4 flex min-h-[300px] items-center justify-center overflow-hidden rounded-2xl bg-n-100 p-3 sm:p-4",
+          // a picture without a background stands on the usual squares
+          activeImage.transparent && "bg-[conic-gradient(var(--n-100)_25%,white_0_50%,var(--n-100)_0_75%,white_0)] bg-[length:18px_18px] shadow-[inset_0_0_0_1px_var(--line)]",
+        )}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={activeImage.previewUrl} alt={activeImage.prompt} className={cn("max-h-[min(460px,56dvh)] w-auto rounded-xl object-contain", !activeImage.transparent && "shadow-object")} />
+      </div>
+
+      <p className="mt-3 line-clamp-2 text-sm text-ink-2">
+        {activeImage.editedFrom ? "แก้ตามคำสั่ง: " : activeImage.provider === "upload" ? "ไฟล์: " : "คำสั่ง: "}
+        {activeImage.prompt}
+      </p>
+      {activeImage.enhancedPrompt && activeImage.enhancedPrompt !== activeImage.prompt && !activeImage.editedFrom && (
+        <details className="text-sm text-ink-2">
+          <summary className="flex min-h-11 cursor-pointer select-none items-center hover:text-ink">ดูคำที่ส่งให้ AI วาดจริง</summary>
+          <p className="whitespace-pre-line rounded-2xl bg-n-100 px-4 py-3">{activeImage.enhancedPrompt}</p>
+        </details>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {modal && onAttachToClip && (
+          <Button variant="sky" disabled={remainingSlots !== undefined && remainingSlots <= 0 && !attachedIds.has(activeImage.id)} onClick={() => handleAttach(activeImage)} className="max-sm:w-full">
+            {attachedIds.has(activeImage.id) && <Check size={17} aria-hidden />}
+            {attachedIds.has(activeImage.id) ? "ใส่เข้าคลิปแล้ว" : "ใช้รูปนี้ในคลิป"}
+          </Button>
+        )}
+        <Button variant="line" onClick={() => downloadImage(activeImage)}>
+          <Duo name="download" size={20} />
+          ดาวน์โหลด
+        </Button>
+        <Button variant="line" onClick={() => setTask("edit")} disabled={task === "edit"}>
+          <Duo name="pen" size={20} />
+          แก้ภาพนี้
+        </Button>
+        {activeImage.provider !== "upload" && !activeImage.editedFrom && (
+          <Button variant="quiet" onClick={() => reuse(activeImage)}>
+            ใช้คำสั่งนี้อีกครั้ง
+          </Button>
+        )}
+        <Button variant="quiet" onClick={() => remove(activeImage)}>
+          ลบภาพนี้
+        </Button>
+      </div>
+
+      {gallery.length > 1 && (
+        <div className="mt-5 border-t border-line-2 pt-4">
+          <p className="text-sm text-ink-2">{mode === "page" ? "แตะภาพเพื่อดู ติ๊กมุมขวาบนเพื่อเลือกส่งไปตัดคลิปพร้อมกัน" : "แตะภาพเพื่อดูหรือเลือกใส่คลิป"}</p>
+          <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+            {gallery.map((g) => {
+              const isCur = g.id === activeImage.id;
+              const isPicked = mode === "page" ? pickedForStudio.has(g.id) : attachedIds.has(g.id);
+              return (
+                <div key={g.id} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(g.id)}
+                    aria-label={`ดูภาพ ${g.prompt}`}
+                    aria-pressed={isCur}
+                    className={cn("block aspect-square w-full overflow-hidden rounded-xl bg-n-100 transition-shadow", isCur ? "shadow-[0_0_0_2px_var(--n-0),0_0_0_4px_var(--ink)]" : "hover:shadow-[0_0_0_2px_var(--n-300)]")}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={g.previewUrl} alt="" className="h-full w-full object-cover" />
+                  </button>
+                  {mode === "page" ? (
+                    <button
+                      type="button"
+                      onClick={() => togglePick(g.id)}
+                      aria-label={isPicked ? "เอาออกจากการส่งไปตัดคลิป" : "เลือกส่งไปตัดคลิป"}
+                      aria-pressed={isPicked}
+                      className="absolute right-0 top-0 grid size-9 place-items-center pointer-coarse:size-11"
+                    >
+                      <span className={cn("grid size-6 place-items-center rounded-full shadow-note transition-colors", isPicked ? "bg-ink text-white" : "bg-white text-transparent")}>
+                        <Check size={13} strokeWidth={3} aria-hidden />
+                      </span>
+                    </button>
+                  ) : isPicked ? (
+                    <span className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-good text-white">
+                      <Check size={13} strokeWidth={3} aria-hidden />
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {mode === "page" && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl bg-note-sky p-4 text-note-ink sm:pl-5">
+          <p className="min-w-0 flex-1 basis-60 text-sm">
+            เลือกไว้ <b className="font-semibold">{Math.min(6, pickedForStudio.size || 1)}</b> รูป ส่งไปใช้ในคลิปได้ครั้งละไม่เกิน 6 รูป
+          </p>
+          <Button variant="line" onClick={sendToStudio} className="[--raise:var(--n-0)] max-sm:w-full">
+            นำไปตัดคลิป
+          </Button>
+        </div>
+      )}
+    </>
+  ) : (
+    <div className="grid min-h-[340px] place-items-center">
+      <Empty plain icon="image" title="ยังไม่มีภาพ">
+        พิมพ์บอกภาพที่อยากได้แล้วกดวาดภาพ หรืออัปโหลดรูปสินค้ามาแต่ง ภาพที่ได้จะเก็บไว้ในเครื่องนี้ กลับมาเปิดใหม่ก็ยังอยู่
+      </Empty>
+    </div>
+  );
+
+  if (modal)
+    return (
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 pt-2 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+        <div>
+          {form}
+          {go}
+          {notes}
+        </div>
+        <div className="max-lg:border-t max-lg:border-line-2 max-lg:pt-6 lg:border-l lg:border-line-2 lg:pl-8">{shelf}</div>
+      </div>
+    );
+  return (
+    <Page>
+      <PageHead title={IMAGE_STUDIO_TITLE} sub={IMAGE_STUDIO_SUB} className="px-1 sm:px-2" />
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 lg:grid-cols-[minmax(0,500px)_minmax(0,1fr)]">
+        <div>
+          <section aria-label="ภาพที่อยากได้" className="card">
+            {form}
+          </section>
+          {go}
+          {notes}
+        </div>
+        <section ref={shelfRef} aria-label="ภาพที่ได้" className="card scroll-mt-24 self-start lg:sticky lg:top-28 low:static">
+          {shelf}
+        </section>
+      </div>
+    </Page>
   );
 }

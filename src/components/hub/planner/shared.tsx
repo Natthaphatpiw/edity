@@ -17,6 +17,7 @@ import {
 } from "@/lib/api/types";
 import { ORDER_STATUS, PAY_STATUS, PLANNER_KIND } from "@/lib/market/labels";
 import { baht, cn } from "@/lib/util/format";
+import { Duo, type DuoName } from "@/components/ui/Duo";
 import { Mark, type MarkKind } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Facts } from "@/components/ui/Facts";
@@ -80,10 +81,6 @@ export function monthGrid(key: string): string[][] {
   }
   return weeks;
 }
-export const weekOf = (s: string) => {
-  const start = addDays(s, -dayOf(s).getDay());
-  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
-};
 
 /* ---------------- one row of the planner: the creator's own item, or an Edity order ---------------- */
 export type Entry = { key: string; date?: string; item?: PlannerItem; order?: PlannerOrder };
@@ -180,6 +177,18 @@ export function stateOf(e: Entry, today: string): { mark: MarkKind; label: strin
   return { mark: MARK[it.status], label: PLANNER_STATUS[it.status], tone: it.status === "posted" ? "text-good" : it.status === "idea" ? "text-ink-2" : "text-ink" };
 }
 
+/** what an entry is, told by an icon and a tint together: the calendar, the lists and the key under the month read from here */
+export type EntryKind = PlannerKind | "order";
+export const kindOf = (e: Entry): EntryKind => (e.order ? "order" : e.item!.kind);
+export const KIND_LOOK: Record<EntryKind, { label: string; icon: DuoName; tint: string; dot: string }> = {
+  content: { label: PLANNER_KIND.content, icon: "video", tint: "bg-white shadow-note", dot: "bg-n-400" },
+  job: { label: PLANNER_KIND.job, icon: "briefcase", tint: "bg-note-sky", dot: "bg-sky-deep" },
+  order: { label: "ออเดอร์ Edity", icon: "shield", tint: "bg-lilac", dot: "bg-ink" },
+  income: { label: PLANNER_KIND.income, icon: "coin", tint: "bg-good-tint", dot: "bg-good" },
+};
+export const entryLate = (e: Entry, today: string) => (e.order ? orderLate(e.order, today) : isLate(e.item!, today));
+export const entryDone = (e: Entry) => (e.order ? e.order.status === "completed" : isDone(e.item!));
+
 export const KIND_OPTIONS = (Object.entries(PLANNER_KIND) as [PlannerKind, string][]).map(([k, v]) => [k, v] as const);
 export const STATUS_OPTIONS = (Object.entries(PLANNER_STATUS) as [PlannerStatus, string][]).map(([k, v]) => [k, v] as const);
 
@@ -198,36 +207,56 @@ export function Platforms({ list, size = 14 }: { list: Platform[]; size?: number
 /** the amount and whether it has arrived, in words */
 export function Money({ amount, paid, late, className }: { amount: number; paid: boolean; late?: boolean; className?: string }) {
   return (
-    <span className={cn("shrink-0 text-right leading-tight", className)}>
-      <span className="tnum block text-sm font-semibold">{baht(amount)}</span>
-      <span className={cn("block text-xs", paid ? "text-good" : late ? "text-bad" : "text-ink-2")}>{paid ? PAY_STATUS.paid : PAY_STATUS.waiting}</span>
+    <span className={cn("shrink-0 text-right", className)}>
+      <span className="tnum block font-semibold">{baht(amount)}</span>
+      <span className={cn("block text-sm", paid ? "text-good" : late ? "text-bad" : "text-ink-2")}>{paid ? PAY_STATUS.paid : PAY_STATUS.waiting}</span>
+    </span>
+  );
+}
+
+/** the square at the start of a row: what kind of entry it is, red when its day has passed */
+export function KindTile({ e, today, className }: { e: Entry; today: string; className?: string }) {
+  const kind = kindOf(e);
+  const look = KIND_LOOK[kind];
+  return (
+    <span className={cn("relative grid size-10 shrink-0 place-items-center rounded-xl", entryLate(e, today) ? "bg-bad-tint" : kind === "content" ? "bg-n-100" : look.tint, className)}>
+      <Duo name={look.icon} size={20} />
+      <span className="sr-only">{look.label} </span>
+      {entryDone(e) && (
+        <span className="absolute -bottom-1 -right-1 grid size-4.5 place-items-center rounded-full bg-white text-good shadow-note">
+          <Mark kind="tick" className="h-3 w-3" />
+        </span>
+      )}
     </span>
   );
 }
 
 /**
- * One entry as a list row: the mark, the title, a line of facts, and the money if there is any.
+ * One entry as a list row: its kind, the title, a line of facts, and the money if there is any.
  * An item opens its sheet; an Edity order goes to the order page (it is changed there, not here).
  */
 export function EntryRow({ e, today, onOpen, extra, showDate }: { e: Entry; today: string; onOpen: (it: PlannerItem, opener: HTMLElement) => void; extra?: ReactNode; showDate?: boolean }) {
   const st = stateOf(e, today);
   const body = (title: string, facts: (string | false | undefined)[], money: ReactNode) => (
     <>
-      <Mark kind={st.mark} className={cn("mt-[3px] h-[17px] w-[17px]", st.tone)} />
+      <KindTile e={e} today={today} className="mt-0.5" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{title}</span>
-        <Facts as="span" className="text-xs text-ink-2">{facts}</Facts>
+        <span className="line-clamp-2 text-[0.9375rem] font-medium">{title}</span>
+        <Facts as="span" className="text-sm text-ink-2">
+          <span className={st.tone}>{st.label}</span>
+          {facts.filter(Boolean)}
+        </Facts>
         {extra}
       </span>
       {money}
     </>
   );
-  const row = "flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-n-50";
+  const row = "flex w-full items-start gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-n-100";
   if (e.order) {
     const o = e.order;
     return (
       <Link href={`/orders/${o.id}`} className={row}>
-        {body(o.title, [st.label, "ออเดอร์ Edity", o.brand, showDate && dayLabel(o.date, today)], <Money amount={o.net} paid={o.paid} />)}
+        {body(o.title, ["ออเดอร์ Edity", o.brand, showDate && dayLabel(o.date, today)], <Money amount={o.net} paid={o.paid} />)}
       </Link>
     );
   }
@@ -236,8 +265,8 @@ export function EntryRow({ e, today, onOpen, extra, showDate }: { e: Entry; toda
     <button type="button" data-item={it.id} disabled={isTemp(it)} onClick={(ev) => onOpen(it, ev.currentTarget)} className={cn(row, "disabled:opacity-60")}>
       {body(
         it.title,
-        [isTemp(it) ? "กำลังเพิ่ม…" : st.label, it.kind === "job" && PLANNER_KIND.job, it.brand, it.time, showDate && it.date && dayLabel(it.date, today)],
-        hasMoney(it) ? <Money amount={it.amount} paid={it.pay === "paid"} late={latePay(it, today)} /> : <Platforms list={it.platforms} />,
+        [isTemp(it) && "กำลังเพิ่ม…", it.brand, it.time, showDate && it.date && dayLabel(it.date, today)],
+        hasMoney(it) ? <Money amount={it.amount} paid={it.pay === "paid"} late={latePay(it, today)} /> : it.platforms.length ? <span className="pt-1.5"><Platforms list={it.platforms} /></span> : null,
       )}
     </button>
   );
@@ -251,7 +280,7 @@ export function MiniSelect<T extends string>({ value, onChange, options, label, 
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
       className={cn(
-        "h-8 max-w-full appearance-none rounded-lg border border-line bg-white bg-[length:12px] bg-[right_8px_center] bg-no-repeat pl-2.5 pr-7 text-sm text-ink outline-none transition-colors hover:border-n-400 focus:border-sky-deep",
+        "h-9 max-w-full cursor-pointer appearance-none truncate rounded-full bg-raise bg-[length:12px] bg-[right_11px_center] bg-no-repeat pl-3.5 pr-7.5 text-sm text-ink shadow-raise transition-colors hover:bg-raise-hover pointer-coarse:h-11",
         className,
       )}
       style={{

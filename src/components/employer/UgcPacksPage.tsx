@@ -9,7 +9,8 @@ import type { PaymentCatalog, UgcPackDef, UgcPackOrder } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { baht, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Dash, Mark } from "@/components/ui/Marks";
+import { Card, CardHead } from "@/components/ui/Card";
+import { Dash } from "@/components/ui/Marks";
 import { ListSkeleton } from "@/components/home/Sections";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
@@ -22,11 +23,12 @@ export function UgcPacksPage() {
   return (
     <Page>
       <PageHead title="แพ็กคลิปเหมา" sub="จ่ายครั้งเดียว ได้คลิปไปยิงแอดตามจำนวน เขียนบรีฟเดียวแล้วเลือกครีเอเตอร์เองทุกคลิป" />
-      <div className="mt-8">
+      <div className="mt-5 md:mt-6">
         {data ? (
           <Body data={data} reload={reload} />
         ) : error ? (
           <Empty
+            icon="layers"
             title="โหลดแพ็กคลิปไม่ได้"
             action={
               <Button variant="line" onClick={reload}>
@@ -56,31 +58,68 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
   const started = data.orders.filter((o) => o.campaignId);
 
   return (
-    <>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
       {(waiting.length > 0 || done) && (
-        <section aria-label="แพ็กที่พร้อมเริ่ม" aria-live="polite" className="mb-8 grid gap-3">
-          {done && waiting.length === 0 && <p className="text-base">รับชำระแล้ว กำลังเปิดแพ็กให้</p>}
-          {waiting.map((o) => (
-            <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink px-4 py-4 sm:px-5">
-              <div className="min-w-0">
-                <p className="text-base font-semibold">{nameOf(o)} พร้อมใช้แล้ว</p>
-                <p className="text-sm text-ink-2">เขียนบรีฟเพื่อเริ่มหาครีเอเตอร์ ซื้อเมื่อ {thDate(o.createdAt)}</p>
-              </div>
-              <Button onClick={() => router.push(`/employer/campaigns?pack=${o.id}`)}>เขียนบรีฟ</Button>
-            </div>
-          ))}
+        <section aria-label="แพ็กที่พร้อมเริ่ม" aria-live="polite" className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          {done && waiting.length === 0 && <p className="rounded-2xl bg-good-tint px-4 py-3 font-medium">รับชำระแล้ว กำลังเปิดแพ็กให้</p>}
+          {waiting.length > 0 && (
+            <Card as="div" tone="sky" className="divide-y divide-[#c6dcf1]">
+              {waiting.map((o, i) => (
+                <div key={o.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 first:pt-0 last:pb-0">
+                  <div className="min-w-0 flex-1 basis-64">
+                    <p className="text-xl font-semibold">{nameOf(o)} พร้อมใช้แล้ว</p>
+                    <p className="mt-0.5 text-n-700">เขียนบรีฟเพื่อเริ่มหาครีเอเตอร์ ซื้อเมื่อ {thDate(o.createdAt)}</p>
+                  </div>
+                  <Button variant={i === 0 ? "ink" : "line"} onClick={() => router.push(`/employer/campaigns?pack=${o.id}`)}>
+                    เขียนบรีฟ
+                  </Button>
+                </div>
+              ))}
+            </Card>
+          )}
         </section>
       )}
 
-      <ul className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
-        {data.packs.map((p) => (
-          <li key={p.id} className="flex flex-col rounded-2xl border border-line bg-white p-5 sm:p-6">
-            <h2 className="text-lg font-bold">{p.name}</h2>
-            <p className="mt-2">
-              <span className="tnum text-2xl font-bold leading-none">{baht(p.priceThb)}</span>
-              <span className="tnum text-sm text-ink-2"> ตกคลิปละ {baht(p.perClipThb)}</span>
+      {started.length > 0 && (
+        <Card aria-labelledby="mine-h">
+          <CardHead id="mine-h" title="แพ็กที่ใช้อยู่" />
+          <ul className="-mb-2 mt-1.5 divide-y divide-line-2">
+            {started.map((o) => (
+              <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2.5 py-3.5 @2xl:grid-cols-[minmax(0,1fr)_14rem_auto]">
+                <span className="min-w-0">
+                  <span className="block font-medium">{nameOf(o)}</span>
+                  <span className="block text-sm text-ink-2">ซื้อเมื่อ {thDate(o.createdAt)}</span>
+                </span>
+                <span className="@max-2xl:order-last @max-2xl:col-span-2">
+                  <span className="block text-sm text-ink-2">
+                    ใช้ไป{" "}
+                    <span className="tnum font-medium text-ink">
+                      {o.clipsUsed} จาก {o.clipsTotal}
+                    </span>{" "}
+                    คลิป
+                  </span>
+                  <span aria-hidden className="mt-1.5 block h-2 overflow-hidden rounded-full bg-n-200">
+                    <span className="block h-full rounded-full bg-ink" style={{ width: `${Math.min(100, (o.clipsUsed / Math.max(1, o.clipsTotal)) * 100)}%` }} />
+                  </span>
+                </span>
+                <ButtonLink href={`/employer/campaigns?id=${o.campaignId}`} variant="line" size="sm">
+                  เปิดแคมเปญ
+                </ButtonLink>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 @2xl:grid-cols-2">
+        {data.packs.map((p, i) => (
+          <Card as="li" key={p.id} className="flex flex-col">
+            <h2 className="text-xl font-semibold">{p.name}</h2>
+            <p className="mt-2 flex flex-wrap items-baseline gap-x-2.5">
+              <span className="tnum text-4xl font-semibold">{baht(p.priceThb)}</span>
+              <span className="tnum text-ink-2">ตกคลิปละ {baht(p.perClipThb)}</span>
             </p>
-            <ul className="mt-4 grid flex-1 content-start gap-2 text-base">
+            <ul className="mt-4 grid flex-1 content-start gap-2 border-t border-line-2 pt-4">
               {p.includes.map((t) => (
                 <li key={t} className="flex gap-2.5">
                   <Dash />
@@ -92,8 +131,8 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
               ครีเอเตอร์ได้รับข้อเสนอคลิปละ <span className="tnum">{baht(p.creatorThb)}</span>
             </p>
             <Button
-              className="mt-4 w-full"
-              variant={waiting.length ? "line" : "ink"}
+              className="mt-3 w-full"
+              variant={waiting.length || i > 0 ? "line" : "ink"}
               disabled={closed}
               onClick={() =>
                 openCheckout({
@@ -108,58 +147,26 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
             >
               ซื้อ {p.clips} คลิป
             </Button>
-          </li>
+          </Card>
         ))}
       </ul>
-      <p className="mt-4 max-w-[70ch] text-sm text-ink-2">
+      <p className="max-w-[78ch] px-1 text-sm text-ink-2 sm:px-2">
         {closed
           ? "ตอนนี้ยังไม่เปิดรับชำระเงิน ระหว่างนี้สร้างแคมเปญแบบปกติได้"
           : "ได้ไฟล์คลิปไปใช้เอง ไม่รวมการโพสต์ลงช่องของครีเอเตอร์ ราคานี้รวมค่าบริการแล้ว ไม่ใช่รายเดือน"}
       </p>
 
-      <section className="mt-10 border-t border-line-2 pt-6" aria-labelledby="how-h">
-        <h2 id="how-h" className="text-lg font-bold">
-          ซื้อแล้วเกิดอะไรขึ้น
-        </h2>
-        <ol className="mt-3 grid gap-3 text-base sm:grid-cols-3 sm:gap-6">
+      <Card aria-labelledby="how-h">
+        <CardHead id="how-h" title="ซื้อแล้วเกิดอะไรขึ้น" />
+        <ol className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-3.5 @2xl:grid-cols-3">
           {["เขียนบรีฟเดียว ใช้กับทุกคลิปในแพ็ก", "ชวนครีเอเตอร์ หรือเปิดรับสมัคร แล้วกดจ้างคนที่ชอบ ทีละคลิป", "ตรวจร่างทุกคลิปก่อนรับไฟล์ ถ้างานถูกยกเลิก คลิปนั้นกลับเข้าแพ็ก"].map((t, i) => (
             <li key={t} className="flex gap-3">
-              <span className="tnum text-lg font-bold leading-snug">{i + 1}</span>
-              <span className="min-w-0 text-ink-2">{t}</span>
+              <span className="tnum grid size-7 shrink-0 place-items-center rounded-full bg-n-100 text-sm font-semibold">{i + 1}</span>
+              <span className="min-w-0 pt-0.5">{t}</span>
             </li>
           ))}
         </ol>
-      </section>
-
-      {started.length > 0 && (
-        <section className="mt-10" aria-labelledby="mine-h">
-          <h2 id="mine-h" className="text-lg font-bold">
-            แพ็กที่ใช้อยู่
-          </h2>
-          <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line bg-white">
-            {started.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-                <span className="flex min-w-0 items-start gap-2.5">
-                  <Mark kind={o.status === "completed" ? "tick" : "now"} className="mt-0.5" />
-                  <span>
-                    <span className="block text-base font-semibold">{nameOf(o)}</span>
-                    <span className="block text-sm text-ink-2">
-                      ใช้ไป{" "}
-                      <span className="tnum">
-                        {o.clipsUsed} จาก {o.clipsTotal}
-                      </span>{" "}
-                      คลิป ซื้อเมื่อ {thDate(o.createdAt)}
-                    </span>
-                  </span>
-                </span>
-                <ButtonLink href={`/employer/campaigns?id=${o.campaignId}`} variant="line" size="sm" className="h-10 px-4">
-                  เปิดแคมเปญ
-                </ButtonLink>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+      </Card>
+    </div>
   );
 }

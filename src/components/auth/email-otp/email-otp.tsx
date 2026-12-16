@@ -162,7 +162,7 @@ export function EmailOtp({
     <Card className={cn("w-full max-w-sm", className)}>
       <ReauthenticationNotice />
       <CardHeader>
-        <CardTitle className="text-2xl font-bold leading-tight">{localization.auth.signIn}</CardTitle>
+        <CardTitle>{localization.auth.signIn}</CardTitle>
 
         {codeSent && (
           <CardDescription>
@@ -334,7 +334,7 @@ export function EmailOtp({
               {localization.auth.needToCreateAnAccount}{" "}
               <Link
                 href={`${basePaths.auth}/${viewPaths.auth.signUp}`}
-                className="underline underline-offset-4"
+                className="underline-offset-4"
               >
                 {localization.auth.signUp}
               </Link>

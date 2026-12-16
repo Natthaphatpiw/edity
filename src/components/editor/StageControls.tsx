@@ -149,7 +149,7 @@ export function ToneCurve({ filter, onChange, g }: { filter: FilterSettings; onC
       </div>
       <div
         ref={boxRef}
-        className="relative mx-auto aspect-square w-full max-w-[240px] touch-none rounded-md bg-ed-panel-2 ring-1 ring-ed-line"
+        className="relative mx-auto aspect-square w-full max-w-[240px] touch-none rounded-xl bg-n-100"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

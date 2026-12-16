@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Printer } from "lucide-react";
 import { api } from "@/lib/api/client";
 import type { CreatorTaxInfo, PlannerItem } from "@/lib/api/types";
+import { Dropdown } from "@/components/workspace/form";
 import { Button } from "@/components/ui/Button";
 import { areaClass, Chips, Field, inputClass, Switch } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
@@ -112,13 +113,7 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
             </Field>
             {kind !== "receipt" && (
               <Field label={kind === "quotation" ? "ยืนราคา" : "ให้เวลาชำระ"}>
-                <select value={f.days} onChange={(e) => set({ days: e.target.value })} className={inputClass}>
-                  {[7, 15, 30, 45, 60].map((n) => (
-                    <option key={n} value={n}>
-                      {n} วัน
-                    </option>
-                  ))}
-                </select>
+                <Dropdown value={f.days} onChange={(days) => set({ days })} options={[7, 15, 30, 45, 60].map((n) => [String(n), `${n} วัน`] as const)} />
               </Field>
             )}
           </div>
@@ -132,16 +127,16 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
 
         <div className="min-w-0">
           {!tax.fullName && (
-            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-warn-tint px-4 py-3 text-sm">
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-warn-tint px-4 py-3 text-sm">
               <span className="min-w-0 flex-1">ใส่ชื่อของคุณก่อน เอกสารจึงมีชื่อผู้ออก</span>
-              <Button size="sm" variant="line" onClick={onFillTax}>
+              <Button size="sm" variant="line" className="!bg-white hover:!bg-n-50" onClick={onFillTax}>
                 ใส่ข้อมูลผู้ออกเอกสาร
               </Button>
             </div>
           )}
           {blocked ? (
-            <div className="rounded-2xl border border-dashed border-n-300 px-5 py-10 text-center">
-              <p className="font-semibold">ใบเสร็จออกได้เมื่อได้รับเงินแล้ว</p>
+            <div className="rounded-2xl bg-n-100 px-5 py-12 text-center">
+              <p className="text-lg font-semibold">ใบเสร็จออกได้เมื่อได้รับเงินแล้ว</p>
               <p className="mx-auto mt-1 max-w-[40ch] text-sm text-ink-2">งานนี้ยังไม่ได้รับเงิน บันทึกวันที่ได้รับเงินก่อน ใบเสร็จจะใช้วันนั้น</p>
               <Button className="mt-4" size="sm" onClick={onPaid}>
                 บันทึกว่าได้รับเงินแล้ว
@@ -149,13 +144,16 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
             </div>
           ) : (
             <>
-              <div className="rounded-sm border border-line p-5 shadow-object sm:p-8">
-                <Paper d={d} />
+              {/* the sheet lies on a grey desk: what is white here is what comes out of the printer */}
+              <div className="rounded-2xl bg-n-100 p-2.5 sm:p-5">
+                <div className="bg-white p-5 shadow-note sm:p-8">
+                  <Paper d={d} />
+                </div>
               </div>
               {kind === "invoice" && !tax.promptPayId && !tax.bankAccount && (
                 <p className="mt-3 text-sm text-ink-2">
                   ยังไม่มีช่องทางรับเงินในใบนี้{" "}
-                  <button type="button" onClick={onFillTax} className="font-semibold text-ink underline underline-offset-4">
+                  <button type="button" onClick={onFillTax} className="min-h-11 font-medium text-sky-deep hover:text-ink hover:underline">
                     ใส่พร้อมเพย์หรือเลขบัญชี
                   </button>
                 </p>

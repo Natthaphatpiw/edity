@@ -18,7 +18,6 @@ import {
   Plus,
   RotateCcw,
   Send,
-  Sparkles,
   TriangleAlert,
   UploadCloud,
   X,
@@ -291,22 +290,18 @@ export function QuickStudio() {
     <>
       {/* ---------------- COMPOSE (page hero) ---------------- */}
       <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute -top-48 left-1/2 h-[560px] w-[1000px] -translate-x-1/2 rounded-full bg-gradient-to-br from-lime/40 via-pink/40 to-sky/50 blur-3xl" />
         <div className="relative mx-auto max-w-3xl px-4 pb-16 pt-10 text-center md:pt-16">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/80 px-3 py-1 text-xs font-medium text-ink-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-ink-2">
             ฟรี · ไม่ต้องติดตั้ง · ไม่มีลายน้ำ
           </span>
-          <h1 className="mt-4 text-3xl font-extrabold leading-[1.15] tracking-tight md:text-6xl">
+          <h1 className="mt-4 text-3xl font-semibold md:text-4xl">
             อัปคลิป พิมพ์บอก
             <br />
-            <span className="relative inline-block">
-              ได้คลิปพร้อมโพสต์
-              <span className="absolute -bottom-1 left-0 -z-10 h-3 w-full rounded bg-lime md:h-4" />
-            </span>
+            ได้คลิปพร้อมโพสต์
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-ink-2 md:text-lg">AI ตัดเงียบ ใส่ซับไทย เฮดไลน์ เพลง และเอฟเฟกต์ให้เหมือนมือตัดต่อ ไม่ต้องเปิดโปรแกรมตัดต่อเลย</p>
 
-          <div className="mt-8 rounded-3xl border border-line bg-white p-3 text-left shadow-[0_20px_60px_-20px_rgba(20,20,30,0.25)] md:p-4">
+          <div className="mt-8 card text-left">
             {/* upload */}
             <input
               ref={inputRef}
@@ -334,18 +329,18 @@ export function QuickStudio() {
                   addFiles(e.dataTransfer.files);
                 }}
                 className={`flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-8 transition md:py-10 ${
-                  dragOver ? "border-lime-deep bg-lime/20" : nudge ? "animate-pulse border-pink bg-pink/10" : "border-line bg-paper hover:border-lime-deep hover:bg-lime/10"
+                  dragOver ? "border-ink bg-note-sky" : nudge ? "border-bad bg-bad-tint" : "border-n-300 bg-n-50 hover:border-n-500 hover:bg-n-100"
                 }`}
               >
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-ink text-lime">
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-ink text-white">
                   <UploadCloud size={24} />
                 </span>
-                <span className="text-base font-bold">แตะเพื่อเลือกคลิป หรือลากมาวาง</span>
+                <span className="text-base font-medium">แตะเพื่อเลือกคลิป หรือลากมาวาง</span>
                 <span className="text-xs text-ink-2">MP4 / MOV · ถ่ายแนวตั้งดีที่สุด · หลายคลิปได้ (เรียงตามลำดับ)</span>
               </button>
             ) : (
               <div
-                className="flex gap-2 overflow-x-auto rounded-2xl bg-paper p-2"
+                className="flex gap-2 overflow-x-auto rounded-2xl bg-n-100 p-2"
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
@@ -365,12 +360,12 @@ export function QuickStudio() {
                         setFiles((cur) => cur.map((x) => (x.id === f.id ? { ...x, duration: Number.isFinite(d) ? d : undefined } : x)));
                       }}
                     />
-                    <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-xs font-bold text-white">{i + 1}</span>
+                    <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-xs font-medium text-white">{i + 1}</span>
                     {f.duration && <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-xs text-white">{fmt(f.duration)}</span>}
                     {(f.audioCheck === "no-audio" || f.audioCheck === "too-quiet") && (
                       <span
                         title={f.audioCheck === "no-audio" ? "ไฟล์นี้ไม่มีเสียง" : `เสียงต้นฉบับเบามาก (${f.peakDb ?? "?"} dBFS)`}
-                        className="absolute bottom-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-amber-400 text-amber-950 shadow"
+                        className="absolute bottom-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-warn text-white"
                       >
                         <TriangleAlert size={11} />
                       </span>
@@ -388,7 +383,7 @@ export function QuickStudio() {
                 <button
                   type="button"
                   onClick={() => inputRef.current?.click()}
-                  className="grid h-28 w-[4.5rem] shrink-0 place-items-center rounded-xl border-2 border-dashed border-line text-ink-2 hover:border-lime-deep hover:text-ink"
+                  className="grid h-28 w-[4.5rem] shrink-0 place-items-center rounded-xl border-2 border-dashed border-line text-ink-2 hover:border-n-500 hover:text-ink"
                   aria-label="เพิ่มคลิป"
                 >
                   <Plus size={20} />
@@ -404,9 +399,9 @@ export function QuickStudio() {
             {files.some((f) => f.audioCheck === "no-audio" || f.audioCheck === "too-quiet") && (
               <div
                 role="alert"
-                className="mt-2.5 flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950"
+                className="mt-2.5 flex items-start gap-2.5 rounded-2xl border border-transparent bg-warn-tint px-3.5 py-2.5 text-xs text-warn"
               >
-                <TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-600" />
+                <TriangleAlert size={16} className="mt-0.5 shrink-0 text-warn" />
                 <div className="space-y-1 leading-relaxed">
                   {files
                     .filter((f) => f.audioCheck === "no-audio" || f.audioCheck === "too-quiet")
@@ -429,7 +424,7 @@ export function QuickStudio() {
 
             {/* prompt */}
             <div className="mt-3 rounded-2xl border border-line px-3 pb-2 pt-3 focus-within:border-ink">
-              <label htmlFor="quick-prompt" className="text-sm font-bold">
+              <label htmlFor="quick-prompt" className="text-sm font-medium">
                 อยากได้คลิปแบบไหน?
               </label>
               <textarea
@@ -445,7 +440,7 @@ export function QuickStudio() {
               />
               <div className="flex gap-1.5 overflow-x-auto pb-1">
                 {EXAMPLES.map((ex) => (
-                  <button key={ex} type="button" onClick={() => setText(ex)} className="shrink-0 rounded-full bg-paper px-2.5 py-1 text-xs text-ink-2 hover:bg-lime/40 hover:text-ink">
+                  <button key={ex} type="button" onClick={() => setText(ex)} className="shrink-0 rounded-full bg-n-100 px-2.5 py-1 text-xs text-ink-2 hover:bg-n-200 hover:text-ink">
                     {ex}
                   </button>
                 ))}
@@ -489,9 +484,9 @@ export function QuickStudio() {
             <button
               type="button"
               onClick={() => void start()}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-4 text-lg font-bold text-white shadow-lg transition hover:bg-black active:scale-[0.99]"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-4 text-lg font-medium text-white shadow-lg transition hover:bg-black active:scale-[0.99]"
             >
-              <Sparkles size={20} className="text-lime" /> ให้ AI ตัดต่อเลย
+              ให้ AI ตัดต่อเลย
             </button>
             <p className="mt-2 text-center text-xs text-ink-2">คลิปใช้เพื่อให้ AI วิเคราะห์เท่านั้น · ได้ไฟล์ MP4 ไม่มีลายน้ำ · แก้ต่อได้ทุกจุด</p>
           </div>
@@ -500,10 +495,10 @@ export function QuickStudio() {
 
       {/* ---------------- FOCUSED FLOW (overlay) ---------------- */}
       {overlay && (
-        <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-paper text-ink" role="dialog" aria-modal aria-label="AI กำลังตัดคลิป">
+        <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-n-100 text-ink" role="dialog" aria-modal aria-label="AI กำลังตัดคลิป">
           <header className="flex h-14 shrink-0 items-center justify-between border-b border-line/70 px-4">
-            <span className="flex items-center gap-2 font-extrabold">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-ink text-lime">
+            <span className="flex items-center gap-2 font-semibold">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-ink text-white">
                 <Clapperboard size={15} />
               </span>
               {BRAND.name}
@@ -528,12 +523,12 @@ export function QuickStudio() {
             <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-5 py-12">
               <div className="relative aspect-[9/16] w-44 overflow-hidden rounded-3xl border-[6px] border-ink bg-ink shadow-xl">
                 {thumb ? <div className="h-full w-full bg-cover bg-center opacity-85" style={{ backgroundImage: `url(${thumb})` }} /> : <Film className="m-auto mt-24 text-white/40" />}
-                <div className="scan absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-lime/45 to-transparent" />
+                <div className="scan absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-white/45 to-transparent" />
               </div>
-              <h2 className="mt-7 text-2xl font-extrabold tracking-tight">{phase === "rendering" ? "เกือบเสร็จแล้ว" : "กำลังตัดต่อคลิปของคุณ"}</h2>
+              <h2 className="mt-7 text-2xl font-semibold">{phase === "rendering" ? "เกือบเสร็จแล้ว" : "กำลังตัดต่อคลิปของคุณ"}</h2>
               <p className="mt-1.5 text-center text-sm text-ink-2">{statusLine}</p>
               <div className="mt-6 h-2 w-full overflow-hidden rounded-full bg-black/10">
-                <div className="h-full rounded-full bg-gradient-to-r from-lime-deep to-lime transition-[width] duration-700" style={{ width: `${Math.max(4, overall * 100)}%` }} />
+                <div className="h-full rounded-full bg-sky-deep transition-[width] duration-700" style={{ width: `${Math.max(4, overall * 100)}%` }} />
               </div>
               <p className="mt-2.5 text-xs tabular-nums text-ink-2">
                 {Math.round(overall * 100)}% · {fmt(elapsed)} · อย่าเพิ่งปิดหน้านี้นะครับ
@@ -551,8 +546,8 @@ export function QuickStudio() {
                 {phase !== "done" && (
                   <div className="absolute inset-0 grid place-items-center rounded-3xl bg-black/55 p-6 text-center text-white backdrop-blur-[2px]">
                     <div>
-                      <LoaderCircle className="mx-auto animate-spin text-lime" size={32} />
-                      <p className="mt-3 font-bold">{phase === "rendering" ? `กำลังสร้างวิดีโอใหม่ ${Math.round(render.p * 100)}%` : "กำลังปรับแต่งคลิป…"}</p>
+                      <LoaderCircle className="mx-auto animate-spin text-white motion-reduce:animate-none" size={32} />
+                      <p className="mt-3 font-medium">{phase === "rendering" ? `กำลังสร้างวิดีโอใหม่ ${Math.round(render.p * 100)}%` : "กำลังปรับแต่งคลิป…"}</p>
                       <p className="mt-1 text-xs tabular-nums text-white/60">{fmt(elapsed)}</p>
                     </div>
                   </div>
@@ -560,41 +555,41 @@ export function QuickStudio() {
               </div>
 
               <div className="flex flex-col">
-                <p className="text-xs font-semibold uppercase tracking-wider text-lime-deep">เสร็จเรียบร้อย</p>
-                <h2 className="mt-1 text-2xl font-extrabold leading-snug md:text-3xl">คลิปพร้อมโพสต์แล้ว</h2>
+                <p className="text-sm font-medium text-good">เสร็จเรียบร้อย</p>
+                <h2 className="mt-1 text-2xl font-semibold leading-snug md:text-3xl">คลิปพร้อมโพสต์แล้ว</h2>
                 {lastReply ? (
-                  <p className="mt-3 rounded-2xl bg-lime/30 px-4 py-3 text-base leading-relaxed">{lastReply}</p>
+                  <p className="mt-3 rounded-2xl bg-note-sky px-4 py-3 text-base text-note-ink">{lastReply}</p>
                 ) : (
                   result?.kind === "edit" && <p className="mt-3 text-base leading-relaxed text-ink-2">{result.script.summary}</p>
                 )}
                 {result?.kind === "edit" && result.preferences && (
-                  <p className="mt-2 rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink-2">
+                  <p className="mt-2 rounded-2xl bg-n-100 px-4 py-3 text-xs text-ink-2">
                     <strong className="text-ink">ตามที่คุณเลือก:</strong> {result.preferences.summaryForUser}
                   </p>
                 )}
                 {result?.kind === "edit" && <Facts r={result} />}
                 {result?.kind === "edit" && result.fallbacks.length > 0 && (
-                  <div className="mt-3 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+                  <div className="mt-3 rounded-2xl bg-note-sky px-4 py-3 text-sm text-note-ink">
                     <p className="font-semibold">
                       {result.fallbackReasons.some((x) => /หนาแน่น|high demand|503|429/i.test(x))
                         ? "ตอนนี้มีผู้ใช้งานจำนวนมาก ระบบจึงตัดแบบด่วนให้ก่อน"
                         : "บางส่วนยังไม่สมบูรณ์ ระบบจึงตัดแบบด่วนให้ก่อน"}
                     </p>
-                    <p className="mt-0.5 text-sky-900/80">
+                    <p className="mt-0.5 text-ink-2">
                       จัดตัดต่อพื้นฐานให้เรียบร้อยแล้ว — ลองกดตัดใหม่อีกครั้งเพื่อให้ได้ผลที่ละเอียดขึ้น
                     </p>
                     <button
                       type="button"
                       disabled={phase !== "done"}
                       onClick={() => void revise(text.trim() || "ตัดต่อคลิปนี้ให้น่าดู พร้อมโพสต์", true)}
-                      className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-sky-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-950 disabled:opacity-40"
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-n-800 disabled:opacity-40"
                     >
                       <RotateCcw size={13} /> ลองตัดใหม่อีกครั้ง
                     </button>
                   </div>
                 )}
                 {result?.kind === "edit" && result.warnings.length > 0 && (
-                  <ul className="mt-3 space-y-1 rounded-2xl bg-amber-100 px-4 py-3 text-sm text-amber-900">
+                  <ul className="mt-3 space-y-1 rounded-2xl bg-warn-tint px-4 py-3 text-sm text-warn">
                     {result.warnings.slice(0, 4).map((w, i) => (
                       <li key={i} className="flex gap-2">
                         <TriangleAlert size={15} className="mt-0.5 shrink-0" /> {w}
@@ -608,7 +603,7 @@ export function QuickStudio() {
                     href={video.url}
                     download={video.name}
                     aria-disabled={phase !== "done"}
-                    className={`flex items-center justify-center gap-2 rounded-2xl bg-ink py-3.5 font-bold text-white transition hover:bg-black ${phase !== "done" ? "pointer-events-none opacity-40" : ""}`}
+                    className={`flex items-center justify-center gap-2 rounded-2xl bg-ink py-3.5 font-medium text-white transition hover:bg-black ${phase !== "done" ? "pointer-events-none opacity-40" : ""}`}
                   >
                     <Download size={18} /> ดาวน์โหลดวิดีโอ
                   </a>
@@ -616,7 +611,7 @@ export function QuickStudio() {
                     type="button"
                     disabled={phase !== "done"}
                     onClick={() => router.push("/editor")}
-                    className="flex items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-white py-3 font-bold transition hover:bg-lime/30 disabled:opacity-40"
+                    className="flex items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-white py-3 font-medium transition hover:bg-n-100 disabled:opacity-40"
                   >
                     <PencilLine size={18} /> แก้ไขละเอียดใน Editor
                   </button>
@@ -630,9 +625,9 @@ export function QuickStudio() {
                     e.preventDefault();
                     void revise(fix);
                   }}
-                  className="mt-6 rounded-2xl border border-line bg-white p-3"
+                  className="card mt-6"
                 >
-                  <label htmlFor="quick-fix" className="text-sm font-bold">
+                  <label htmlFor="quick-fix" className="text-sm font-medium">
                     อยากแก้ตรงไหน บอก AI ได้เลย
                   </label>
                   <div className="mt-2 flex items-end gap-2">
@@ -655,14 +650,14 @@ export function QuickStudio() {
                       type="submit"
                       disabled={phase !== "done" || !fix.trim()}
                       aria-label="ส่งให้ AI แก้"
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-lime text-ink transition hover:brightness-95 disabled:opacity-40"
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-white transition-colors hover:bg-n-800 disabled:opacity-40"
                     >
                       <Send size={18} />
                     </button>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {FIXES.map((f) => (
-                      <button key={f} type="button" disabled={phase !== "done"} onClick={() => void revise(f)} className="rounded-full bg-paper px-2.5 py-1 text-xs text-ink-2 hover:bg-lime/40 hover:text-ink disabled:opacity-40">
+                      <button key={f} type="button" disabled={phase !== "done"} onClick={() => void revise(f)} className="rounded-full bg-n-100 px-2.5 py-1 text-xs text-ink-2 hover:bg-n-200 hover:text-ink disabled:opacity-40">
                         {f}
                       </button>
                     ))}
@@ -674,16 +669,16 @@ export function QuickStudio() {
 
           {phase === "error" && (
             <div className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center px-6 text-center">
-              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-pink/60">
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-bad-tint text-bad">
                 <TriangleAlert size={26} />
               </span>
-              <h2 className="mt-4 text-xl font-extrabold">ขออภัย ตัดคลิปไม่สำเร็จ</h2>
+              <h2 className="mt-4 text-xl font-semibold">ขออภัย ตัดคลิปไม่สำเร็จ</h2>
               <p className="mt-2 break-words text-sm text-ink-2">{error}</p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
-                <button type="button" onClick={() => void (video ? revise("ลองอีกครั้ง") : start())} className="rounded-2xl bg-ink px-5 py-3 font-bold text-white hover:bg-black">
+                <button type="button" onClick={() => void (video ? revise("ลองอีกครั้ง") : start())} className="rounded-2xl bg-ink px-5 py-3 font-medium text-white hover:bg-black">
                   ลองอีกครั้ง
                 </button>
-                <button type="button" onClick={() => router.push("/editor")} className="flex items-center gap-1.5 rounded-2xl border-2 border-ink px-5 py-3 font-bold hover:bg-lime/30">
+                <button type="button" onClick={() => router.push("/editor")} className="flex items-center gap-1.5 rounded-2xl border-2 border-ink px-5 py-3 font-medium hover:bg-n-100">
                   เปิดใน Editor <ArrowRight size={16} />
                 </button>
               </div>
@@ -710,8 +705,8 @@ function Facts({ r }: { r: Extract<AIRunResult, { kind: "edit" }> }) {
   return (
     <div className="mt-3 flex flex-wrap gap-1.5">
       {facts.map((f) => (
-        <span key={f} className="flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-medium">
-          <Check size={12} className="text-lime-deep" strokeWidth={3} /> {f}
+        <span key={f} className="flex items-center gap-1 rounded-full bg-n-100 px-2.5 py-1 text-xs font-medium">
+          <Check size={12} className="text-good" strokeWidth={3} /> {f}
         </span>
       ))}
     </div>
@@ -722,7 +717,7 @@ function Segmented<T extends string | number>({ label, value, onChange, options 
   return (
     <div className="flex items-center gap-2">
       <span className="text-xs font-semibold text-ink-2">{label}</span>
-      <div className="flex rounded-full bg-paper p-0.5">
+      <div className="flex rounded-full bg-n-100 p-0.5">
         {options.map((o) => (
           <button
             key={String(o.v)}

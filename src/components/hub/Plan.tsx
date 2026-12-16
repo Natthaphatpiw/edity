@@ -15,8 +15,9 @@ import { useCheckout } from "@/lib/billing/checkout-store";
 import { fileSize } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Card, CardHead } from "@/components/ui/Card";
 import { Mark } from "@/components/ui/Marks";
-import { Field, NumberInput } from "@/components/workspace/form";
+import { Field, inputClass, NumberInput } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 
@@ -48,14 +49,22 @@ export function PlanPage() {
 
   if (error && !plan)
     return (
-      <Page narrow>
+      <Page>
         <Problem>{error}</Problem>
         <Button size="sm" variant="line" className="mt-3" onClick={reload}>
           ลองอีกครั้ง
         </Button>
       </Page>
     );
-  if (!plan) return <Page narrow><div className="h-[50vh] animate-pulse rounded-2xl bg-n-50" role="status" aria-label="กำลังโหลดแพ็กเกจ" /></Page>;
+  if (!plan)
+    return (
+      <Page>
+        <div className="mt-20 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]" role="status" aria-label="กำลังโหลดแพ็กเกจ">
+          <div className="h-[50vh] animate-pulse rounded-3xl bg-ink/5" />
+          <div className="h-72 animate-pulse rounded-3xl bg-ink/5" />
+        </div>
+      </Page>
+    );
 
   const { pro, free } = plan.plans;
   const isPro = plan.plan === "pro";
@@ -68,16 +77,17 @@ export function PlanPage() {
     });
 
   return (
-    <Page narrow>
+    <Page>
       <PageHead title="แพ็กเกจ" sub={`Pro ${baht(pro.priceThb)} ต่อเดือน ค่าบริการรับงานลดจาก ${free.creatorFeePct}% เหลือ ${pro.creatorFeePct}% และได้เครื่องมือส่งงานลูกค้าครบชุด`} />
 
-      <section aria-labelledby="now-h" className="mt-7 flex flex-wrap items-start justify-between gap-x-8 gap-y-5 rounded-2xl border border-line px-5 py-5 sm:px-6">
-        <div className="min-w-0 flex-1 basis-[280px]">
-          <h2 id="now-h" className="text-sm font-semibold text-ink-2">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]">
+        {/* what the account has now: first on a phone, beside everything else on a wide screen */}
+        <Card tone="sky" aria-labelledby="now-h" className="@4xl:sticky @4xl:top-28 @4xl:order-2 low:static">
+          <h2 id="now-h" className="text-sm text-n-700">
             ตอนนี้คุณใช้
           </h2>
-          <p className="mt-0.5 text-2xl font-bold leading-tight">{isPro ? "Edity Pro" : "แพ็กเกจฟรี"}</p>
-          <ul className="tnum mt-2.5 grid gap-1 text-sm text-ink-2">
+          <p className="mt-0.5 text-3xl font-semibold">{isPro ? "Edity Pro" : "แพ็กเกจฟรี"}</p>
+          <ul className="tnum mt-3 divide-y divide-[#c6dcf1] border-t border-[#c6dcf1] text-[0.9375rem] text-n-700 [&>li]:py-2.5">
             {isPro && <li>{plan.until ? `ใช้ได้ถึง ${thDate(plan.until)}` : "ไม่มีวันหมดอายุ"}</li>}
             {isPro && plan.nextCreditsAt && (
               <li>
@@ -89,67 +99,66 @@ export function PlanPage() {
               {plan.storage.maxVideos ? ` จาก ${plan.storage.maxVideos}` : ""} คลิป)
             </li>
           </ul>
-        </div>
-        <div className="grid grid-cols-1 gap-2 max-sm:w-full">
-          {/* an account with no end date has nothing to renew */}
-          {(!isPro || plan.until) && (
-            <Button variant={isPro ? "line" : "ink"} onClick={buyPro}>
-              {isPro ? `ต่ออายุ 30 วัน ${baht(pro.priceThb)}` : `สมัคร Pro ${baht(pro.priceThb)}`}
+          <div className="mt-2 grid gap-2">
+            {/* an account with no end date has nothing to renew */}
+            {(!isPro || plan.until) && (
+              <Button variant={isPro ? "line" : "ink"} onClick={buyPro}>
+                {isPro ? `ต่ออายุ 30 วัน ${baht(pro.priceThb)}` : `สมัคร Pro ${baht(pro.priceThb)}`}
+              </Button>
+            )}
+            <Button variant="line" onClick={() => openCheckout({ kind: "credits" })}>
+              เติมเครดิต AI
             </Button>
-          )}
-          <Button variant={isPro ? "line" : "quiet"} onClick={() => openCheckout({ kind: "credits" })}>
-            เติมเครดิต AI
-          </Button>
+          </div>
+          <p className="mt-3 text-sm text-n-700">
+            ดูเครดิตคงเหลือและประวัติการใช้ได้ที่{" "}
+            <Link href="/account#credits" className="font-medium text-sky-ink underline underline-offset-4 hover:text-ink">
+              หน้าบัญชี
+            </Link>
+          </p>
+        </Card>
+
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 @4xl:order-1">
+          {!isPro && free.creatorFeePct !== undefined && pro.creatorFeePct !== undefined && <Savings real={plan.feeMath?.monthlyOrderVolume ?? 0} price={pro.priceThb} freePct={free.creatorFeePct} proPct={pro.creatorFeePct} credits={pro.monthlyCredits} />}
+
+          <Card aria-labelledby="cmp-h">
+            <CardHead id="cmp-h" title="ฟรีกับ Pro ต่างกันตรงไหน" />
+            <table className="mt-3 w-full border-separate border-spacing-0 text-sm sm:text-[0.9375rem]">
+              <thead>
+                <tr>
+                  <th scope="col" className="pr-3 text-left font-normal text-ink-2">
+                    <span className="sr-only">สิ่งที่ได้</span>
+                  </th>
+                  <th scope="col" className={cn("w-[26%] px-2 py-3 text-center font-medium", !isPro && "text-ink")}>
+                    ฟรี
+                  </th>
+                  <th scope="col" className="w-[30%] rounded-t-2xl bg-note-sky px-2 py-3 text-center font-semibold">
+                    Pro
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rowsOf(free, pro).map(([what, a, b]) => (
+                  <tr key={what} className="group/r [&>*]:border-t [&>*]:border-line-2">
+                    <th scope="row" className="py-3 pr-3 text-left font-normal">
+                      {what}
+                    </th>
+                    <td className="tnum px-2 py-3 text-center text-ink-2">
+                      <Cell v={a} />
+                    </td>
+                    <td className="tnum !border-[#c6dcf1] bg-note-sky px-2 py-3 text-center font-medium group-last/r:rounded-b-2xl">
+                      <Cell v={b} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+
+          <Referral />
+          {plan.selfServe && <TestSwitch isPro={isPro} onDone={setData} />}
         </div>
-      </section>
-
-      {!isPro && free.creatorFeePct !== undefined && pro.creatorFeePct !== undefined && <Savings real={plan.feeMath?.monthlyOrderVolume ?? 0} price={pro.priceThb} freePct={free.creatorFeePct} proPct={pro.creatorFeePct} credits={pro.monthlyCredits} />}
-
-      <section aria-labelledby="cmp-h" className="mt-10">
-        <h2 id="cmp-h" className="text-lg font-bold">
-          ฟรีกับ Pro ต่างกันตรงไหน
-        </h2>
-        <table className="mt-3 w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line">
-              <th scope="col" className="py-2.5 pr-3 text-left font-medium text-ink-2">
-                <span className="sr-only">สิ่งที่ได้</span>
-              </th>
-              <th scope="col" className="w-[26%] px-2 py-2.5 text-center font-semibold">
-                ฟรี
-              </th>
-              <th scope="col" className="w-[30%] rounded-t-xl bg-n-50 px-2 py-2.5 text-center font-semibold">
-                Pro
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rowsOf(free, pro).map(([what, a, b]) => (
-              <tr key={what} className="border-b border-line-2">
-                <th scope="row" className="py-3 pr-3 text-left font-normal">
-                  {what}
-                </th>
-                <td className="tnum px-2 py-3 text-center text-ink-2">
-                  <Cell v={a} />
-                </td>
-                <td className="tnum bg-n-50 px-2 py-3 text-center font-medium">
-                  <Cell v={b} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <Referral />
-      {plan.selfServe && <TestSwitch isPro={isPro} onDone={setData} />}
-
-      <p className="mt-8 text-sm text-ink-2">
-        ดูเครดิตคงเหลือและประวัติการใช้ได้ที่{" "}
-        <Link href="/account#credits" className="font-semibold text-ink underline underline-offset-4">
-          หน้าบัญชี
-        </Link>
-      </p>
+      </div>
     </Page>
   );
 }
@@ -157,11 +166,11 @@ export function PlanPage() {
 const Cell = ({ v }: { v: string | boolean }) =>
   v === true ? (
     <>
-      <Mark kind="tick" className="mx-auto h-[18px] w-[18px] text-good" />
+      <Mark kind="tick" className="mx-auto text-good" />
       <span className="sr-only">มี</span>
     </>
   ) : v === false ? (
-    <span className="text-n-500">ไม่มี</span>
+    <span className="text-muted">ไม่มี</span>
   ) : (
     v
   );
@@ -176,15 +185,15 @@ function Savings({ real, price, freePct, proPct, credits }: { real: number; pric
   if (gap <= 0) return null;
   const even = Math.ceil((price * 100) / gap);
   return (
-    <section aria-labelledby="fee-h" className="mt-8 rounded-2xl bg-n-50 px-5 py-5 sm:px-6">
-      <h2 id="fee-h" className="text-lg font-bold">
-        รับงานผ่าน Edity เดือนละ {baht(even)} ขึ้นไป ค่าบริการที่ลดลงคุ้มค่าแพ็กเกจ
+    <Card aria-labelledby="fee-h">
+      <h2 id="fee-h" className="text-xl font-semibold">
+        รับงานผ่าน Edity <span className="whitespace-nowrap">เดือนละ {baht(even)} ขึ้นไป</span> <span className="whitespace-nowrap">ค่าบริการที่ลดลง</span>คุ้มค่าแพ็กเกจ
       </h2>
       <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-[240px_minmax(0,1fr)] sm:items-end">
         <Field label="ค่าจ้างที่คุณรับผ่าน Edity ต่อเดือน" hint={real > 0 && typed === null ? "จากงานจริงของคุณใน 30 วันล่าสุด" : "ใส่ตัวเลขของคุณเอง"}>
           <NumberInput value={value} onChange={setTyped} suffix="บาท" placeholder="0" />
         </Field>
-        <p aria-live="polite" className="tnum text-base sm:pb-2.5">
+        <p aria-live="polite" className="tnum text-base sm:pb-3">
           {volume <= 0 ? (
             <span className="text-ink-2">ใส่ยอดเพื่อดูว่าค่าบริการต่างกันเท่าไร</span>
           ) : (
@@ -204,7 +213,7 @@ function Savings({ real, price, freePct, proPct, credits }: { real: number; pric
           )}
         </p>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -221,26 +230,24 @@ function Referral() {
     }
   };
   return (
-    <section aria-labelledby="ref-h" className="mt-10 border-t border-line pt-8">
-      <h2 id="ref-h" className="text-lg font-bold">
-        ชวนเพื่อนมาใช้ Edity
-      </h2>
+    <Card aria-labelledby="ref-h">
+      <CardHead id="ref-h" title="ชวนเพื่อนมาใช้ Edity" />
       {error ? (
         <p className="mt-2 text-sm text-ink-2">
           เปิดลิงก์ชวนเพื่อนไม่ได้: {error}{" "}
-          <button type="button" onClick={reload} className="font-semibold text-ink underline underline-offset-4">
+          <button type="button" onClick={reload} className="min-h-11 font-medium text-sky-deep hover:text-ink hover:underline">
             ลองอีกครั้ง
           </button>
         </p>
       ) : !r ? (
-        <div className="mt-3 h-[84px] animate-pulse rounded-xl bg-n-50" role="status" aria-label="กำลังโหลดลิงก์ชวนเพื่อน" />
+        <div className="mt-3 h-21 animate-pulse rounded-2xl bg-ink/5" role="status" aria-label="กำลังโหลดลิงก์ชวนเพื่อน" />
       ) : (
         <>
           <p className="mt-1 max-w-[62ch] text-sm text-ink-2">
             เพื่อนสมัครผ่านลิงก์นี้และยืนยันอีเมล คุณกับเพื่อนได้คนละ {r.bonusCredits} เครดิต รับได้สูงสุด {r.maxReferrals} คน
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <input id="ref-link" readOnly aria-label="ลิงก์ชวนเพื่อน" value={r.link} onFocus={(e) => e.target.select()} className="h-11 min-w-0 flex-1 basis-[240px] rounded-xl border border-line bg-n-50 px-3.5 text-sm" />
+            <input id="ref-link" readOnly aria-label="ลิงก์ชวนเพื่อน" value={r.link} onFocus={(e) => e.target.select()} className={cn(inputClass, "min-w-0 flex-1 basis-[240px] truncate")} />
             <Button variant="line" onClick={() => void copy(r.link)}>
               {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
             </Button>
@@ -251,7 +258,7 @@ function Referral() {
           </p>
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -274,12 +281,12 @@ function TestSwitch({ isPro, onDone }: { isPro: boolean; onDone: (p: PlanState) 
     }
   };
   return (
-    <section className="mt-8 flex flex-wrap items-center gap-3 rounded-xl bg-desk-2 px-4 py-3 text-sm">
+    <Card className="flex flex-wrap items-center gap-3 !py-3 text-sm">
       <span className="min-w-0 flex-1">เซิร์ฟเวอร์นี้อยู่ในโหมดทดสอบ สลับแพ็กเกจได้โดยไม่จ่ายเงิน</span>
       <Button size="sm" variant="line" disabled={busy} className={cn(busy && "opacity-60")} onClick={() => void change(isPro ? "free" : "pro")}>
         {isPro ? "กลับเป็นฟรี" : "เปิด Pro"}
       </Button>
       {err && <Problem className="basis-full">{err}</Problem>}
-    </section>
+    </Card>
   );
 }

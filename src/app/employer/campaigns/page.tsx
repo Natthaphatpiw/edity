@@ -11,7 +11,7 @@ export const instant = false;
 export default function Page() {
   // the open campaign is in the address (?id=), known only per visit
   return (
-    <Suspense fallback={<div className="mx-auto min-h-[60vh] max-w-[1080px] px-4 pt-8 sm:px-8" aria-busy />}>
+    <Suspense fallback={<div className="wrap min-h-[60vh] pt-8" aria-busy />}>
       <CampaignsPage />
     </Suspense>
   );

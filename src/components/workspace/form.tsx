@@ -2,17 +2,20 @@
 
 /**
  * Form controls shared by Creator Hub and the employer pages. One look for every field
- * (12px corners, hairline, sky focus), labels above, help under the label, errors under the field.
+ * (grey fill in a card, white on the ground, 16px corners), labels above, help under the label, errors under the field.
  */
 import { useId, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/util/format";
 import { uploadPicture } from "@/lib/api/media";
+import { IconTile } from "@/components/ui/Card";
+import type { DuoName } from "@/components/ui/Duo";
+import { chipClass } from "@/components/ui/Pick";
 
-export const inputClass =
-  "h-11 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink outline-none transition-colors placeholder:text-muted focus:border-sky-deep disabled:bg-n-50 disabled:text-ink-2";
-export const areaClass =
-  "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base leading-relaxed text-ink outline-none transition-colors placeholder:text-muted focus:border-sky-deep";
+const control =
+  "w-full rounded-xl bg-raise px-4 text-base text-ink shadow-[inset_0_0_0_1px_var(--line)] outline-none transition-[background-color,box-shadow] placeholder:text-muted hover:bg-raise-hover focus:bg-white focus:shadow-[inset_0_0_0_2px_var(--ink)] aria-invalid:shadow-[inset_0_0_0_2px_var(--bad)] disabled:text-ink-2 disabled:opacity-60";
+export const inputClass = `${control} h-12`;
+export const areaClass = `${control} py-3 leading-relaxed`;
 
 export function Field({
   label,
@@ -35,7 +38,7 @@ export function Field({
   return (
     <label className={cn("block", className)} data-invalid={error ? "" : undefined}>
       <span className="flex items-baseline gap-2">
-        <span className="text-sm font-semibold">{label}</span>
+        <span className="text-sm font-medium">{label}</span>
         {optional && <span className="text-xs text-muted">ไม่บังคับ</span>}
         {count && <span className="tnum ml-auto text-xs text-muted">{count}</span>}
       </span>
@@ -56,12 +59,12 @@ export function focusFirstInvalid(root: HTMLElement | null) {
   setTimeout(() => root?.querySelector<HTMLElement>("[data-invalid] input, [data-invalid] textarea, [data-invalid] select")?.focus(), 0);
 }
 
-/** a group of fields with its own heading; groups are separated by space and a hairline, not boxes */
+/** a group of fields with its own heading, on a card of its own. Do not put it inside another card */
 export function Group({ title, sub, children, id }: { title: string; sub?: ReactNode; children: ReactNode; id?: string }) {
   return (
-    <section id={id} className="scroll-mt-28 border-t border-line-2 py-8 first:border-t-0 first:pt-2">
-      <h2 className="text-lg font-bold leading-tight">{title}</h2>
-      {sub && <p className="mt-1 max-w-[62ch] text-sm text-ink-2">{sub}</p>}
+    <section id={id} className="card mt-5 scroll-mt-28 first:mt-0">
+      <h2 className="text-xl font-semibold">{title}</h2>
+      {sub && <p className="mt-0.5 max-w-[62ch] text-sm text-ink-2">{sub}</p>}
       <div className="mt-5 grid gap-5">{children}</div>
     </section>
   );
@@ -130,10 +133,7 @@ export function Chips<T extends string>({
             aria-pressed={on}
             disabled={!on && full}
             onClick={() => onChange(single ? [k] : on ? value.filter((x) => x !== k) : [...value, k])}
-            className={cn(
-              "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors disabled:opacity-40 pointer-coarse:min-h-11",
-              on ? "border-ink bg-ink font-medium text-white" : "border-line bg-white text-ink-2 hover:border-n-400 hover:text-ink",
-            )}
+            className={chipClass(on)}
           >
             {render ? render(k, text) : text}
           </button>
@@ -143,11 +143,16 @@ export function Chips<T extends string>({
   );
 }
 
-/** an on/off switch with its label; the whole row is the hit area */
-export function Switch({ checked, onChange, label, sub, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; sub?: ReactNode; disabled?: boolean }) {
+/** an on/off switch at the right of its label; the whole row is the hit area */
+export function Switch({ checked, onChange, label, sub, disabled, lead }: { checked: boolean; onChange: (v: boolean) => void; label: string; sub?: ReactNode; disabled?: boolean; lead?: ReactNode }) {
   const id = useId();
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex min-h-12 items-center gap-3.5">
+      {lead}
+      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer py-1">
+        <span className="block font-medium">{label}</span>
+        {sub && <span className="mt-0.5 block text-sm text-ink-2">{sub}</span>}
+      </label>
       <button
         id={id}
         type="button"
@@ -156,16 +161,12 @@ export function Switch({ checked, onChange, label, sub, disabled }: { checked: b
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors disabled:opacity-50",
-          checked ? "border-ink bg-ink" : "border-n-300 bg-n-200",
+          "relative h-7.5 w-12 shrink-0 rounded-full transition-colors before:absolute before:-inset-2 before:content-[''] disabled:opacity-50",
+          checked ? "bg-ink" : "bg-n-300",
         )}
       >
-        <span className={cn("absolute left-[2px] top-1/2 h-[18px] w-[18px] -translate-y-1/2 rounded-full bg-white shadow-object transition-transform duration-150", checked && "translate-x-5")} />
+        <span className={cn("absolute left-1 top-1 size-5.5 rounded-full bg-white shadow-knob transition-transform duration-150", checked && "translate-x-4.5")} />
       </button>
-      <label htmlFor={id} className="min-w-0 cursor-pointer">
-        <span className="block text-base font-medium">{label}</span>
-        {sub && <span className="mt-0.5 block text-sm leading-snug text-ink-2">{sub}</span>}
-      </label>
     </div>
   );
 }
@@ -213,7 +214,7 @@ export function PicturePicker({
     }
   };
 
-  const box = shape === "round" ? "h-24 w-24 rounded-full" : shape === "tall" ? "aspect-[9/16] w-28 rounded-xl" : "aspect-[4/3] w-44 rounded-xl";
+  const box = shape === "round" ? "h-24 w-24 rounded-full" : shape === "tall" ? "aspect-[9/16] w-28 rounded-2xl" : "aspect-[4/3] w-44 rounded-2xl";
   return (
     <div className={className}>
       <div className="flex items-center gap-4">
@@ -222,7 +223,7 @@ export function PicturePicker({
           onClick={() => ref.current?.click()}
           tabIndex={-1}
           aria-hidden
-          className={cn("group relative grid shrink-0 place-items-center overflow-hidden border border-dashed border-n-300 bg-n-50 text-ink-2 transition-colors hover:border-n-500 hover:text-ink", box, shown && "border-solid border-line")}
+          className={cn("group relative grid shrink-0 place-items-center overflow-hidden border-[1.5px] border-dashed border-[#b4c0cf] bg-n-50 text-ink-2 transition-colors hover:border-ink hover:text-ink", box, shown && "border-0")}
         >
           {shown ? (
             // eslint-disable-next-line @next/next/no-img-element -- a picture the user just chose (object URL) or uploaded
@@ -238,7 +239,7 @@ export function PicturePicker({
         </button>
         <div className="min-w-0 text-sm text-ink-2">
           <div className="flex flex-wrap items-center gap-x-4">
-            <button type="button" onClick={() => ref.current?.click()} className="inline-flex min-h-10 items-center font-semibold text-ink underline underline-offset-4 hover:text-sky-deep">
+            <button type="button" onClick={() => ref.current?.click()} className="inline-flex min-h-11 items-center font-medium text-sky-deep hover:text-ink hover:underline">
               {shown ? "เปลี่ยนรูป" : label}
             </button>
             {shown && !busy && (
@@ -277,13 +278,48 @@ export function SaveNote({ state, error }: { state: "idle" | "saving" | "saved" 
   );
 }
 
-/** a quiet panel for the empty state of a list: what belongs here and the one way to start */
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+/** the empty state of a list: what belongs here and the one way to start. It is a card; on a card use `plain` */
+export function Empty({ title, children, action, plain, icon }: { title: string; children?: ReactNode; action?: ReactNode; plain?: boolean; icon?: DuoName }) {
   return (
-    <div className="border-y border-line-2 py-7">
-      <p className="text-base font-semibold">{title}</p>
-      {children && <p className="mt-1 max-w-[52ch] text-sm leading-relaxed text-ink-2">{children}</p>}
-      {action && <div className="mt-4 flex flex-wrap gap-2">{action}</div>}
+    <div className={cn("flex flex-col items-center px-4 py-10 text-center", !plain && "card")}>
+      {icon && <IconTile name={icon} size={56} className="mb-4" />}
+      <p className="text-lg font-semibold">{title}</p>
+      {children && <p className="mt-1 max-w-[46ch] text-sm text-ink-2">{children}</p>}
+      {action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>
+  );
+}
+
+const CHEVRON =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%2316191d' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E\")";
+
+/** a native select in the house look; `label` names it when there is no visible label around it */
+export function Dropdown<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  className,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: readonly (readonly [T, string])[];
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <select
+      value={value}
+      aria-label={label}
+      onChange={(e) => onChange(e.target.value as T)}
+      className={cn(inputClass, "min-w-0 appearance-none truncate bg-[length:14px] bg-[right_14px_center] bg-no-repeat !pr-10", className)}
+      style={{ backgroundImage: CHEVRON }}
+    >
+      {options.map(([v, l]) => (
+        <option key={v} value={v}>
+          {l}
+        </option>
+      ))}
+    </select>
   );
 }

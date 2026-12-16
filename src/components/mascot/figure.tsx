@@ -2,7 +2,7 @@
 
 /**
  * The poseable น้อง Edity. An SVG <g> so it can stand in any scene; its own origin is the
- * ground between its feet, facing right as in the brand picture.
+ * ground between its feet, facing as in the brand picture (public/brand/edity-star.webp).
  *
  * Nothing here animates by itself. A pose is written straight onto the parts with applyPose(),
  * once per frame, without re-rendering React: see Mascot.tsx (the everyday figure) and
@@ -11,13 +11,17 @@
 import { useId, type ReactNode } from "react";
 import { BODY, HAND, LEG_L, LEG_R, PLAY } from "./paths";
 
-/** the brand picture's box; (FOOT_X, FOOT_Y) in it is the figure's origin */
-export const PICTURE = { w: 520, h: 508 };
 const FOOT_X = 225;
-const FOOT_Y = 507;
+const FOOT_Y = 508;
+/** the box the whole figure fills, around its origin: the ground between the feet, (FOOT_X, FOOT_Y) in the drawing */
+export const PICTURE = { x: -28 - FOOT_X, y: -2 - FOOT_Y, w: 520, h: 512 };
 
-const INK = "#242424";
-const STROKE = 8;
+const INK = "#1D1E21";
+/** the line of shut and smiling eyes; the mouth is thicker, as in the brand picture */
+const STROKE = 14;
+const MOUTH = 23;
+/** where a card or prop sits against the body, and the hand with it */
+export const HOLD = { x: -40, y: 22 };
 
 export type EyeLook = "open" | "closed" | "happy";
 export type Eye2Look = "wink" | EyeLook;
@@ -73,7 +77,7 @@ export interface Pose {
   hand2Y?: number;
   hand2Rot?: number;
 
-  /** the two lime sparks: 0 gone … 1 as drawn (above 1 pops) */
+  /** the two lime dashes beside the head: 0 gone … 1 as drawn (above 1 pops) */
   sparks?: number;
   sparksRot?: number;
   /** ground shadow: 0 none … 1 standing */
@@ -95,16 +99,16 @@ export const REST: Required<Pose> = {
   liftL: 0,
   liftR: 0,
   eye: "open",
-  eye2: "wink",
+  eye2: "open",
   blink: 0,
   lookX: 0,
   lookY: 0,
   mouth: "smile",
-  held: "card",
+  held: "none",
   heldX: 0,
   heldY: 0,
   heldRot: 0,
-  hand: true,
+  hand: false,
   handX: 0,
   handY: 0,
   handRot: 0,
@@ -116,6 +120,10 @@ export const REST: Required<Pose> = {
   sparksRot: 0,
   shadow: 0,
 };
+
+/** the eyes as measured: the white, the pupil and its light */
+const EYE = { x: 189.4, y: 228.3, rx: 41.6, ry: 67, turn: 3, px: 199.2, py: 227.2, prx: 25.5, pry: 47.3, lx: 186.8, ly: 205 };
+const EYE2 = { x: 262.2, y: 237.6, rx: 38, ry: 63.4, turn: 3, px: 266, py: 237.1, prx: 25.3, pry: 46.2, lx: 255.4, ly: 216 };
 
 const n = (v: number) => (Math.round(v * 100) / 100).toString();
 const parts = new WeakMap<Element, Record<string, SVGElement | null>>();
@@ -144,7 +152,7 @@ export function applyPose(root: Element, pose: Pose) {
   set(root, "lift", "transform", `translate(0 ${n(-p.hop / (sy || 1))})`);
   set(root, "legL", "transform", `translate(0 ${n(-p.liftL)}) rotate(${n(-p.legL)} 203 398)`);
   set(root, "legR", "transform", `translate(0 ${n(-p.liftR)}) rotate(${n(-p.legR)} 250 398)`);
-  set(root, "upper", "transform", `translate(0 ${n(p.bodyY)}) rotate(${n(p.bodyRot)} 250 430)`);
+  set(root, "upper", "transform", `translate(0 ${n(p.bodyY)}) rotate(${n(p.bodyRot)} 232 430)`);
 
   const open1 = p.eye === "open";
   const open2 = p.eye2 === "open";
@@ -157,12 +165,12 @@ export function applyPose(root: Element, pose: Pose) {
   show(root, "eye2-closed", p.eye2 === "closed");
   show(root, "eye2-happy", p.eye2 === "happy");
   if (open1) {
-    set(root, "eye-open", "transform", `translate(0 ${n(222.5 * (1 - lid))}) scale(1 ${n(lid)})`);
-    set(root, "pupil", "transform", `translate(${n(p.lookX * 8)} ${n(p.lookY * 10)})`);
+    set(root, "eye-open", "transform", `translate(0 ${n(EYE.y * (1 - lid))}) scale(1 ${n(lid)})`);
+    set(root, "pupil", "transform", `translate(${n(p.lookX * 11)} ${n(p.lookY * 14)})`);
   }
   if (open2) {
-    set(root, "eye2-open", "transform", `translate(0 ${n(228 * (1 - lid))}) scale(1 ${n(lid)})`);
-    set(root, "pupil2", "transform", `translate(${n(p.lookX * 6)} ${n(p.lookY * 9)})`);
+    set(root, "eye2-open", "transform", `translate(0 ${n(EYE2.y * (1 - lid))}) scale(1 ${n(lid)})`);
+    set(root, "pupil2", "transform", `translate(${n(p.lookX * 10)} ${n(p.lookY * 13)})`);
   }
 
   show(root, "mouth-smile", p.mouth === "smile");
@@ -172,16 +180,16 @@ export function applyPose(root: Element, pose: Pose) {
 
   show(root, "card", p.held === "card");
   show(root, "prop", p.held === "prop");
-  set(root, "held", "transform", `translate(${n(p.heldX)} ${n(p.heldY)}) rotate(${n(p.heldRot)} 115 315)`);
+  set(root, "held", "transform", `translate(${n(p.heldX + HOLD.x)} ${n(p.heldY + HOLD.y)}) rotate(${n(p.heldRot)} 115 315)`);
   show(root, "hand", p.hand);
-  set(root, "hand", "transform", `translate(${n(p.handX)} ${n(p.handY)}) rotate(${n(p.handRot)} 23 335)`);
+  set(root, "hand", "transform", `translate(${n(p.handX + HOLD.x)} ${n(p.handY + HOLD.y)}) rotate(${n(p.handRot)} 23 335)`);
   show(root, "hand2", p.hand2);
   if (p.hand2) set(root, "hand2", "transform", `translate(${n(p.hand2X)} ${n(p.hand2Y)}) rotate(${n(p.hand2Rot)}) scale(-1 1) translate(-23 -335)`);
 
   const s = Math.max(0, p.sparks);
   show(root, "sparks", s > 0.01);
   if (s > 0.01) {
-    set(root, "sparks", "transform", `translate(100 62) rotate(${n(p.sparksRot)}) scale(${n(0.55 + 0.45 * s)}) translate(-100 -62)`);
+    set(root, "sparks", "transform", `translate(64 104) rotate(${n(p.sparksRot)}) scale(${n(0.55 + 0.45 * s)}) translate(-64 -104)`);
     set(root, "sparks", "opacity", n(Math.min(1, s)));
   }
 
@@ -216,6 +224,20 @@ export interface FigureProps {
   className?: string;
 }
 
+/** light and shade of the brand picture as soft spots on the flat body: [x, y, rx, ry, colour, strength] */
+const SPOTS: [number, number, number, number, string, number][] = [
+  [122, 66, 98, 122, "#E9F8FF", 0.46],
+  [6, 226, 118, 88, "#D6F6FF", 0.6],
+  [70, 418, 84, 74, "#7CF3FF", 0.6],
+  [346, 404, 88, 76, "#38E4FF", 0.4],
+  [372, 70, 78, 92, "#FFFFFF", 0.14],
+  [424, 112, 100, 128, "#0077DB", 0.62],
+  [486, 268, 96, 106, "#0A86E4", 0.5],
+  [428, 356, 78, 78, "#0090E6", 0.34],
+  [296, 70, 76, 56, "#0A86E4", 0.22],
+  [224, 426, 112, 44, "#0093DE", 0.34],
+];
+
 /**
  * The figure's markup. Every moving part carries data-p so applyPose can find it.
  * Drawing order: shadow, legs, body, face, what it holds, hand, sparks.
@@ -224,7 +246,22 @@ export function MascotFigure({ pose, held, className }: FigureProps) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const p = { ...REST, ...pose };
   const vis = (on: boolean) => (on ? "inline" : "none");
-  const stroke = { fill: "none", stroke: INK, strokeWidth: STROKE, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const line = (width: number) => ({ fill: "none", stroke: INK, strokeWidth: width, strokeLinecap: "round" as const, strokeLinejoin: "round" as const });
+  const stroke = line(STROKE);
+  const mouth = line(MOUTH);
+  const eyeball = (e: typeof EYE, part: string, clip: string) => (
+    <>
+      {/* a thin shade under the white, then the white itself */}
+      <ellipse cx={e.x + 2} cy={e.y + 4} rx={e.rx + 2} ry={e.ry + 2} transform={`rotate(${e.turn} ${e.x} ${e.y})`} fill="#0668B8" opacity="0.28" />
+      <ellipse cx={e.x} cy={e.y} rx={e.rx} ry={e.ry} transform={`rotate(${e.turn} ${e.x} ${e.y})`} fill={`url(#${id}w)`} />
+      <g clipPath={`url(#${clip})`}>
+        <g data-p={part}>
+          <ellipse cx={e.px} cy={e.py} rx={e.prx} ry={e.pry} transform={`rotate(${e.turn} ${e.px} ${e.py})`} fill={INK} />
+          <ellipse cx={e.lx} cy={e.ly} rx="6.3" ry="12.4" transform={`rotate(10 ${e.lx} ${e.ly})`} fill="#fff" />
+        </g>
+      </g>
+    </>
+  );
 
   return (
     <g
@@ -232,101 +269,114 @@ export function MascotFigure({ pose, held, className }: FigureProps) {
       className={className}
       transform={`translate(${n(p.x)} ${n(p.y)}) rotate(${n(p.rot)}) scale(${n(p.scale * (p.flip ? -1 : 1))} ${n(p.scale)})`}
     >
-      <ellipse data-p="shadow" display={vis(p.shadow > 0.01)} cx="18" cy="0" rx="150" ry="17" fill="#16191D" opacity={0.12 * p.shadow} />
+      <ellipse data-p="shadow" display={vis(p.shadow > 0.01)} cx="6" cy="0" rx="150" ry="17" fill="#16191D" opacity={0.12 * p.shadow} />
       <g data-p="lift">
-      <g transform={`translate(${-FOOT_X} ${-FOOT_Y})`}>
-        <defs>
-          <linearGradient id={`${id}b`} gradientUnits="userSpaceOnUse" x1="304" y1="0" x2="216" y2="467">
-            <stop offset="0" stopColor="#3EB7FC" />
-            <stop offset="1" stopColor="#00D2FD" />
-          </linearGradient>
-          <linearGradient id={`${id}l`} gradientUnits="userSpaceOnUse" x1="0" y1="398" x2="0" y2="507">
-            <stop offset="0" stopColor="#3EB7FC" />
-            <stop offset="1" stopColor="#02D1FD" />
-          </linearGradient>
-          <linearGradient id={`${id}h`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="47" y2="0">
-            <stop offset="0" stopColor="#3EB7FC" />
-            <stop offset="1" stopColor="#00D2FD" />
-          </linearGradient>
-          <clipPath id={`${id}e`}>
-            <ellipse cx="249.4" cy="222.5" rx="35.2" ry="56.8" transform="rotate(5.3 249.4 222.5)" />
-          </clipPath>
-          <clipPath id={`${id}e2`}>
-            <ellipse cx="322" cy="228" rx="25" ry="46" transform="rotate(5 322 228)" />
-          </clipPath>
-        </defs>
+        <g transform={`translate(${-FOOT_X} ${-FOOT_Y})`}>
+          <defs>
+            <linearGradient id={`${id}b`} gradientUnits="userSpaceOnUse" x1="250" y1="0" x2="216" y2="467">
+              <stop offset="0" stopColor="#4ABBFF" />
+              <stop offset="0.55" stopColor="#2FB6FD" />
+              <stop offset="1" stopColor="#0CCBFC" />
+            </linearGradient>
+            <linearGradient id={`${id}l`} gradientUnits="userSpaceOnUse" x1="0" y1="404" x2="0" y2="509">
+              <stop offset="0" stopColor="#1795E4" />
+              <stop offset="0.45" stopColor="#2CB3FB" />
+              <stop offset="1" stopColor="#12BEF8" />
+            </linearGradient>
+            <linearGradient id={`${id}h`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="47" y2="0">
+              <stop offset="0" stopColor="#5CC8FF" />
+              <stop offset="1" stopColor="#12BEF8" />
+            </linearGradient>
+            <linearGradient id={`${id}w`} x1="0.25" y1="0" x2="0.8" y2="1">
+              <stop offset="0.45" stopColor="#FFFFFF" />
+              <stop offset="1" stopColor="#D9E1E9" />
+            </linearGradient>
+            <linearGradient id={`${id}s`} x1="0" y1="0" x2="0.6" y2="1">
+              <stop offset="0" stopColor="#D3F53F" />
+              <stop offset="1" stopColor="#ACDF12" />
+            </linearGradient>
+            {SPOTS.map(([, , , , color, strength], i) => (
+              <radialGradient key={i} id={`${id}t${i}`}>
+                <stop offset="0" stopColor={color} stopOpacity={strength} />
+                <stop offset="0.5" stopColor={color} stopOpacity={strength * 0.5} />
+                <stop offset="1" stopColor={color} stopOpacity="0" />
+              </radialGradient>
+            ))}
+            <clipPath id={`${id}c`}>
+              <path d={BODY} />
+            </clipPath>
+            <clipPath id={`${id}e`}>
+              <ellipse cx={EYE.x} cy={EYE.y} rx={EYE.rx} ry={EYE.ry} transform={`rotate(${EYE.turn} ${EYE.x} ${EYE.y})`} />
+            </clipPath>
+            <clipPath id={`${id}e2`}>
+              <ellipse cx={EYE2.x} cy={EYE2.y} rx={EYE2.rx} ry={EYE2.ry} transform={`rotate(${EYE2.turn} ${EYE2.x} ${EYE2.y})`} />
+            </clipPath>
+          </defs>
 
-        <g data-p="legL">
-          <path d={LEG_L} fill={`url(#${id}l)`} />
-        </g>
-        <g data-p="legR">
-          <path d={LEG_R} fill={`url(#${id}l)`} />
-        </g>
+          <g data-p="legL">
+            <path d={LEG_L} fill={`url(#${id}l)`} />
+          </g>
+          <g data-p="legR">
+            <path d={LEG_R} fill={`url(#${id}l)`} />
+          </g>
 
-        <g data-p="upper">
-          <path d={BODY} fill={`url(#${id}b)`} />
+          <g data-p="upper">
+            <path d={BODY} fill={`url(#${id}b)`} />
+            <g clipPath={`url(#${id}c)`}>
+              {SPOTS.map(([x, y, rx, ry], i) => (
+                <ellipse key={i} cx={x} cy={y} rx={rx} ry={ry} fill={`url(#${id}t${i})`} />
+              ))}
+            </g>
 
-          {/* the open eye of the brand picture */}
-          <g data-p="eye-open" display={vis(p.eye === "open")}>
-            <ellipse cx="249.4" cy="222.5" rx="35.2" ry="56.8" transform="rotate(5.3 249.4 222.5)" fill="#FDFDFD" />
-            <g clipPath={`url(#${id}e)`}>
-              <g data-p="pupil">
-                <ellipse cx="258.2" cy="222.1" rx="20.6" ry="40.9" transform="rotate(3.6 258.2 222.1)" fill={INK} />
-                <ellipse cx="244.9" cy="204.8" rx="4.3" ry="11.2" transform="rotate(12.8 244.9 204.8)" fill="#fff" />
+            {/* the far eye first: the near one stands a little over it */}
+            <path data-p="eye2-wink" display={vis(p.eye2 === "wink")} d="M290 208L243 243Q270 245 295 264" {...stroke} />
+            <g data-p="eye2-open" display={vis(p.eye2 === "open")}>
+              {eyeball(EYE2, "pupil2", `${id}e2`)}
+            </g>
+            <path data-p="eye2-closed" display={vis(p.eye2 === "closed")} d="M241 238Q268 264 295 241" {...stroke} />
+            <path data-p="eye2-happy" display={vis(p.eye2 === "happy")} d="M240 258Q267 208 295 258" {...stroke} />
+
+            <g data-p="eye-open" display={vis(p.eye === "open")}>
+              {eyeball(EYE, "pupil", `${id}e`)}
+            </g>
+            <path data-p="eye-closed" display={vis(p.eye === "closed")} d="M155 232Q184 259 213 234" {...stroke} />
+            <path data-p="eye-happy" display={vis(p.eye === "happy")} d="M154 250Q184 198 213 250" {...stroke} />
+
+            {/* the smile runs to one side and ends in a short cheek line */}
+            <g data-p="mouth-smile" display={vis(p.mouth === "smile")}>
+              <path d="M139.4 305.8C163 329 195 340.6 225.2 340.6C266 340.6 312 324 336 272M322 257.4L352.6 270.6" {...mouth} />
+              <path d="M141 301C165 324 197 334.5 225.2 334.5C262 334.5 302 321 326 282" {...line(3.4)} stroke="#fff" opacity="0.16" />
+            </g>
+            <g data-p="mouth-open" display={vis(p.mouth === "open")}>
+              <path d="M146 303C190 321 276 318 330 284C334 336 296 368 240 369C190 369 154 345 146 303Z" fill={INK} stroke={INK} strokeWidth="12" strokeLinejoin="round" />
+              <path d="M196 358C212 336 262 333 286 350C273 362 257 367 240 368C223 368 208 365 196 358Z" fill="#FF7D8C" />
+            </g>
+            <ellipse data-p="mouth-o" display={vis(p.mouth === "o")} cx="238" cy="333" rx="17" ry="20" transform="rotate(-8 238 333)" fill={INK} />
+            <path data-p="mouth-flat" display={vis(p.mouth === "flat")} d="M184 330Q240 337 298 318" {...line(19)} />
+
+            <g data-p="held" transform={`translate(${HOLD.x} ${HOLD.y})`}>
+              <g data-p="card" display={vis(p.held === "card")}>
+                <rect width="201" height="166.5" rx="13" transform="translate(2.4 234.4) rotate(-9.9)" fill="#fff" stroke="#D9ECFA" strokeWidth="1" />
+                <path d={PLAY} fill="#3FB8FF" />
+              </g>
+              <g data-p="prop" display={vis(p.held === "prop")}>
+                {held}
               </g>
             </g>
-          </g>
-          <path data-p="eye-closed" display={vis(p.eye === "closed")} d="M221 224Q249 247 278 226" {...stroke} />
-          <path data-p="eye-happy" display={vis(p.eye === "happy")} d="M220 238Q249 196 279 238" {...stroke} />
-
-          {/* the other eye: winking as drawn, or open, shut, smiling */}
-          <path data-p="eye2-wink" display={vis(p.eye2 === "wink")} d="M344 195L297 235.5Q322 238 347.5 253.5" {...stroke} />
-          <g data-p="eye2-open" display={vis(p.eye2 === "open")}>
-            <ellipse cx="322" cy="228" rx="25" ry="46" transform="rotate(5 322 228)" fill="#FDFDFD" />
-            <g clipPath={`url(#${id}e2)`}>
-              <g data-p="pupil2">
-                <ellipse cx="328.5" cy="228" rx="14.6" ry="33" transform="rotate(4 328.5 228)" fill={INK} />
-                <ellipse cx="319" cy="214" rx="3.2" ry="8.6" transform="rotate(12 319 214)" fill="#fff" />
-              </g>
+            <g data-p="hand" display={vis(p.hand)}>
+              <path d={HAND} fill={`url(#${id}h)`} />
             </g>
-          </g>
-          <path data-p="eye2-closed" display={vis(p.eye2 === "closed")} d="M300 231Q323 250 347 233" {...stroke} />
-          <path data-p="eye2-happy" display={vis(p.eye2 === "happy")} d="M300 243Q324 207 348 243" {...stroke} />
-
-          <path data-p="mouth-smile" display={vis(p.mouth === "smile")} d="M263 313.5C286 315.5 318 311 340 297.5C355 288 365 277 371 266" {...stroke} />
-          <path
-            data-p="mouth-open"
-            display={vis(p.mouth === "open")}
-            d="M268 297C297 303 336 296 366 275C366 312 345 336 315 337C289 338 271 322 268 297Z"
-            fill={INK}
-            stroke={INK}
-            strokeWidth="6"
-            strokeLinejoin="round"
-          />
-          <ellipse data-p="mouth-o" display={vis(p.mouth === "o")} cx="320" cy="302" rx="11" ry="13" transform="rotate(-12 320 302)" fill={INK} />
-          <path data-p="mouth-flat" display={vis(p.mouth === "flat")} d="M284 311Q316 309 350 297" {...stroke} />
-
-          <g data-p="held">
-            <g data-p="card" display={vis(p.held === "card")}>
-              <rect width="201" height="166.5" rx="13" transform="translate(2.4 234.4) rotate(-9.9)" fill="#fff" stroke="#D9ECFA" strokeWidth="1" />
-              <path d={PLAY} fill="#3FB8FF" />
+            <g data-p="hand2" display={vis(p.hand2)}>
+              <path d={HAND} fill={`url(#${id}h)`} />
             </g>
-            <g data-p="prop" display={vis(p.held === "prop")}>
-              {held}
-            </g>
-          </g>
-          <g data-p="hand" display={vis(p.hand)}>
-            <path d={HAND} fill={`url(#${id}h)`} />
-          </g>
-          <g data-p="hand2" display={vis(p.hand2)}>
-            <path d={HAND} fill={`url(#${id}h)`} />
-          </g>
 
-          <g data-p="sparks" display={vis(p.sparks > 0.01)}>
-            <path d="M103.2 16.6L129.4 47.8M64.3 84.5L99.9 95.1" stroke="#C2EB4D" strokeWidth="34.5" strokeLinecap="round" fill="none" />
+            <g data-p="sparks" display={vis(p.sparks > 0.01)}>
+              {/* filled pills, not strokes: a gradient needs a box to run through */}
+              <rect x="31.9" y="23.6" width="34.2" height="77.4" rx="17.1" transform="rotate(-28.7 49 62.3)" fill={`url(#${id}s)`} />
+              <rect x="-10" y="75.6" width="34.2" height="75.4" rx="17.1" transform="rotate(-55.3 7.1 113.3)" fill={`url(#${id}s)`} />
+            </g>
           </g>
         </g>
-      </g>
       </g>
     </g>
   );

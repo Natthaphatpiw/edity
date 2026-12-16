@@ -19,33 +19,40 @@ const FRESH_MS = 60_000;
 
 interface WaitingState {
   hub: number;
+  /** employerOrders + employerOffers */
   employer: number;
+  employerOrders: number;
+  employerOffers: number;
   /** the account the numbers belong to, and when they were read */
   userId: string | null;
   at: number;
   load: (userId: string | null, force?: boolean) => void;
 }
 
+const NO_EMPLOYER = { employer: 0, employerOrders: 0, employerOffers: 0 };
+
 export const useWaitingStore = create<WaitingState>((set, get) => ({
   hub: 0,
-  employer: 0,
+  ...NO_EMPLOYER,
   userId: null,
   at: 0,
   load: (userId, force) => {
     const s = get();
     if (!userId) {
-      if (s.userId || s.hub || s.employer) set({ hub: 0, employer: 0, userId: null, at: 0 });
+      if (s.userId || s.hub || s.employer) set({ hub: 0, ...NO_EMPLOYER, userId: null, at: 0 });
       return;
     }
     if (!force && s.userId === userId && Date.now() - s.at < FRESH_MS) return;
     // marked before the answer comes back, so two menus on one page ask once
-    set(s.userId === userId ? { at: Date.now() } : { hub: 0, employer: 0, userId, at: Date.now() });
+    set(s.userId === userId ? { at: Date.now() } : { hub: 0, ...NO_EMPLOYER, userId, at: Date.now() });
     void Promise.allSettled([api<HubOverview>("/v1/hub/overview"), api<EmployerOverview>("/v1/employer/overview")]).then(([h, e]) => {
       if (get().userId !== userId) return;
       // a side that could not be read keeps its last number instead of dropping to zero
       set((now) => ({
         hub: h.status === "fulfilled" ? h.value.ordersToDo : now.hub,
-        employer: e.status === "fulfilled" ? e.value.ordersToDo + e.value.proposalsNew : now.employer,
+        ...(e.status === "fulfilled"
+          ? { employer: e.value.ordersToDo + e.value.proposalsNew, employerOrders: e.value.ordersToDo, employerOffers: e.value.proposalsNew }
+          : { employer: now.employer }),
       }));
     });
   },

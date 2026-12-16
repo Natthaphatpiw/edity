@@ -25,11 +25,11 @@ export function Intro({
 }) {
   const path = usePathname();
   return (
-    <div className="grid gap-10 pt-2 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14 lg:pt-10">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
       <div>
-        <h1 className="max-w-[20ch] text-3xl font-bold md:text-4xl short:text-3xl">{title}</h1>
-        <p className="mt-4 max-w-[52ch] text-lg text-ink-2">{lead}</p>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <h1 className="max-w-[20ch] text-3xl font-semibold md:text-5xl short:text-3xl">{title}</h1>
+        <p className="mt-3 max-w-[52ch] text-lg text-n-700">{lead}</p>
+        <div className="mt-6 flex flex-wrap items-center gap-2.5">
           <ButtonLink href={signInHref(path)} size="lg">
             เข้าสู่ระบบเพื่อเริ่มใช้
           </ButtonLink>
@@ -37,21 +37,23 @@ export function Intro({
             สมัครสมาชิกฟรี
           </ButtonLink>
         </div>
-        <dl className="mt-9 divide-y divide-line-2 border-y border-line-2">
-          {rows.map(([name, what]) => (
-            <div key={name} className="grid grid-cols-1 gap-x-6 gap-y-0.5 py-3.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
-              <dt className="text-base font-semibold">{name}</dt>
-              <dd className="text-base text-ink-2">{what}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-4 text-sm">
-          <Link href={more.href} className="inline-flex min-h-10 items-center font-medium text-ink underline decoration-n-300 underline-offset-4 hover:decoration-ink">
-            {more.label}
-          </Link>
-        </p>
+        <div className="card mt-8">
+          <dl className="divide-y divide-line-2">
+            {rows.map(([name, what]) => (
+              <div key={name} className="grid grid-cols-1 gap-x-6 gap-y-0.5 py-3.5 first:pt-0 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                <dt className="font-medium">{name}</dt>
+                <dd className="text-ink-2">{what}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="border-t border-line-2 pt-2 text-sm">
+            <Link href={more.href} className="inline-flex min-h-11 items-center text-sky-deep hover:text-ink hover:underline">
+              {more.label}
+            </Link>
+          </p>
+        </div>
       </div>
-      {aside && <div className="lg:pt-3">{aside}</div>}
+      {aside && <div>{aside}</div>}
     </div>
   );
 }

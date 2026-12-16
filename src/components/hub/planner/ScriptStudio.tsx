@@ -13,6 +13,7 @@ import type { ScriptComplianceFlag, ScriptData } from "@/lib/api/types";
 import { giveDesk } from "@/lib/studio/handoff";
 import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Mark } from "@/components/ui/Marks";
 import { JobStatus, useJob } from "@/components/clips/useJob";
 import { areaClass, Chips, Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
@@ -171,13 +172,13 @@ export function ScriptStudio({
               <input value={form.avoid} onChange={(e) => setForm({ ...form, avoid: e.target.value })} maxLength={600} className={inputClass} placeholder="เช่น ชื่อคู่แข่ง คำว่าขาว" />
             </Field>
             <div>
-              <p className="text-sm font-semibold">แนวคลิป</p>
+              <p className="text-sm font-medium">แนวคลิป</p>
               <div className="mt-2">
                 <Chips single label="แนวคลิป" options={GOALS} value={[form.goal]} onChange={([goal]) => setForm({ ...form, goal })} />
               </div>
             </div>
             <div>
-              <p className="text-sm font-semibold">ความยาว</p>
+              <p className="text-sm font-medium">ความยาว</p>
               <div className="mt-2">
                 <Chips single label="ความยาว" options={LENGTHS} value={[form.sec]} onChange={([sec]) => setForm({ ...form, sec })} />
               </div>
@@ -205,8 +206,8 @@ export function ScriptStudio({
           <div className="grid grid-cols-1 gap-7">
             <Problem>{saveErr}</Problem>
             {script.compliance.length > 0 && (
-              <section aria-labelledby="sc-h" className="rounded-2xl bg-warn-tint px-4 py-3.5">
-                <h3 id="sc-h" className="text-base font-semibold">
+              <section aria-labelledby="sc-h" className="rounded-2xl bg-warn-tint p-4">
+                <h3 id="sc-h" className="text-lg font-semibold">
                   มีคำที่ควรเปลี่ยน {script.compliance.length} จุด
                 </h3>
                 <ul className="mt-1 divide-y divide-ink/10">
@@ -214,11 +215,11 @@ export function ScriptStudio({
                     <li key={f.phrase} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 text-sm">
                       <div className="min-w-0 flex-1 basis-60">
                         <p>
-                          <span className="font-semibold">“{f.phrase}”</span> เปลี่ยนเป็น “{f.safeAlternative}”
+                          <span className="font-medium">“{f.phrase}”</span> เปลี่ยนเป็น “{f.safeAlternative}”
                         </p>
                         <p className="mt-0.5 text-sm text-ink-2">{f.reason}</p>
                       </div>
-                      <Button size="sm" variant="line" onClick={() => swap(f)}>
+                      <Button size="sm" variant="line" className="!bg-white hover:!bg-n-50" onClick={() => swap(f)}>
                         เปลี่ยนให้
                       </Button>
                     </li>
@@ -228,10 +229,10 @@ export function ScriptStudio({
             )}
 
             <section aria-labelledby="ho-h">
-              <h3 id="ho-h" className="text-base font-bold">
+              <h3 id="ho-h" className="text-lg font-semibold">
                 เปิดเรื่องด้วยประโยคไหน
               </h3>
-              <ul className="mt-2 grid gap-2">
+              <ul className="mt-2.5 grid gap-2">
                 {script.hooks.map((h, i) => (
                   <li key={`${h.label}-${h.text}`}>
                     <button
@@ -239,12 +240,15 @@ export function ScriptStudio({
                       aria-pressed={i === 0}
                       // the chosen opening is the first one: every reader of the script starts there
                       onClick={() => i > 0 && change({ ...script, hooks: [h, ...script.hooks.filter((x) => x !== h)] })}
-                      className={cn("w-full rounded-xl border px-4 py-3 text-left transition-colors", i === 0 ? "border-ink ring-1 ring-ink" : "border-line hover:border-n-400")}
+                      className={cn("flex w-full items-start gap-3 rounded-2xl px-4 py-3.5 text-left transition-colors", i === 0 ? "bg-white shadow-[inset_0_0_0_2px_var(--ink)]" : "bg-n-100 hover:bg-n-200")}
                     >
-                      <span className="block text-base font-medium leading-relaxed">{h.text}</span>
-                      <span className="mt-1 block text-sm text-ink-2">
-                        {h.angle} ภาพ: {h.visualTip}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-base font-medium leading-relaxed">{h.text}</span>
+                        <span className="mt-1 block text-sm text-ink-2">
+                          {h.angle} ภาพ: {h.visualTip}
+                        </span>
                       </span>
+                      {i === 0 && <Mark kind="tick" className="mt-1 !size-5 shrink-0" />}
                     </button>
                   </li>
                 ))}
@@ -252,7 +256,7 @@ export function ScriptStudio({
             </section>
 
             <section aria-labelledby="li-h">
-              <h3 id="li-h" className="text-base font-bold">
+              <h3 id="li-h" className="text-lg font-semibold">
                 บทพูด
               </h3>
               <ol className="mt-1 divide-y divide-line-2">
@@ -268,7 +272,7 @@ export function ScriptStudio({
                         rows={Math.max(1, Math.ceil(l.spoken.length / 62))}
                         aria-label={`บทพูดช่วง ${l.section}`}
                         onChange={(e) => change({ ...script, lines: script.lines.map((x, j) => (j === i ? { ...x, spoken: e.target.value } : x)) })}
-                        className="block w-full resize-y rounded-lg border border-transparent px-2.5 py-1.5 text-base leading-relaxed outline-none hover:border-line focus:border-sky-deep"
+                        className="block w-full resize-y rounded-xl bg-transparent px-2.5 py-1.5 text-base leading-relaxed outline-none transition-[background-color,box-shadow] hover:bg-n-100 focus:bg-white focus:shadow-[inset_0_0_0_2px_var(--ink)]"
                       />
                       <p className="mt-0.5 px-2.5 text-sm text-ink-2">
                         ภาพ: {l.visual}
@@ -280,7 +284,7 @@ export function ScriptStudio({
               </ol>
               <p className="mt-2 text-sm text-ink-2">
                 แก้บทเองได้{" "}
-                <button type="button" onClick={recheck} disabled={!!job} className="min-h-8 font-medium text-sky-deep underline-offset-4 hover:underline">
+                <button type="button" onClick={recheck} disabled={!!job} className="-my-2 min-h-11 font-medium text-sky-deep hover:text-ink hover:underline">
                   ตรวจคำเสี่ยงอีกครั้ง
                 </button>{" "}
                 เป็นตัวช่วยเตือน ไม่ใช่คำรับรองจาก อย. หรือ TikTok
@@ -291,8 +295,8 @@ export function ScriptStudio({
             </section>
 
             {script.directorTips.length > 0 && (
-              <section aria-labelledby="ti-h" className="rounded-2xl bg-n-50 px-4 py-3.5">
-                <h3 id="ti-h" className="text-base font-semibold">
+              <section aria-labelledby="ti-h" className="rounded-2xl bg-n-100 p-4">
+                <h3 id="ti-h" className="text-lg font-semibold">
                   ก่อนกดถ่าย
                 </h3>
                 <ul className="mt-1.5 grid list-disc gap-1 pl-5 text-sm leading-relaxed marker:text-n-400">

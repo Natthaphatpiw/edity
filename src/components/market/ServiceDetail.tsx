@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { BadgeCheck, Clock, RotateCcw, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
@@ -20,17 +20,21 @@ import type {
 import { AD_RIGHTS_DAYS, FEES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
 import { LEVEL_LABEL } from "@/lib/market/labels";
 import { baht, cn, count, thDate } from "@/lib/util/format";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Card, CardHead, Pair } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
 import { Dash, SampleTag } from "@/components/ui/Marks";
+import { Page } from "@/components/ui/PageHead";
+import { Options } from "@/components/ui/Pick";
 import { PlatformIcon } from "@/components/ui/Platform";
-import { Initial } from "@/components/shell/AccountButton";
-import { DetailSkeleton } from "@/components/templates/TemplateDetail";
+import { SaveBar } from "@/components/ui/SaveBar";
 import { Field, Switch, areaClass } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { AdRightsPicker } from "@/components/deals/shared";
+import { Face, Verified } from "./Cover";
 import { SampleCover } from "./SampleCover";
 import { ServiceRows } from "./ServiceCard";
+import { Crumb, LEAD, NotHere, PHONE_BAR, REST, SIDE, SPLIT, SplitSkeleton } from "./Shape";
 
 type Data = {
   service: Service;
@@ -53,11 +57,11 @@ export function ServiceDetail() {
   const { data, error } = useApi<Data>(`/v1/market/services/${id}`);
   if (error)
     return (
-      <p className="mx-auto max-w-[1100px] px-4 py-16 text-ink-2 sm:px-6">
+      <NotHere icon="briefcase" title="เปิดบริการนี้ไม่ได้" action={<ButtonLink href="/hire">ดูบริการอื่น</ButtonLink>}>
         {error}
-      </p>
+      </NotHere>
     );
-  if (!data) return <DetailSkeleton />;
+  if (!data) return <SplitSkeleton />;
   return <View d={data} />;
 }
 
@@ -106,350 +110,301 @@ function View({ d }: { d: Data }) {
     }
   };
 
-  const sub = reviews.length
-    ? (["response", "service", "skill", "value"] as const).map(
-        (k) =>
-          [
-            k,
-            reviews.reduce((a, r) => a + r.scores[k], 0) / reviews.length,
-          ] as const,
-      )
-    : [];
-  const SUB = {
-    response: "ตอบไว",
-    service: "บริการ",
-    skill: "ฝีมือ",
-    value: "คุ้มราคา",
-  };
+  const total = work + fee;
+  /** the one main action; a phone gets it in the bar at the bottom, wider screens in the card */
+  const main = (className: string) =>
+    user ? (
+      <Button className={className} size="lg" onClick={() => void order()} disabled={busy}>
+        {busy ? "กำลังสร้างออเดอร์…" : "จ้างแพ็กเกจนี้ ไปชำระเงิน"}
+      </Button>
+    ) : (
+      <ButtonLink href={signInHref(`/hire/services/${s.id}`)} className={className} size="lg">
+        เข้าสู่ระบบเพื่อจ้าง
+      </ButtonLink>
+    );
 
   return (
-    <div className="mx-auto max-w-[1160px] px-4 pb-10 pt-8 sm:px-6 md:pt-10 short:pt-5">
-      <nav aria-label="ตำแหน่ง" className="text-sm text-ink-2">
-        <Link href="/hire" className="inline-flex min-h-8 items-center hover:text-ink hover:underline pointer-coarse:min-h-11">
-          จ้างครีเอเตอร์
-        </Link>{" "}
-        / {MARKET_CATEGORIES[s.category]}
-      </nav>
+    <Page>
+      <Crumb href="/hire" up="จ้างครีเอเตอร์">
+        {MARKET_CATEGORIES[s.category]}
+      </Crumb>
 
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-14 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold md:text-3xl">
-            {s.title}
-          </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-            <Link
-              href={`/hire/creators/${c.id}`}
-              className="flex min-h-10 items-center gap-2 font-medium hover:underline"
-            >
-              <Initial name={c.name} image={c.avatar} size={30} /> {c.name}
-            </Link>
-            {c.verified && (
-              <BadgeCheck
-                size={16}
-                className="text-sky-deep"
-                aria-label="ยืนยันตัวตนแล้ว"
-              />
-            )}
-            {c.demo && <SampleTag />}
-            <span className="text-ink-2">{LEVEL_LABEL[c.level]}</span>
-            <span className="text-ink-2">
-              {s.reviewCount > 0 ? (
-                <>
-                  <Stars value={s.rating} /> ({s.reviewCount} รีวิว)
-                </>
-              ) : (
-                "ยังไม่มีรีวิว"
-              )}
-            </span>
-          </div>
-
-          {(c.demo || s.cover) && (
-            <div className={cn("mt-6 overflow-hidden rounded-2xl bg-n-100", c.demo ? "aspect-[5/2]" : "aspect-[16/9]")}>
-              {c.demo ? (
-                <SampleCover
-                  category={s.category}
-                  line={`@${c.handle}`}
-                  size={21}
-                />
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={s.cover}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              )}
-            </div>
-          )}
-
-          {!c.demo && c.portfolio.length > 0 && (
-            <div className="-mx-4 mt-4 flex gap-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-              {c.portfolio.map((p, i) => (
-                <figure key={p.id ?? i} className="w-[120px] shrink-0">
-                  {p.thumb ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={p.thumb}
-                      alt=""
-                      className="aspect-[9/16] w-full rounded-xl object-cover ring-1 ring-ink/10"
-                    />
-                  ) : (
-                    <span className="grid aspect-[9/16] w-full place-items-center rounded-xl bg-n-100 text-n-400 ring-1 ring-ink/10">
-                      <PlatformIcon p={p.platform} size={24} />
-                    </span>
-                  )}
-                  <figcaption className="mt-1 text-xs leading-snug text-ink-2">
-                    <span className="line-clamp-1">{p.title}</span>
-                    <span className="flex items-center gap-1 text-muted">
-                      <PlatformIcon p={p.platform} size={11} /> {count(p.views)}{" "}
-                      วิว
-                    </span>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          )}
-
-          <section className="mt-10">
-            <h2 className="text-lg font-semibold">รายละเอียดงาน</h2>
-            <p className="mt-3 whitespace-pre-line text-base leading-relaxed">
-              {s.description}
-            </p>
-            <p className="mt-4 flex flex-wrap gap-3 text-sm text-ink-2">
-              ลงที่
-              {s.platforms.map((p) => (
-                <span key={p} className="flex items-center gap-1">
-                  <PlatformIcon p={p} size={14} /> {PLATFORMS[p]}
-                </span>
-              ))}
-            </p>
-          </section>
-
-          {s.faq.length > 0 && (
-            <section className="mt-10">
-              <h2 className="text-lg font-semibold">คำถามที่พบบ่อย</h2>
-              <dl className="mt-3 divide-y divide-line-2 border-y border-line-2">
-                {s.faq.map((f) => (
-                  <div key={f.q} className="py-3.5">
-                    <dt className="font-medium">{f.q}</dt>
-                    <dd className="mt-1 text-base text-ink-2">{f.a}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-
-          <section className="mt-10" aria-labelledby="rev-h">
-            <h2 id="rev-h" className="text-lg font-semibold">
-              รีวิวล่าสุด
-            </h2>
-            {sub.length > 0 && (
-              <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
-                {sub.map(([k, v]) => (
-                  <div key={k} className="text-sm">
-                    <dt className="text-ink-2">{SUB[k]}</dt>
-                    <dd>
-                      <Stars value={v} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {reviews.length === 0 && <p className="mt-3 text-sm text-ink-2">ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น</p>}
-            <ul className="mt-5 space-y-5">
-              {reviews.map((r) => (
-                <li key={r.id} className="border-t border-line-2 pt-4">
-                  <p className="flex flex-wrap items-center gap-2 text-sm">
-                    <b className="font-semibold">{r.buyerName}</b>
-                    <Stars value={r.rating} size={13} />
-                    <span className="text-muted">{thDate(r.at)}</span>
-                  </p>
-                  <p className="mt-1.5 text-base leading-relaxed">{r.text}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-
-        {/* packages */}
-        <aside className="lg:self-start">
-          <div className="overflow-hidden rounded-2xl border border-line bg-white">
-            <div
-              role="tablist"
-              aria-label="แพ็กเกจ"
-              className="grid border-b border-line"
-              style={{
-                gridTemplateColumns: `repeat(${s.packages.length}, minmax(0, 1fr))`,
-              }}
-            >
-              {s.packages.map((p) => (
-                <button
-                  key={p.tier}
-                  role="tab"
-                  type="button"
-                  aria-selected={tier === p.tier}
-                  onClick={() => setTier(p.tier)}
-                  className={cn(
-                    "border-b-2 px-2 py-3 text-sm font-medium transition-colors",
-                    tier === p.tier
-                      ? "border-ink text-ink"
-                      : "border-transparent text-ink-2 hover:text-ink",
-                  )}
-                >
-                  {p.name}
-                </button>
-              ))}
-            </div>
-            <div className="p-5">
-              <p className="tnum text-2xl font-bold leading-none">
-                {baht(pkg.price)}
-              </p>
-              <p className="mt-2 text-base">{pkg.description}</p>
-              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
-                <span className="flex items-center gap-1.5">
-                  <Clock size={14} /> ส่งงานใน {pkg.days} วัน
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <RotateCcw size={14} /> แก้ได้ {pkg.revisions} ครั้ง
-                </span>
-              </p>
-              <ul className="mt-4 space-y-1.5 text-sm">
-                {pkg.deliverables.map((x) => (
-                  <li key={x} className="flex gap-2">
-                    <Dash /> {x}
-                  </li>
-                ))}
-                <li className="flex gap-2 text-ink-2">
-                  <Dash /> สิทธิ์นำคลิปไปยิงแอด: {pkg.usageRights}
-                </li>
-              </ul>
-
-              {ownService ? (
-                <p className="mt-5 rounded-xl bg-n-50 px-3.5 py-3 text-sm text-ink-2">
-                  นี่คือบริการของคุณ
-                </p>
-              ) : (
-                <>
-                  <div className="mt-5 grid gap-5 border-t border-line-2 pt-5">
-                    <AdRightsPicker
-                      value={days}
-                      onChange={setAdDays}
-                      hint={days > included ? "นานกว่าที่แพ็กเกจนี้รวมไว้ คุยกับครีเอเตอร์ในแชตของออเดอร์ก่อนชำระเงิน" : undefined}
-                    />
-                    <Switch
-                      checked={handoff}
-                      onChange={setHandoff}
-                      label={`รับไฟล์โปรเจกต์ด้วย +${baht(FEES.editableHandoffThb)}`}
-                      sub="เปิดใน Edity แล้วแก้ข้อความ ราคา หรือช่วงเปิดคลิปเองได้ โดยไม่ต้องถ่ายใหม่"
-                    />
-                    <Field label="บอกครีเอเตอร์เพิ่ม" optional>
-                      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder="สินค้า จุดขาย คำที่ห้ามพูด วันที่อยากให้โพสต์" className={areaClass} />
-                    </Field>
-                  </div>
-                  <dl className="mt-5 space-y-1 text-sm">
-                    <div className="flex justify-between">
-                      <dt className="text-ink-2">ราคาแพ็กเกจ</dt>
-                      <dd className="tnum">{baht(pkg.price)}</dd>
-                    </div>
-                    {handoff && (
-                      <div className="flex justify-between">
-                        <dt className="text-ink-2">ไฟล์โปรเจกต์</dt>
-                        <dd className="tnum">{baht(FEES.editableHandoffThb)}</dd>
-                      </div>
-                    )}
-                    <div className="flex justify-between">
-                      <dt className="text-ink-2">ค่าบริการ Safe Pay {feePct}%</dt>
-                      <dd className="tnum">{baht(fee)}</dd>
-                    </div>
-                    <div className="flex justify-between border-t border-line-2 pt-1.5 text-base font-semibold">
-                      <dt>รวมที่ต้องชำระ</dt>
-                      <dd className="tnum">{baht(work + fee)}</dd>
-                    </div>
-                  </dl>
-                  {user ? (
-                    <Button
-                      className="mt-4 w-full"
-                      size="lg"
-                      onClick={() => void order()}
-                      disabled={busy}
-                    >
-                      {busy ? "กำลังสร้างออเดอร์…" : "จ้างแพ็กเกจนี้ ไปชำระเงิน"}
-                    </Button>
-                  ) : (
-                    <Link
-                      href={signInHref(`/hire/services/${s.id}`)}
-                      className="mt-4 flex h-13 w-full items-center justify-center rounded-full bg-ink font-semibold text-white"
-                    >
-                      เข้าสู่ระบบเพื่อจ้าง
-                    </Link>
-                  )}
-                  <Problem className="mt-3">{error}</Problem>
-                  <p className="mt-3 text-sm leading-relaxed text-ink-2">
-                    ยังไม่ตัดเงินตอนนี้ หน้าถัดไปมีข้อตกลงของงานให้อ่านก่อนชำระเข้า Safe Pay ครีเอเตอร์ได้รับเงินเมื่อคุณยืนยันงาน
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-8 text-sm">
-            <div className="flex items-center gap-3">
-              <Initial name={c.name} image={c.avatar} size={44} />
+      <div className={cn(SPLIT, "!mt-2")}>
+        <div className={LEAD}>
+          <Card as="article" aria-labelledby="svc-h">
+            <h1 id="svc-h" className="text-2xl font-semibold md:text-3xl">
+              {s.title}
+            </h1>
+            <div className="mt-3 flex items-center gap-3">
+              <Face name={c.name} image={c.avatar} size={48} />
               <div className="min-w-0">
-                <p className="truncate font-semibold">{c.name}</p>
-                <Facts className="text-ink-2">
-                  {`@${c.handle}`}
-                  {c.city}
+                <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <Link href={`/hire/creators/${c.id}`} className="text-base font-medium hover:underline">
+                    {c.name}
+                  </Link>
+                  {c.verified && <Verified />}
+                  {c.demo && <SampleTag className="ml-1" />}
+                </p>
+                <Facts className="text-sm text-ink-2">
+                  {LEVEL_LABEL[c.level]}
+                  {s.reviewCount > 0 ? (
+                    <>
+                      <Stars value={s.rating} /> ({s.reviewCount} รีวิว)
+                    </>
+                  ) : (
+                    "ยังไม่มีรีวิว"
+                  )}
                 </Facts>
               </div>
             </div>
-            {c.score !== undefined && (
-              <p className="mt-3 text-ink-2">
-                <b className="tnum text-lg font-semibold text-ink">{c.score}</b>/100 Edity Score จากงานที่จบบน Edity
-              </p>
+
+            {(c.demo || s.cover) && (
+              <div className={cn("mt-5 overflow-hidden rounded-2xl bg-n-100", c.demo ? "aspect-[5/2] @2xl:aspect-[9/2]" : "aspect-[16/9]")}>
+                {c.demo ? (
+                  <SampleCover category={s.category} line={`@${c.handle}`} size={21} />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.cover} alt="" className="h-full w-full object-cover" />
+                )}
+              </div>
             )}
-            {c.demo || c.completedOrders > 0 ? (
-              <dl className="mt-4 divide-y divide-line-2 border-y border-line-2">
-                {c.responseHours > 0 && <Stat label="ตอบกลับใน" value={`ราว ${c.responseHours} ชม.`} />}
-                <Stat label="ส่งงานตรงเวลา" value={`${c.onTimePct}%`} />
-                <Stat label="งานที่เสร็จ" value={`${c.completedOrders} งาน`} />
-                <Stat label="ลูกค้าจ้างซ้ำ" value={`${c.repeatClients} ราย`} />
+
+            {!c.demo && c.portfolio.length > 0 && (
+              <div className="no-scrollbar -mx-4.5 mt-5 flex gap-3 overflow-x-auto px-4.5 sm:-mx-6 sm:px-6">
+                {c.portfolio.map((p, i) => (
+                  <figure key={p.id ?? i} className="w-[132px] shrink-0">
+                    {p.thumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.thumb} alt="" className="aspect-[9/16] w-full rounded-2xl object-cover" />
+                    ) : (
+                      <span className="grid aspect-[9/16] w-full place-items-center rounded-2xl bg-n-100 text-n-400">
+                        <PlatformIcon p={p.platform} size={24} />
+                      </span>
+                    )}
+                    <figcaption className="mt-1.5 text-sm">
+                      <span className="line-clamp-1">{p.title}</span>
+                      <span className="tnum flex items-center gap-1 text-xs text-ink-2">
+                        <PlatformIcon p={p.platform} size={12} /> {count(p.views)} วิว
+                      </span>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card aria-labelledby="pkg-h">
+            <CardHead id="pkg-h" title="แพ็กเกจ" />
+            <Options
+              label="แพ็กเกจ"
+              className={cn("mt-4", s.packages.length > 2 ? "@3xl:grid-cols-3" : s.packages.length === 1 && "!grid-cols-[minmax(0,1fr)]")}
+              value={pkg.tier}
+              onChange={setTier}
+              options={s.packages.map((p) => ({
+                key: p.tier,
+                title: p.name,
+                text: (
+                  <>
+                    <span className="tnum my-0.5 block text-2xl font-semibold text-ink">{baht(p.price)}</span>
+                    ส่งงานใน {p.days} วัน แก้ได้ {p.revisions} ครั้ง
+                  </>
+                ),
+              }))}
+            />
+            <p className="mt-5 text-base">{pkg.description}</p>
+            <ul className="mt-2 space-y-1.5 text-base">
+              {pkg.deliverables.map((x) => (
+                <li key={x} className="flex gap-2.5">
+                  <Dash /> {x}
+                </li>
+              ))}
+              {pkg.usageRights && (
+                <li className="flex gap-2.5 text-ink-2">
+                  <Dash /> สิทธิ์นำคลิปไปยิงแอด: {pkg.usageRights}
+                </li>
+              )}
+            </ul>
+
+            {!ownService && (
+              <div className="mt-6 grid gap-5 border-t border-line-2 pt-5">
+                <AdRightsPicker value={days} onChange={setAdDays} hint={days > included ? "นานกว่าที่แพ็กเกจนี้รวมไว้ คุยกับครีเอเตอร์ในแชตของออเดอร์ก่อนชำระเงิน" : undefined} />
+                <Switch
+                  checked={handoff}
+                  onChange={setHandoff}
+                  label={`รับไฟล์โปรเจกต์ด้วย +${baht(FEES.editableHandoffThb)}`}
+                  sub="เปิดใน Edity แล้วแก้ข้อความ ราคา หรือช่วงเปิดคลิปเองได้ โดยไม่ต้องถ่ายใหม่"
+                />
+                <Field label="บอกครีเอเตอร์เพิ่ม" optional>
+                  <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder="สินค้า จุดขาย คำที่ห้ามพูด วันที่อยากให้โพสต์" className={areaClass} />
+                </Field>
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {/* what it comes to, and the way on */}
+        <Card as="aside" tone="sky" aria-label="สรุปราคา" className={cn(SIDE, "lg:sticky lg:top-28 low:static")}>
+          {ownService ? (
+            <>
+              <p className="tnum text-3xl font-semibold">{baht(pkg.price)}</p>
+              <p className="mt-1 text-base text-n-700">นี่คือบริการของคุณ</p>
+            </>
+          ) : (
+            <>
+              <p className="text-lg font-medium">{pkg.name}</p>
+              <dl className="mt-1 divide-y divide-line">
+                <Pair name="ราคาแพ็กเกจ">{baht(pkg.price)}</Pair>
+                {handoff && <Pair name="ไฟล์โปรเจกต์">{baht(FEES.editableHandoffThb)}</Pair>}
+                <Pair name={`ค่าบริการ Safe Pay ${feePct}%`}>{baht(fee)}</Pair>
+                <Pair name="รวมที่ต้องชำระ" strong>
+                  <span className="text-2xl">{baht(total)}</span>
+                </Pair>
               </dl>
-            ) : (
-              <p className="mt-3 text-ink-2">ยังไม่มีงานที่ทำผ่าน Edity ดูผลงานและช่องจริงในโปรไฟล์ประกอบการตัดสินใจ</p>
-            )}
-            {c.demo && (
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-                <SampleTag /> ตัวเลขของโปรไฟล์ตัวอย่าง
-              </p>
-            )}
-            <Link
-              href={`/hire/creators/${c.handle}`}
-              className="mt-2 inline-flex min-h-10 items-center font-medium text-sky-deep hover:underline"
-            >
-              ดูโปรไฟล์และผลงานทั้งหมด
-            </Link>
-          </div>
-        </aside>
+              {main("mt-3 w-full max-lg:hidden short:!inline-flex")}
+              <Problem className="mt-3">{error}</Problem>
+              <p className="mt-3 text-sm text-n-700">ยังไม่ตัดเงินตอนนี้ หน้าถัดไปมีข้อตกลงของงานให้อ่านก่อนชำระเข้า Safe Pay ครีเอเตอร์ได้รับเงินเมื่อคุณยืนยันงาน</p>
+            </>
+          )}
+        </Card>
+
+        <div className={REST}>
+          <Card aria-labelledby="desc-h">
+            <CardHead id="desc-h" title="รายละเอียดงาน" />
+            <p className="mt-2 max-w-[68ch] whitespace-pre-line text-base">{s.description}</p>
+            <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
+              ลงที่
+              {s.platforms.map((p) => (
+                <span key={p} className="flex items-center gap-1.5 text-ink">
+                  <PlatformIcon p={p} size={16} /> {PLATFORMS[p]}
+                </span>
+              ))}
+            </p>
+          </Card>
+
+          {s.faq.length > 0 && (
+            <Card aria-labelledby="faq-h">
+              <CardHead id="faq-h" title="คำถามที่พบบ่อย" />
+              <dl className="mt-2 divide-y divide-line-2">
+                {s.faq.map((f) => (
+                  <div key={f.q} className="py-3.5 last:pb-0">
+                    <dt className="text-base font-medium">{f.q}</dt>
+                    <dd className="mt-0.5 max-w-[68ch] text-base text-ink-2">{f.a}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          )}
+
+          <ReviewList reviews={reviews} scores />
+          <WorkRecord c={c} person />
+        </div>
       </div>
 
       {(d.more.length > 0 || d.similar.length > 0) && (
-        <section className="mt-16 border-t border-line-2 pt-10">
-          <h2 className="text-xl font-semibold">
+        <section className="mt-9" aria-labelledby="more-h">
+          <h2 id="more-h" className="text-xl font-semibold">
             {d.more.length ? `บริการอื่นของ ${c.name}` : "บริการใกล้เคียง"}
           </h2>
-          <ServiceRows items={(d.more.length ? d.more : d.similar).slice(0, 4)} className="mt-5" />
+          <ServiceRows items={(d.more.length ? d.more : d.similar).slice(0, 4)} className="mt-3" />
         </section>
       )}
-    </div>
+
+      {!ownService && (
+        <SaveBar className={PHONE_BAR}>
+          <span className="tnum min-w-0 truncate text-lg font-semibold">{baht(total)}</span>
+          {main("ml-auto !h-12 shrink-0 !px-5 !text-base")}
+        </SaveBar>
+      )}
+    </Page>
+  );
+}
+
+const SUB = { response: "ตอบไว", service: "บริการ", skill: "ฝีมือ", value: "คุ้มราคา" } as const;
+
+/** what people who hired said; `scores` adds the average for each side of the work */
+export function ReviewList({ reviews, scores }: { reviews: Review[]; scores?: boolean }) {
+  return (
+    <Card aria-labelledby="rev-h">
+      <CardHead id="rev-h" title="รีวิวล่าสุด" />
+      {reviews.length === 0 && <p className="mt-1 text-sm text-ink-2">ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น</p>}
+      {scores && reviews.length > 0 && (
+        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl bg-n-100 px-4 py-3.5 @xl:grid-cols-4">
+          {(Object.keys(SUB) as (keyof typeof SUB)[]).map((k) => (
+            <div key={k} className="flex flex-col text-sm">
+              <dt className="text-ink-2">{SUB[k]}</dt>
+              <dd className="order-first text-lg">
+                <Stars value={reviews.reduce((a, r) => a + r.scores[k], 0) / reviews.length} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <ul className="mt-2 divide-y divide-line-2">
+        {reviews.map((r) => (
+          <li key={r.id} className="py-4 last:pb-0">
+            <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+              <b className="text-base font-medium">{r.buyerName}</b>
+              <Stars value={r.rating} size={13} />
+              <span className="ml-auto text-ink-2">{thDate(r.at)}</span>
+            </p>
+            <p className="mt-1 max-w-[68ch] text-base">{r.text}</p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** how this creator has worked so far; `person` names them first, for a page that is about something else */
+export function WorkRecord({ c, person }: { c: CreatorProfile & { score?: number }; person?: boolean }) {
+  const known = c.demo || c.completedOrders > 0;
+  const none = person ? "ยังไม่มีงานที่ทำผ่าน Edity ดูผลงานและช่องจริงในโปรไฟล์ประกอบการตัดสินใจ" : "ยังไม่มีงานที่ทำผ่าน Edity ดูผลงานและช่องจริงประกอบการตัดสินใจ";
+  return (
+    <Card aria-label="การทำงานบน Edity">
+      {person && (
+        <div className="mb-3 flex items-center gap-3.5">
+          <Face name={c.name} image={c.avatar} size={52} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-lg font-medium">{c.name}</p>
+            <Facts className="text-sm text-ink-2">
+              {`@${c.handle}`}
+              {c.city || null}
+            </Facts>
+          </div>
+        </div>
+      )}
+      {c.score !== undefined && (
+        <div className="mb-2">
+          <p className="text-sm text-ink-2">
+            Edity Score <b className="tnum ml-1 text-2xl font-semibold text-ink">{c.score}</b>/100
+          </p>
+          <p className="text-sm text-ink-2">คิดจากรีวิว การส่งตรงเวลา และจำนวนงานที่จบบน Edity</p>
+        </div>
+      )}
+      {known ? (
+        <dl className="divide-y divide-line-2">
+          {c.responseHours > 0 && <Stat label="ตอบกลับใน" value={`ราว ${c.responseHours} ชม.`} />}
+          <Stat label="ส่งงานตรงเวลา" value={`${c.onTimePct}%`} />
+          <Stat label="งานที่เสร็จ" value={`${c.completedOrders} งาน`} />
+          <Stat label="ลูกค้าจ้างซ้ำ" value={`${c.repeatClients} ราย`} />
+        </dl>
+      ) : (
+        <p className="text-sm text-ink-2">{none}</p>
+      )}
+      {person && c.demo && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-2">
+          <SampleTag /> ตัวเลขของโปรไฟล์ตัวอย่าง
+        </p>
+      )}
+      {person && (
+        <Link href={`/hire/creators/${c.handle}`} className="mt-1 inline-flex min-h-11 items-center text-sm text-sky-deep hover:text-ink hover:underline">
+          ดูโปรไฟล์และผลงานทั้งหมด
+        </Link>
+      )}
+    </Card>
   );
 }
 
 export function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
-      <dt className="text-ink-2">{label}</dt>
-      <dd className="tnum font-medium">{value}</dd>
-    </div>
-  );
+  return <Pair name={label}>{value}</Pair>;
 }

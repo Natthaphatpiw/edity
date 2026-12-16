@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { fmtClock } from "@/lib/editor/timescale";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -39,8 +40,8 @@ export function IconButton({
       aria-pressed={active === undefined ? undefined : active}
       title={keys ? `${label} (${keyLabel(keys, mod)})` : label}
       className={cx(
-        "grid h-8 min-w-10 shrink-0 place-items-center rounded-lg px-1.5 transition-colors disabled:pointer-events-none disabled:opacity-35 pointer-coarse:h-11 mouse:min-w-8",
-        active ? "bg-sky-tint text-sky-ink" : "text-n-700 hover:bg-n-100 hover:text-ed-text",
+        "grid h-8 min-w-10 shrink-0 place-items-center rounded-full px-1.5 transition-colors disabled:pointer-events-none disabled:opacity-35 pointer-coarse:h-11 mouse:min-w-8",
+        active ? "bg-ed-text text-white" : "text-n-700 hover:bg-n-100 hover:text-ed-text",
         className,
       )}
       {...rest}
@@ -52,7 +53,7 @@ export function IconButton({
 
 export function Section({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <section className="border-b border-ed-line px-4 py-3.5 last:border-b-0">
+    <section className="mx-4 border-b border-line-2 py-4 last:border-b-0">
       <div className="mb-2.5 flex min-h-6 items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-ed-text">{title}</h3>
         {right}
@@ -124,7 +125,7 @@ export function Slider({
   );
 }
 
-const field = "rounded-md bg-ed-panel ring-1 ring-ed-line transition-shadow focus-within:ring-ed-accent";
+const field = "rounded-lg bg-n-100 ring-1 ring-transparent transition-shadow focus-within:bg-white focus-within:ring-ed-accent";
 
 export function NumberField({
   value,
@@ -133,6 +134,7 @@ export function NumberField({
   min,
   max,
   suffix,
+  decimals = 3,
 }: {
   value: number;
   onChange: (v: number) => void;
@@ -140,13 +142,15 @@ export function NumberField({
   min?: number;
   max?: number;
   suffix?: string;
+  /** digits after the point that are shown; times go down to a microsecond (6) */
+  decimals?: number;
 }) {
   return (
     <div className={cx("flex items-center", field)}>
       <input
         type="number"
         className="w-full bg-transparent px-2 py-1.5 text-xs tabular-nums text-ed-text outline-none pointer-coarse:min-h-11"
-        value={Number.isFinite(value) ? +value.toFixed(3) : 0}
+        value={Number.isFinite(value) ? +value.toFixed(decimals) : 0}
         step={step}
         min={min}
         max={max}
@@ -168,7 +172,7 @@ export function ColorField({ value, onChange }: { value: string; onChange: (v: s
         type="color"
         value={hex}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 w-10 cursor-pointer rounded-md border border-ed-line bg-ed-panel p-0.5 pointer-coarse:h-11"
+        className="h-8 w-10 cursor-pointer rounded-lg border border-ed-line bg-ed-panel p-0.5 pointer-coarse:h-11"
       />
       <input
         value={value}
@@ -229,8 +233,8 @@ export function Chip({ active, onClick, children, disabled }: { active?: boolean
       disabled={disabled}
       aria-pressed={active === undefined ? undefined : active}
       className={cx(
-        "rounded-lg px-2.5 py-1.5 text-xs ring-1 transition-colors disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
-        active ? "bg-sky-tint font-medium text-sky-ink ring-sky-deep/40" : "bg-ed-panel text-n-700 ring-ed-line hover:ring-n-400",
+        "min-h-8 rounded-full px-3 py-1 text-xs transition-colors disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        active ? "bg-ed-text font-medium text-white" : "bg-n-100 text-n-700 hover:bg-n-200 hover:text-ed-text",
       )}
     >
       {children}
@@ -238,10 +242,10 @@ export function Chip({ active, onClick, children, disabled }: { active?: boolean
   );
 }
 
-/** a row of tabs under a panel header; the current one carries the lime dot the rest of Edity uses for "you are here" */
+/** a row of tabs under a panel header; the current one is an ink pill */
 export function Tabs<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="ed-scroll flex shrink-0 gap-1 overflow-x-auto border-b border-ed-line px-2">
+    <div role="tablist" aria-label={label} className="no-scrollbar flex shrink-0 gap-0.5 overflow-x-auto px-3 pb-1 pt-1">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -252,12 +256,11 @@ export function Tabs<T extends string>({ value, options, onChange, label }: { va
             aria-selected={on}
             onClick={() => onChange(o.value)}
             className={cx(
-              "relative shrink-0 whitespace-nowrap px-2.5 py-2.5 text-sm transition-colors pointer-coarse:min-h-11",
-              on ? "font-semibold text-ed-text" : "text-ed-muted hover:text-ed-text",
+              "min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-xs transition-colors pointer-coarse:min-h-11 pointer-coarse:px-4 pointer-coarse:text-sm",
+              on ? "bg-ed-text font-medium text-white" : "text-n-700 hover:bg-n-100 hover:text-ed-text",
             )}
           >
             {o.label}
-            {on && <span aria-hidden className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-lime ring-1 ring-lime-deep" />}
           </button>
         );
       })}
@@ -277,17 +280,11 @@ export function Kbd({ children }: { children: ReactNode }) {
 /** buttons the editor shares: one ink pill for the main action of an area, a line button for the rest */
 export const btn = {
   ink: "inline-flex items-center justify-center gap-1.5 rounded-full bg-ed-text px-4 text-sm font-semibold text-white transition-colors hover:bg-n-700 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
-  line: "inline-flex items-center justify-center gap-1.5 rounded-full border border-ed-line bg-ed-panel px-3.5 text-sm font-medium text-ed-text transition-colors hover:border-n-400 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
-  sky: "inline-flex items-center justify-center gap-1.5 rounded-full bg-sky-tint px-3.5 text-sm font-semibold text-sky-ink transition-colors hover:bg-note-sky active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
+  line: "inline-flex items-center justify-center gap-1.5 rounded-full bg-n-100 px-3.5 text-sm font-medium text-ed-text transition-colors hover:bg-n-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
+  sky: "inline-flex items-center justify-center gap-1.5 rounded-full bg-note-sky px-3.5 text-sm font-semibold text-sky-ink transition-colors hover:bg-sky-2/70 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
 };
 
 /** a quiet text action in a section header ("reset", "clear"); grows to a 40px target on phones */
 export const textAction = "rounded text-xs underline-offset-2 hover:underline -my-2 mouse:my-0 pointer-coarse:min-h-11 px-2 mouse:px-1";
 
-export const fmtTime = (t: number, withMs = false) => {
-  const m = Math.floor(t / 60);
-  const s = Math.floor(t % 60);
-  const base = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  if (!withMs) return base;
-  return `${base}.${String(Math.floor((t % 1) * 100)).padStart(2, "0")}`;
-};
+export const fmtTime = (t: number, withMs = false) => fmtClock(t, withMs ? 2 : 0);

@@ -1,12 +1,12 @@
 "use client";
 
 /** Paying to have a job post shown first. The price and the number of days come from the API. */
-import { Megaphone } from "lucide-react";
 import { useApi } from "@/lib/api/hooks";
 import type { JobPost, PaymentCatalog } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { baht, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Duo } from "@/components/ui/Duo";
 
 type Addon = PaymentCatalog["addons"][number];
 
@@ -28,7 +28,6 @@ export function FeatureJob({ job, addon, onDone }: { job: Pick<JobPost, "id" | "
           <Button
             variant="line"
             size="sm"
-            className="h-10"
             onClick={() =>
               openCheckout({
                 kind: "job_featured",
@@ -39,7 +38,7 @@ export function FeatureJob({ job, addon, onDone }: { job: Pick<JobPost, "id" | "
               })
             }
           >
-            <Megaphone size={15} aria-hidden /> {job.featured ? `ต่ออีก ${addon.days} วัน` : "ดันขึ้นบนสุด"} {baht(addon.priceThb)}
+            <Duo name="megaphone" size={18} /> {job.featured ? `ต่ออีก ${addon.days} วัน` : "ดันขึ้นบนสุด"} {baht(addon.priceThb)}
           </Button>
           {!job.featured && <span>แสดงก่อนประกาศอื่น {addon.days} วัน</span>}
         </>

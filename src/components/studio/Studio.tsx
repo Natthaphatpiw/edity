@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Download, PencilLine, RotateCcw, Send, TriangleAlert, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { createProject } from "@/lib/editor/ops";
 import { ASPECT_SIZES } from "@/lib/editor/types";
@@ -19,7 +19,7 @@ import { styleHighlights, type StyleDNA } from "@/lib/ai/reference";
 import { ensureSignedIn, loadMemory, useSession } from "@/lib/api/session";
 import { aiBlocked, api, needsPlan, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
 import { useCheckout } from "@/lib/billing/checkout-store";
-import { Switch } from "@/components/workspace/form";
+import { areaClass, Switch } from "@/components/workspace/form";
 import { clearParked, saveParked, takeParked } from "@/lib/studio/park";
 import { aiStatus } from "@/lib/api/ai";
 import type { StyleProfile } from "@/lib/api/types";
@@ -28,9 +28,14 @@ import { creditLine } from "@/lib/ai/images";
 import type { ImageCredit } from "@/lib/editor/types";
 import { cn } from "@/lib/util/format";
 import { ClarifyCards } from "@/components/ai/ClarifyCards";
-import { Note } from "@/components/ui/Note";
-import { Mark } from "@/components/ui/Marks";
 import { Button, buttonClass } from "@/components/ui/Button";
+import { Card, CardHead, IconTile } from "@/components/ui/Card";
+import { Duo } from "@/components/ui/Duo";
+import { Mark } from "@/components/ui/Marks";
+import { Note } from "@/components/ui/Note";
+import { Page } from "@/components/ui/PageHead";
+import { chipClass } from "@/components/ui/Pick";
+import { SkyTop } from "@/components/ui/SkyTop";
 import { SaveClip } from "@/components/clips/SaveClip";
 import { Mascot } from "@/components/mascot/Mascot";
 import { WaitBar, WaitingStory, WaitingTips, useEasedProgress } from "@/components/mascot/Waiting";
@@ -38,6 +43,7 @@ import { previewFootage, renderProject } from "@/lib/clips/render";
 import { orderDesk, takeDesk, type DeskBrief } from "@/lib/studio/handoff";
 import { countExport } from "@/lib/templates/open";
 import { OutOfCredits } from "./OutOfCredits";
+import { Stage } from "./Stage";
 import { StyleDesk } from "./StyleDesk";
 import { Facts as FileFacts } from "@/components/ui/Facts";
 
@@ -72,6 +78,8 @@ export function Studio() {
   const [desk, setDesk] = useState<DeskBrief | null>(null);
   /** pictures sent from the standalone /images page */
   const [stagedPictures] = useState<StagedPicture[]>(() => useIntake.getState().stagedPictures);
+  /** clips and way of working picked on the home page */
+  const [fromHome] = useState(() => useIntake.getState().desk);
   const [result, setResult] = useState<AIRunResult | null>(null);
   const [lastReply, setLastReply] = useState<string | null>(null);
   const [fix, setFix] = useState("");
@@ -136,6 +144,7 @@ export function Studio() {
   // files handed over from the home desk, /images page, or kept while the creator went to sign in
   useEffect(() => {
     if (useIntake.getState().stagedPictures.length) useIntake.getState().takeStagedPictures();
+    useIntake.setState({ desk: null });
     const i = useIntake.getState().take();
     if (i?.manual) router.replace("/editor");
     else if (i) {
@@ -378,89 +387,95 @@ export function Studio() {
   /* ---------------- compose ---------------- */
   if (phase === "compose")
     return (
-      <div className="mx-auto max-w-[1240px] px-4 pb-10 pt-8 sm:px-6 md:pt-10">
-        <h1 className="text-2xl font-bold leading-tight tracking-[-0.01em] md:text-3xl">ตัดคลิปใหม่</h1>
-        <p className="mt-2 max-w-[62ch] text-ink-2">
-          ส่งคลิปต้นแบบให้ Edity ตัดตาม หรือให้ Edity คิดแนวและตัดให้เอง ผลลัพธ์เปิดแก้ต่อใน Editor ได้ทุกชิ้น อยากตัดเองก็เปิด Editor ได้เลย
-        </p>
-        {desk && (
-          <div className="mt-5 flex max-w-[720px] items-start gap-3 rounded-xl bg-sky-tint px-4 py-3 text-sm">
-            <p className="min-w-0 flex-1">
-              <span className="font-semibold">{desk.from}</span> ใส่ไว้ในช่องคำสั่งแล้ว เลือกคลิปที่ถ่ายได้เลย
-            </p>
-            <button type="button" onClick={() => setDesk(null)} aria-label="ไม่ใช้" className="-my-1 grid size-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-white">
-              <X size={16} />
-            </button>
-          </div>
-        )}
-        <div className="mt-7">
+      <>
+        <SkyTop tall />
+        <Page>
           <StyleDesk
             key={desk ? desk.text : stagedPictures.length ? `staged-${stagedPictures.length}` : "blank"}
-            initialMode={desk || stagedPictures.length ? "brief" : undefined}
+            initialMode={desk || stagedPictures.length ? "brief" : fromHome?.mode}
+            initialFootage={fromHome?.footage}
             initialBrief={desk?.text}
             initialPictures={stagedPictures.length ? stagedPictures : undefined}
-            compact
             onSubmit={(i) => void start(i)}
             onManual={(i) => openEditorWith(i, router)}
             saved={saved.map((x) => ({ id: x.id, name: x.name, notes: styleHighlights(x.dna) }))}
+            notice={
+              desk && (
+                <Note className="flex items-center gap-3 !py-2 pr-2">
+                  <p className="min-w-0 flex-1 py-1 text-sm">
+                    <span className="font-medium">{desk.from}</span> ใส่ไว้ในช่องคำสั่งแล้ว เลือกคลิปที่ถ่ายได้เลย
+                  </p>
+                  <button type="button" onClick={() => setDesk(null)} aria-label="ไม่ใช้" className="grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-white">
+                    <X size={16} />
+                  </button>
+                </Note>
+              )
+            }
+            memory={
+              user && memOn !== null ? (
+                <Switch
+                  lead={<IconTile name="pen" />}
+                  checked={memOn}
+                  onChange={switchMemory}
+                  label="ใช้ความจำของฉันกับคลิปนี้"
+                  sub={
+                    memOn ? (
+                      <>
+                        Edity ตัดตามสไตล์และกฎที่จำไว้ แล้วจดสิ่งที่คุณขอแก้ไว้ใช้ครั้งหน้า{" "}
+                        <Link href="/account#memory" className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:text-ink hover:underline">
+                          ดูสิ่งที่จำไว้
+                        </Link>
+                      </>
+                    ) : (
+                      "ปิดอยู่ Edity จะตัดเหมือนเพิ่งรู้จักคุณ ไม่อ่านและไม่จดอะไรเพิ่ม ของเดิมที่จำไว้ยังอยู่ เปิดกลับมาใช้ได้ทุกเมื่อ"
+                    )
+                  }
+                />
+              ) : !user ? (
+                <p className="flex items-center gap-3.5 text-sm text-ink-2">
+                  <IconTile name="pen" />
+                  <span>
+                    <Link href={signInHref("/studio")} className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:text-ink hover:underline">
+                      เข้าสู่ระบบ
+                    </Link>{" "}
+                    แล้ว Edity จะจำสไตล์จากคลิปตัวอย่างและสิ่งที่คุณขอแก้ไว้ ครั้งหน้าไม่ต้องส่งคลิปตัวอย่างซ้ำ
+                  </span>
+                </p>
+              ) : null
+            }
           />
-        </div>
-        {user && memOn !== null && (
-          <div className="mt-8 max-w-[62ch] border-t border-line-2 pt-5">
-            <Switch
-              checked={memOn}
-              onChange={switchMemory}
-              label="ใช้ความจำของฉันกับคลิปนี้"
-              sub={
-                memOn ? (
-                  <>
-                    Edity ตัดตามสไตล์และกฎที่จำไว้ แล้วจดสิ่งที่คุณขอแก้ไว้ใช้ครั้งหน้า{" "}
-                    <Link href="/account#memory" className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:underline">
-                      ดูสิ่งที่จำไว้
-                    </Link>
-                  </>
-                ) : (
-                  "ปิดอยู่ Edity จะตัดเหมือนเพิ่งรู้จักคุณ ไม่อ่านและไม่จดอะไรเพิ่ม ของเดิมที่จำไว้ยังอยู่ เปิดกลับมาใช้ได้ทุกเมื่อ"
-                )
-              }
-            />
-          </div>
-        )}
-        {!user && (
-          <p className="mt-8 max-w-[62ch] border-t border-line-2 pt-5 text-sm text-ink-2">
-            <Link href={signInHref("/studio")} className="font-medium text-sky-deep hover:underline">
-              เข้าสู่ระบบ
-            </Link>{" "}
-            แล้ว Edity จะจำสไตล์จากคลิปตัวอย่างและสิ่งที่คุณขอแก้ไว้ ครั้งหน้าไม่ต้องส่งคลิปตัวอย่างซ้ำ
-          </p>
-        )}
-      </div>
+        </Page>
+      </>
     );
 
   /* ---------------- sign in first ---------------- */
   if (phase === "signin")
     return (
-      <div className="mx-auto max-w-[520px] px-4 py-16">
-        <h1 className="text-2xl font-bold leading-snug">เข้าสู่ระบบก่อนให้ Edity ตัดคลิป</h1>
-        <p className="mt-2 max-w-[48ch] text-ink-2">
-          งานที่ AI ทำใช้เครดิตของบัญชี{bonus ? ` สมัครใหม่ได้ ${bonus} เครดิตฟรี` : " สมัครใหม่ได้เครดิตฟรี"}
-          {intake?.footage.length ? ` คลิปที่เลือกไว้ ${intake.footage.length} ไฟล์ยังอยู่ครบ เข้าสู่ระบบแล้วเริ่มตัดต่อทันที` : ""}
-        </p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Button onClick={() => void goSignIn()} disabled={leaving}>
+      <Stage
+        star
+        title="เข้าสู่ระบบก่อนให้ Edity ตัดคลิป"
+        sub={
+          <>
+            งานที่ AI ทำใช้เครดิตของบัญชี{bonus ? ` สมัครใหม่ได้ ${bonus} เครดิตฟรี` : " สมัครใหม่ได้เครดิตฟรี"}
+            {intake?.footage.length ? ` คลิปที่เลือกไว้ ${intake.footage.length} ไฟล์ยังอยู่ครบ เข้าสู่ระบบแล้วเริ่มตัดต่อทันที` : ""}
+          </>
+        }
+      >
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5 max-sm:[&>*]:w-full">
+          <Button size="lg" onClick={() => void goSignIn()} disabled={leaving}>
             {leaving ? "กำลังเก็บคลิปไว้ให้…" : "เข้าสู่ระบบหรือสมัครฟรี"}
           </Button>
           {intake && !video && (
-            <Button variant="line" onClick={() => openEditorWith(intake, router)}>
+            <Button size="lg" variant="line" onClick={() => openEditorWith(intake, router)}>
               ตัดต่อเองใน Editor
             </Button>
           )}
         </div>
-        <p className="mt-4 max-w-[48ch] text-sm text-ink-2">ตัดต่อเองและใช้เทมเพลตได้โดยไม่ต้องมีบัญชี</p>
-        <button type="button" onClick={() => (video ? setPhase("done") : reset())} className="mt-6 text-sm text-ink-2 underline-offset-4 hover:underline">
+        <p className="mt-4 text-sm text-ink-2">ตัดต่อเองและใช้เทมเพลตได้โดยไม่ต้องมีบัญชี</p>
+        <Button variant="quiet" size="sm" className="mt-3" onClick={() => (video ? setPhase("done") : reset())}>
           {video ? "กลับไปที่คลิป" : "กลับไปเลือกไฟล์"}
-        </button>
-      </div>
+        </Button>
+      </Stage>
     );
 
   /* ---------------- out of credits ---------------- */
@@ -482,194 +497,213 @@ export function Studio() {
   /* ---------------- error ---------------- */
   if (phase === "error")
     return (
-      <div className="mx-auto max-w-[560px] px-4 py-20 text-center">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-bad-tint text-bad">
-          <TriangleAlert size={22} />
-        </span>
-        <h1 className="mt-4 text-2xl font-bold">ตัดคลิปไม่สำเร็จ</h1>
-        <p className="mt-2 break-words text-ink-2">{error}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Button onClick={() => void (video ? revise("ลองอีกครั้ง") : intake ? start(intake) : reset())}>ลองอีกครั้ง</Button>
-          <Button variant="line" onClick={reset}>
+      <Stage star title="ตัดคลิปไม่สำเร็จ">
+        <p role="alert" className="mx-auto mt-3 w-fit max-w-full break-words rounded-2xl bg-bad-tint px-4 py-3 text-sm text-bad">
+          {error}
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5 max-sm:[&>*]:w-full">
+          <Button size="lg" onClick={() => void (video ? revise("ลองอีกครั้ง") : intake ? start(intake) : reset())}>
+            ลองอีกครั้ง
+          </Button>
+          <Button size="lg" variant="line" onClick={reset}>
             กลับไปเลือกไฟล์
           </Button>
-          <Button variant="quiet" onClick={() => router.push("/editor")}>
-            เปิดใน Editor
-          </Button>
         </div>
-      </div>
+        <Button variant="quiet" size="sm" className="mt-3" onClick={() => router.push("/editor")}>
+          เปิดใน Editor
+        </Button>
+      </Stage>
     );
 
   /* ---------------- working / rendering (before the first video) ---------------- */
+  if (!video && pendingClarify)
+    return (
+      <>
+        <SkyTop tall />
+        <Page>
+          <ClarifyCards
+            request={pendingClarify}
+            page
+            action={
+              <Button variant="quiet" onClick={cancel}>
+                ยกเลิก
+              </Button>
+            }
+            onSubmit={submitClarify}
+            onSkip={skipClarifyWithDefaults}
+          />
+        </Page>
+      </>
+    );
   // a black box on purpose: one heading, a story to watch, one bar. What the work consists of is not shown.
   if (!video)
     return (
-      <div className={cn("mx-auto px-4 pb-8 pt-6 sm:px-6 md:pt-10", pendingClarify ? "max-w-[1240px]" : "max-w-[720px]")}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold leading-tight tracking-[-0.01em] md:text-3xl">{pendingClarify ? "ขอถามก่อนตัด" : "Edity กำลังตัดคลิปให้คุณ"}</h1>
-            {!pendingClarify && <p className="mt-1.5 text-sm text-ink-2">ใช้เวลาราว 1 ถึง 3 นาที เปิดหน้านี้ค้างไว้ก่อนนะ</p>}
-          </div>
-          <button type="button" onClick={cancel} className="min-h-10 shrink-0 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-n-100 hover:text-ink">
-            ยกเลิก
-          </button>
-        </div>
-
-        {pendingClarify ? (
-          <div className="-mx-4 mt-2">
-            <ClarifyCards request={pendingClarify} theme="light" onSubmit={submitClarify} onSkip={skipClarifyWithDefaults} />
-          </div>
-        ) : (
-          <>
-            <WaitingStory run={startedAt} className="mt-3 md:mt-5" />
-            <WaitBar value={shownProgress} elapsed={clock(elapsed)} className="mt-1" />
-            <WaitingTips run={startedAt} className="mt-6 border-t border-line-2 pt-5" />
-          </>
-        )}
-      </div>
+      <Stage title="Edity กำลังตัดคลิปให้คุณ" sub="ใช้เวลาราว 1 ถึง 3 นาที เปิดหน้านี้ค้างไว้ก่อนนะ" className="!max-w-[640px]">
+        <WaitingStory run={startedAt} className="mt-2 short:mx-auto short:max-w-[300px]" />
+        <WaitBar value={shownProgress} elapsed={clock(elapsed)} className="mt-1 text-left" />
+        <WaitingTips run={startedAt} className="mt-6 rounded-2xl bg-n-100 py-3.5 pl-4 pr-3 text-left" />
+        <Button variant="quiet" size="sm" className="mt-4" onClick={cancel}>
+          ยกเลิก
+        </Button>
+      </Stage>
     );
 
   /* ---------------- result ---------------- */
   const busy = phase !== "done";
+  const { w, h } = ASPECT_SIZES[aspect];
+  const edit = !previewing && result?.kind === "edit" ? result : null;
+  const summary = plain(lastReply ?? (result?.kind === "edit" ? result.script.summary : ""));
   return (
-    <div className="mx-auto grid max-w-[1120px] grid-cols-[minmax(0,1fr)] gap-8 px-4 pb-10 pt-8 sm:px-6 md:grid-cols-[minmax(0,360px)_minmax(0,1fr)] md:gap-12 md:pt-10">
-      <div className="relative mx-auto w-full max-w-[360px]">
-        <div className="overflow-hidden rounded-3xl bg-n-900 shadow-object ring-1 ring-ink/80" style={{ aspectRatio: `${ASPECT_SIZES[aspect].w}/${ASPECT_SIZES[aspect].h}` }}>
-          <video key={video.url} src={video.url} controls playsInline autoPlay muted loop className="h-full w-full object-contain" />
-        </div>
-        {busy && (
-          <div className="absolute inset-0 grid place-items-center rounded-3xl bg-ink/75 p-6 text-center text-white">
-            <div className="w-full max-w-[220px]">
-              <Mascot size={84} action="think" className="mx-auto" />
-              <p className="mt-3 font-semibold">กำลังแก้คลิปตามที่ขอ</p>
-              <WaitBar value={shownProgress} elapsed={clock(elapsed)} tone="dark" className="mt-3 text-left" />
+    <>
+      <SkyTop tall />
+      <div className="wrap pb-10 pt-6 md:pt-10 short:pt-5">
+        <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
+          <section className="card grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,344px)_minmax(0,1fr)] md:gap-9" aria-labelledby="clip-ready">
+            <div className="relative self-start rounded-2xl bg-sky-tint p-4 sm:p-5">
+              {/* as large as fits the screen, in the clip's own shape */}
+              <div className="mx-auto overflow-hidden rounded-xl bg-n-900 shadow-object" style={{ aspectRatio: `${w}/${h}`, width: `min(100%, max(13rem, calc((100dvh - 11rem) * ${w / h})))` }}>
+                <video key={video.url} src={video.url} controls playsInline autoPlay muted loop className="h-full w-full object-contain" />
+              </div>
+              {busy && (
+                <div className="absolute inset-0 grid place-items-center rounded-2xl bg-ink/80 p-6 text-center text-white">
+                  <div className="w-full max-w-[220px]">
+                    <Mascot size={96} action="think" className="mx-auto" />
+                    <p className="mt-4 font-medium">กำลังแก้คลิปตามที่ขอ</p>
+                    <WaitBar value={shownProgress} elapsed={clock(elapsed)} tone="dark" className="mt-3 text-left" />
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        )}
-      </div>
 
-      <div className="min-w-0">
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-2xl font-bold leading-tight tracking-[-0.01em] md:text-3xl">{previewing ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว"}</h1>
-          <button type="button" onClick={reset} className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-n-100 hover:text-ink">
-            <RotateCcw size={14} /> คลิปใหม่
-          </button>
+            <div className="min-w-0 md:py-2">
+              <h1 id="clip-ready" className="text-3xl font-semibold md:text-4xl short:text-2xl">
+                {previewing ? "ตัวอย่าง 15 วินาทีแรก" : "คลิปพร้อมโพสต์แล้ว"}
+              </h1>
+              {summary && <p className="mt-1.5 max-w-[60ch] text-ink-2">{summary}</p>}
+
+              {previewing ? (
+                <div className="mt-5 rounded-2xl bg-n-100 p-4 sm:p-5">
+                  <p className="text-lg font-semibold">ชอบแนวนี้ไหม ตัดทั้งคลิปต่อได้เลย</p>
+                  <p className="mt-1 text-sm text-ink-2">คลิปเต็มไม่มีลายน้ำ แก้ต่อได้ทุกชิ้น {typical ? `ใช้ราว ${typical} เครดิต ` : ""}คลิปที่เลือกไว้ยังอยู่ครบ</p>
+                  <Button
+                    size="lg"
+                    className="mt-4 max-sm:w-full"
+                    onClick={() =>
+                      (user?.credits ?? 0) > 0
+                        ? intake && void start(intake)
+                        : openCheckout({ kind: "credits", sub: "จ่ายแล้ว Edity ตัดทั้งคลิปให้ทันที", onSuccess: () => intake && void start(intake) })
+                    }
+                  >
+                    ตัดทั้งคลิป
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-5 flex flex-wrap items-start gap-2.5 max-sm:[&>*]:w-full">
+                  <a href={video.url} download={video.name} aria-disabled={busy} className={buttonClass("ink", "lg")}>
+                    <Duo name="download" size={20} invert={!busy} /> ดาวน์โหลดวิดีโอ
+                  </a>
+                  <Button size="lg" variant="line" disabled={busy} onClick={() => router.push("/editor")}>
+                    แก้ละเอียดใน Editor
+                  </Button>
+                  <SaveClip
+                    key={video.url}
+                    size="lg"
+                    className="max-sm:[&>button]:w-full"
+                    blob={video.blob}
+                    name={video.name}
+                    title={useEditor.getState().project.name || intake?.brief.slice(0, 60) || "คลิปจาก Edity"}
+                    project={() => useEditor.getState().project}
+                    orderId={desk?.orderId}
+                    disabled={busy}
+                  />
+                </div>
+              )}
+              <FileFacts className="tnum mt-3 text-sm text-ink-2">
+                {`${(video.size / 1024 / 1024).toFixed(1)} MB`}
+                {video.ext.toUpperCase()}
+                {`${w}×${h}`}
+              </FileFacts>
+
+              {edit && edit.fallbacks.length > 0 && (
+                <Note className="mt-4 text-sm">
+                  <p className="font-medium">
+                    {edit.fallbackReasons.some((x) => /หนาแน่น|high demand|503|429/i.test(x)) ? "ตอนนี้คนใช้เยอะ Edity เลยตัดแบบด่วนให้ก่อน" : "บางขั้นตอนไม่สำเร็จ Edity เลยตัดแบบด่วนให้ก่อน"}
+                  </p>
+                  <button type="button" disabled={busy} onClick={() => void revise(intake?.brief || "ตัดต่อคลิปนี้ให้พร้อมโพสต์", true)} className="-mb-2 inline-flex min-h-11 items-center font-medium text-sky-deep hover:text-ink hover:underline disabled:opacity-40">
+                    ตัดใหม่อีกรอบให้ละเอียดขึ้น
+                  </button>
+                </Note>
+              )}
+              {edit && edit.warnings.length > 0 && (
+                <ul className="mt-4 grid gap-1.5 rounded-2xl bg-warn-tint px-4 py-3 text-sm text-warn">
+                  {edit.warnings.slice(0, 4).map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+              )}
+
+              {!previewing && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void revise(fix);
+                  }}
+                  className="mt-6 border-t border-line-2 pt-5"
+                >
+                  <label htmlFor="studio-fix" className="font-medium">
+                    อยากแก้ตรงไหน บอก Edity ได้เลย
+                  </label>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {FIXES.map((f) => (
+                      <button key={f} type="button" disabled={busy} onClick={() => void revise(f)} className={chipClass(false)}>
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative mt-2.5">
+                    <textarea
+                      id="studio-fix"
+                      value={fix}
+                      onChange={(e) => setFix(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          void revise(fix);
+                        }
+                      }}
+                      disabled={busy}
+                      rows={2}
+                      placeholder="เช่น คำว่า น้ำหอมคุณภาพ ให้เล็กลงแล้วขยับมากลางจอ"
+                      className={cn(areaClass, "block resize-none !pr-16")}
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy || !fix.trim()}
+                      aria-label="ส่งให้ Edity แก้"
+                      className="absolute bottom-2.5 right-2.5 grid size-11 place-items-center rounded-full bg-ink transition-colors hover:bg-n-800 disabled:bg-n-200"
+                    >
+                      <Duo name="send" size={20} invert={!busy && !!fix.trim()} />
+                    </button>
+                  </div>
+                </form>
+              )}
+              <Button variant="quiet" size="sm" onClick={reset} className="-ml-4 mt-4 !text-sky-deep">
+                ตัดคลิปใหม่
+              </Button>
+            </div>
+          </section>
+
+          {(style || edit) && (
+            <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5", style && edit && "lg:grid-cols-[minmax(0,1fr)_356px]")}>
+              {style && <RememberStyle dna={style} sourceName={intake?.reference?.name ?? "คลิปตัวอย่าง"} alreadySaved={!!intake?.savedStyleId} />}
+              {edit && <Done r={edit} wide={!style} />}
+            </div>
+          )}
         </div>
-        <p className="mt-3 max-w-[62ch] text-base leading-relaxed text-ink-2">{plain(lastReply ?? (result?.kind === "edit" ? result.script.summary : ""))}</p>
-
-        {previewing && (
-          <div className="mt-6 max-w-[520px] rounded-2xl border border-line px-4 py-4">
-            <p className="text-base font-semibold">ชอบแนวนี้ไหม ตัดทั้งคลิปต่อได้เลย</p>
-            <p className="mt-1 text-sm leading-relaxed text-ink-2">คลิปเต็มไม่มีลายน้ำ แก้ต่อได้ทุกชิ้น {typical ? `ใช้ราว ${typical} เครดิต ` : ""}คลิปที่เลือกไว้ยังอยู่ครบ</p>
-            <Button
-              className="mt-4"
-              onClick={() =>
-                (user?.credits ?? 0) > 0
-                  ? intake && void start(intake)
-                  : openCheckout({ kind: "credits", sub: "จ่ายแล้ว Edity ตัดทั้งคลิปให้ทันที", onSuccess: () => intake && void start(intake) })
-              }
-            >
-              ตัดทั้งคลิป
-            </Button>
-          </div>
-        )}
-
-        {!previewing && result?.kind === "edit" && <Facts r={result} />}
-
-        {!previewing && (
-          <div className="mt-6 flex flex-wrap items-start gap-2.5">
-            <a href={video.url} download={video.name} aria-disabled={busy} className={cn(buttonClass("ink", "md"), busy && "pointer-events-none opacity-40")}>
-              <Download size={17} /> ดาวน์โหลดวิดีโอ
-            </a>
-            <SaveClip
-              key={video.url}
-              blob={video.blob}
-              name={video.name}
-              title={useEditor.getState().project.name || intake?.brief.slice(0, 60) || "คลิปจาก Edity"}
-              project={() => useEditor.getState().project}
-              orderId={desk?.orderId}
-              disabled={busy}
-            />
-            <Button variant="quiet" disabled={busy} onClick={() => router.push("/editor")}>
-              <PencilLine size={17} /> แก้ละเอียดใน Editor
-            </Button>
-          </div>
-        )}
-        <FileFacts className="tnum mt-2 text-xs text-ink-2">
-          {`${(video.size / 1024 / 1024).toFixed(1)} MB`}
-          {video.ext.toUpperCase()}
-          {`${ASPECT_SIZES[aspect].w}×${ASPECT_SIZES[aspect].h}`}
-        </FileFacts>
-
-        {!previewing && result?.kind === "edit" && result.fallbacks.length > 0 && (
-          <div className="mt-5 rounded-xl bg-sky-tint px-4 py-3 text-sm text-sky-ink">
-            <p className="font-semibold">
-              {result.fallbackReasons.some((x) => /หนาแน่น|high demand|503|429/i.test(x)) ? "ตอนนี้คนใช้เยอะ Edity เลยตัดแบบด่วนให้ก่อน" : "บางขั้นตอนไม่สำเร็จ Edity เลยตัดแบบด่วนให้ก่อน"}
-            </p>
-            <button type="button" disabled={busy} onClick={() => void revise(intake?.brief || "ตัดต่อคลิปนี้ให้พร้อมโพสต์", true)} className="mt-1 font-medium underline disabled:opacity-40">
-              ตัดใหม่อีกรอบให้ละเอียดขึ้น
-            </button>
-          </div>
-        )}
-        {!previewing && result?.kind === "edit" && result.warnings.length > 0 && (
-          <ul className="mt-4 space-y-1 text-sm text-ink-2">
-            {result.warnings.slice(0, 4).map((w, i) => (
-              <li key={i} className="flex gap-2">
-                <TriangleAlert size={15} className="mt-1 shrink-0 text-warn" /> {w}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {!previewing && result?.kind === "edit" && result.credits.length > 0 && <Credits credits={result.credits} />}
-
-        {style && <RememberStyle dna={style} sourceName={intake?.reference?.name ?? "คลิปตัวอย่าง"} alreadySaved={!!intake?.savedStyleId} />}
-
-        {!previewing && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void revise(fix);
-          }}
-          className="mt-8 border-t border-line-2 pt-6"
-        >
-          <label htmlFor="studio-fix" className="text-base font-semibold">
-            อยากแก้ตรงไหน บอก Edity ได้เลย
-          </label>
-          <div className="mt-2.5 flex items-end gap-2 rounded-2xl border border-line bg-white p-2 pl-4 focus-within:border-sky-deep">
-            <textarea
-              id="studio-fix"
-              value={fix}
-              onChange={(e) => setFix(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void revise(fix);
-                }
-              }}
-              disabled={busy}
-              rows={2}
-              placeholder="เช่น คำว่า น้ำหอมคุณภาพ ให้เล็กลงแล้วขยับมากลางจอ"
-              className="min-h-[48px] flex-1 resize-none bg-transparent py-1.5 text-base outline-none placeholder:text-muted"
-            />
-            <button type="submit" disabled={busy || !fix.trim()} aria-label="ส่งให้ Edity แก้" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-white disabled:opacity-30">
-              <Send size={17} />
-            </button>
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {FIXES.map((f) => (
-              <button key={f} type="button" disabled={busy} onClick={() => void revise(f)} className="rounded-full border border-line bg-white px-3 py-1 text-sm text-ink-2 hover:border-n-400 hover:text-ink disabled:opacity-40">
-                {f}
-              </button>
-            ))}
-          </div>
-        </form>
-        )}
       </div>
-    </div>
+    </>
   );
 }
-
 
 /** where the illustrations came from: free pictures need their credit under the post */
 function Credits({ credits }: { credits: ImageCredit[] }) {
@@ -677,12 +711,10 @@ function Credits({ credits }: { credits: ImageCredit[] }) {
   const free = credits.filter((c) => c.source === "openverse" || c.source === "wikimedia");
   const text = credits.map(creditLine).join("\n");
   return (
-    <details className="mt-5 rounded-xl border border-line px-4 py-3 text-sm">
-      <summary className="inline-flex min-h-10 cursor-pointer items-center font-semibold">
-        ที่มาของภาพประกอบ {credits.length} ภาพ
-        {free.length > 0 && <span className="font-normal text-ink-2"> ภาพจากคลังฟรีต้องใส่เครดิตใต้โพสต์</span>}
-      </summary>
-      <ul className="mt-2 space-y-1.5 text-sm text-ink-2">
+    <details className="mt-4 border-t border-line-2 pt-2 text-sm">
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium">ที่มาของภาพประกอบ {credits.length} ภาพ</summary>
+      {free.length > 0 && <p className="text-ink-2">ภาพจากคลังฟรีต้องใส่เครดิตใต้โพสต์</p>}
+      <ul className="mt-2 grid gap-1 break-words text-ink-2">
         {credits.map((c, i) => (
           <li key={i}>
             {c.pageUrl ? (
@@ -695,28 +727,26 @@ function Credits({ credits }: { credits: ImageCredit[] }) {
           </li>
         ))}
       </ul>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button
-          size="sm"
-          variant="line"
-          onClick={() => {
-            void navigator.clipboard?.writeText(text).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1600);
-            });
-          }}
-        >
-          {copied ? "คัดลอกแล้ว" : "คัดลอกเครดิต"}
-        </Button>
-        {credits.some((c) => c.source === "openverse") && (
-          <span className="text-xs text-muted">ค้นภาพผ่าน Openverse ซึ่งไม่ได้รับรองหรือเกี่ยวข้องกับ Edity</span>
-        )}
-      </div>
+      <Button
+        size="sm"
+        variant="line"
+        className="mt-3"
+        onClick={() => {
+          void navigator.clipboard?.writeText(text).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1600);
+          });
+        }}
+      >
+        {copied ? "คัดลอกแล้ว" : "คัดลอกเครดิต"}
+      </Button>
+      {credits.some((c) => c.source === "openverse") && <p className="mt-2 text-xs text-ink-2">ค้นภาพผ่าน Openverse ซึ่งไม่ได้รับรองหรือเกี่ยวข้องกับ Edity</p>}
     </details>
   );
 }
 
-function Facts({ r }: { r: Extract<AIRunResult, { kind: "edit" }> }) {
+/** what went into this cut, counted from the project itself */
+function Done({ r, wide }: { r: Extract<AIRunResult, { kind: "edit" }>; wide?: boolean }) {
   const cut = r.stats.originalDuration - r.stats.finalDuration;
   const facts = [
     cut > 0.5 && `ตัดช่วงไม่จำเป็นออก ${cut.toFixed(1)} วิ`,
@@ -731,13 +761,17 @@ function Facts({ r }: { r: Extract<AIRunResult, { kind: "edit" }> }) {
     (r.stats.overlays ?? 0) > 0 && `คลิปรอง/ซ้อนภาพ ${r.stats.overlays}`,
   ].filter(Boolean) as string[];
   return (
-    <ul className="mt-4 grid max-w-[560px] grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-      {facts.map((f) => (
-        <li key={f} className="flex items-center gap-1.5">
-          <Mark kind="tick" className="h-4 w-4 text-good" /> {f}
-        </li>
-      ))}
-    </ul>
+    <Card aria-labelledby="done-h">
+      <CardHead id="done-h" title="ในคลิปนี้" />
+      <ul className={cn("mt-3 grid gap-x-6 gap-y-2 text-sm", wide ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:max-lg:grid-cols-2")}>
+        {facts.map((f) => (
+          <li key={f} className="flex items-center gap-2">
+            <Mark kind="tick" className="h-4 w-4" /> {f}
+          </li>
+        ))}
+      </ul>
+      {r.credits.length > 0 && <Credits credits={r.credits} />}
+    </Card>
   );
 }
 
@@ -758,59 +792,61 @@ function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourc
   };
   const notes = styleHighlights(dna);
   return (
-    <section className="mt-8 border-t border-line-2 pt-6" aria-labelledby="style-h">
-      <h2 id="style-h" className="text-base font-semibold">
-        สไตล์ที่ Edity อ่านจากคลิปของคุณ
-      </h2>
-      <p className="mt-1 max-w-[62ch] text-sm text-ink-2">{plain(dna.summary)}</p>
-      <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-5">
-        {notes.map((t, i) => (
-          <Note as="li" key={t} tone={i % 3 === 1 ? "lime" : i % 3 === 2 ? "white" : "sky"} tilt={[-1.2, 1, -0.6, 1.4, -1, 0.8][i % 6]} className="max-w-[200px] text-sm">
+    <Card aria-labelledby="style-h">
+      <CardHead id="style-h" title="สไตล์ที่ Edity อ่านจากคลิปของคุณ" />
+      <p className="mt-1 max-w-[66ch] text-sm text-ink-2">{plain(dna.summary)}</p>
+      <ul className="mt-4 flex flex-wrap gap-2">
+        {notes.map((t) => (
+          <Note as="li" key={t} className="!py-2.5 text-sm">
             {t}
           </Note>
         ))}
       </ul>
-      <div className="mt-6">
+      <div className="mt-5">
         {state === "saved" ? (
-          <p className="flex items-center gap-2 text-sm">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm">
             <Mark kind="tick" className="text-good" /> Edity จำสไตล์นี้แล้ว ดูหรือแก้ได้ที่{" "}
-            <Link href="/account" className="font-medium text-sky-deep hover:underline">
+            <Link href="/account" className="inline-flex min-h-11 items-center font-medium text-sky-deep hover:text-ink hover:underline">
               สิ่งที่ AI จำเกี่ยวกับคุณ
             </Link>
           </p>
         ) : user ? (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Button variant="sky" onClick={() => void save()} disabled={state === "saving"}>
               {state === "saving" ? "กำลังบันทึก…" : "จำสไตล์นี้ไว้ใช้ครั้งหน้า"}
             </Button>
-            <label className="flex items-center gap-2 text-sm text-ink-2">
-              <input type="checkbox" checked={asDefault} onChange={(e) => setAsDefault(e.target.checked)} className="accent-[var(--ink)]" />
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink-2">
+              <input type="checkbox" checked={asDefault} onChange={(e) => setAsDefault(e.target.checked)} className="size-5 shrink-0 accent-[var(--ink)]" />
               ใช้เป็นสไตล์หลักเวลาไม่ได้ส่งคลิปตัวอย่าง
             </label>
-            {state === "failed" && <p className="w-full text-sm text-bad">บันทึกไม่สำเร็จ ลองอีกครั้ง</p>}
+            {state === "failed" && (
+              <p role="alert" className="w-full text-sm text-bad">
+                บันทึกไม่สำเร็จ ลองอีกครั้ง
+              </p>
+            )}
             {state === "plan" && (
               <p className="w-full max-w-[56ch] text-sm text-ink-2">
                 แผนฟรีจำได้ 1 สไตล์ และใช้ไปแล้ว{" "}
-                <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "เก็บสไตล์แยกตามแบรนด์ได้หลายแบบ", onSuccess: () => void save() })} className="font-semibold text-ink underline underline-offset-4">
+                <button type="button" onClick={() => openCheckout({ kind: "pro_plan", heading: "Edity Pro", sub: "เก็บสไตล์แยกตามแบรนด์ได้หลายแบบ", onSuccess: () => void save() })} className="min-h-11 font-medium text-sky-deep hover:text-ink hover:underline">
                   ดูแพ็กเกจ Pro
                 </button>{" "}
                 หรือ{" "}
-                <Link href="/account#memory" className="font-semibold text-ink underline underline-offset-4">
+                <Link href="/account#memory" className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:text-ink hover:underline">
                   ลบสไตล์เดิม
                 </Link>
               </p>
             )}
           </div>
         ) : (
-          <p className="max-w-[56ch] text-base">
-            <a href={signInHref("/account")} target="_blank" rel="noreferrer" className="font-semibold text-sky-deep underline-offset-4 hover:underline">
+          <p className="max-w-[60ch] text-sm text-ink-2">
+            <a href={signInHref("/account")} target="_blank" rel="noreferrer" className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:text-ink hover:underline">
               เข้าสู่ระบบในแท็บใหม่
             </a>{" "}
             แล้วกลับมาที่หน้านี้ จะกดให้ Edity จำสไตล์นี้ไว้ได้ ครั้งหน้าไม่ต้องส่งคลิปตัวอย่างซ้ำ
           </p>
         )}
       </div>
-    </section>
+    </Card>
   );
 }
 

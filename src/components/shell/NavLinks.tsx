@@ -1,87 +1,69 @@
 "use client";
 
-import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Menu } from "lucide-react";
+import { Duo } from "@/components/ui/Duo";
 import { cn } from "@/lib/util/format";
 import { useWaitingRefresh } from "@/lib/site/waiting";
-import { NAV, isActive } from "./nav";
+import { Dropdown, menuRow } from "./Dropdown";
+import { MORE, NAV, isActive } from "./nav";
 import { WaitingCount } from "./WaitingCount";
 
 export function NavLinksStatic() {
-  return <NavLinksView path="" />;
+  return <NavLinksView path={null} />;
 }
 
 export function NavLinks() {
   const path = usePathname();
-  // the one place on site pages that asks what is waiting (this menu is mounted at every width)
+  // the one place that asks what is waiting (this menu is mounted at every width)
   useWaitingRefresh(path);
   return <NavLinksView path={path} />;
 }
 
-function NavLinksView({ path }: { path: string }) {
+function NavLinksView({ path }: { path: string | null }) {
   return (
-    <nav aria-label="เมนูหลัก" className="hidden items-center gap-1 lg:flex">
+    <nav aria-label="เมนูหลัก" className="hidden items-center nav:flex">
       {NAV.map((n) => {
-        const on = isActive(path, n.href);
+        const on = path !== null && isActive(path, n);
         return (
-          <Fragment key={n.href}>
-            {n.apart && <span aria-hidden className="mx-1.5 h-5 w-px bg-line" />}
-            <Link
-              href={n.href}
-              aria-current={on ? "page" : undefined}
-              className={cn(
-                "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-base font-medium transition-colors max-xl:text-sm xl:px-3.5",
-                on ? "text-ink" : "text-ink-2 hover:text-ink",
-              )}
-            >
-              {n.label}
-              {n.href === "/hub" && <WaitingCount side="hub" />}
-              {on && <span aria-hidden className="absolute bottom-0.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-lime ring-1 ring-lime-deep/40" />}
-            </Link>
-          </Fragment>
+          <Link
+            key={n.href}
+            href={n.href}
+            aria-current={on ? "page" : undefined}
+            className={cn(
+              "inline-flex h-12 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[0.9375rem] transition-colors",
+              on ? "bg-ink font-medium text-white" : "text-n-700 hover:bg-white hover:text-ink",
+            )}
+          >
+            {n.label}
+            {n.href === "/hub" && <WaitingCount side="hub" />}
+          </Link>
         );
       })}
     </nav>
   );
 }
 
-export function BottomNav() {
+/** the same menu, and the places it leaves out, behind one button on a narrow screen */
+export function MenuButton() {
   const path = usePathname();
-  return <BottomNavView path={path} />;
-}
-export function BottomNavStatic() {
-  return <BottomNavView path="" />;
-}
-
-function BottomNavView({ path }: { path: string }) {
   return (
-    <nav
-      aria-label="เมนูหลัก"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden"
-    >
-      {/* one column per link, so a new link never drops to a second row */}
-      <ul className="grid" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(0, 1fr))` }}>
-        {NAV.map((n) => {
-          const on = isActive(path, n.href);
-          const Icon = n.icon;
-          return (
-            <li key={n.href}>
-              <Link
-                href={n.href}
-                aria-current={on ? "page" : undefined}
-                className={cn("flex min-h-14 flex-col items-center justify-center gap-px whitespace-nowrap text-xs font-medium short:min-h-11 short:flex-row short:gap-1", on ? "text-ink" : "text-ink-2")}
-              >
-                <span className={cn("relative grid h-7 w-11 max-w-full place-items-center rounded-full short:w-8", on && "bg-lime-tint")}>
-                  <Icon size={19} strokeWidth={on ? 2.2 : 1.8} />
-                  {n.href === "/hub" && <WaitingCount side="hub" className="absolute -right-1 -top-1 ring-2 ring-white" />}
-                </span>
-                {n.short}
+    <div className="nav:hidden">
+      <Dropdown label="เมนู" button={<Menu size={20} />} buttonClassName="grid size-12 place-items-center rounded-full bg-white shadow-note transition-colors hover:bg-n-50">
+        {() => (
+          <nav aria-label="เมนูหลัก" className="grid gap-0.5">
+            {[...NAV, ...MORE].map((n) => (
+              <Link key={n.href} href={n.href} aria-current={("also" in n || NAV.includes(n as (typeof NAV)[number])) && isActive(path, n) ? "page" : undefined} className={menuRow}>
+                <Duo name={n.icon} size={24} />
+                {n.label}
+                {n.href === "/hub" && <WaitingCount side="hub" className="ml-auto" />}
+                {n.href === "/employer" && <WaitingCount side="employer" className="ml-auto" />}
               </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+            ))}
+          </nav>
+        )}
+      </Dropdown>
+    </div>
   );
 }

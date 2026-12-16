@@ -92,13 +92,13 @@ function AuthResultView({ className, fallbackIntent }: AuthResultProps) {
           className={cn(
             "mb-1 size-10",
             result.intent === "success"
-              ? "text-primary"
+              ? "text-good"
               : result.intent === "warning"
-                ? "text-amber-600 dark:text-amber-400"
-                : "text-destructive"
+                ? "text-warn"
+                : "text-bad"
           )}
         />
-        <CardTitle className="text-2xl font-bold leading-tight">{message.title}</CardTitle>
+        <CardTitle>{message.title}</CardTitle>
         <CardDescription>{message.description}</CardDescription>
       </CardHeader>
       <CardContent>

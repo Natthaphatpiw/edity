@@ -49,6 +49,9 @@ export function home(inside: Element | null, w: number, h: number, stretch = 0) 
   let column: Element | null = canvas;
   while (column && column.parentElement !== band) column = column.parentElement;
   const r = column?.getBoundingClientRect();
+  // the ground beside the picture, when it is wide enough to stand on: in the middle of it, so the picture stays whole
+  const side = beside(canvas, r);
+  if (r && side >= w && r.right <= window.innerWidth) return clamp({ x: r.right - side + (side - w) / 2, y: r.bottom - h - 64 }, b);
   // `stretch` is how far it wanders either way: leave that much room so it stays beside the picture
   if (r && r.width > w * 3 + stretch * 2) return clamp({ x: r.right - w - 16 - stretch, y: r.bottom - h - 64 }, b);
   // a narrow player between two side panels (an opened foldable): stay beside the picture, off the panels
@@ -56,12 +59,18 @@ export function home(inside: Element | null, w: number, h: number, stretch = 0) 
   return clamp({ x: b.right - 12, y: b.bottom - 8 }, b);
 }
 
-/** how far it may wander from its spot without stepping onto a side panel; 0 keeps it still */
-export function roam(inside: Element | null, stretch: number) {
+/** free ground between the picture's right edge and the player's */
+const beside = (canvas: Element | null, column: DOMRect | undefined) => (canvas && column ? column.right - canvas.getBoundingClientRect().right : 0);
+
+/** how far it may wander from its spot without stepping onto a side panel or the picture; 0 keeps it still */
+export function roam(inside: Element | null, stretch: number, w = 0) {
   const { band } = rows(inside);
-  let column: Element | null = band?.querySelector("canvas") ?? null;
+  const canvas = band?.querySelector("canvas") ?? null;
+  let column: Element | null = canvas;
   while (column && column.parentElement !== band) column = column.parentElement;
   const r = column?.getBoundingClientRect();
+  const side = beside(canvas, r);
+  if (side >= w) return Math.max(0, Math.min(stretch, (side - w) / 2 - 8));
   return r && r.right < window.innerWidth - 8 && r.width < 420 ? 0 : stretch;
 }
 

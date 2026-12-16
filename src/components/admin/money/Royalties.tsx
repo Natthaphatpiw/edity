@@ -6,8 +6,8 @@ import { useApi } from "@/lib/api/hooks";
 import { FEES, type AdminRoyalties } from "@/lib/api/types";
 import { Button } from "@/components/ui/Button";
 import { Facts } from "@/components/ui/Facts";
-import { Field, inputClass, NumberInput } from "@/components/workspace/form";
-import { baht, ErrorLine, num, Panel, Skeleton } from "../ui";
+import { Field, NumberInput } from "@/components/workspace/form";
+import { baht, ErrorLine, num, Panel, Select, Skeleton, TableBox } from "../ui";
 import { ConfirmMoney } from "./ConfirmMoney";
 
 /** Bangkok's month, `back` months ago, as YYYY-MM */
@@ -36,20 +36,19 @@ export function Royalties({ onShared }: { onShared: (text: string) => void }) {
       action={
         <label className="text-sm">
           <span className="sr-only">เดือน</span>
-          <select
+          <Select
             value={month}
             onChange={(e) => {
               setMonth(e.target.value);
               setTyped(null);
             }}
-            className={`${inputClass} w-auto`}
           >
             {Array.from({ length: 12 }, (_, i) => monthOf(now, i)).map((m) => (
               <option key={m} value={m}>
                 {monthName(m)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       }
     >
@@ -71,7 +70,7 @@ export function Royalties({ onShared }: { onShared: (text: string) => void }) {
             </>
           </Facts>
           {r.authors.length > 0 && (
-            <div className="mt-3 overflow-x-auto">
+            <TableBox className="mt-3">
               <table className="w-full min-w-[420px] text-sm">
                 <thead className="text-left text-xs text-ink-2">
                   <tr>
@@ -93,7 +92,7 @@ export function Royalties({ onShared }: { onShared: (text: string) => void }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableBox>
           )}
           {r.sharedThb !== undefined ? (
             <p className="mt-3 text-sm text-ink-2">

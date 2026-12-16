@@ -53,6 +53,9 @@ interface IntakeState {
   pending: Intake | null;
   /** pictures sent from the standalone /images page to pre-populate the Studio composer */
   stagedPictures: StagedPicture[];
+  /** clips chosen on the home page: they wait on the /studio form, nothing starts yet */
+  desk: { mode: DeskMode; footage: File[] } | null;
+  prepare: (d: { mode: DeskMode; footage?: File[] }) => void;
   park: (i: Intake) => void;
   take: () => Intake | null;
   stagePictures: (pics: StagedPicture[]) => void;
@@ -62,6 +65,8 @@ interface IntakeState {
 export const useIntake = create<IntakeState>((set, get) => ({
   pending: null,
   stagedPictures: [],
+  desk: null,
+  prepare: ({ mode, footage = [] }) => set({ desk: { mode, footage } }),
   park: (pending) => set({ pending }),
   take: () => {
     const p = get().pending;

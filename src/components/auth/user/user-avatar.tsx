@@ -60,7 +60,7 @@ export function UserAvatar({
   return (
     <Avatar
       className={cn(
-        "size-8 bg-n-100 text-foreground text-sm rounded-full",
+        "size-8 bg-note-sky text-ink text-sm font-medium rounded-full",
         className
       )}
     >
@@ -75,7 +75,7 @@ export function UserAvatar({
 
       <AvatarFallback
         // oxlint-disable-next-line better-tailwindcss/no-restricted-classes -- DropdownMenuItem focus:**:text-accent-foreground would recolor the fallback.
-        className="text-muted-foreground!"
+        className="text-ink!"
       >
         {fallback || initials || <User2 className="size-4" />}
       </AvatarFallback>

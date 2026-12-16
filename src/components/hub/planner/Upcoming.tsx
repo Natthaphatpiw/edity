@@ -2,7 +2,7 @@
 
 /** What needs attention: everything already late, then the next 14 days, day by day. */
 import type { PlannerItem, PlannerOrder } from "@/lib/api/types";
-import { Mark } from "@/components/ui/Marks";
+import { Card, CardHead, Tag } from "@/components/ui/Card";
 import { addDays, dayHeading, dayLabel, entriesByDay, entryOfItem, entryOfOrder, EntryRow, isDone, isLate, lateText, orderLate, orderOpen, type Entry } from "./shared";
 
 export function Upcoming({ items, orders, today, onOpen }: { items: PlannerItem[]; orders: PlannerOrder[]; today: string; onOpen: (it: PlannerItem, opener: HTMLElement) => void }) {
@@ -13,50 +13,49 @@ export function Upcoming({ items, orders, today, onOpen }: { items: PlannerItem[
     orders.filter((o) => o.date >= today && o.date <= end && orderOpen(o)),
   );
   const days = [...ahead.keys()].sort();
+  // beside the calendar a day's heading sits over its rows; with the page's whole width it stands at their left
+  const group = "grid grid-cols-[minmax(0,1fr)] gap-x-6 py-3 last:pb-0 @2xl:grid-cols-[9rem_minmax(0,1fr)]";
 
   return (
-    <section aria-labelledby="up-h">
-      <h2 id="up-h" className="text-xl font-bold leading-tight">
-        ที่จะถึง
-      </h2>
-      <p className="mt-1 text-sm text-ink-2">ที่เลยกำหนดมาแล้ว และ 14 วันข้างหน้า</p>
-
+    <Card aria-labelledby="up-h">
+      <CardHead id="up-h" title="ที่จะถึง" sub="ที่เลยกำหนดมาแล้ว และ 14 วันข้างหน้า" />
       {late.length === 0 && days.length === 0 ? (
         <p className="mt-4 text-sm text-ink-2">14 วันข้างหน้ายังไม่มีอะไรลงไว้ และไม่มีอะไรเลยกำหนด</p>
       ) : (
-        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-1 sm:grid-cols-[132px_minmax(0,1fr)]">
-          {late.length > 0 && (
-            <>
-              <h3 className="flex items-center gap-1.5 self-start pt-2 text-sm font-semibold text-bad sm:pt-2.5">
-                <Mark kind="strike" className="h-4 w-4" />
-                เลยกำหนด <span className="tnum font-normal">{late.length}</span>
-              </h3>
-              <ul className="-mx-2 border-line-2 pb-2 sm:mx-0 sm:border-b">
-                {late.map((e) => (
-                  <li key={e.key}>
-                    <EntryRow e={e} today={today} onOpen={onOpen} showDate extra={<span className="block text-xs text-bad">{lateText(e, today)}</span>} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {days.map((d) => (
-            <div key={d} className="contents">
-              <h3 className="pt-2 text-sm font-semibold sm:pt-2.5">
-                {dayHeading(d, today)}
-                {d <= addDays(today, 1) && <span className="tnum ml-1.5 font-normal text-ink-2">{dayLabel(d, today)}</span>}
-              </h3>
-              <ul className="-mx-2 border-line-2 pb-2 last:border-b-0 sm:mx-0 sm:border-b">
-                {ahead.get(d)!.map((e) => (
-                  <li key={e.key}>
-                    <EntryRow e={e} today={today} onOpen={onOpen} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <div className="@container mt-2">
+          <div className="divide-y divide-line-2">
+            {late.length > 0 && (
+              <div className={group}>
+                <h3 className="flex items-center gap-2 self-start font-medium text-bad @2xl:pt-3">
+                  เลยกำหนด <Tag tone="alert" className="tnum !min-h-5.5 !px-2">{late.length}</Tag>
+                </h3>
+                <ul className="-mx-2">
+                  {late.map((e) => (
+                    <li key={e.key}>
+                      <EntryRow e={e} today={today} onOpen={onOpen} showDate extra={<span className="block text-sm text-bad">{lateText(e, today)}</span>} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {days.map((d) => (
+              <div key={d} className={group}>
+                <h3 className="font-medium @2xl:pt-3">
+                  {dayHeading(d, today)}
+                  {d <= addDays(today, 1) && <span className="tnum ml-1.5 font-normal text-ink-2">{dayLabel(d, today)}</span>}
+                </h3>
+                <ul className="-mx-2">
+                  {ahead.get(d)!.map((e) => (
+                    <li key={e.key}>
+                      <EntryRow e={e} today={today} onOpen={onOpen} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

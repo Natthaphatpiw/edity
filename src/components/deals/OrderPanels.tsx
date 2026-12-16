@@ -10,6 +10,7 @@ import { ACTION_LABEL } from "@/lib/market/labels";
 import { cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Mark } from "@/components/ui/Marks";
+import { Options } from "@/components/ui/Pick";
 import { Empty, Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem, Progress } from "@/components/workspace/Modal";
 import { editorProject, openHandedProject, packProject, projectOfClip } from "./project-handoff";
@@ -24,14 +25,14 @@ interface PanelProps {
 
 export function Panel({ id, title, aside, children }: { id: string; title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-28 border-t border-line-2 py-6">
+    <section id={id} aria-labelledby={`${id}-h`} className="@container scroll-mt-28 py-5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={`${id}-h`} className="text-base font-semibold">
+        <h2 id={`${id}-h`} className="text-lg font-semibold">
           {title}
         </h2>
         {aside && <p className="text-sm text-ink-2">{aside}</p>}
       </div>
-      <div className="mt-2.5 text-base leading-relaxed">{children}</div>
+      <div className="mt-1.5 text-base">{children}</div>
     </section>
   );
 }
@@ -40,7 +41,7 @@ export function Panel({ id, title, aside, children }: { id: string; title: strin
 
 /** the five lines both sides accept, exactly as the server stores them */
 export function Terms({ text, className }: { text: string; className?: string }) {
-  return <p className={cn("whitespace-pre-line break-words rounded-xl border border-line bg-white px-4 py-3 text-sm leading-[1.75]", className)}>{text}</p>;
+  return <p className={cn("whitespace-pre-line break-words rounded-2xl bg-n-100 px-4 py-3.5 text-sm leading-[1.75] [.card-sky_&]:bg-white", className)}>{text}</p>;
 }
 
 export function TermsPanel({ d }: { d: RoomData }) {
@@ -48,7 +49,7 @@ export function TermsPanel({ d }: { d: RoomData }) {
   if (!o.termsText) return null;
   const who = (name: string, at: string | undefined) => (
     <li className="flex items-center gap-2">
-      <Mark kind={at ? "tick" : "wait"} className={cn("h-4 w-4", at && "text-good")} />
+      <Mark kind={at ? "tick" : "wait"} className={cn("size-4", at && "text-good")} />
       <span>
         {name} <span className="text-ink-2">{at ? `ตกลงเมื่อ ${thDate(at, true)}` : "ยังไม่ได้กดตกลง"}</span>
       </span>
@@ -80,7 +81,7 @@ export function TrackingForm({ d, onChange, onDone }: { d: RoomData; onChange: (
   };
   return (
     <form onSubmit={save} className="grid grid-cols-1 gap-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
         <Field label="ขนส่ง" optional>
           <input value={carrier} onChange={(e) => setCarrier(e.target.value)} list="carriers" maxLength={40} placeholder="เช่น ไปรษณีย์ไทย" className={inputClass} />
           <datalist id="carriers">
@@ -95,7 +96,7 @@ export function TrackingForm({ d, onChange, onDone }: { d: RoomData; onChange: (
       </div>
       <Problem>{err}</Problem>
       <div>
-        <Button type="submit" disabled={!!busy || !no.trim()}>
+        <Button type="submit" className="w-full @md:w-auto" disabled={!!busy || !no.trim()}>
           {busy ? "กำลังบันทึก…" : ACTION_LABEL.set_tracking}
         </Button>
       </div>
@@ -143,7 +144,7 @@ export function ParcelPanel({ d, isBuyer, onChange }: PanelProps) {
 
 /* ---------------- TikTok ad code ---------------- */
 
-export function SparkForm({ d, onChange }: { d: RoomData; onChange: (d: RoomData) => void }) {
+export function SparkForm({d, onChange, second }: {d: RoomData; onChange: (d: RoomData) => void; /** the same form leads the next step above it */ second?: boolean }) {
   const o = d.order;
   const [code, setCode] = useState(o.sparkCode ?? "");
   const { busy, err, act } = useOrderAction(o.id, onChange);
@@ -164,7 +165,7 @@ export function SparkForm({ d, onChange }: { d: RoomData; onChange: (d: RoomData
       </Field>
       <Problem>{err}</Problem>
       <div>
-        <Button type="submit" variant={o.sparkCode ? "line" : "ink"} disabled={!!busy || !code.trim() || code.trim() === o.sparkCode}>
+        <Button type="submit" variant={o.sparkCode || second ? "line" : "ink"} className="w-full @md:w-auto" disabled={!!busy || !code.trim() || code.trim() === o.sparkCode}>
           {busy ? "กำลังส่ง…" : o.sparkCode ? "เปลี่ยนรหัส" : ACTION_LABEL.submit_spark_code}
         </Button>
       </div>
@@ -181,12 +182,12 @@ export function SparkPanel({ d, isBuyer, canCreator, onChange }: PanelProps) {
       {o.sparkCode ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="min-w-0 flex-1 basis-[220px] break-all rounded-xl border border-line bg-n-50 px-3.5 py-2.5 font-mono text-sm">{o.sparkCode}</code>
+            <code className="min-w-0 flex-1 basis-[220px] break-all rounded-2xl bg-n-100 px-4 py-3 font-mono text-sm">{o.sparkCode}</code>
             <CopyButton text={o.sparkCode} label="คัดลอกรหัส" />
           </div>
           {isBuyer && (
             <details className="mt-3 text-sm">
-              <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium text-sky-deep">วิธีนำรหัสไปยิงแอด</summary>
+              <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-sky-deep">วิธีนำรหัสไปยิงแอด</summary>
               <ol className="mt-1 list-decimal space-y-1 pl-5">
                 <li>เปิด TikTok Ads Manager แล้วไปที่ Tools แล้วเลือก Creative library</li>
                 <li>เปิดแท็บ Spark Ads posts แล้วกด Apply for authorization</li>
@@ -200,17 +201,17 @@ export function SparkPanel({ d, isBuyer, canCreator, onChange }: PanelProps) {
       ) : !open ? (
         <p className="text-ink-2">{canCreator && !isBuyer ? "ส่งรหัสได้หลังแบรนด์อนุมัติร่างและคุณลงโพสต์แล้ว" : "ครีเอเตอร์จะส่งรหัสให้หลังลงโพสต์จริง แล้วคุณยิงแอดจากโพสต์ของครีเอเตอร์ได้เลย"}</p>
       ) : !canCreator ? (
-        <p className="text-ink-2">รอครีเอเตอร์ส่งรหัส ถ้าจำเป็นต้องใช้ด่วน ทักในแชตด้านล่างได้</p>
+        <p className="text-ink-2">รอครีเอเตอร์ส่งรหัส ถ้าจำเป็นต้องใช้ด่วน ทักในแชตของออเดอร์นี้ได้</p>
       ) : null}
       {canCreator && open && (o.sparkCode ? (
         <details className="mt-3 text-sm">
-          <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium text-ink-2 hover:text-ink">ส่งรหัสใหม่</summary>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-ink-2 hover:text-ink">ส่งรหัสใหม่</summary>
           <div className="mt-2">
             <SparkForm key={o.sparkCode} d={d} onChange={onChange} />
           </div>
         </details>
       ) : (
-        <SparkForm d={d} onChange={onChange} />
+        <SparkForm d={d} onChange={onChange} second={o.status !== "completed"} />
       ))}
     </Panel>
   );
@@ -233,7 +234,7 @@ export function ProjectPanel({ d, isBuyer, canCreator, onChange }: PanelProps) {
       <div className="mt-3 flex flex-wrap gap-2">
         {isBuyer && o.editableProject && <OpenProject raw={o.editableProject} />}
         {canCreator && paid && (
-          <Button variant={o.hasProject || isBuyer ? "line" : "ink"} onClick={() => setSending(true)}>
+          <Button variant={o.hasProject || isBuyer || o.status !== "completed" ? "line" : "ink"} onClick={() => setSending(true)}>
             {o.hasProject ? "แนบโปรเจกต์ใหม่แทน" : "แนบโปรเจกต์"}
           </Button>
         )}
@@ -339,23 +340,19 @@ function SendProject({ d, onChange, onClose }: { d: RoomData; onChange: (d: Room
     >
       <Problem className="mb-3">{err ?? actErr ?? error}</Problem>
       {!data && !error ? (
-        <div className="h-24 animate-pulse rounded-xl bg-n-100" aria-busy="true" aria-label="กำลังโหลดโปรเจกต์" />
+        <div className="h-24 animate-pulse rounded-2xl bg-n-100" aria-busy="true" aria-label="กำลังโหลดโปรเจกต์" />
       ) : choices.length === 0 ? (
-        <Empty title="ยังไม่มีโปรเจกต์ให้แนบ" action={<ButtonLink href={`/studio?order=${encodeURIComponent(o.id)}`}>ตัดคลิปสำหรับงานนี้</ButtonLink>}>
+        <Empty plain icon="folder" title="ยังไม่มีโปรเจกต์ให้แนบ" action={<ButtonLink href={`/studio?order=${encodeURIComponent(o.id)}`}>ตัดคลิปสำหรับงานนี้</ButtonLink>}>
           โปรเจกต์มาจากคลิปที่ตัดใน Edity แล้วบันทึกเข้าคลังวิดีโอ
         </Empty>
       ) : (
-        <div role="radiogroup" aria-label="โปรเจกต์" className="grid grid-cols-1 gap-2">
-          {choices.map((c) => (
-            <label key={c.id} className={cn("flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3", pick === c.id ? "border-ink bg-n-50" : "border-line hover:border-n-400")}>
-              <input type="radio" name="project" checked={pick === c.id} disabled={pct !== null} onChange={() => setPick(c.id)} className="mt-1 size-4 accent-[var(--ink)]" />
-              <span className="min-w-0">
-                <span className="block truncate text-base font-medium">{c.title}</span>
-                <span className="block text-sm text-ink-2">{c.sub}</span>
-              </span>
-            </label>
-          ))}
-        </div>
+        <Options
+          label="โปรเจกต์"
+          className="!grid-cols-[minmax(0,1fr)]"
+          value={pick}
+          onChange={setPick}
+          options={choices.map((c) => ({ key: c.id, title: <span className="block truncate">{c.title}</span>, text: c.sub, disabled: pct !== null }))}
+        />
       )}
       {pct !== null && (
         <div className="mt-4">

@@ -3,16 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUp, ArrowUpRight, Film, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Plus, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import { PLATFORMS, type CreatorVideo, type HubProfile, type Platform, type PortfolioItem } from "@/lib/api/types";
 import { cn, count } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Facts } from "@/components/ui/Facts";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { Chips, Empty, Field, inputClass, NumberInput, PicturePicker, SaveNote } from "@/components/workspace/form";
+import { Problem } from "@/components/workspace/Modal";
 
 const MAX_ITEMS = 12;
 const entries = <T extends string>(o: Record<T, string>) => Object.entries(o) as [T, string][];
@@ -67,152 +70,186 @@ export function Portfolio() {
 
   if (!user) return null;
 
+  const note = (
+    <p className="text-sm leading-relaxed text-ink-2">
+      ยังไม่เคยรับงาน? หยิบของที่ใช้จริงมาถ่าย 30 วินาที แล้ว{" "}
+      <Link href="/studio" className="font-medium text-sky-deep hover:text-ink hover:underline">
+        ให้ Edity ตัดเป็นคลิปโชว์ฝีมือ
+      </Link>{" "}
+      เก็บเข้าคลังวิดีโอแล้วนำมาโชว์ที่นี่
+    </p>
+  );
+  const add = draft && (
+    <Card
+      as="form"
+      aria-labelledby="add-h"
+      className="grid gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void addDraft();
+      }}
+    >
+      <h2 id="add-h" className="text-xl font-semibold">
+        เพิ่มผลงาน
+      </h2>
+      <Field label="ชื่อผลงาน" hint="สินค้าและแนวคลิป เช่น รีวิวเซรั่ม 7 วัน">
+        <input autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={80} className={inputClass} />
+      </Field>
+      <Field label="แบรนด์ที่ทำให้" optional>
+        <input value={draft.brand} onChange={(e) => setDraft({ ...draft, brand: e.target.value })} maxLength={60} className={inputClass} />
+      </Field>
+      <div>
+        <p className="text-sm font-medium">ลงที่ช่องไหน</p>
+        <div className="mt-1.5">
+          <Chips
+            single
+            label="ช่องทาง"
+            options={entries(PLATFORMS)}
+            value={[draft.platform]}
+            onChange={(v) => setDraft({ ...draft, platform: v[0] })}
+            render={(k, text) => (
+              <>
+                <PlatformIcon p={k} size={14} /> {text}
+              </>
+            )}
+          />
+        </div>
+      </div>
+      <Field label="ลิงก์โพสต์จริง" hint="นายจ้างกดไปดูคลิปและยอดจริงได้" optional>
+        <input value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} maxLength={300} className={inputClass} placeholder="https://" inputMode="url" autoCapitalize="none" spellCheck={false} />
+      </Field>
+      <Field label="ยอดดู" optional>
+        <NumberInput value={draft.views} onChange={(v) => setDraft({ ...draft, views: v })} suffix="ครั้ง" />
+      </Field>
+      {draft.videoUrl ? (
+        <div className="flex items-center gap-3 rounded-2xl bg-n-100 p-3">
+          {draft.thumb && (
+            // eslint-disable-next-line @next/next/no-img-element -- the clip's own poster frame, served from the API
+            <img src={draft.thumb} alt="" className="aspect-[9/16] w-11 shrink-0 rounded-lg object-cover" />
+          )}
+          <p className="text-sm text-ink-2">ใช้คลิปจากคลังวิดีโอ นายจ้างกดเล่นได้ในหน้าโปรไฟล์</p>
+        </div>
+      ) : (
+        <div>
+          <p className="text-sm font-medium">
+            ภาพปก <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
+          </p>
+          <PicturePicker className="mt-1.5" value={draft.thumb} onChange={(v) => setDraft({ ...draft, thumb: v })} userId={user.id} shape="tall" label="ใส่ภาพปก" />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={state === "saving" || !draft.title.trim()}>
+          เพิ่มในโปรไฟล์
+        </Button>
+        <Button type="button" variant="quiet" onClick={() => setDraft(null)}>
+          ยกเลิก
+        </Button>
+      </div>
+    </Card>
+  );
+
   return (
     <Page>
       <PageHead title="ผลงานที่โชว์" sub="สิ่งแรกที่นายจ้างเปิดดูในโปรไฟล์และมีเดียคิท ใส่ชิ้นที่ใกล้กับงานที่อยากได้ที่สุดไว้บนสุด" />
-      {error && <p className="mt-4 text-sm text-bad">{error}</p>}
+      <Problem className="mt-4">{error}</Problem>
 
-      {/* ---- what shows on the profile ---- */}
-      <section aria-labelledby="pf-h" className="mt-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 id="pf-h" className="text-lg font-bold">
-            ในโปรไฟล์ตอนนี้
-          </h2>
-          <span className="tnum text-sm text-ink-2">
-            {items.length}/{MAX_ITEMS}
-          </span>
-          <SaveNote state={state} error={err} />
-          {!draft && items.length > 0 && items.length < MAX_ITEMS && (
-            <Button size="sm" className="ml-auto" onClick={() => setDraft(emptyDraft())}>
-              <Plus size={16} /> เพิ่มผลงาน
-            </Button>
-          )}
-        </div>
-
-        {draft && (
-          <form
-            className="mt-4 grid gap-4 rounded-2xl border border-line p-4 sm:p-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void addDraft();
-            }}
+      {!profile ? (
+        !error && <div className="mt-5 h-64 animate-pulse rounded-3xl bg-ink/5" aria-busy />
+      ) : items.length === 0 && !draft ? (
+        <Card as="div" className="mt-5">
+          <Empty
+            plain
+            icon="star"
+            title="ยังไม่มีผลงานในโปรไฟล์"
+            action={
+              <Button onClick={() => setDraft(emptyDraft())}>
+                <Plus size={17} /> เพิ่มผลงานแรก
+              </Button>
+            }
           >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="ชื่อผลงาน" hint="สินค้าและแนวคลิป เช่น รีวิวเซรั่ม 7 วัน">
-                <input autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={80} className={inputClass} />
-              </Field>
-              <Field label="แบรนด์ที่ทำให้" optional>
-                <input value={draft.brand} onChange={(e) => setDraft({ ...draft, brand: e.target.value })} maxLength={60} className={inputClass} />
-              </Field>
+            แปะลิงก์คลิปที่เคยลงได้เลย ใส่ 3 ถึง 6 ชิ้นก็พอ
+          </Empty>
+          <div className="mx-auto max-w-[58ch] border-t border-line-2 pb-2 pt-4 text-center">{note}</div>
+        </Card>
+      ) : (
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5 @4xl:grid-cols-[minmax(0,1fr)_400px]">
+          {/* ---- what shows on the profile, in its order ---- */}
+          <Card aria-labelledby="pf-h">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 id="pf-h" className="text-xl font-semibold">
+                ในโปรไฟล์ตอนนี้
+              </h2>
+              <span className="tnum text-sm text-ink-2">
+                {items.length}/{MAX_ITEMS}
+              </span>
+              <span className="ml-auto">
+                <SaveNote state={state} error={err} />
+              </span>
             </div>
-            <div>
-              <p className="text-sm font-semibold">ลงที่ช่องไหน</p>
-              <div className="mt-2">
-                <Chips
-                  single
-                  label="ช่องทาง"
-                  options={entries(PLATFORMS)}
-                  value={[draft.platform]}
-                  onChange={(v) => setDraft({ ...draft, platform: v[0] })}
-                  render={(k, text) => (
-                    <>
-                      <PlatformIcon p={k} size={14} /> {text}
-                    </>
-                  )}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_190px]">
-              <Field label="ลิงก์โพสต์จริง" hint="นายจ้างกดไปดูคลิปและยอดจริงได้" optional>
-                <input value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} maxLength={300} className={inputClass} placeholder="https://" inputMode="url" autoCapitalize="none" spellCheck={false} />
-              </Field>
-              <Field label="ยอดดู" optional>
-                <NumberInput value={draft.views} onChange={(v) => setDraft({ ...draft, views: v })} suffix="ครั้ง" />
-              </Field>
-            </div>
-            {draft.videoUrl ? (
-              <p className="flex items-center gap-2 text-sm text-ink-2">
-                <Film size={16} /> ใช้คลิปจากคลังวิดีโอ นายจ้างกดเล่นได้ในหน้าโปรไฟล์
-              </p>
+            {items.length === 0 ? (
+              <p className="mt-2 text-ink-2">ยังไม่มีผลงานในโปรไฟล์</p>
             ) : (
-              <div>
-                <p className="text-sm font-semibold">
-                  ภาพปก <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
-                </p>
-                <PicturePicker className="mt-2" value={draft.thumb} onChange={(v) => setDraft({ ...draft, thumb: v })} userId={user.id} shape="tall" label="ใส่ภาพปก" />
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={state === "saving" || !draft.title.trim()}>
-                เพิ่มในโปรไฟล์
-              </Button>
-              <Button type="button" variant="quiet" onClick={() => setDraft(null)}>
-                ยกเลิก
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {!profile ? (
-          <div className="mt-4 h-28 animate-pulse rounded-2xl bg-n-50" aria-busy />
-        ) : items.length === 0 && !draft ? (
-          <div className="mt-4">
-            <Empty title="ยังไม่มีผลงานในโปรไฟล์" action={<Button onClick={() => setDraft(emptyDraft())}><Plus size={17} /> เพิ่มผลงานแรก</Button>}>
-              แปะลิงก์คลิปที่เคยลงได้เลย ใส่ 3 ถึง 6 ชิ้นก็พอ
-            </Empty>
-            <p className="mt-4 max-w-[60ch] text-sm leading-relaxed text-ink-2">
-              ยังไม่เคยรับงาน? หยิบของที่ใช้จริงมาถ่าย 30 วินาที แล้ว
-              <Link href="/studio" className="mx-1 font-medium text-sky-deep underline-offset-4 hover:underline">
-                ให้ Edity ตัดเป็นคลิปโชว์ฝีมือ
-              </Link>
-              เก็บเข้าคลังวิดีโอแล้วนำมาโชว์ที่นี่
-            </p>
-          </div>
-        ) : (
-          <ol className="mt-3 divide-y divide-line-2 border-y border-line-2">
-            {items.map((it, i) => (
-              <li key={it.id ?? i} className="flex items-center gap-3 py-3">
-                <span className="relative grid aspect-[9/16] w-11 shrink-0 place-items-center overflow-hidden rounded-lg bg-n-100 text-n-500">
-                  {it.thumb ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- a picture the creator uploaded, served from the API
-                    <img src={it.thumb} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <PlatformIcon p={it.platform} size={18} />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-base font-medium">{it.title}</p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-2">
-                    <span className="inline-flex items-center gap-1">
-                      <PlatformIcon p={it.platform} size={13} /> {PLATFORMS[it.platform]}
+              <ol className="mt-2 divide-y divide-line-2">
+                {items.map((it, i) => (
+                  <li key={it.id ?? i} className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-4 py-3.5 last:pb-0 sm:grid-cols-[3.75rem_minmax(0,1fr)_auto]">
+                    <span className="relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-xl bg-n-100 text-n-500 max-sm:row-span-2">
+                      {it.thumb ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- a picture the creator uploaded, served from the API
+                        <img src={it.thumb} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <PlatformIcon p={it.platform} size={22} />
+                      )}
                     </span>
-                    {it.brand && <span>{it.brand}</span>}
-                    {it.views > 0 && <span className="tnum">{count(it.views)} ครั้ง</span>}
-                    {it.videoUrl && <span>เล่นได้ในโปรไฟล์</span>}
-                    {it.url && (
-                      <a href={it.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-sky-deep hover:underline">
-                        ลิงก์โพสต์ <ArrowUpRight size={13} />
-                      </a>
-                    )}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center">
-                  <IconBtn label={`เลื่อน ${it.title} ขึ้น`} disabled={i === 0 || state === "saving"} onClick={() => move(i, -1)}>
-                    <ArrowUp size={16} />
-                  </IconBtn>
-                  <IconBtn label={`เลื่อน ${it.title} ลง`} disabled={i === items.length - 1 || state === "saving"} onClick={() => move(i, 1)}>
-                    <ArrowDown size={16} />
-                  </IconBtn>
-                  <IconBtn label={`เอา ${it.title} ออกจากโปรไฟล์`} danger disabled={state === "saving"} onClick={() => void saveItems(items.filter((_, j) => j !== i))}>
-                    <Trash2 size={16} />
-                  </IconBtn>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 font-medium">{it.title}</p>
+                      <Facts className="mt-0.5 text-sm text-ink-2">
+                        <span className="inline-flex items-center gap-1.5">
+                          <PlatformIcon p={it.platform} size={14} /> {PLATFORMS[it.platform]}
+                        </span>
+                        {it.brand || null}
+                        {it.views > 0 && <span className="tnum">{count(it.views)} ครั้ง</span>}
+                        {it.videoUrl && "เล่นได้ในโปรไฟล์"}
+                      </Facts>
+                      {it.url && (
+                        <a href={it.url} target="_blank" rel="noreferrer" className="-mb-2 inline-flex min-h-11 items-center gap-0.5 text-sm text-sky-deep hover:text-ink hover:underline">
+                          ลิงก์โพสต์ <ArrowUpRight size={14} />
+                        </a>
+                      )}
+                    </div>
+                    <div className="flex items-center max-sm:col-start-2 max-sm:-ml-3 max-sm:self-end">
+                      <IconBtn label={`เลื่อน ${it.title} ขึ้น`} disabled={i === 0 || state === "saving"} onClick={() => move(i, -1)}>
+                        <ArrowUp size={18} />
+                      </IconBtn>
+                      <IconBtn label={`เลื่อน ${it.title} ลง`} disabled={i === items.length - 1 || state === "saving"} onClick={() => move(i, 1)}>
+                        <ArrowDown size={18} />
+                      </IconBtn>
+                      <IconBtn label={`เอา ${it.title} ออกจากโปรไฟล์`} danger disabled={state === "saving"} onClick={() => void saveItems(items.filter((_, j) => j !== i))}>
+                        <Trash2 size={18} />
+                      </IconBtn>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
 
+          {/* ---- adding one: on a phone it comes first, where the button was pressed ---- */}
+          <div className={cn("min-w-0", draft && "@max-4xl:order-first", !draft && items.length >= MAX_ITEMS && "hidden")}>
+            {add || (
+              <Card aria-labelledby="more-h">
+                <h2 id="more-h" className="text-lg font-semibold">
+                  แปะลิงก์คลิปที่เคยลงได้เลย
+                </h2>
+                <p className="mt-0.5 text-sm text-ink-2">ใส่ 3 ถึง 6 ชิ้นก็พอ</p>
+                <Button className="mt-4" onClick={() => setDraft(emptyDraft())}>
+                  <Plus size={17} /> เพิ่มผลงาน
+                </Button>
+                <div className="mt-4 border-t border-line-2 pt-3.5 @max-4xl:hidden">{note}</div>
+              </Card>
+            )}
+          </div>
+        </div>
+      )}
     </Page>
   );
 }
@@ -223,7 +260,7 @@ function IconBtn({ label, danger, children, ...rest }: { label: string; danger?:
       type="button"
       aria-label={label}
       title={label}
-      className={cn("grid h-10 w-10 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-n-100 disabled:opacity-30", danger ? "hover:text-bad" : "hover:text-ink")}
+      className={cn("grid size-11 place-items-center rounded-full text-ink-2 transition-colors disabled:opacity-30", danger ? "hover:bg-bad-tint hover:text-bad" : "hover:bg-n-100 hover:text-ink")}
       {...rest}
     >
       {children}

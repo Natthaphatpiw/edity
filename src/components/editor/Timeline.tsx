@@ -4,12 +4,15 @@ import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import {
   AudioLines,
   Captions,
+  Check,
   ClipboardPaste,
   Copy,
   Crop,
   Eye,
   EyeOff,
   Film,
+  Gauge,
+  Maximize2,
   Flag,
   FlipHorizontal2,
   FoldHorizontal,
@@ -20,16 +23,15 @@ import {
   MousePointer2,
   Music2,
   Plus,
-  Redo2,
   RotateCw,
   Scissors,
+  SlidersHorizontal,
   Smile,
   Snowflake,
   Sparkles,
   SquareSplitHorizontal,
   Trash2,
   Type,
-  Undo2,
   Unlock,
   Volume2,
   VolumeX,
@@ -42,6 +44,9 @@ import { clipEnd } from "@/lib/editor/types";
 import { appendToMain, compactMain, findTrackFor, insertOnMain, isFree, mainCoversTime, mainTrack, projectDuration, removeMarker, shiftTrack, snapPoints, trimClip } from "@/lib/editor/ops";
 import { EFFECT_LABELS } from "@/lib/editor/presets";
 import { keyTimes, moveKeysAt, removeKeysAt } from "@/lib/editor/keyframes";
+import { PPS_MAX, PPS_MIN, fmtClock, ppsForStep, ppsToSlider, roundTime, sliderToPps, stepLabel, tickFor } from "@/lib/editor/timescale";
+import { Duo, type DuoName } from "@/components/ui/Duo";
+import { useFilmstrip, type Filmstrip } from "@/lib/editor/filmstrip";
 import {
   addAssetAsLayer,
   addAssetToTimeline,
@@ -56,7 +61,9 @@ import {
   editorApi,
   freezeFrame,
   mirrorSelection,
+  muteSelection,
   openCrop,
+  openSpeed,
   pasteClipboard,
   removeEmptyTrack,
   rotateSelection,
@@ -66,18 +73,28 @@ import {
 import { IconButton, Kbd, cx, fmtTime, keyLabel, useMod } from "./ui";
 import { findAnyLibraryItem } from "@/lib/library/online";
 
-const HEADER_DESKTOP = 136;
-const HEADER_COMPACT = 104;
-// 41 = a 40px row for the header buttons plus the 1px line under the lane
-const laneH = (t: Track) => (t.kind === "video" ? 57 : 41);
+const HEADER_DESKTOP = 148;
+const HEADER_COMPACT = 78;
+/** a row and the 4px of air under it: pictures get room for their frames, the rest stay slim */
+const laneH = (t: Track) => (t.kind === "video" ? 60 : t.kind === "overlay" ? 44 : 36);
 
-const TRACK_ICON: Record<TrackKind, typeof Film> = {
-  video: Film,
-  overlay: Layers,
-  text: Type,
-  audio: AudioLines,
-  effect: Sparkles,
-};
+/**
+ * Zoomed in far enough a clip is billions of pixels wide, which no browser can lay out. Past this
+ * width the scroll area shows a window of the timeline (starting at `origin` seconds) and the window
+ * moves along when the scroll comes near one of its edges. Nothing outside the screen is drawn.
+ */
+const WINDOW_PX = 1_000_000;
+const WINDOW_EDGE = 100_000;
+/** the drawn range moves in steps of this many pixels, so a scroll does not redraw on every frame */
+const VIEW_STEP = 256;
+const quant = (px: number) => Math.floor(px / VIEW_STEP) * VIEW_STEP;
+
+/** the part of the timeline that is drawn: px from the window's left edge */
+interface Span {
+  origin: number;
+  x0: number;
+  x1: number;
+}
 
 function compatible(clip: Clip, track: Track) {
   switch (clip.type) {
@@ -95,20 +112,20 @@ function compatible(clip: Clip, track: Track) {
 }
 
 /** each kind of clip has its own tint AND its own icon, so the timeline reads without relying on colour */
-function clipLook(c: Clip): { box: string; label: string; wave: string; icon: typeof Film } {
+function clipLook(c: Clip): { box: string; wave: string; icon: typeof Film } {
   switch (c.type) {
     case "video":
-      return { box: "bg-n-800 ring-n-900/30", label: "bg-n-900/75 text-white", wave: "text-white/75", icon: Film };
+      return { box: "bg-n-800", wave: "text-white/80", icon: Film };
     case "image":
-      return { box: "bg-n-700 ring-n-900/30", label: "bg-n-900/75 text-white", wave: "", icon: ImageIcon };
+      return { box: "bg-n-700", wave: "", icon: ImageIcon };
     case "audio":
-      return { box: "bg-sky-tint ring-sky-deep/35", label: "text-sky-ink", wave: "text-sky-deep/70", icon: c.role === "music" ? Music2 : AudioLines };
+      return { box: "bg-tr-sound", wave: "text-sky-deep/45", icon: c.role === "music" ? Music2 : AudioLines };
     case "text":
-      return { box: "bg-lime-tint ring-lime-deep/45", label: "text-lime-ink", wave: "", icon: c.role === "caption" ? Captions : Type };
+      return { box: c.role === "caption" ? "bg-tr-caption" : "bg-tr-text", wave: "", icon: c.role === "caption" ? Captions : Type };
     case "sticker":
-      return { box: "bg-warn-tint ring-warn/35", label: "text-warn", wave: "", icon: Smile };
+      return { box: "bg-tr-sticker", wave: "", icon: Smile };
     case "effect":
-      return { box: "bg-lilac ring-n-400", label: "text-n-800", wave: "", icon: Sparkles };
+      return { box: "bg-tr-effect", wave: "", icon: Sparkles };
   }
 }
 
@@ -157,8 +174,6 @@ export function Timeline() {
   const magnet = useEditor((s) => s.magnet);
   const tool = useEditor((s) => s.tool);
   const signals = useEditor((s) => s.signals);
-  const canUndo = useEditor((s) => s.past.length > 0);
-  const canRedo = useEditor((s) => s.future.length > 0);
   const notice = useEditor((s) => s.notice);
   const scrollRef = useRef<HTMLDivElement>(null);
   const bladeRef = useRef<HTMLDivElement>(null);
@@ -172,15 +187,35 @@ export function Timeline() {
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number } | null>(null);
   const closeRowMenu = useCallback(() => setRowMenu(null), []);
   const rowButtonRef = useRef<HTMLButtonElement>(null);
+  const [scaleMenu, setScaleMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeScaleMenu = useCallback(() => setScaleMenu(null), []);
+  const scaleButtonRef = useRef<HTMLButtonElement>(null);
   const headerW = compactHeader ? HEADER_COMPACT : HEADER_DESKTOP;
   const duration = projectDuration(project);
-  const contentW = Math.max((duration + 10) * pps, 600);
+  const totalW = Math.max((duration + 10) * pps, 600);
+  const windowed = totalW > WINDOW_PX;
+  const contentW = windowed ? WINDOW_PX : totalW;
+  const maxOrigin = windowed ? (totalW - WINDOW_PX) / pps : 0;
   const hasSel = selection.length > 0;
+
+  /** what React draws: the window's start in seconds, the scroll position in coarse steps, the width of the lanes */
+  const [view, setView] = useState({ origin: 0, left: 0, width: 1400 });
+  /** the same, exact and always current, for the pointer maths */
+  const pos = useRef({ pps, origin: 0, left: 0 });
+  /** the scroll position to apply once a moved window is on the page */
+  const pendingLeft = useRef<number | null>(null);
+  /** the moment that stays under the same pixel through the next zoom; without one, the playhead does */
+  const anchor = useRef<{ t: number; x: number } | null>(null);
+  const dragging = useRef<(() => void) | null>(null);
+  const span: Span = useMemo(() => ({ origin: view.origin, x0: Math.max(0, view.left - 320), x1: view.left + view.width + VIEW_STEP + 320 }), [view]);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setCompactHeader(el.clientWidth < 640 || !window.matchMedia(DESKTOP).matches));
+    const ro = new ResizeObserver(() => {
+      setCompactHeader(el.clientWidth < 640 || !window.matchMedia(DESKTOP).matches);
+      setView((v) => (v.width === el.clientWidth ? v : { ...v, width: el.clientWidth }));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -195,8 +230,92 @@ export function Timeline() {
   const s = useEditor.getState;
   const timeAt = (clientX: number) => {
     const el = scrollRef.current!;
-    return Math.max(0, (clientX - el.getBoundingClientRect().left + el.scrollLeft - headerW) / s().pxPerSec);
+    return Math.max(0, roundTime(pos.current.origin + (clientX - el.getBoundingClientRect().left + el.scrollLeft - headerW) / s().pxPerSec));
   };
+
+  /** scrolls so that `abs` (px from the start of the whole timeline) is at the left edge of the lanes, moving the window if it must */
+  const goTo = useCallback(
+    (abs: number) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const laneW = el.clientWidth - headerW;
+      const want = Math.max(0, Math.min(abs, totalW - laneW));
+      let origin = windowed ? Math.min(pos.current.origin, maxOrigin) : 0;
+      const left = want - origin * pps;
+      if (windowed && ((left < WINDOW_EDGE && origin > 0) || (left > contentW - laneW - WINDOW_EDGE && origin < maxOrigin))) {
+        origin = Math.max(0, Math.min(maxOrigin, (want - WINDOW_PX / 2) / pps));
+      }
+      const next = Math.max(0, want - origin * pps);
+      pos.current.pps = pps;
+      if (origin === pos.current.origin) {
+        pos.current.left = next;
+        el.scrollLeft = next;
+      } else pendingLeft.current = next;
+      setView((v) => (v.origin === origin && v.left === quant(next) ? v : { ...v, origin, left: quant(next) }));
+    },
+    [contentW, headerW, maxOrigin, pps, totalW, windowed],
+  );
+
+  // the window moved: its new scroll position goes on in the same paint, so nothing jumps
+  useLayoutEffect(() => {
+    pos.current.origin = view.origin;
+    if (pendingLeft.current === null || !scrollRef.current) return;
+    scrollRef.current.scrollLeft = pendingLeft.current;
+    pos.current.left = pendingLeft.current;
+    pendingLeft.current = null;
+  }, [view]);
+
+  // a zoom keeps one moment still: the one under the pointer, else the playhead, else the middle of the screen
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const was = pos.current;
+    if (!el || (was.pps === pps && was.origin <= maxOrigin)) return;
+    const laneW = el.clientWidth - headerW;
+    let keep = anchor.current;
+    anchor.current = null;
+    if (!keep) {
+      const t = useEditor.getState().currentTime;
+      const x = (t - was.origin) * was.pps - was.left;
+      keep = x >= 0 && x <= laneW ? { t, x } : { t: was.origin + (was.left + laneW / 2) / was.pps, x: laneW / 2 };
+    }
+    goTo(keep.t * pps - keep.x);
+  }, [pps, maxOrigin, headerW, goTo]);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el || pendingLeft.current !== null || pos.current.pps !== pps) return;
+    const left = el.scrollLeft;
+    pos.current.left = left;
+    const laneW = el.clientWidth - headerW;
+    if (windowed && ((left < WINDOW_EDGE && pos.current.origin > 0) || (left > contentW - laneW - WINDOW_EDGE && pos.current.origin < maxOrigin))) goTo(pos.current.origin * pps + left);
+    else setView((v) => (v.left === quant(left) ? v : { ...v, left: quant(left) }));
+  };
+
+  /** zoom around a point on the screen */
+  const zoomAt = useCallback(
+    (clientX: number, next: number) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const st = useEditor.getState();
+      const x = Math.max(0, clientX - el.getBoundingClientRect().left - headerW);
+      anchor.current = { t: pos.current.origin + (el.scrollLeft + x) / st.pxPerSec, x };
+      st.setPxPerSec(next);
+      if (useEditor.getState().pxPerSec === st.pxPerSec) anchor.current = null;
+    },
+    [headerW],
+  );
+
+  /** brings a moment back on screen: while playing the playhead starts again at the left, otherwise it comes to the middle */
+  const reveal = useCallback(
+    (t: number, playing: boolean) => {
+      const el = scrollRef.current;
+      if (!el || dragging.current) return;
+      const laneW = el.clientWidth - headerW;
+      const x = (t - pos.current.origin) * pps - el.scrollLeft;
+      if (playing ? x > laneW - 40 || x < 0 : x < 0 || x > laneW) goTo(t * pps - (playing ? 40 : laneW / 2));
+    },
+    [goTo, headerW, pps],
+  );
 
   // ---- dragging clips ----
   const startDrag = (e: React.PointerEvent, clip: Clip, mode: "move" | "trim-start" | "trim-end") => {
@@ -241,7 +360,7 @@ export function Timeline() {
     };
     let moved = false;
     const onMove = (ev: PointerEvent) => {
-      const dt = (ev.clientX - x0) / s().pxPerSec;
+      const dt = roundTime((ev.clientX - x0) / s().pxPerSec);
       if (Math.abs(ev.clientX - x0) > 2) moved = true;
       if (!moved) return;
       if (mode === "move") {
@@ -269,10 +388,14 @@ export function Timeline() {
         useEditor.setState({ project: trimClip(base, clip.id, mode === "trim-start" ? "start" : "end", t) });
       }
     };
-    const onUp = () => {
+    const stop = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
+      dragging.current = null;
+    };
+    const onUp = () => {
+      stop();
       if (moved) {
         let next = s().project;
         const main = mainTrack(next);
@@ -317,6 +440,12 @@ export function Timeline() {
       }
       s().endGesture();
     };
+    // a second finger turns the touch into a pinch: the clip goes back to where it was
+    dragging.current = () => {
+      stop();
+      useEditor.setState({ project: base });
+      s().endGesture();
+    };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -332,7 +461,9 @@ export function Timeline() {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
+      dragging.current = null;
     };
+    dragging.current = onUp;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -390,19 +521,45 @@ export function Timeline() {
   const toggleTrack = (id: string, key: "muted" | "hidden" | "locked") =>
     s().commit((p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === id ? { ...t, [key]: !t[key] } : t)) }));
 
-  // wheel zoom (ctrl/cmd + wheel)
+  // ctrl/cmd + wheel, a trackpad pinch (it arrives as ctrl + wheel) and two fingers on a touch screen all zoom
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
-      const st = s();
-      st.setPxPerSec(st.pxPerSec * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+      const step = Math.abs(e.deltaY) < 40 ? e.deltaY * 0.012 : Math.sign(e.deltaY) * 0.34;
+      zoomAt(e.clientX, s().pxPerSec * Math.exp(-step));
+    };
+    let last = 0;
+    const spread = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      e.preventDefault();
+      dragging.current?.();
+      last = spread(e);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !last) return;
+      e.preventDefault();
+      const d = spread(e);
+      zoomAt((e.touches[0].clientX + e.touches[1].clientX) / 2, s().pxPerSec * (d / last));
+      last = d;
+    };
+    const onTouchEnd = () => {
+      last = 0;
     };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [s]);
+    el.addEventListener("touchstart", onTouchStart, { passive: false });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+    };
+  }, [s, zoomAt]);
 
   useEffect(() => {
     editorApi.fitTimeline = () => {
@@ -410,13 +567,33 @@ export function Timeline() {
       const st = useEditor.getState();
       const dur = projectDuration(st.project);
       if (!el || dur <= 0) return;
+      anchor.current = { t: 0, x: 0 };
       st.setPxPerSec((el.clientWidth - headerW - 24) / dur);
-      el.scrollLeft = 0;
+      if (useEditor.getState().pxPerSec === st.pxPerSec) {
+        anchor.current = null;
+        goTo(0);
+      }
     };
     return () => {
       editorApi.fitTimeline = undefined;
     };
-  }, [headerW]);
+  }, [goTo, headerW]);
+
+  // a project with many rows opens with its main clip in view: that is the row people cut on
+  useEffect(() => {
+    const el = scrollRef.current;
+    const main = el?.querySelector<HTMLElement>("[data-main-row]");
+    if (el && main) el.scrollTop = Math.max(0, main.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom + el.scrollTop + 8);
+  }, []);
+
+  const tick = tickFor(pps);
+  /** straight to a scale: one labelled tick becomes this long, with the playhead in the middle */
+  const showStep = (step: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    anchor.current = { t: s().currentTime, x: Math.min((el.clientWidth - headerW) / 2, s().currentTime * ppsForStep(step)) };
+    s().setPxPerSec(ppsForStep(step));
+  };
 
   const runFreeze = () => {
     if (freezing) return;
@@ -447,63 +624,55 @@ export function Timeline() {
     setMenu({ x: e.clientX, y: e.clientY, onClip: !!clip });
   };
 
-  const sep = <div className="mx-0.5 h-5 w-px shrink-0 bg-ed-line sm:mx-1" aria-hidden />;
+  const sep = <div className="mx-1 h-5 w-px shrink-0 self-center bg-ed-line undock:hidden" aria-hidden />;
 
   return (
-    <div className="flex h-full min-h-0 flex-col border-t border-ed-line bg-ed-panel">
-      {/* tools */}
-      <div className="ed-scroll flex h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-ed-line px-1.5 sm:px-2 pointer-coarse:h-11" role="toolbar" aria-label="เครื่องมือไทม์ไลน์">
-        <IconButton label="เลือกและย้ายคลิป" keys="a" active={tool === "select"} onClick={() => s().setTool("select")}>
-          <MousePointer2 size={16} />
-        </IconButton>
-        <IconButton label="ใบมีด คลิกตรงไหนตัดตรงนั้น" keys="b" active={tool === "blade"} onClick={() => s().setTool(tool === "blade" ? "select" : "blade")}>
-          <Scissors size={16} />
-        </IconButton>
+    <div className="flex h-full min-h-0 flex-col">
+      {/* tools: named pills along the top of the card; on a phone, tiles under the rows where a thumb reaches them */}
+      <div
+        className="no-scrollbar flex shrink-0 items-stretch gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-1.5 undock:order-last dock:items-center dock:px-3 dock:pb-1.5 dock:pt-3 short:order-first short:items-center short:px-2 short:py-1.5"
+        role="toolbar"
+        aria-label="เครื่องมือไทม์ไลน์"
+      >
+        <span className="flex shrink-0 items-center rounded-full bg-n-100 p-0.5 undock:hidden">
+          <IconButton label="เลือกและย้ายคลิป" keys="a" active={tool === "select"} onClick={() => s().setTool("select")}>
+            <MousePointer2 size={16} />
+          </IconButton>
+          <IconButton label="ใบมีด คลิกตรงไหนตัดตรงนั้น" keys="b" active={tool === "blade"} onClick={() => s().setTool(tool === "blade" ? "select" : "blade")}>
+            <Scissors size={16} />
+          </IconButton>
+        </span>
+        {/* what opens the settings sheet on a small screen; on a wide one the settings are always beside the player */}
+        {hasSel && (
+          <span className="contents dock:hidden">
+            <Act icon={<SlidersHorizontal />} label="ปรับแต่ง" strong onClick={() => editorApi.openInspector?.()} />
+          </span>
+        )}
+        <Act icon={<SquareSplitHorizontal />} label="แยก" hint="ตัดคลิปที่หัวอ่าน" keys="mod+b" onClick={splitSelectionAtPlayhead} />
+        <Act icon={<Trash2 />} label="ลบ" keys="Delete" danger disabled={!hasSel} onClick={deleteSelection} />
+        <Act icon={<CutSideIcon side="left" />} label="ตัดซ้าย" hint="ตัดทิ้งด้านซ้ายของหัวอ่าน" keys="q" quiet onClick={() => deleteSide("left")} />
+        <Act icon={<CutSideIcon side="right" />} label="ตัดขวา" hint="ตัดทิ้งด้านขวาของหัวอ่าน" keys="w" quiet onClick={() => deleteSide("right")} />
         {sep}
-        <IconButton label="ย้อนกลับ" keys="mod+z" disabled={!canUndo} onClick={() => s().undo()}>
-          <Undo2 size={16} />
-        </IconButton>
-        <IconButton label="ทำซ้ำ" keys="mod+shift+z" disabled={!canRedo} onClick={() => s().redo()}>
-          <Redo2 size={16} />
-        </IconButton>
-        {sep}
-        <IconButton label="ตัดคลิปที่หัวอ่าน" keys="mod+b" onClick={splitSelectionAtPlayhead}>
-          <SquareSplitHorizontal size={16} />
-        </IconButton>
-        <IconButton label="ตัดทิ้งด้านซ้ายของหัวอ่าน" keys="q" onClick={() => deleteSide("left")}>
-          <CutSideIcon side="left" />
-        </IconButton>
-        <IconButton label="ตัดทิ้งด้านขวาของหัวอ่าน" keys="w" onClick={() => deleteSide("right")}>
-          <CutSideIcon side="right" />
-        </IconButton>
-        <IconButton label="ลบ" keys="Delete" disabled={!hasSel} onClick={deleteSelection}>
-          <Trash2 size={16} />
-        </IconButton>
-        <IconButton label="ทำสำเนา" keys="mod+d" disabled={!hasSel} onClick={duplicateSelection}>
-          <Copy size={16} />
-        </IconButton>
-        {sep}
-        <IconButton label="หยุดภาพ 3 วินาทีที่หัวอ่าน" disabled={freezing} onClick={runFreeze}>
-          <Snowflake size={16} className={freezing ? "animate-pulse" : undefined} />
-        </IconButton>
-        <IconButton label="กลับด้านซ้ายขวา" onClick={mirrorSelection}>
-          <FlipHorizontal2 size={16} />
-        </IconButton>
-        <IconButton label="หมุน 90 องศา" onClick={rotateSelection}>
-          <RotateCw size={16} />
-        </IconButton>
-        <IconButton label="ครอปภาพ" onClick={openCrop}>
-          <Crop size={16} />
-        </IconButton>
-        <IconButton label="ปักหมุดที่หัวอ่าน" keys="m" onClick={addMarkerAtPlayhead}>
-          <Flag size={16} />
-        </IconButton>
+        <Act icon={<Copy />} label="ทำสำเนา" keys="mod+d" disabled={!hasSel} onClick={duplicateSelection} />
+        <Act icon={<Gauge />} label="ความเร็ว" onClick={openSpeed} />
+        <Act icon={<VolumeX />} label="ปิดเสียง" hint="ปิดหรือเปิดเสียงของคลิป" onClick={muteSelection} late />
+        <Act icon={<Snowflake className={freezing ? "animate-pulse" : undefined} />} label="หยุดภาพ" hint="หยุดภาพ 3 วินาทีที่หัวอ่าน" disabled={freezing} onClick={runFreeze} late />
+        <Act icon={<RotateCw />} label="หมุน" hint="หมุน 90 องศา" onClick={rotateSelection} late />
+        <Act icon={<FlipHorizontal2 />} label="กลับด้าน" hint="กลับด้านซ้ายขวา" onClick={mirrorSelection} late />
+        <Act icon={<Crop />} label="ครอป" hint="ครอปภาพ" onClick={openCrop} late />
+        <Act icon={<Flag />} label="ปักหมุด" hint="ปักหมุดที่หัวอ่าน" keys="m" onClick={addMarkerAtPlayhead} late />
+        <span className="contents dock:hidden">
+          <Act icon={<Scissors />} label="ใบมีด" strong={tool === "blade"} onClick={() => s().setTool(tool === "blade" ? "select" : "blade")} />
+          <Act icon={<Magnet />} label="ดูดขอบ" strong={snapping} onClick={() => s().setSnapping(!snapping)} />
+          <Act icon={<FoldHorizontal />} label="ชิดกันเอง" strong={magnet} onClick={() => s().setMagnet(!magnet)} />
+          <Act icon={<Maximize2 />} label="พอดีจอ" onClick={() => editorApi.fitTimeline?.()} />
+        </span>
 
-        <p className="ml-2 hidden min-w-0 flex-1 truncate text-xs text-ed-muted mouse:block" role="status" aria-live="polite">
-          {notice ? <span className="text-ed-text">{notice.text}</span> : `${project.clips.length} ชิ้น ยาว ${fmtTime(duration, true)}`}
+        <p className="ml-1 hidden min-w-0 flex-1 truncate text-right text-xs text-ed-muted mouse:block" role="status" aria-live="polite">
+          {notice ? <span className="text-ed-text">{notice.text}</span> : null}
         </p>
 
-        <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-1">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-1 undock:hidden">
           <IconButton label="แทร็กหลักชิดกันเอง ไม่เหลือช่องว่าง" keys="p" active={magnet} onClick={() => s().setMagnet(!magnet)}>
             <FoldHorizontal size={16} />
           </IconButton>
@@ -511,35 +680,46 @@ export function Timeline() {
             <Magnet size={16} />
           </IconButton>
           {sep}
-          <IconButton label="ซูมออก" keys="mod+-" onClick={() => s().setPxPerSec(pps / 1.4)}>
+          <IconButton label="ให้ทั้งคลิปพอดีความกว้างจอ" keys="shift+z" onClick={() => editorApi.fitTimeline?.()}>
+            <Maximize2 size={15} />
+          </IconButton>
+          <IconButton label="ซูมออก" keys="mod+-" disabled={pps <= PPS_MIN} onClick={() => s().setPxPerSec(pps / 1.4)}>
             <ZoomOut size={16} />
           </IconButton>
           <input
             aria-label="ซูมไทม์ไลน์"
+            aria-valuetext={`ขีดละ ${stepLabel(tick.step)}`}
             title="ซูมไทม์ไลน์"
             type="range"
-            min={Math.log(8)}
-            max={Math.log(400)}
-            step={0.01}
-            value={Math.log(pps)}
-            onChange={(e) => s().setPxPerSec(Math.exp(parseFloat(e.target.value)))}
-            className="ed-range hidden w-24 cursor-pointer sm:block md:w-28"
+            min={0}
+            max={1}
+            step={0.002}
+            value={ppsToSlider(pps)}
+            onChange={(e) => s().setPxPerSec(sliderToPps(parseFloat(e.target.value)))}
+            className="ed-range hidden w-24 cursor-pointer xl:block xl:w-32"
           />
-          <IconButton label="ซูมเข้า" keys="mod+=" onClick={() => s().setPxPerSec(pps * 1.4)}>
+          <IconButton label="ซูมเข้า" keys="mod+=" disabled={pps >= PPS_MAX} onClick={() => s().setPxPerSec(pps * 1.4)}>
             <ZoomIn size={16} />
           </IconButton>
-          <button
-            type="button"
-            title="ให้ทั้งคลิปพอดีความกว้างจอ (Shift Z)"
-            onClick={() => editorApi.fitTimeline?.()}
-            className="h-8 whitespace-nowrap rounded-lg px-2 text-xs text-n-700 transition-colors hover:bg-n-100 hover:text-ed-text pointer-coarse:h-11"
-          >
-            พอดีจอ
-          </button>
         </div>
+        <button
+          ref={scaleButtonRef}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={!!scaleMenu}
+          aria-label={`ความละเอียดของเวลา ตอนนี้ขีดละ ${stepLabel(tick.step)}`}
+          title="เลือกความละเอียดของเวลา ละเอียดสุดขีดละ 0.000001 วินาที"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setScaleMenu(scaleMenu ? null : { x: r.right - 224, y: r.bottom + 6 });
+          }}
+          className="tnum h-9 shrink-0 whitespace-nowrap rounded-full bg-n-100 px-3.5 text-xs text-n-700 transition-colors hover:bg-n-200 hover:text-ed-text undock:hidden"
+        >
+          ขีดละ {stepLabel(tick.step)}
+        </button>
       </div>
       {notice && (
-        <p className="shrink-0 truncate border-b border-ed-line bg-ed-panel-2 px-3 py-1.5 text-xs text-ed-text mouse:hidden" role="status" aria-live="polite">
+        <p className="shrink-0 truncate px-4 pb-1 text-xs text-ed-text mouse:hidden" role="status" aria-live="polite">
           {notice.text}
         </p>
       )}
@@ -547,7 +727,9 @@ export function Timeline() {
       {/* tracks */}
       <div
         ref={scrollRef}
-        className={cx("ed-scroll relative min-h-0 flex-1 overflow-auto", tool === "blade" && "cursor-crosshair")}
+        data-tl-scroll
+        onScroll={onScroll}
+        className={cx("ed-scroll relative min-h-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-x-contain", tool === "blade" && "cursor-crosshair")}
         onPointerMove={tool === "blade" ? moveBlade : undefined}
         onPointerLeave={() => bladeRef.current && (bladeRef.current.style.opacity = "0")}
         onDragOver={(e) => {
@@ -557,10 +739,10 @@ export function Timeline() {
           if (!scrollRef.current?.contains(e.relatedTarget as Node | null)) setDragVisual(false);
         }}
       >
-        <div style={{ width: contentW + headerW }} className="relative min-h-full">
+        <div style={{ width: contentW + headerW }} className="relative min-h-full pb-2">
           {/* ruler */}
-          <div className="sticky top-0 z-20 flex h-6 bg-ed-panel-2 pointer-coarse:h-11">
-            <div className="sticky left-0 z-10 shrink-0 border-b border-r border-ed-line bg-ed-panel-2" style={{ width: headerW }}>
+          <div className="sticky top-0 z-[26] flex h-7 bg-ed-panel pointer-coarse:h-9">
+            <div className="sticky left-0 z-10 shrink-0 bg-ed-panel" style={{ width: headerW }}>
               <button
                 ref={rowButtonRef}
                 type="button"
@@ -571,35 +753,31 @@ export function Timeline() {
                   const r = e.currentTarget.getBoundingClientRect();
                   setRowMenu(rowMenu ? null : { x: r.left, y: r.bottom + 4 });
                 }}
-                className="flex h-full w-full items-center gap-1.5 px-2 text-xs font-medium text-n-700 transition-colors hover:bg-n-100 hover:text-ed-text"
+                className="flex h-full w-full items-center gap-1 rounded-r-full pl-3.5 text-xs text-n-700 transition-colors hover:bg-n-100 hover:text-ed-text"
               >
                 <Plus size={14} aria-hidden />
                 เพิ่มแถว
               </button>
             </div>
-            <Ruler width={contentW} pps={pps} markers={project.markers ?? []} onPointerDown={scrub} />
+            <Ruler width={contentW} pps={pps} span={span} markers={project.markers ?? []} onPointerDown={scrub} />
           </div>
           {project.tracks.map((track) => {
-            const Icon = TRACK_ICON[track.kind];
-            const tb = "h-full min-w-10 rounded-none mouse:h-6 mouse:min-w-6 mouse:rounded-md";
+            const tb = "h-full min-w-8 rounded-lg mouse:h-7 mouse:min-w-6 mouse:px-0.5";
             const empty = track.kind !== "video" && !project.clips.some((c) => c.trackId === track.id);
             const showMute = !empty && (track.kind === "video" || track.kind === "audio" || (track.kind === "overlay" && !compactHeader));
             const showHide = !empty && (track.kind === "text" || track.kind === "effect" || track.kind === "overlay" || (track.kind === "video" && !compactHeader));
             return (
               <Fragment key={track.id}>
                 {track.kind === "video" && dragVisual && (
-                  <div className="flex border-b border-ed-line" style={{ height: 41 }}>
-                    <div
-                      className="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-ed-line bg-ed-panel pl-2 text-xs font-medium text-ed-text"
-                      style={{ width: headerW }}
-                    >
+                  <div className="flex pb-1" style={{ height: 44 }}>
+                    <div className="sticky left-0 z-[25] flex shrink-0 items-center gap-1 bg-ed-panel pl-3.5 text-xs font-medium text-ed-text" style={{ width: headerW }}>
                       <Plus size={14} className="shrink-0" aria-hidden />
                       <span className="truncate">แถวใหม่</span>
                     </div>
                     <div
                       className={cx(
-                        "relative flex flex-1 items-center border-2 border-dashed transition-colors",
-                        newRowHot ? "border-lime-deep bg-lime-tint" : "border-n-300 bg-ed-panel-2",
+                        "relative flex flex-1 items-center rounded-xl border-2 border-dashed transition-colors",
+                        newRowHot ? "border-ed-text bg-note-sky" : "border-n-300 bg-ed-panel-2",
                       )}
                       onDragOver={(e) => {
                         e.preventDefault();
@@ -608,19 +786,18 @@ export function Timeline() {
                       onDragLeave={() => setNewRowHot(false)}
                       onDrop={onDropNewRow}
                     >
-                      <span className="pointer-events-none sticky whitespace-nowrap px-2 text-xs text-n-700" style={{ left: headerW }}>
+                      <span className="pointer-events-none sticky whitespace-nowrap px-3 text-xs text-n-700" style={{ left: headerW }}>
                         วางที่นี่เพื่อสร้างแถวใหม่เหนือคลิปหลัก
                       </span>
                     </div>
                   </div>
                 )}
-                <div className="flex border-b border-ed-line" style={{ height: laneH(track) }}>
-                  <div
-                    className="sticky left-0 z-10 flex shrink-0 items-center gap-0.5 border-r border-ed-line bg-ed-panel pl-2 text-xs text-n-700 mouse:pr-1.5"
-                    style={{ width: headerW }}
-                  >
-                    <Icon size={14} className="shrink-0 text-ed-muted" aria-hidden />
-                    {compactHeader ? <span className="flex-1" /> : <span className="ml-1 min-w-0 flex-1 truncate">{track.name}</span>}
+                <div className="flex pb-1" style={{ height: laneH(track) + 4 }} data-main-row={track.kind === "video" || undefined}>
+                  <div className="sticky left-0 z-[25] flex shrink-0 items-center bg-ed-panel pl-3.5 pr-1.5 text-xs text-ed-muted" style={{ width: headerW }}>
+                    <span className="min-w-0 flex-1 truncate" title={track.name}>
+                      <Duo name={TRACK_DUO[track.kind]} size={20} />
+                      <span className="sr-only">{track.name}</span>
+                    </span>
                     {showMute && (
                       <IconButton label={track.muted ? `เปิดเสียง ${track.name}` : `ปิดเสียง ${track.name}`} active={track.muted} className={tb} onClick={() => toggleTrack(track.id, "muted")}>
                         {track.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
@@ -636,13 +813,15 @@ export function Timeline() {
                         <Trash2 size={14} />
                       </IconButton>
                     )}
-                    <IconButton label={track.locked ? `ปลดล็อก ${track.name}` : `ล็อก ${track.name}`} active={track.locked} className={tb} onClick={() => toggleTrack(track.id, "locked")}>
-                      {track.locked ? <Lock size={14} /> : <Unlock size={14} />}
-                    </IconButton>
+                    {!compactHeader && (
+                      <IconButton label={track.locked ? `ปลดล็อก ${track.name}` : `ล็อก ${track.name}`} active={track.locked} className={tb} onClick={() => toggleTrack(track.id, "locked")}>
+                        {track.locked ? <Lock size={14} /> : <Unlock size={14} />}
+                      </IconButton>
+                    )}
                   </div>
                   <div
                     data-track-id={track.id}
-                    className={cx("relative flex-1", track.kind === "video" && "bg-ed-panel-2", track.locked && "bg-n-100", track.hidden && "opacity-50")}
+                    className={cx("relative flex-1 rounded-xl", track.kind === "video" ? "bg-n-100" : "bg-n-50", track.locked && "bg-n-200/70", track.hidden && "opacity-50")}
                     onPointerDown={(e) => {
                       if (e.target === e.currentTarget) {
                         s().select([]);
@@ -661,6 +840,9 @@ export function Timeline() {
                           clip={c}
                           project={project}
                           pps={pps}
+                          span={span}
+                          height={laneH(track)}
+                          labelAt={headerW + 4}
                           selected={selection.includes(c.id)}
                           locked={track.locked}
                           blade={tool === "blade"}
@@ -671,12 +853,10 @@ export function Timeline() {
                         />
                       ))}
                     {track.kind === "video" && project.clips.every((c) => c.trackId !== track.id) && (
-                      <div className="pointer-events-none absolute inset-y-2 left-2 flex items-center rounded-md border border-dashed border-n-300 px-3 text-xs text-ed-muted">
-                        ลากวิดีโอจากคลังสื่อมาวางที่นี่ หรือกด “นำเข้า”
-                      </div>
+                      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-4 text-xs text-ed-muted">ลากวิดีโอจากคลังสื่อมาวางที่นี่ หรือกด “เพิ่มคลิป”</div>
                     )}
                     {empty && (
-                      <span className="pointer-events-none sticky top-0 flex h-full w-max items-center whitespace-nowrap px-2 text-xs text-ed-muted" style={{ left: headerW }}>
+                      <span className="pointer-events-none sticky top-0 flex h-full w-max items-center whitespace-nowrap px-3 text-xs text-ed-muted" style={{ left: headerW }}>
                         {track.kind === "overlay" ? "แถวว่าง ลากรูปหรือวิดีโอมาวาง" : track.kind === "audio" ? "แถวว่าง ลากเสียงมาวาง" : "แถวว่าง ลากคลิปมาวาง"}
                       </span>
                     )}
@@ -685,70 +865,153 @@ export function Timeline() {
               </Fragment>
             );
           })}
-          <Playhead scrollRef={scrollRef} headerW={headerW} />
-          <div ref={bladeRef} aria-hidden className={cx("pointer-events-none absolute bottom-0 left-0 top-10 z-30 w-px bg-ed-select opacity-0 mouse:top-6", tool !== "blade" && "hidden")} />
+          <Playhead origin={view.origin} width={contentW} headerW={headerW} onReveal={reveal} />
+          <div ref={bladeRef} aria-hidden className={cx("pointer-events-none absolute bottom-0 left-0 top-7 z-30 w-px bg-ed-text opacity-0", tool !== "blade" && "hidden")} />
         </div>
       </div>
 
       {menu && <ClipMenu menu={menu} onClose={() => setMenu(null)} onFreeze={runFreeze} />}
       {rowMenu && <PopMenu x={rowMenu.x} y={rowMenu.y} label="เพิ่มแถว" items={ADD_ROW_ITEMS} onClose={closeRowMenu} anchor={rowButtonRef} />}
+      {scaleMenu && (
+        <PopMenu
+          x={scaleMenu.x}
+          y={scaleMenu.y}
+          label="ความละเอียดของเวลา"
+          items={SCALES.map((step) => ({
+            label: `ขีดละ ${stepLabel(step)}`,
+            icon: step === tick.step ? <Check size={15} /> : <span className="block w-[15px]" />,
+            run: () => showStep(step),
+          }))}
+          onClose={closeScaleMenu}
+          anchor={scaleButtonRef}
+        />
+      )}
     </div>
   );
 }
 
-function Ruler({ width, pps, markers, onPointerDown }: { width: number; pps: number; markers: Marker[]; onPointerDown: (e: React.PointerEvent) => void }) {
-  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120].find((s) => s * pps >= 64) ?? 120;
-  const ticks = [];
-  for (let t = 0; t * pps < width; t += step) ticks.push(t);
+/** the scales a person can jump to without sliding there */
+const SCALES = [1, 0.1, 0.01, 0.001, 0.0001, 0.00001, 0.000001];
+
+const TRACK_DUO: Record<TrackKind, DuoName> = { video: "video", overlay: "overlay", text: "text", audio: "music", effect: "effects" };
+
+/**
+ * One timeline tool: a named pill on a wide screen, a tile with its name under it on a phone.
+ * `quiet` tools are icons only on a wide screen, `late` ones show their name when there is room for it.
+ */
+function Act({
+  icon,
+  label,
+  hint,
+  keys,
+  danger,
+  strong,
+  quiet,
+  late,
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: React.ReactElement; label: string; hint?: string; keys?: string; danger?: boolean; strong?: boolean; quiet?: boolean; late?: boolean }) {
+  const mod = useMod();
+  const name = hint ?? label;
   return (
-    <div className="relative cursor-text touch-none border-b border-ed-line" style={{ width }} onPointerDown={onPointerDown}>
+    <button
+      type="button"
+      aria-label={name}
+      title={keys ? `${name} (${keyLabel(keys, mod)})` : name}
+      className={cx(
+        "inline-flex shrink-0 items-center justify-center transition-colors active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 dock:[&_svg]:size-4 short:[&_svg]:size-4",
+        "h-15 min-w-17 flex-col gap-1 rounded-2xl px-2 text-xs dock:h-9 dock:min-w-9 dock:flex-row dock:gap-1.5 dock:rounded-full dock:text-sm short:h-11 short:min-w-11 short:flex-row short:rounded-full",
+        quiet ? "dock:px-0" : late ? "dock:px-2.5 dock:2xl:px-3.5" : "dock:px-2.5 dock:xl:px-3.5",
+        danger ? "bg-bad-tint text-bad hover:bg-bad/15" : strong ? "bg-ed-text text-white hover:bg-n-700" : "bg-n-100 text-ed-text hover:bg-n-200",
+      )}
+      {...rest}
+    >
+      {icon}
+      <span className={cx("whitespace-nowrap short:hidden", quiet ? "dock:hidden" : late ? "dock:hidden dock:2xl:inline" : "dock:hidden dock:xl:inline")}>{label}</span>
+    </button>
+  );
+}
+
+function Ruler({ width, pps, span, markers, onPointerDown }: { width: number; pps: number; span: Span; markers: Marker[]; onPointerDown: (e: React.PointerEvent) => void }) {
+  const { step, minor, decimals } = tickFor(pps);
+  const at = (t: number) => (t - span.origin) * pps;
+  const first = Math.max(0, Math.floor((span.origin + span.x0 / pps) / step));
+  const last = Math.ceil((span.origin + Math.min(span.x1, width) / pps) / step);
+  const ticks: number[] = [];
+  for (let i = first; i <= last; i++) ticks.push(i * step);
+  const small = (step * pps) / minor;
+  return (
+    <div className="relative cursor-text touch-none" style={{ width }} onPointerDown={onPointerDown}>
       {ticks.map((t) => (
-        <div key={t} className="absolute top-0 h-full border-l border-n-300 pl-1 text-xs leading-10 tabular-nums text-ed-muted mouse:leading-6" style={{ left: t * pps }}>
-          {fmtTime(t)}
+        <div key={Math.round(t / step)} className="pointer-events-none absolute bottom-0 h-2.5 border-l border-n-400" style={{ left: at(t) }}>
+          {minor > 1 &&
+            Array.from({ length: minor - 1 }, (_, i) => <span key={i} className="absolute bottom-0 h-1 w-px bg-n-300" style={{ left: (i + 1) * small }} />)}
+          <span className="tnum absolute bottom-0.5 left-1 whitespace-nowrap text-xs leading-none text-ed-muted">{fmtClock(t, decimals)}</span>
         </div>
       ))}
-      {markers.map((m, i) => (
-        <button
-          key={m.id}
-          type="button"
-          aria-label={`หมุด ${m.label || i + 1} ที่ ${fmtTime(m.t, true)}`}
-          title={`${m.label || `หมุด ${i + 1}`} ที่ ${fmtTime(m.t, true)} ดับเบิลคลิกเพื่อลบ`}
-          className="absolute top-0 grid h-6 w-10 -translate-x-1/2 place-items-center text-sky-deep hover:text-sky-ink pointer-coarse:h-11 mouse:w-5"
-          style={{ left: m.t * pps }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => useEditor.getState().setTime(m.t)}
-          onDoubleClick={() => useEditor.getState().commit((p) => removeMarker(p, m.id))}
-        >
-          <Flag size={12} fill="currentColor" />
-        </button>
-      ))}
+      {markers.map((m, i) => {
+        const x = at(m.t);
+        if (x < span.x0 || x > span.x1) return null;
+        return (
+          <button
+            key={m.id}
+            type="button"
+            aria-label={`หมุด ${m.label || i + 1} ที่ ${fmtTime(m.t, true)}`}
+            title={`${m.label || `หมุด ${i + 1}`} ที่ ${fmtTime(m.t, true)} ดับเบิลคลิกเพื่อลบ`}
+            className="absolute top-0 grid h-full w-10 -translate-x-1/2 place-items-center text-sky-deep hover:text-sky-ink mouse:w-5"
+            style={{ left: x }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => useEditor.getState().setTime(m.t)}
+            onDoubleClick={() => useEditor.getState().commit((p) => removeMarker(p, m.id))}
+          >
+            <Flag size={12} fill="currentColor" />
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-function Playhead({ scrollRef, headerW }: { scrollRef: React.RefObject<HTMLDivElement | null>; headerW: number }) {
+function Playhead({ origin, width, headerW, onReveal }: { origin: number; width: number; headerW: number; onReveal: (t: number, playing: boolean) => void }) {
   const t = useEditor((s) => s.currentTime);
   const pps = useEditor((s) => s.pxPerSec);
   const playing = useEditor((s) => s.playing);
-  const x = headerW + t * pps;
+  const x = (t - origin) * pps;
+  // the view follows the playhead when it moves (playing, a jump, a step), never when only the zoom changes
+  const was = useRef(t);
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || !playing) return;
-    if (x > el.scrollLeft + el.clientWidth - 40) el.scrollLeft = x - headerW - 40;
-  }, [x, playing, scrollRef, headerW]);
+    if (was.current === t) return;
+    was.current = t;
+    onReveal(t, playing);
+  }, [t, playing, onReveal]);
+  // scrolled off to the left it would run over the row names: put it out of sight there
+  const line = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = line.current?.closest<HTMLElement>("[data-tl-scroll]");
+    if (!el) return;
+    const look = () => line.current && (line.current.style.visibility = x < el.scrollLeft - 1 ? "hidden" : "visible");
+    look();
+    el.addEventListener("scroll", look, { passive: true });
+    return () => el.removeEventListener("scroll", look);
+  }, [x]);
+  if (x < 0 || x > width) return null;
   return (
-    <div className="pointer-events-none absolute bottom-0 top-0 z-30" style={{ left: x }}>
-      {/* the lime dot is Edity's "you are here" */}
-      <div className="absolute -left-[6px] top-0.5 h-[13px] w-[13px] rounded-full border-2 border-ed-text bg-lime" />
-      <div className="absolute -left-px top-3 h-full w-0.5 bg-ed-text" />
+    <div ref={line} className="pointer-events-none absolute bottom-0 top-0 z-30" style={{ left: headerW + x }}>
+      <div className="absolute -left-[5px] top-1.5 h-4 w-[11px] rounded-[4px] bg-ed-text" />
+      <div className="absolute -left-px bottom-0 top-4 w-0.5 rounded-full bg-ed-text ring-1 ring-white/80" />
     </div>
   );
 }
+
+/** a length people can read at a glance: "4 วิ", "4.25 วิ" */
+const lengthLabel = (d: number) => `${+d.toFixed(2)} วิ`;
 
 const ClipView = memo(function ClipView({
   clip,
   project,
   pps,
+  span,
+  height,
+  labelAt,
   selected,
   locked,
   blade,
@@ -760,6 +1023,10 @@ const ClipView = memo(function ClipView({
   clip: Clip;
   project: Project;
   pps: number;
+  span: Span;
+  height: number;
+  /** where the name sticks when the clip's start is scrolled out of view, px from the left of the scroll area */
+  labelAt: number;
   selected: boolean;
   locked: boolean;
   blade: boolean;
@@ -768,72 +1035,144 @@ const ClipView = memo(function ClipView({
   onMenu: (e: React.MouseEvent, c: Clip) => void;
   desktop: boolean;
 }) {
-  const left = clip.start * pps;
-  const width = Math.max(4, clip.duration * pps);
   const asset = "assetId" in clip ? project.assets.find((a) => a.id === clip.assetId) : undefined;
-  const thumb = clip.type === "video" || clip.type === "image" ? asset?.thumbnail : undefined;
+  const strip = useFilmstrip(clip.type === "video" ? asset : undefined);
+  // where the whole clip lies, and the part of it that is drawn
+  const from = (clip.start - span.origin) * pps;
+  const full = Math.max(4, clip.duration * pps);
+  const left = Math.max(from, span.x0);
+  const right = Math.min(from + full, span.x1);
+  if (right < span.x0 || left > span.x1) return null;
+  const width = Math.max(4, right - left);
+  const startsHere = left === from;
+  const endsHere = right === from + full;
   const look = clipLook(clip);
   const Icon = look.icon;
   const dark = clip.type === "video" || clip.type === "image";
   const handle = (edge: "left" | "right") =>
     cx(
-      "absolute inset-y-0 flex touch-none items-center justify-center transition-colors",
+      "absolute inset-y-0 z-10 flex touch-none items-center justify-center transition-colors",
       edge === "left" ? "left-0" : "right-0",
       blade || locked ? "pointer-events-none" : "cursor-ew-resize",
-      selected ? "w-3 bg-ed-select mouse:w-2" : cx("w-1.5", !blade && !locked && (dark ? "group-hover:bg-white/50" : "group-hover:bg-n-900/20")),
+      selected ? "w-4 bg-lime mouse:w-3" : cx("w-2", !blade && !locked && (dark ? "group-hover:bg-white/60" : "group-hover:bg-n-900/15")),
     );
   return (
     <>
       <div
         className={cx(
-          "group absolute inset-y-1 touch-none overflow-hidden rounded-md ring-1",
+          "group absolute inset-y-0 touch-none overflow-clip",
           look.box,
+          startsHere && "rounded-l-xl",
+          endsHere && "rounded-r-xl",
           blade ? "cursor-crosshair" : locked ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing",
           locked && "opacity-60",
-          selected && "z-10 ring-2 ring-ed-select",
+          selected && "z-10 ring-2 ring-lime",
         )}
         style={{ left, width }}
         onPointerDown={(e) => onDrag(e, clip, "move")}
         onContextMenu={(e) => onMenu(e, clip)}
         title={clip.aiNote ? `AI: ${clip.aiNote}` : undefined}
       >
-        {thumb && <div className="absolute inset-0 opacity-80" style={{ backgroundImage: `url(${thumb})`, backgroundSize: "auto 100%", backgroundRepeat: "repeat-x" }} />}
-        {signals && signals !== "pending" && (clip.type === "video" || clip.type === "audio") && (
-          <Waveform signals={signals} from={clip.trimStart} len={clip.duration * clip.speed} width={width} className={look.wave} />
+        {dark && asset && (
+          <Frames
+            strip={strip}
+            thumb={asset.thumbnail ?? (asset.kind === "image" ? asset.url : undefined)}
+            ratio={strip?.ratio ?? (asset.width && asset.height ? asset.width / asset.height : 9 / 16)}
+            from={from - left}
+            width={width}
+            height={height}
+            sourceAt={(px) => (clip.type === "video" ? clip.trimStart + (px / pps) * clip.speed : 0)}
+          />
         )}
-        <div className={cx("relative m-0.5 inline-flex max-w-[calc(100%-4px)] items-center gap-1 rounded px-1 py-px text-xs font-medium leading-4", look.label)}>
-          <Icon size={11} className="shrink-0" aria-hidden />
-          {clip.aiNote && <Sparkles size={10} className={cx("shrink-0", dark ? "text-sky" : "text-sky-deep")} aria-label="AI ใส่ให้" />}
-          <span className="truncate">{clipLabel(clip, project)}</span>
+        {signals && signals !== "pending" && (clip.type === "video" || clip.type === "audio") && (
+          <Waveform signals={signals} from={clip.trimStart + ((left - from) / pps) * clip.speed} len={(width / pps) * clip.speed} width={width} over={dark} className={look.wave} />
+        )}
+        <div className={cx("pointer-events-none relative flex h-full", dark ? "items-start" : "items-center")}>
+          <div
+            className={cx(
+              "sticky inline-flex max-w-full items-center gap-1.5 text-xs leading-4 text-ed-text",
+              dark ? "m-1 max-w-[calc(100%-8px)] rounded-md bg-n-900/70 px-1.5 py-0.5 text-white" : selected ? "pl-5 pr-4" : "px-3",
+            )}
+            style={{ left: labelAt }}
+          >
+            <Icon size={dark ? 11 : 14} className="shrink-0" aria-hidden />
+            {clip.aiNote && <Sparkles size={11} className={cx("shrink-0", dark ? "text-sky" : "text-sky-deep")} aria-label="AI ใส่ให้" />}
+            <span className="truncate">{clipLabel(clip, project)}</span>
+          </div>
         </div>
-        <div className={handle("left")} onPointerDown={(e) => onDrag(e, clip, "trim-start")}>
-          {selected && <span className="h-3.5 w-0.5 rounded-full bg-white" />}
-        </div>
-        <div className={handle("right")} onPointerDown={(e) => onDrag(e, clip, "trim-end")}>
-          {selected && <span className="h-3.5 w-0.5 rounded-full bg-white" />}
-        </div>
+        {selected && width > 96 && (
+          <span className="tnum pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-lg bg-ed-text px-2 py-0.5 text-xs font-medium text-white">{lengthLabel(clip.duration)}</span>
+        )}
+        {startsHere && (
+          <div className={handle("left")} onPointerDown={(e) => onDrag(e, clip, "trim-start")}>
+            {selected && <span className="h-4 w-0.5 rounded-full bg-ed-text/70" />}
+          </div>
+        )}
+        {endsHere && (
+          <div className={handle("right")} onPointerDown={(e) => onDrag(e, clip, "trim-end")}>
+            {selected && <span className="h-4 w-0.5 rounded-full bg-ed-text/70" />}
+          </div>
+        )}
       </div>
       {/* the diamonds sit in the lane beside the clip, not inside it, so their touch area is not cut to the clip's height */}
       {!blade &&
-        keyTimes(clip).map((t, i) => (
-          // index keys keep the same button (and its focus) while a key is nudged along the clip
-          <KeyDiamond
-            key={i}
-            clip={clip}
-            t={t}
-            left={left}
-            width={width}
-            x={width > 40 ? Math.max(10, Math.min(width - 10, t * pps)) : t * pps}
-            locked={locked}
-            selected={selected}
-            desktop={desktop}
-            dark={dark}
-            name={clipLabel(clip, project)}
-          />
-        ))}
+        keyTimes(clip).map((t, i) => {
+          const x = full > 40 ? Math.max(10, Math.min(full - 10, t * pps)) : t * pps;
+          if (from + x < span.x0 || from + x > span.x1) return null;
+          return (
+            // index keys keep the same button (and its focus) while a key is nudged along the clip
+            <KeyDiamond key={i} clip={clip} t={t} left={from} width={full} x={x} locked={locked} selected={selected} desktop={desktop} dark={dark} name={clipLabel(clip, project)} />
+          );
+        })}
     </>
   );
 });
+
+/** the pictures of a clip, side by side: each one is the frame of its own moment (or the one thumbnail, while the frames are being read) */
+function Frames({
+  strip,
+  thumb,
+  ratio,
+  from,
+  width,
+  height,
+  sourceAt,
+}: {
+  strip: Filmstrip | undefined;
+  thumb: string | undefined;
+  ratio: number;
+  /** the clip's real start, px from the drawn part's left edge (0 or less) */
+  from: number;
+  width: number;
+  height: number;
+  sourceAt: (px: number) => number;
+}) {
+  if (!strip && !thumb) return null;
+  const w = Math.max(24, height * ratio);
+  const first = Math.floor(-from / w);
+  const n = Math.ceil((width - (from + first * w)) / w);
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0">
+      {Array.from({ length: Math.min(n, 240) }, (_, i) => {
+        const k = first + i;
+        const frame = strip ? Math.max(0, Math.min(strip.count - 1, Math.floor((sourceAt((k + 0.5) * w) / strip.duration) * strip.count))) : 0;
+        return (
+          <span
+            key={k}
+            className="absolute inset-y-0 bg-no-repeat"
+            style={{
+              left: from + k * w,
+              width: w + 0.5,
+              backgroundImage: `url(${strip?.url ?? thumb})`,
+              backgroundSize: strip ? `${strip.count * w}px 100%` : "cover",
+              backgroundPosition: strip ? `${-frame * w}px 0` : "center",
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
 
 /**
  * One keyframe time on a clip. Drag it along the clip to retime every value keyed there; a click
@@ -890,7 +1229,7 @@ function KeyDiamond({
     const onMove = (ev: PointerEvent) => {
       if (Math.abs(ev.clientX - x0) > 2) moved = true;
       if (!moved) return;
-      let to = t + (ev.clientX - x0) / st().pxPerSec;
+      let to = roundTime(t + (ev.clientX - x0) / st().pxPerSec);
       // the playhead pulls a key onto itself when it is close
       const head = st().currentTime - clip.start;
       if (st().snapping && Math.abs(head - to) < 6 / st().pxPerSec) to = head;
@@ -959,24 +1298,24 @@ function KeyDiamond({
   );
 }
 
-function Waveform({ signals, from, len, width, className }: { signals: AssetSignals; from: number; len: number; width: number; className: string }) {
+/** loudness along the drawn part of the clip. Between two measured peaks the line is drawn straight, so it stays smooth up close */
+function Waveform({ signals, from, len, width, over, className }: { signals: AssetSignals; from: number; len: number; width: number; over: boolean; className: string }) {
   const path = useMemo(() => {
-    const w = Math.min(width, 4000);
-    const n = Math.max(2, Math.floor(w / 2));
+    const n = Math.max(2, Math.floor(width / 2));
     let d = "";
     for (let i = 0; i < n; i++) {
-      const t = from + (i / n) * len;
-      const idx = Math.floor(t * signals.peaksPerSecond);
-      const v = signals.peaks[idx] ?? 0;
-      const h = Math.max(0.5, v * 16);
-      const x = (i / n) * w;
-      d += `M${x.toFixed(1)} ${20 - h}V${20 + h}`;
+      const at = (from + (i / n) * len) * signals.peaksPerSecond;
+      const k = Math.floor(at);
+      const a = signals.peaks[k] ?? 0;
+      const v = a + ((signals.peaks[k + 1] ?? a) - a) * (at - k);
+      const h = Math.max(0.5, v * (over ? 9 : 15));
+      d += `M${((i / n) * width).toFixed(1)} ${20 - h}V${20 + h}`;
     }
-    return { d, w };
-  }, [signals, from, len, width]);
+    return d;
+  }, [signals, from, len, width, over]);
   return (
-    <svg aria-hidden className={cx("pointer-events-none absolute bottom-0 left-0", className)} width={path.w} height={40} viewBox={`0 0 ${path.w} 40`} preserveAspectRatio="none" style={{ width }}>
-      <path d={path.d} stroke="currentColor" strokeWidth={1} />
+    <svg aria-hidden className={cx("pointer-events-none absolute left-0", over ? "-bottom-2 [filter:drop-shadow(0_0_1px_rgb(0_0_0/0.6))]" : "bottom-0", className)} width={width} height={40} viewBox={`0 0 ${width} 40`}>
+      <path d={path} stroke="currentColor" strokeWidth={1} />
     </svg>
   );
 }
@@ -1082,7 +1421,7 @@ function PopMenu({
       ref={ref}
       role="menu"
       aria-label={label}
-      className="fixed z-[60] w-60 rounded-xl border border-ed-line bg-ed-panel p-1 text-sm text-ed-text shadow-lift"
+      className="fixed z-[60] w-60 rounded-2xl border border-line-2 bg-ed-panel p-1.5 text-sm text-ed-text shadow-lift"
       style={{ left: pos.x, top: pos.y }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -1100,7 +1439,7 @@ function PopMenu({
               it.run();
             }}
             className={cx(
-              "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-n-100 focus-visible:bg-n-100 disabled:opacity-40 disabled:hover:bg-transparent",
+              "flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left pointer-coarse:min-h-11 outline-none transition-colors hover:bg-n-100 focus-visible:bg-n-100 disabled:opacity-40 disabled:hover:bg-transparent",
               it.danger && "text-bad",
             )}
           >

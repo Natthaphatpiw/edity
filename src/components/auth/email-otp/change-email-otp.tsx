@@ -12,7 +12,7 @@ import { useEffect, useReducer } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/shadcn/button"
-import { Card, CardContent, CardFooter } from "@/components/shadcn/card"
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/shadcn/card"
 import { Field, FieldLabel } from "@/components/shadcn/field"
 import { Input } from "@/components/shadcn/input"
 import { Skeleton } from "@/components/shadcn/skeleton"
@@ -179,13 +179,14 @@ export function ChangeEmailOtp({ className }: ChangeEmailOtpProps) {
 
   return (
     <div>
-      <h2 className="mb-3 text-base font-semibold">
-        {localization.settings.changeEmail}
-      </h2>
-
       <form.AppForm>
         <form.AuthFormRoot>
           <Card className={cn(className)}>
+            <CardHeader>
+              <h2 className="text-xl font-semibold">
+                {localization.settings.changeEmail}
+              </h2>
+            </CardHeader>
             <CardContent className="flex flex-col gap-6">
               {state.step === "email" ? (
                 <form.AppField name="email">
@@ -273,6 +274,7 @@ export function ChangeEmailOtp({ className }: ChangeEmailOtpProps) {
               <form.AuthFormSubmitButton
                 isPending={isPending}
                 size="sm"
+                variant={state.step === "email" ? "outline" : "default"}
                 disabled={
                   isPending ||
                   !session ||
