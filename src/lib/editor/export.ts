@@ -12,6 +12,8 @@ import {
   BufferTarget,
   CanvasSink,
   CanvasSource,
+  EncodedAudioPacketSource,
+  NullTarget,
   Input,
   Mp4OutputFormat,
   Output,
@@ -59,7 +61,11 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
   );
   const withAudio = clips.filter((c) => project.assets.find((a) => a.id === c.assetId)?.hasAudio !== false);
   if (withAudio.length === 0) return null;
-  const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(duration * SR)), SR);
+  // The Web Audio compressor has 6 ms of look-ahead. Render that tail as well
+  // so compensating for its latency retains the last samples of the project.
+  const lookAhead = Math.round(0.006 * SR);
+  const sampleCount = Math.max(1, Math.ceil(duration * SR));
+  const ctx = new OfflineAudioContext(2, sampleCount + lookAhead, SR);
 
   // Transparent safety limiter (-1.5 dBFS) prevents digital clipping when layering speech + SFX + music
   // without altering normal clip volumes (1:1 parity with preview).
@@ -154,7 +160,12 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
     src.start(c.start, offset);
     src.stop(end);
   }
-  return ctx.startRendering();
+  const mixed = await ctx.startRendering();
+  for (let channel = 0; channel < 2; channel++) {
+    // Shift in place to avoid a second full-length stereo buffer for long projects.
+    mixed.getChannelData(channel).copyWithin(0, lookAhead).fill(0, sampleCount);
+  }
+  return mixed;
 }
 
 /**
@@ -196,7 +207,7 @@ export async function exportProject(
   const fullDuration = projectDuration(project);
   const duration = settings.maxDurationSec && settings.maxDurationSec > 0 ? Math.min(fullDuration, settings.maxDurationSec) : fullDuration;
   if (duration <= 0) throw new Error("ไทม์ไลน์ว่าง ยังไม่มีอะไรให้ export");
-  const frames = Math.ceil(duration * fps);
+  const frames = Math.max(1, Math.ceil(duration * fps - 1e-6));
 
   const useMp4 = await canEncodeVideo("avc", { width: W, height: H });
   const vCodec = useMp4 ? "avc" : "vp9";
@@ -215,14 +226,28 @@ export async function exportProject(
   const quality = settings.quality === "high" ? QUALITY_HIGH : QUALITY_MEDIUM;
   const videoSource = new CanvasSource(canvas, { codec: vCodec, bitrate: quality, keyFrameInterval: 2 });
   output.addVideoTrack(videoSource, { frameRate: fps });
-  let audioSource: AudioBufferSource | null = null;
-  if (audio) {
-    audioSource = new AudioBufferSource({ codec: aCodec, bitrate: quality });
-    output.addAudioTrack(audioSource);
-  }
+  const audioSource = audio ? new EncodedAudioPacketSource(aCodec) : null;
+  if (audioSource) output.addAudioTrack(audioSource);
   await output.start();
   if (audioSource && audio) {
-    await audioSource.add(audio);
+    // Keep the encoder's priming timestamps but exclude padding past the last video frame.
+    const end = Math.min(duration, frames / fps);
+    const packets: Parameters<EncodedAudioPacketSource["add"]>[] = [];
+    const encoder = new AudioBufferSource({
+      codec: aCodec, bitrate: quality,
+      onEncodedPacket(packet, meta) {
+        if (packet.timestamp >= end) return;
+        const length = Math.min(packet.duration, end - packet.timestamp);
+        packets.push([length < packet.duration ? packet.clone({ duration: length }) : packet, meta]);
+      },
+    });
+    const encoded = new Output({ format: useMp4 ? new Mp4OutputFormat() : new WebMOutputFormat(), target: new NullTarget() });
+    encoded.addAudioTrack(encoder);
+    await encoded.start();
+    await encoder.add(audio);
+    encoder.close();
+    await encoded.finalize();
+    for (const [packet, meta] of packets) await audioSource.add(packet, meta);
     audioSource.close();
   }
 
@@ -249,7 +274,8 @@ export async function exportProject(
     return sinks.get(assetId)!;
   };
 
-  const videoClips = project.clips.filter((c): c is VideoClip => c.type === "video");
+  const hidden = new Set(project.tracks.filter((track) => track.hidden).map((track) => track.id));
+  const videoClips = project.clips.filter((c): c is VideoClip => c.type === "video" && !hidden.has(c.trackId));
   const iters = new Map<string, AsyncGenerator<WrappedCanvas | null, void, unknown>>();
   const current = new Map<string, Drawable | null>();
   const images = new Map<string, Drawable>();
@@ -290,7 +316,10 @@ export async function exportProject(
         let it = iters.get(c.id);
         if (!it) {
           const sink = await sinkFor(c.assetId);
-          if (!sink) continue;
+          if (!sink) {
+            await output.cancel();
+            throw new Error("อ่านภาพจากคลิปไม่ได้ ลองเลือกไฟล์ต้นฉบับอีกครั้ง");
+          }
           it = sink.canvasesAtTimestamps(frameTimes(c));
           iters.set(c.id, it);
         }
