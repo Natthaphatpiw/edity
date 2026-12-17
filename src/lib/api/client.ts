@@ -83,7 +83,7 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   }
   const j = (await r.json().catch(() => ({}))) as { error?: string; code?: string };
   // the stored session is no longer valid (signed out elsewhere, or expired): forget it everywhere
-  if (r.status === 401 && token) {
+  if (r.status === 401 && token && getToken() === token) {
     setToken(null);
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }

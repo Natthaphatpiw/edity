@@ -6,7 +6,8 @@ import { X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { useAIChat } from "@/lib/ai/chat-store";
 import { useAssistant } from "@/lib/editor/assistant-store";
-import { loadProject, saveProject } from "@/lib/editor/persist";
+import { useSession } from "@/lib/api/session";
+import { currentDraft, loadProject, saveProject } from "@/lib/editor/persist";
 import { createProject } from "@/lib/editor/ops";
 import { useIntake } from "@/lib/studio/intake";
 import { TopBar } from "./TopBar";
@@ -29,6 +30,14 @@ type MobileSheet = "none" | "tools" | "inspector";
 let handOff: Promise<unknown> | null = null;
 
 export function EditorApp() {
+  const accountReady = useSession((s) => s.ready);
+  const userId = useSession((s) => s.user?.id);
+  if (!accountReady) return <div role="status">กำลังเปิดร่าง…</div>;
+  return <AccountEditor key={userId ? "user:" + userId : "guest"} />;
+}
+
+function AccountEditor() {
+  const [scope] = useState(currentDraft);
   const [ready, setReady] = useState(false);
   const [saved, setSaved] = useState<boolean | null>(true);
   const [mobileSheet, setMobileSheet] = useState<MobileSheet>("none");
@@ -82,7 +91,7 @@ export function EditorApp() {
         alive = false;
       };
     }
-    loadProject()
+    loadProject(scope)
       .then((p) => {
         if (!alive) return;
         if (p) {
@@ -94,7 +103,7 @@ export function EditorApp() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [scope]);
 
   // debounced autosave
   const project = useEditor((s) => s.project);
@@ -111,7 +120,7 @@ export function EditorApp() {
     const flush = () => {
       if (started) return;
       started = true;
-      void saveProject(project).then((ok) => { if (live) setSaved(ok ? true : null); });
+      void saveProject(project, scope).then((ok) => { if (live) setSaved(ok ? true : null); });
     };
     const hide = () => { if (document.hidden) flush(); };
     const t = setTimeout(flush, 600);
@@ -122,9 +131,9 @@ export function EditorApp() {
       clearTimeout(t);
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", flush);
-      if (useEditor.getState().project === project) flush();
+      if (useEditor.getState().project === project || scope !== currentDraft()) flush();
     };
-  }, [project, ready]);
+  }, [project, ready, scope]);
 
   useShortcuts();
 
@@ -174,7 +183,7 @@ export function EditorApp() {
           บันทึกร่างในเครื่องไม่ได้ กรุณาเพิ่มพื้นที่ว่างก่อนปิดหน้านี้
           <button className="ml-3 min-h-11 font-semibold underline" onClick={() => {
             const current = useEditor.getState().project;
-            void saveProject(current).then((ok) => { if (useEditor.getState().project === current) setSaved(ok ? true : null); });
+            void saveProject(current, scope).then((ok) => { if (useEditor.getState().project === current) setSaved(ok ? true : null); });
           }}>ลองบันทึกอีกครั้ง</button>
         </div>
       )}

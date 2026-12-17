@@ -11,6 +11,9 @@
  */
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
+import { selectDraftOwner } from "../editor/persist";
+import { useEditor } from "../editor/store";
+import { useIntake } from "../studio/intake";
 import { authClient } from "../auth-client";
 import { SIGNED_OUT_EVENT, api, getToken, quietly, setToken } from "./client";
 import type { CreatorMemory, CreatorProfile, CreditSummary, User } from "./types";
@@ -38,18 +41,22 @@ interface SessionState {
 
 let adopted: string | null | undefined;
 let loading: Promise<void> | null = null;
+let revision = 0;
 
 export const useSession = create<SessionState>((set, get) => {
   const load = () =>
     (loading ??= (async () => {
+      const request = revision;
       try {
         const me = await api<Me>("/v1/auth/me");
+        if (request !== revision) return;
         set((s) => ({ user: me.user, creator: me.creator ?? null, ready: true, welcomeCredits: me.welcomeCredits ?? s.welcomeCredits }));
       } catch (e) {
+        if (request !== revision) return;
         if ((e as { status?: number }).status === 401) setToken(null);
         set({ user: null, creator: null, ready: true });
       } finally {
-        loading = null;
+        if (request === revision) loading = null;
       }
     })());
   return {
@@ -62,6 +69,11 @@ export const useSession = create<SessionState>((set, get) => {
         // the same session is still being read (the bridge got here first): wait for it
         if (loading) await loading;
         return;
+      }
+      if (adopted !== token) {
+        revision++;
+        loading = null;
+        if (token && get().ready) set({ ready: false });
       }
       adopted = token;
       setToken(token);
@@ -80,8 +92,10 @@ export const useSession = create<SessionState>((set, get) => {
     },
     refreshCredits: async () => {
       if (!getToken() || !get().user) return;
+      const request = revision;
       try {
         const c = await api<CreditSummary>("/v1/credits");
+        if (request !== revision) return;
         set((s) => (s.user ? { user: { ...s.user, credits: c.credits, status: c.status } } : {}));
       } catch {
         /* the balance shown is a little old: the next AI call checks the real one */
@@ -90,6 +104,8 @@ export const useSession = create<SessionState>((set, get) => {
     signOut: async () => {
       // ends the session on the server, so the token stops working everywhere it was copied
       await authClient.signOut().catch(() => undefined);
+      revision++;
+      loading = null;
       adopted = null;
       setToken(null);
       set({ user: null, creator: null, welcomeCredits: null });
@@ -97,6 +113,15 @@ export const useSession = create<SessionState>((set, get) => {
     setProfile: (user, creator) => set({ user, creator: creator ?? null }),
     dismissWelcome: () => set({ welcomeCredits: null }),
   };
+});
+
+// Switch before any new editor effect can load the previous owner's undo history,
+// media or clipboard. In-flight saves retain the store captured by the old editor.
+useSession.subscribe((state, previous) => {
+  if (state.user?.id === previous.user?.id) return;
+  selectDraftOwner(state.user?.id ?? null);
+  useEditor.setState(useEditor.getInitialState(), true);
+  useIntake.setState(useIntake.getInitialState(), true);
 });
 
 /**

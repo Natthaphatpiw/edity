@@ -6,13 +6,27 @@
  */
 import type { Project } from "./types";
 
-const DB = "edity-media";
 const STORE = "blobs";
-const PROJECT_KEY = "edity:project:v1";
 
-function openDb(): Promise<IDBDatabase> {
+// Keep legacy unowned records intact. A new visitor must never claim them by logging in.
+function storage(owner: string | null) {
+  const key = owner ? "user:" + encodeURIComponent(owner) : "guest";
+  return { key, db: "edity-media:v2:" + key, project: "edity:project:v2:" + key,
+    generation: 0, pending: Promise.resolve(true) };
+}
+let active = storage(null);
+export const currentDraft = () => active;
+
+export function selectDraftOwner(owner: string | null) {
+  const next = storage(owner);
+  if (next.key === active.key) return;
+  active = next;
+  blobCache = new Map<string, Blob>();
+}
+
+function openDb(scope = active): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
+    const req = indexedDB.open(scope.db, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -48,30 +62,28 @@ export async function getBlob(id: string): Promise<Blob | null> {
 }
 
 /** In-memory map assetId -> Blob for the current session (needed for export & AI upload). */
-export const blobCache = new Map<string, Blob>();
+export let blobCache = new Map<string, Blob>();
 
 export async function blobForAsset(id: string, url: string): Promise<Blob> {
-  const cached = blobCache.get(id);
+  const cache = blobCache;
+  const cached = cache.get(id);
   if (cached) return cached;
   const fromDb = await getBlob(id);
   if (fromDb) {
-    blobCache.set(id, fromDb);
+    cache.set(id, fromDb);
     return fromDb;
   }
   const res = await fetch(url);
   const b = await res.blob();
-  blobCache.set(id, b);
+  cache.set(id, b);
   return b;
 }
 
 // Keep old drafts readable. When localStorage fills up, commit the large value
 // to IndexedDB first, then swap a small pointer. A failed write keeps the old draft.
 const pointer = "edity-idb:";
-let generation = 0;
-let pending: Promise<boolean> = Promise.resolve(true);
-
-async function draftRecord(key: string, value?: string | null): Promise<string | null> {
-  const db = await openDb();
+async function draftRecord(scope: typeof active, key: string, value?: string | null): Promise<string | null> {
+  const db = await openDb(scope);
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, value === undefined ? "readonly" : "readwrite");
@@ -88,37 +100,37 @@ async function draftRecord(key: string, value?: string | null): Promise<string |
   }
 }
 
-function discard(key: string | null) {
-  if (key?.startsWith(pointer)) void draftRecord(key, null).catch(() => {});
+function discard(scope: typeof active, key: string | null) {
+  if (key?.startsWith(pointer)) void draftRecord(scope, key, null).catch(() => {});
 }
 
-async function storeDraft(p: Project, version: number): Promise<boolean> {
+async function storeDraft(scope: typeof active, p: Project, version: number): Promise<boolean> {
   let next: string | null = null;
   try {
     const raw = JSON.stringify(p);
-    const before = localStorage.getItem(PROJECT_KEY);
+    const before = localStorage.getItem(scope.project);
     try {
-      localStorage.setItem(PROJECT_KEY, raw);
+      localStorage.setItem(scope.project, raw);
     } catch {
       next = pointer + crypto.randomUUID();
-      await draftRecord(next, raw);
-      if (generation !== version || localStorage.getItem(PROJECT_KEY) !== before) {
-        discard(next);
+      await draftRecord(scope, next, raw);
+      if (scope.generation !== version || localStorage.getItem(scope.project) !== before) {
+        discard(scope, next);
         return false;
       }
-      localStorage.setItem(PROJECT_KEY, next);
+      localStorage.setItem(scope.project, next);
     }
-    discard(before);
+    discard(scope, before);
     return true;
   } catch {
-    discard(next);
+    discard(scope, next);
     return false;
   }
 }
 
-export function saveProject(p: Project) {
-  pending = storeDraft(p, ++generation);
-  return pending;
+export function saveProject(p: Project, scope = active) {
+  scope.pending = storeDraft(scope, p, ++scope.generation);
+  return scope.pending;
 }
 
 /**
@@ -127,11 +139,13 @@ export function saveProject(p: Project) {
  * that used them are left out.
  */
 export async function reviveProject(p: Project): Promise<{ project: Project; missing: number }> {
+  const scope = active;
   const assets = [];
   let missing = 0;
   for (const a of p.assets) {
     if (a.source === "upload") {
       const blob = blobCache.get(a.id) ?? (await getBlob(a.id));
+      if (scope !== active) throw new Error("บัญชีเปลี่ยนแล้ว กรุณาเปิดงานอีกครั้ง");
       if (!blob) {
         missing++;
         continue;
@@ -145,16 +159,17 @@ export async function reviveProject(p: Project): Promise<{ project: Project; mis
 }
 
 /** Loads the saved project and re-creates object URLs for uploaded media. */
-export async function loadProject(): Promise<Project | null> {
+export async function loadProject(scope = active): Promise<Project | null> {
   let raw: string | null = null;
   try {
-    await pending;
-    raw = localStorage.getItem(PROJECT_KEY);
-    if (raw?.startsWith(pointer)) raw = await draftRecord(raw);
+    await scope.pending;
+    if (scope !== active) return null;
+    raw = localStorage.getItem(scope.project);
+    if (raw?.startsWith(pointer)) raw = await draftRecord(scope, raw);
   } catch {
     return null;
   }
-  if (!raw) return null;
+  if (!raw || scope !== active) return null;
   try {
     return (await reviveProject(JSON.parse(raw) as Project)).project;
   } catch {
@@ -164,10 +179,11 @@ export async function loadProject(): Promise<Project | null> {
 
 export function clearSavedProject() {
   try {
-    generation++;
-    const previous = localStorage.getItem(PROJECT_KEY);
-    localStorage.removeItem(PROJECT_KEY);
-    discard(previous);
+    const scope = active;
+    scope.generation++;
+    const previous = localStorage.getItem(scope.project);
+    localStorage.removeItem(scope.project);
+    discard(scope, previous);
   } catch {
     /* ignore */
   }
