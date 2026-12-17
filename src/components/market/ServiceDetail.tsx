@@ -311,7 +311,7 @@ function View({ d }: { d: Data }) {
 
       {!ownService && (
         <SaveBar className={PHONE_BAR}>
-          <span className="tnum min-w-0 truncate text-lg font-semibold">{baht(total)}</span>
+          <span className="tnum min-w-0 text-lg leading-tight font-semibold">{baht(total)}</span>
           {main("ml-auto !h-12 shrink-0 !px-5 !text-base")}
         </SaveBar>
       )}

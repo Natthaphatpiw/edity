@@ -187,7 +187,7 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
 
       {open && (
         <SaveBar className={PHONE_BAR}>
-          <span className="tnum min-w-0 truncate text-lg font-semibold">{baht(d.total)}</span>
+          <span className="tnum min-w-0 text-lg leading-tight font-semibold">{baht(d.total)}</span>
           {main("ml-auto !h-12 shrink-0 !px-5 !text-base", true)}
         </SaveBar>
       )}

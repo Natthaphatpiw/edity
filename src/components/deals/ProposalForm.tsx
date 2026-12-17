@@ -130,7 +130,7 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
           )}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
         {job.fixedPrice ? (
           <div>
             <p className="text-sm font-medium">ค่าจ้าง</p>

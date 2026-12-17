@@ -273,7 +273,7 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
       )}
 
       <SaveBar className="mt-6 !flex-nowrap !rounded-full !py-2 !pl-5 !pr-2 md:hidden short:hidden">
-        <span className="tnum min-w-0 truncate font-semibold">{price}</span>
+        <span className="tnum min-w-0 font-semibold leading-tight">{price}</span>
         {main("ml-auto !h-12 !px-5")}
       </SaveBar>
     </Page>

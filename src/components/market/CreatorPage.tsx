@@ -320,7 +320,7 @@ function View({ d }: { d: Data }) {
 
       {services.length > 0 && !closed && (
         <SaveBar className={PHONE_BAR}>
-          <span className="tnum min-w-0 truncate text-sm text-ink-2">
+          <span className="tnum min-w-0 text-sm leading-tight text-ink-2">
             เริ่มต้น <b className="text-lg font-semibold text-ink">{baht(rate)}</b>
           </span>
           <ButtonLink href="#sv-h" className="ml-auto shrink-0">

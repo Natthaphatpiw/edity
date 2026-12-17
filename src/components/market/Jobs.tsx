@@ -429,7 +429,7 @@ export function JobDetail() {
 
       {offering && !mine && (
         <SaveBar className={PHONE_BAR}>
-          <span className={cn("tnum min-w-0 truncate font-semibold", j.budgetMax > 0 ? "text-lg" : "text-sm")}>{budget(j)}</span>
+          <span className={cn("tnum min-w-0 font-semibold leading-tight", j.budgetMax > 0 ? "text-lg" : "text-sm")}>{budget(j)}</span>
           <ButtonLink href="#offer" className="ml-auto shrink-0">
             ยื่นข้อเสนอ
           </ButtonLink>
