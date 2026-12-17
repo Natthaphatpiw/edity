@@ -40,7 +40,11 @@ import {
 } from "@/components/shadcn/input-group"
 import { useSignInContinuation } from "@/lib/auth/use-sign-in-continuation"
 import { cn } from "cn"
-import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form"
+import {
+  authFieldErrorId,
+  isAuthFormFieldInvalid,
+  useAuthForm
+} from "./auth-form"
 import { LastUsedBadge } from "./last-login-method/last-used-badge"
 import { ProviderButtons, type SocialLayout } from "./provider-buttons"
 import { ReauthenticationNotice } from "./reauthentication"
@@ -203,6 +207,11 @@ export function SignIn({
                               field.handleChange(event.target.value)
                             }}
                             aria-invalid={isInvalid}
+                            aria-describedby={
+                              isInvalid
+                                ? authFieldErrorId(field.name)
+                                : undefined
+                            }
                           />
                           <field.AuthFormFieldError />
                         </Field>
@@ -259,6 +268,11 @@ export function SignIn({
                               maxLength={emailAndPassword.maxPasswordLength}
                               disabled={isPending}
                               aria-invalid={isInvalid}
+                              aria-describedby={
+                                isInvalid
+                                  ? authFieldErrorId(field.name)
+                                  : undefined
+                              }
                             />
 
                             <InputGroupAddon align="inline-end">

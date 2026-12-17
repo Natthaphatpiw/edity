@@ -47,6 +47,11 @@ export function focusFirstInvalidAuthFormControl(form: HTMLFormElement) {
   })
 }
 
+/** the id of a field's error line, so the field can point a screen reader at it */
+export function authFieldErrorId(name: string) {
+  return `${name}-error`
+}
+
 function AuthFormFieldError({ id }: { id?: string }) {
   const field = useFieldContext<unknown>()
   const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid
@@ -55,7 +60,7 @@ function AuthFormFieldError({ id }: { id?: string }) {
 
   const errors = getFormFieldErrors(field.state.meta.errors)
 
-  return errors.length > 0 ? <FieldError id={id} errors={errors} /> : null
+  return errors.length > 0 ? <FieldError id={id ?? authFieldErrorId(field.name)} errors={errors} /> : null
 }
 
 function AuthFormServerError() {
@@ -225,6 +230,7 @@ function AuthFormTextField({
         {...props}
         aria-busy={field.state.meta.isValidating || undefined}
         aria-invalid={isInvalid}
+        aria-describedby={isInvalid ? authFieldErrorId(field.name) : undefined}
         id={inputId}
         name={field.name}
         onBlur={field.handleBlur}

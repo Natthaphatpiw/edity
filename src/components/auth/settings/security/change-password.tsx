@@ -37,7 +37,11 @@ import {
 import { Skeleton } from "@/components/shadcn/skeleton"
 import { Spinner } from "@/components/shadcn/spinner"
 import { cn } from "cn"
-import { isAuthFormFieldInvalid, useAuthForm } from "../../auth-form"
+import {
+  authFieldErrorId,
+  isAuthFormFieldInvalid,
+  useAuthForm
+} from "../../auth-form"
 import { OpenEmailButton } from "../../open-email-button"
 import { PasswordStrengthMeter } from "../../password-strength-meter"
 
@@ -302,6 +306,11 @@ function ChangePasswordForm({
                           aria-invalid={isAuthFormFieldInvalid(
                             field.state.meta
                           )}
+                          aria-describedby={
+                            isAuthFormFieldInvalid(field.state.meta)
+                              ? authFieldErrorId(field.name)
+                              : undefined
+                          }
                         />
 
                         <InputGroupAddon align="inline-end">
@@ -386,6 +395,11 @@ function ChangePasswordForm({
                             disabled={isPending}
                             required
                             aria-invalid={isInvalid}
+                            aria-describedby={
+                              isInvalid
+                                ? authFieldErrorId(field.name)
+                                : undefined
+                            }
                           />
 
                           <InputGroupAddon align="inline-end">
@@ -482,6 +496,11 @@ function ChangePasswordForm({
                             aria-invalid={isAuthFormFieldInvalid(
                               field.state.meta
                             )}
+                            aria-describedby={
+                              isAuthFormFieldInvalid(field.state.meta)
+                                ? authFieldErrorId(field.name)
+                                : undefined
+                            }
                           />
 
                           <InputGroupAddon align="inline-end">

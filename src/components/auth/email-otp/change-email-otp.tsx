@@ -18,7 +18,12 @@ import { Input } from "@/components/shadcn/input"
 import { Skeleton } from "@/components/shadcn/skeleton"
 import { emailOtpPlugin } from "@better-auth-ui/core/plugins/email-otp"
 import { cn } from "cn"
-import { submitAuthForm, useAuthForm } from "../auth-form"
+import {
+  authFieldErrorId,
+  isAuthFormFieldInvalid,
+  submitAuthForm,
+  useAuthForm
+} from "../auth-form"
 import { OpenEmailButton } from "../open-email-button"
 import { OtpField } from "../otp-field"
 
@@ -207,6 +212,12 @@ export function ChangeEmailOtp({ className }: ChangeEmailOtpProps) {
                           placeholder={localization.auth.emailPlaceholder}
                           disabled={isPending}
                           required
+                          aria-invalid={isAuthFormFieldInvalid(field.state.meta)}
+                          aria-describedby={
+                            isAuthFormFieldInvalid(field.state.meta)
+                              ? authFieldErrorId(field.name)
+                              : undefined
+                          }
                           onBlur={field.handleBlur}
                           onChange={(event) => {
                             field.handleChange(event.target.value)

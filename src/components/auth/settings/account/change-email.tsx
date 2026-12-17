@@ -10,7 +10,11 @@ import { Field, FieldLabel } from "@/components/shadcn/field"
 import { Input } from "@/components/shadcn/input"
 import { Skeleton } from "@/components/shadcn/skeleton"
 import { cn } from "cn"
-import { isAuthFormFieldInvalid, useAuthForm } from "../../auth-form"
+import {
+  authFieldErrorId,
+  isAuthFormFieldInvalid,
+  useAuthForm
+} from "../../auth-form"
 
 export type ChangeEmailProps = {
   className?: string
@@ -93,6 +97,11 @@ export function ChangeEmail({ className }: ChangeEmailProps) {
                           disabled={isPending}
                           required
                           aria-invalid={isInvalid}
+                          aria-describedby={
+                            isInvalid
+                              ? authFieldErrorId(field.name)
+                              : undefined
+                          }
                         />
                       ) : (
                         <Skeleton>

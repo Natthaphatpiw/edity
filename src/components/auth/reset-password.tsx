@@ -26,7 +26,11 @@ import {
   InputGroupInput
 } from "@/components/shadcn/input-group"
 import { cn } from "cn"
-import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form"
+import {
+  authFieldErrorId,
+  isAuthFormFieldInvalid,
+  useAuthForm
+} from "./auth-form"
 import { PasswordStrengthMeter } from "./password-strength-meter"
 
 export type ResetPasswordProps = {
@@ -166,6 +170,11 @@ export function ResetPassword({ className }: ResetPasswordProps) {
                             setIsCompromised(false)
                           }}
                           aria-invalid={isInvalid}
+                          aria-describedby={
+                            isInvalid
+                              ? authFieldErrorId(field.name)
+                              : undefined
+                          }
                           value={field.state.value}
                         />
 
@@ -260,6 +269,11 @@ export function ResetPassword({ className }: ResetPasswordProps) {
                               field.handleChange(event.target.value)
                             }}
                             aria-invalid={isInvalid}
+                            aria-describedby={
+                              isInvalid
+                                ? authFieldErrorId(field.name)
+                                : undefined
+                            }
                             value={field.state.value}
                           />
 

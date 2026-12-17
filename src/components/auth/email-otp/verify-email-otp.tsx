@@ -32,7 +32,13 @@ import {
   useResendCooldown
 } from "@/lib/auth/use-resend-cooldown"
 import { cn } from "cn"
-import { runAuthFormAction, submitAuthForm, useAuthForm } from "../auth-form"
+import {
+  authFieldErrorId,
+  isAuthFormFieldInvalid,
+  runAuthFormAction,
+  submitAuthForm,
+  useAuthForm
+} from "../auth-form"
 import { OpenEmailButton } from "../open-email-button"
 import { OtpField } from "../otp-field"
 import { useIsHydrated } from "../use-is-hydrated"
@@ -184,6 +190,12 @@ export function VerifyEmailOtp({ className }: VerifyEmailOtpProps) {
                         required
                         disabled={isPending}
                         value={field.state.value}
+                        aria-invalid={isAuthFormFieldInvalid(field.state.meta)}
+                        aria-describedby={
+                          isAuthFormFieldInvalid(field.state.meta)
+                            ? authFieldErrorId(field.name)
+                            : undefined
+                        }
                         onBlur={field.handleBlur}
                         onChange={(event) => {
                           field.handleChange(event.target.value)

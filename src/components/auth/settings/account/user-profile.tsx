@@ -19,7 +19,8 @@ import { cn } from "cn"
 import {
   getAuthAdditionalFieldValidators,
   isAuthFormFieldInvalid,
-  useAuthForm
+  useAuthForm,
+  authFieldErrorId
 } from "../../auth-form"
 import { ChangeAvatar } from "./change-avatar"
 
@@ -119,6 +120,11 @@ export function UserProfile({ className }: UserProfileProps) {
                               field.handleChange(event.target.value)
                             }}
                             aria-invalid={isInvalid}
+                            aria-describedby={
+                              isInvalid
+                                ? authFieldErrorId(field.name)
+                                : undefined
+                            }
                           />
                         ) : (
                           <Skeleton>

@@ -99,7 +99,7 @@ export function Account() {
 
       <WaitingRows />
 
-      <nav aria-label="ส่วนของหน้าบัญชี" className="no-scrollbar sticky top-24 z-10 mt-5 flex w-fit max-w-full overflow-x-auto rounded-full bg-white/85 p-1 shadow-knob backdrop-blur-md short:static">
+      <nav aria-label="ส่วนของหน้าบัญชี" className="no-scrollbar sticky top-24 z-10 mt-5 flex w-fit max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-knob short:static">
         {SECTIONS.map(([id, label]) => (
           <a key={id} href={`#${id}`} className="inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm text-n-700 transition-colors hover:bg-n-100 hover:text-ink pointer-coarse:min-h-11">
             {label}

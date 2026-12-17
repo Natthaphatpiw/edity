@@ -41,7 +41,8 @@ import {
   isAuthFormFieldInvalid,
   setAuthFormServerError,
   submitAuthForm,
-  useAuthForm
+  useAuthForm,
+  authFieldErrorId
 } from "../auth-form"
 import { OpenEmailButton } from "../open-email-button"
 import { OtpField } from "../otp-field"
@@ -245,6 +246,11 @@ export function ResetPasswordOtp({ className }: ResetPasswordOtpProps) {
                           field.handleChange(event.target.value)
                         }}
                         aria-invalid={isAuthFormFieldInvalid(field.state.meta)}
+                        aria-describedby={
+                          isAuthFormFieldInvalid(field.state.meta)
+                            ? authFieldErrorId(field.name)
+                            : undefined
+                        }
                       />
 
                       <InputGroupAddon align="inline-end">
@@ -315,6 +321,11 @@ export function ResetPasswordOtp({ className }: ResetPasswordOtpProps) {
                           field.handleChange(event.target.value)
                         }}
                         aria-invalid={isAuthFormFieldInvalid(field.state.meta)}
+                        aria-describedby={
+                          isAuthFormFieldInvalid(field.state.meta)
+                            ? authFieldErrorId(field.name)
+                            : undefined
+                        }
                       />
 
                       <field.AuthFormFieldError />

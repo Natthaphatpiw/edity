@@ -152,7 +152,8 @@ export function CalendarView({
                       className="flex h-7 w-full items-center gap-1.5 rounded-md text-left"
                     >
                       <span className={cn("tnum grid h-7 min-w-7 place-items-center rounded-full px-1 text-[0.9375rem]", isToday ? "bg-ink font-medium text-white" : outside ? "text-muted" : "text-ink")}>{dayOf(d).getDate()}</span>
-                      {isToday && <span className="text-xs font-medium">วันนี้</span>}
+                      {/* the space keeps "17 วันนี้" two words for voice control, as in the label */}
+                      {isToday && <span className="text-xs font-medium"> วันนี้</span>}
                       <Plus size={15} className="ml-auto mr-1 text-ink-2 opacity-0 transition-opacity group-hover/day:opacity-100 group-focus-within/day:opacity-100" aria-hidden />
                     </button>
                     {shown.map((e) => (

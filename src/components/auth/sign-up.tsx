@@ -40,7 +40,8 @@ import { cn } from "cn"
 import {
   getAuthAdditionalFieldValidators,
   isAuthFormFieldInvalid,
-  useAuthForm
+  useAuthForm,
+  authFieldErrorId
 } from "./auth-form"
 import { PasswordStrengthMeter } from "./password-strength-meter"
 import { ProviderButtons, type SocialLayout } from "./provider-buttons"
@@ -236,6 +237,11 @@ export function SignUp({
                                 field.handleChange(event.target.value)
                               }}
                               aria-invalid={isInvalid}
+                              aria-describedby={
+                                isInvalid
+                                  ? authFieldErrorId(field.name)
+                                  : undefined
+                              }
                             />
 
                             <field.AuthFormFieldError />
@@ -278,6 +284,11 @@ export function SignUp({
                               field.handleChange(event.target.value)
                             }}
                             aria-invalid={isInvalid}
+                            aria-describedby={
+                              isInvalid
+                                ? authFieldErrorId(field.name)
+                                : undefined
+                            }
                           />
 
                           <field.AuthFormFieldError />
@@ -358,6 +369,11 @@ export function SignUp({
                               maxLength={emailAndPassword.maxPasswordLength}
                               disabled={isPending}
                               aria-invalid={isInvalid}
+                              aria-describedby={
+                                isInvalid
+                                  ? authFieldErrorId(field.name)
+                                  : undefined
+                              }
                             />
 
                             <InputGroupAddon align="inline-end">
@@ -455,6 +471,11 @@ export function SignUp({
                                 maxLength={emailAndPassword.maxPasswordLength}
                                 disabled={isPending}
                                 aria-invalid={isInvalid}
+                                aria-describedby={
+                                  isInvalid
+                                    ? authFieldErrorId(field.name)
+                                    : undefined
+                                }
                               />
 
                               <InputGroupAddon align="inline-end">
