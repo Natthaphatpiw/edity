@@ -82,4 +82,8 @@ Two strings from one sign-in: `apiToken` (the `token` in the body) goes to the A
 - All text in Thai, taken from the web page that does the same. No emoji in the interface, no " · " between facts, no invented numbers.
 - Targets at least 44pt (iOS) or 48dp (Android), labels for VoiceOver / TalkBack, larger system text must not cut words off, reduced motion respected.
 - Landscape and large screens (iPad, tablet, opened foldable) get at most 640pt of reading width in the middle, two columns where the web has them; the editor puts the player beside the timeline on a short, wide screen.
+- The order room and the review room stand in two columns from 840 wide: the talk beside the agreement, the clip beside its comments.
+- The largest text means accessibility5 on iOS and 2.0 on Android. Rows stack there, covers stand one to a row, and an amount, a due date or a status is never cut.
+- Folding a phone must not lose what is being typed: one arrangement that changes its sizes, not two that replace each other.
+- A clip that does not play by itself (reduced motion, autoplay off) shows its first picture, never a black box.
 - No third-party library without the owner's yes.
