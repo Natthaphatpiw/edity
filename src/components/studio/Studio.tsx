@@ -422,7 +422,7 @@ export function Studio() {
                     memOn ? (
                       <>
                         Edity ตัดตามสไตล์และกฎที่จำไว้ แล้วจดสิ่งที่คุณขอแก้ไว้ใช้ครั้งหน้า{" "}
-                        <Link href="/account#memory" className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:text-ink hover:underline">
+                        <Link href="/account#memory" className="-my-3 inline-block py-3 font-medium text-sky-deep hover:text-ink hover:underline">
                           ดูสิ่งที่จำไว้
                         </Link>
                       </>
@@ -435,7 +435,7 @@ export function Studio() {
                 <p className="flex items-center gap-3.5 text-sm text-ink-2">
                   <IconTile name="pen" />
                   <span>
-                    <Link href={signInHref("/studio")} className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:text-ink hover:underline">
+                    <Link href={signInHref("/studio")} className="-my-3 inline-block py-3 font-medium text-sky-deep hover:text-ink hover:underline">
                       เข้าสู่ระบบ
                     </Link>{" "}
                     แล้ว Edity จะจำสไตล์จากคลิปตัวอย่างและสิ่งที่คุณขอแก้ไว้ ครั้งหน้าไม่ต้องส่งคลิปตัวอย่างซ้ำ
@@ -831,7 +831,7 @@ function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourc
                   ดูแพ็กเกจ Pro
                 </button>{" "}
                 หรือ{" "}
-                <Link href="/account#memory" className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:text-ink hover:underline">
+                <Link href="/account#memory" className="-my-3 inline-block py-3 font-medium text-sky-deep hover:text-ink hover:underline">
                   ลบสไตล์เดิม
                 </Link>
               </p>
@@ -839,7 +839,7 @@ function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourc
           </div>
         ) : (
           <p className="max-w-[60ch] text-sm text-ink-2">
-            <a href={signInHref("/account")} target="_blank" rel="noreferrer" className="-my-2.5 inline-block py-2.5 font-medium text-sky-deep hover:text-ink hover:underline">
+            <a href={signInHref("/account")} target="_blank" rel="noreferrer" className="-my-3 inline-block py-3 font-medium text-sky-deep hover:text-ink hover:underline">
               เข้าสู่ระบบในแท็บใหม่
             </a>{" "}
             แล้วกลับมาที่หน้านี้ จะกดให้ Edity จำสไตล์นี้ไว้ได้ ครั้งหน้าไม่ต้องส่งคลิปตัวอย่างซ้ำ

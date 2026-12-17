@@ -14,7 +14,7 @@ import { cn } from "@/lib/util/format";
  */
 export const chipClass = (on: boolean, extra?: string) =>
   cn(
-    "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm transition-colors disabled:opacity-40",
+    "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm transition-colors disabled:opacity-40",
     on ? "bg-ink font-medium text-white" : "bg-raise text-n-700 shadow-raise hover:bg-raise-hover hover:text-ink",
     extra,
   );

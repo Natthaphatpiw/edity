@@ -216,7 +216,7 @@ export function HubHome() {
                           ดูแบบที่นายจ้างเห็น
                         </Link>
                       )}
-                      <Link href="/hub/profile" className="inline-flex min-h-11 items-center text-sky-deep hover:text-ink hover:underline">
+                      <Link href="/hub/profile" className="inline-flex min-h-11 min-w-11 items-center text-sky-deep hover:text-ink hover:underline">
                         แก้ไข
                       </Link>
                     </p>

@@ -40,7 +40,7 @@ export function IconButton({
       aria-pressed={active === undefined ? undefined : active}
       title={keys ? `${label} (${keyLabel(keys, mod)})` : label}
       className={cx(
-        "grid h-8 min-w-10 shrink-0 place-items-center rounded-full px-1.5 transition-colors disabled:pointer-events-none disabled:opacity-35 pointer-coarse:h-11 mouse:min-w-8",
+        "grid h-8 min-w-10 shrink-0 place-items-center rounded-full px-1.5 transition-colors disabled:pointer-events-none disabled:opacity-35 pointer-coarse:h-11 pointer-coarse:min-w-11 mouse:min-w-8",
         active ? "bg-ed-text text-white" : "text-n-700 hover:bg-n-100 hover:text-ed-text",
         className,
       )}

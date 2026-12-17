@@ -36,12 +36,15 @@ export function Modal({
   });
   useEffect(() => {
     const d = ref.current;
+    const from = document.activeElement as HTMLElement | null;
     if (d && !d.open) d.showModal();
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = overflow;
       d?.close();
+      // by now the window has left the page, and the browser gives focus back only to one that is still there
+      if (from?.isConnected && (!document.activeElement || document.activeElement === document.body)) from.focus({ preventScroll: true });
     };
   }, []);
 

@@ -1,4 +1,4 @@
-import { cn } from "@/lib/util/format";
+import { cn, initialOf } from "@/lib/util/format";
 import { Initial } from "@/components/shell/AccountButton";
 import { Duo } from "@/components/ui/Duo";
 
@@ -12,7 +12,7 @@ export function Face({ name, image, size = 52, className }: { name: string; imag
   const tint = TINTS[letters.reduce((a, ch) => a + (ch.codePointAt(0) ?? 0), 0) % TINTS.length];
   return (
     <span aria-hidden className={cn("grid shrink-0 place-items-center rounded-full font-medium text-ink", className)} style={{ width: size, height: size, fontSize: size * 0.4, background: tint }}>
-      {letters[0] ?? "?"}
+      {initialOf(name)}
     </span>
   );
 }

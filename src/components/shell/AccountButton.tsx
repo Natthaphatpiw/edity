@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInHref } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
-import { cn } from "@/lib/util/format";
+import { cn, initialOf } from "@/lib/util/format";
 import { Duo } from "@/components/ui/Duo";
 import { Dropdown, menuRow } from "./Dropdown";
 import { MORE } from "./nav";
 import { WaitingCount } from "./WaitingCount";
 
 export function Initial({ name, size = 32, image }: { name: string; size?: number; image?: string | null }) {
-  const ch = Array.from(name.trim())[0] ?? "?";
+  const ch = initialOf(name);
   // the picture that came with a Google sign-in, or one uploaded through Edity (served by the API, or by a local API in development)
   if (image && /^(https:\/\/|http:\/\/localhost[:/]|\/(?!\/))/.test(image))
     return (

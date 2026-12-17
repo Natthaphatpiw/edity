@@ -109,7 +109,7 @@ export function Portfolio() {
             onChange={(v) => setDraft({ ...draft, platform: v[0] })}
             render={(k, text) => (
               <>
-                <PlatformIcon p={k} size={14} /> {text}
+                <PlatformIcon p={k} size={14} decor /> {text}
               </>
             )}
           />
@@ -204,7 +204,7 @@ export function Portfolio() {
                       <p className="line-clamp-2 font-medium">{it.title}</p>
                       <Facts className="mt-0.5 text-sm text-ink-2">
                         <span className="inline-flex items-center gap-1.5">
-                          <PlatformIcon p={it.platform} size={14} /> {PLATFORMS[it.platform]}
+                          <PlatformIcon p={it.platform} size={14} decor /> {PLATFORMS[it.platform]}
                         </span>
                         {it.brand || null}
                         {it.views > 0 && <span className="tnum">{count(it.views)} ครั้ง</span>}

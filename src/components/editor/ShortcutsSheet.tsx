@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { KEY_NAMES, SHORTCUTS, type Shortcut } from "./shortcuts";
 import { IconButton, Kbd, useMod } from "./ui";
+import { useFocusInside } from "@/lib/util/focus";
 
 const GROUPS: Shortcut["group"][] = ["เล่นและเลื่อนดู", "ตัดต่อ", "เลือกและคัดลอก", "ย้อนและทำซ้ำ", "มุมมอง", "โปรเจกต์"];
 
@@ -22,25 +23,21 @@ function Keys({ combo, mod }: { combo: string; mod: string }) {
 export function ShortcutsSheet() {
   const open = useEditor((s) => s.shortcutsOpen);
   const mod = useMod();
-  const closeRef = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusInside(box, open);
   const close = () => useEditor.getState().setShortcutsOpen(false);
 
   useEffect(() => {
     if (!open) return;
-    const before = document.activeElement as HTMLElement | null;
-    closeRef.current?.querySelector("button")?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && useEditor.getState().setShortcutsOpen(false);
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      before?.focus?.();
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center bg-n-900/40 p-4" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div role="dialog" aria-modal aria-labelledby="shortcuts-title" className="flex max-h-[86dvh] w-full max-w-3xl pop flex-col overflow-clip text-ed-text">
+      <div ref={box} role="dialog" aria-modal aria-labelledby="shortcuts-title" className="flex max-h-[86dvh] w-full max-w-3xl pop flex-col overflow-clip text-ed-text">
         <div className="flex shrink-0 items-center justify-between gap-3 px-6 pb-2 pt-5">
           <div>
             <h2 id="shortcuts-title" className="text-xl font-semibold">
@@ -48,11 +45,9 @@ export function ShortcutsSheet() {
             </h2>
             <p className="text-xs text-ed-muted">ใช้ได้ทั้งตอนคีย์บอร์ดเป็นภาษาไทยและอังกฤษ และจะไม่ทำงานตอนกำลังพิมพ์ในช่องข้อความ</p>
           </div>
-          <div ref={closeRef}>
-            <IconButton label="ปิด" keys="escape" onClick={close}>
-              <X size={16} />
-            </IconButton>
-          </div>
+          <IconButton label="ปิด" keys="escape" onClick={close}>
+            <X size={16} />
+          </IconButton>
         </div>
         <div className="ed-scroll grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto px-6 pb-6 pt-2 sm:grid-cols-2">
           {GROUPS.map((g) => (

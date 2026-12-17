@@ -741,7 +741,7 @@ export function Timeline() {
       >
         <div style={{ width: contentW + headerW }} className="relative min-h-full pb-2">
           {/* ruler */}
-          <div className="sticky top-0 z-[26] flex h-7 bg-ed-panel pointer-coarse:h-9">
+          <div className="sticky top-0 z-[26] flex h-7 bg-ed-panel pointer-coarse:h-11">
             <div className="sticky left-0 z-10 shrink-0 bg-ed-panel" style={{ width: headerW }}>
               <button
                 ref={rowButtonRef}
@@ -911,7 +911,8 @@ function Act({
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: React.ReactElement; label: string; hint?: string; keys?: string; danger?: boolean; strong?: boolean; quiet?: boolean; late?: boolean }) {
   const mod = useMod();
-  const name = hint ?? label;
+  // the written word comes first, so saying it aloud works too
+  const name = hint ? `${label} ${hint}` : label;
   return (
     <button
       type="button"

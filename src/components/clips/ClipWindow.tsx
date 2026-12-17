@@ -102,7 +102,7 @@ export function ClipWindow({
       {view === "lemon8" && <Lemon8Tool video={video} onBusy={setBusy} onAdded={onAdded} />}
       {view === "home" && (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-          <video src={video.url} poster={video.thumb} controls playsInline preload="metadata" className="mx-auto max-h-[44dvh] max-w-full rounded-2xl sm:max-h-[56dvh] sm:w-full bg-n-900 object-contain" style={{ aspectRatio: video.width && video.height ? `${video.width}/${video.height}` : "9/16" }} />
+          <video src={`${video.url}#t=0.001`} poster={video.thumb} controls playsInline preload="metadata" className="mx-auto max-h-[44dvh] max-w-full rounded-2xl sm:max-h-[56dvh] sm:w-full bg-n-900 object-contain" style={{ aspectRatio: video.width && video.height ? `${video.width}/${video.height}` : "9/16" }} />
           <div className="min-w-0">
             <div className="-mt-2 divide-y divide-line-2">
               {/* each row in a box of its own: the hairline stays straight beside the row's round hover */}

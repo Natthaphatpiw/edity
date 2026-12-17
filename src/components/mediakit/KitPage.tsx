@@ -25,14 +25,27 @@ export const THEMES: Record<MediaKitConfig["theme"], { name: string; vars: Recor
   contrast: { name: "พื้นเข้ม", vars: { "--k-bg": "#16191d", "--k-ink": "#ffffff", "--k-soft": "#b4bec8", "--k-line": "#3a424b", "--k-fill": "#21262b", "--k-plate": "#2d333a" } },
 };
 
-/** black or white, whichever reads better on the colour the creator picked */
-export function onColour(hex: string) {
+const light = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** black or white, whichever reads better on the colour the creator picked */
+export function onColour(hex: string) {
+  const l = light(hex);
   return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0595 ? "#ffffff" : "#16191d";
+}
+
+/** the picked colour as a button: a mid tone goes a shade deeper until white words reach 4.5:1 */
+export function buttonColour(hex: string) {
+  if (onColour(hex) !== "#ffffff") return hex;
+  let c = hex;
+  for (let i = 0; i < 12 && 1.05 / (light(c) + 0.05) < 4.5; i++)
+    c = `#${[1, 3, 5].map((k) => Math.round(parseInt(c.slice(k, k + 2), 16) * 0.96).toString(16).padStart(2, "0")).join("")}`;
+  return c;
 }
 
 export function KitPage({
@@ -55,7 +68,7 @@ export function KitPage({
   const { creator: cr } = kit;
   const cfg = { ...KIT_DEFAULT, ...(cr.mediaKit ?? {}) };
   const accent = /^#[0-9a-f]{6}$/i.test(cfg.accent) ? cfg.accent : KIT_DEFAULT.accent;
-  const vars = { ...THEMES[cfg.theme]?.vars, "--k-accent": accent, "--k-on": onColour(accent) } as CSSProperties;
+  const vars = { ...THEMES[cfg.theme]?.vars, "--k-accent": accent, "--k-button": buttonColour(accent), "--k-on": onColour(accent) } as CSSProperties;
   const line = cfg.headline || cr.tagline;
   const ask = cfg.showInquiry && !cr.demo;
 
@@ -171,7 +184,7 @@ export function KitPage({
 }
 
 const CARD = "rounded-3xl border border-(--k-line) bg-(--k-fill) p-4.5 shadow-object @2xl:p-6 print:p-4 print:shadow-none";
-const ASK = "h-13.5 items-center justify-center rounded-full bg-(--k-accent) px-7 text-base font-semibold text-(--k-on) transition-transform active:scale-[0.98]";
+const ASK = "h-13.5 items-center justify-center rounded-full bg-(--k-button) px-7 text-base font-semibold text-(--k-on) transition-transform active:scale-[0.98]";
 
 /** where the audience is, largest first figure as the full bar */
 function Channels({ platforms, figures, preview }: { platforms: PlatformStat[]; figures: boolean; preview?: boolean }) {

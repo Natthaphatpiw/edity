@@ -89,7 +89,9 @@ function DropCard() {
         <button type="button" onClick={() => input.current?.click()} data-over={over ? "" : undefined} className="dropzone flex min-h-44 grow flex-col items-center justify-center px-5 py-8 text-center sm:min-h-64">
           <Duo name="scissors" size={34} />
           <span className="mt-2.5 text-lg font-medium">วางคลิปที่นี่ หรือเลือกไฟล์</span>
-          <span className="mt-0.5 text-sm text-ink-2">MP4, MOV, M4V หรือ WebM ใส่ได้ {MAX_CLIPS} คลิป</span>
+          <span className="mt-0.5 text-balance text-sm text-ink-2">
+            MP4, MOV, M4V หรือ WebM <span className="whitespace-nowrap">ใส่ได้ {MAX_CLIPS} คลิป</span>
+          </span>
         </button>
       ) : (
         <div data-over={over ? "" : undefined} className="dropzone grow p-4 sm:min-h-64">

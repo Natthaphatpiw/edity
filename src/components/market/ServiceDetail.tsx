@@ -139,7 +139,7 @@ function View({ d }: { d: Data }) {
               <Face name={c.name} image={c.avatar} size={48} />
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                  <Link href={`/hire/creators/${c.id}`} className="text-base font-medium hover:underline">
+                  <Link href={`/hire/creators/${c.id}`} className="-my-2.5 inline-block py-2.5 text-base font-medium hover:underline">
                     {c.name}
                   </Link>
                   {c.verified && <Verified />}
@@ -275,7 +275,7 @@ function View({ d }: { d: Data }) {
               ลงที่
               {s.platforms.map((p) => (
                 <span key={p} className="flex items-center gap-1.5 text-ink">
-                  <PlatformIcon p={p} size={16} /> {PLATFORMS[p]}
+                  <PlatformIcon p={p} size={16} decor /> {PLATFORMS[p]}
                 </span>
               ))}
             </p>

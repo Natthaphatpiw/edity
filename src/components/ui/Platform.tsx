@@ -12,12 +12,13 @@ const ICON: Record<Platform, string> = {
   x: "x",
 };
 
-export function PlatformIcon({ p, size = 16, className }: { p: Platform; size?: number; className?: string }) {
+/** `decor`: the name is written right beside it, so a screen reader hears it once */
+export function PlatformIcon({ p, size = 16, className, decor }: { p: Platform; size?: number; className?: string; decor?: boolean }) {
   return (
     <Image
       src={`/brand/platform/${ICON[p]}.png`}
-      alt={PLATFORMS[p]}
-      title={PLATFORMS[p]}
+      alt={decor ? "" : PLATFORMS[p]}
+      title={decor ? undefined : PLATFORMS[p]}
       width={size}
       height={size}
       className={cn("shrink-0 rounded-sm", className)}

@@ -227,7 +227,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                 max={4}
                 render={(k, text) => (
                   <>
-                    <PlatformIcon p={k} size={14} /> {text}
+                    <PlatformIcon p={k} size={14} decor /> {text}
                   </>
                 )}
               />

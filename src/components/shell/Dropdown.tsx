@@ -52,7 +52,8 @@ export function Dropdown({
   return (
     <div
       ref={box}
-      className="relative"
+      // on a phone the card takes the width of the header, whichever button opened it
+      className="sm:relative"
       onBlur={(e) => {
         if (open && e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) close();
       }}
@@ -61,7 +62,7 @@ export function Dropdown({
         {button}
       </button>
       {open && (
-        <div id={id} role="group" aria-label={label} className={cn("pop pop-in absolute right-0 top-[calc(100%+0.75rem)] z-50 max-h-[calc(100dvh-7rem)] w-[min(21.25rem,calc(100vw-2rem))] overflow-y-auto p-3", className)}>
+        <div id={id} role="group" aria-label={label} className={cn("pop pop-in absolute inset-x-0 top-[calc(100%+0.75rem)] z-50 max-h-[calc(100dvh-7rem)] sm:left-auto sm:w-85 overflow-y-auto p-3", className)}>
           {children(close)}
         </div>
       )}

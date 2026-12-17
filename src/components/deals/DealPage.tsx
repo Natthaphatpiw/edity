@@ -104,7 +104,7 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
               <Face name={c.name} image={c.avatar} size={56} />
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-lg font-semibold">
-                  <Link href={`/hire/creators/${c.handle}`} target="_blank" className="min-w-0 truncate hover:underline">
+                  <Link href={`/hire/creators/${c.handle}`} target="_blank" className="-my-2.5 min-w-0 truncate py-2.5 hover:underline">
                     {c.name}
                   </Link>
                   {c.verified && <Verified />}
@@ -112,7 +112,7 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
                 <Facts className="text-sm text-ink-2">
                   {top ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <PlatformIcon p={top.platform} size={14} /> {PLATFORMS[top.platform]} {count(top.followers)} ผู้ติดตาม
+                      <PlatformIcon p={top.platform} size={14} decor /> {PLATFORMS[top.platform]} {count(top.followers)} ผู้ติดตาม
                     </span>
                   ) : null}
                   <CreatorRating c={c} />

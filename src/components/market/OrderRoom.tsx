@@ -319,7 +319,7 @@ function Delivery({ x }: { x: OrderDelivery }) {
       </p>
       {isStoredVideo(src) && (
         <video
-          src={src}
+          src={`${src}#t=0.001`}
           controls
           playsInline
           preload="metadata"

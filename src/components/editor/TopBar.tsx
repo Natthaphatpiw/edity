@@ -70,7 +70,7 @@ export function TopBar({ saved }: { saved: boolean | null }) {
           maxLength={80}
           onChange={(e) => useEditor.setState((s) => ({ project: { ...s.project, name: e.target.value } }))}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className="h-9 w-full min-w-0 max-w-96 truncate rounded-full bg-transparent px-3 text-center text-base font-medium text-ed-text outline-none transition-colors [field-sizing:content] hover:bg-white/60 focus:bg-white focus:ring-1 focus:ring-ed-accent"
+          className="h-9 w-full min-w-0 max-w-96 pointer-coarse:h-11 truncate rounded-full bg-transparent px-3 text-center text-base font-medium text-ed-text outline-none transition-colors [field-sizing:content] hover:bg-white/60 focus:bg-white focus:ring-1 focus:ring-ed-accent"
         />
         <span className="-mt-1 hidden text-xs leading-4 text-n-700 dock:block" role="status">
           {saved === null ? "ยังไม่ได้บันทึก" : saved ? "บันทึกในเครื่องแล้ว" : "กำลังบันทึก…"}

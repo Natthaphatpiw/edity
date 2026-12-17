@@ -343,7 +343,7 @@ export function Pet({ buttonRef }: { buttonRef: RefObject<HTMLButtonElement | nu
           "group/away absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full transition-opacity duration-150",
           // a fingertip needs more room than the circle that is drawn
           "max-sm:-right-3.5 max-sm:-top-3.5 pointer-coarse:h-11 pointer-coarse:w-11",
-          "[@media(pointer:coarse)]:-right-3.5 [@media(pointer:coarse)]:-top-3.5 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10",
+          "pointer-coarse:-right-3.5 pointer-coarse:-top-3.5",
           "opacity-0 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
           dragging && "!opacity-0",
         )}

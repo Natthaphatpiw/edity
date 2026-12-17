@@ -152,7 +152,7 @@ function AccountEditor() {
 
   if (!ready) {
     return (
-      <div className="ed-ground flex h-dvh flex-col gap-3 p-3" role="status" aria-label="กำลังเปิดห้องตัดต่อ">
+      <main className="ed-ground flex h-dvh flex-col gap-3 p-3" role="status" aria-label="กำลังเปิดห้องตัดต่อ">
         <div className="flex h-10 items-center justify-between">
           <span className="size-11 rounded-full bg-white/80" />
           <span className="text-sm text-n-700">กำลังเปิดห้องตัดต่อ…</span>
@@ -165,7 +165,7 @@ function AccountEditor() {
           <span className="hidden w-80 rounded-3xl bg-white/80 dock:block" />
         </div>
         <span className="h-64 animate-pulse rounded-3xl bg-white/80 motion-reduce:animate-none" />
-      </div>
+      </main>
     );
   }
 
@@ -175,7 +175,7 @@ function AccountEditor() {
   const docked = "dock:static dock:z-auto dock:flex dock:h-auto dock:shrink-0 dock:shadow-object";
 
   return (
-    <div className="ed-ground flex h-dvh flex-col overflow-hidden text-ed-text [--player:clamp(11.5rem,34vw,18rem)] short:grid short:grid-cols-[var(--player)_minmax(0,1fr)] short:grid-rows-[auto_minmax(0,1fr)_auto] short:[&>header]:col-span-2">
+    <main className="ed-ground flex h-dvh flex-col overflow-hidden text-ed-text [--player:clamp(11.5rem,34vw,18rem)] short:grid short:grid-cols-[var(--player)_minmax(0,1fr)] short:grid-rows-[auto_minmax(0,1fr)_auto] short:[&>header]:col-span-2">
       <h1 className="sr-only">ห้องตัดต่อวิดีโอ</h1>
       <TopBar saved={saved} />
       {saved === null && (
@@ -193,25 +193,25 @@ function AccountEditor() {
         <div className="ed-card hidden w-21 shrink-0 overflow-clip dock:block xl:w-41">
           <ToolRail page={page} onPage={setPage} className="h-full xl:grid-cols-2" />
         </div>
-        <aside aria-label="คลัง" className={cx("ed-card flex-col overflow-clip dock:w-[250px] dock:xl:w-[320px]", docked, mobileSheet === "tools" ? cx(sheet, "h-[52dvh]") : "hidden")}>
+        <section aria-label="คลัง" className={cx("ed-card flex-col overflow-clip dock:w-[250px] dock:xl:w-[320px]", docked, mobileSheet === "tools" ? cx(sheet, "h-[52dvh]") : "hidden")}>
           <SheetBar title={toolLabel(page)} onClose={() => setMobileSheet("none")} />
           <div className="min-h-0 min-w-0 flex-1">
             <SidePanel page={page} />
           </div>
-        </aside>
+        </section>
 
         {/* centre: the player, always on screen */}
-        <main className="min-h-0 min-w-0 flex-1 overflow-clip dock:rounded-3xl dock:border-[1.5px] dock:border-white dock:bg-white/50">
+        <section aria-label="จอภาพ" className="min-h-0 min-w-0 flex-1 overflow-clip dock:rounded-3xl dock:border-[1.5px] dock:border-white dock:bg-white/50">
           <Preview />
-        </main>
+        </section>
 
         {/* right: settings of whatever is selected (a sheet on small screens) */}
-        <aside aria-label="ปรับแต่ง" className={cx("ed-card flex-col overflow-clip dock:w-[280px] dock:xl:w-[330px]", docked, mobileSheet === "inspector" ? cx(sheet, "h-[52dvh]") : "hidden")}>
+        <section aria-label="ปรับแต่ง" className={cx("ed-card flex-col overflow-clip dock:w-[280px] dock:xl:w-[330px]", docked, mobileSheet === "inspector" ? cx(sheet, "h-[52dvh]") : "hidden")}>
           <SheetBar title={nSel ? `ปรับแต่ง (${nSel} ชิ้น)` : "รายละเอียดโปรเจกต์"} onClose={() => setMobileSheet("none")} />
           <div className="min-h-0 flex-1">
             <Inspector />
           </div>
-        </aside>
+        </section>
       </div>
 
       <div className="ed-card mx-2 h-[clamp(15rem,36dvh,20rem)] min-w-0 shrink-0 overflow-clip dock:mx-3 dock:my-3 dock:h-[clamp(15rem,35dvh,22rem)] low:h-[15rem] short:m-0 short:mr-2 short:h-auto">
@@ -228,7 +228,7 @@ function AccountEditor() {
       <ExportDialog />
       <ShortcutsSheet />
       <Assistant />
-    </div>
+    </main>
   );
 }
 

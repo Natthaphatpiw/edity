@@ -177,7 +177,7 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
                   style={{ background: a }}
                 />
               ))}
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-raise px-3.5 text-sm transition-colors hover:bg-raise-hover">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-raise px-3.5 text-sm transition-colors hover:bg-raise-hover has-focus-visible:outline-2 has-focus-visible:outline-ink">
                 <input type="color" value={cfg.accent} onChange={(e) => set({ accent: e.target.value })} className="size-6 cursor-pointer rounded-full border-0 bg-transparent p-0" />
                 เลือกเอง
               </label>

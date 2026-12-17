@@ -176,9 +176,13 @@ export function Panel({ title, sub, action, children, className }: { title: stri
 }
 
 /** a table that scrolls inside its card while its head stays in view */
-export function TableBox({ children, className }: { children: ReactNode; className?: string }) {
+export function TableBox({ children, className, label = "ตาราง" }: { children: ReactNode; className?: string; label?: string }) {
   return (
+    // in the tab order, so the arrow keys can scroll it without a mouse
     <div
+      role="group"
+      aria-label={label}
+      tabIndex={0}
       className={cn(
         "relative overflow-auto overscroll-x-contain [&_tbody_tr:first-child]:border-t-0 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-[1] [&_thead_th]:bg-white [&_thead_th]:shadow-[inset_0_-1px_0_var(--line-2)]",
         className,

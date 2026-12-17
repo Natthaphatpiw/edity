@@ -490,7 +490,7 @@ function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
                 </button>
               ))}
             </div>
-            <label className="flex min-h-10 items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={forever} onChange={(e) => setForever(e.target.checked)} className="h-4 w-4 accent-ink" />
               ไม่มีวันหมดอายุ
             </label>

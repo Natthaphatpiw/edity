@@ -232,11 +232,11 @@ function Room({ room, token, call, onRoom }: { room: OpenRoom; token: string; ca
             {/* as large as fits the screen, in the clip's own shape, so the pins below line up with it */}
             <div className="mx-auto" style={{ width: `min(100%, calc(max(12rem, min(70dvh, 100dvh - ${review.hideBranding ? 17 : 21}rem)) * ${ratio}))` }}>
               <div className="overflow-hidden rounded-2xl bg-n-900" style={{ aspectRatio: ratio }}>
-                {/* the watermark is in the picture itself, so the player needs no tricks */}
+                {/* the watermark is in the picture itself, so the player needs no tricks. #t: an iPhone draws no first picture without it */}
                 <video
                   key={room.streamUrl}
                   ref={video}
-                  src={room.streamUrl}
+                  src={`${room.streamUrl}#t=0.001`}
                   controls
                   playsInline
                   controlsList="nodownload"

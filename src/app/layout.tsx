@@ -5,6 +5,7 @@ import { notoSansThai } from "./fonts";
 import { BRAND } from "@/lib/brand";
 import { SessionBridge } from "@/components/shell/SessionBridge";
 import { PageViews } from "@/components/shell/PageViews";
+import { BrokenPictures } from "@/components/shell/BrokenPictures";
 import { CheckoutModal } from "@/components/billing/CheckoutModal";
 
 export const metadata: Metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="th" className={`${notoSansThai.variable} h-full antialiased`}>
       <body className="min-h-full">
         {children}
+        <BrokenPictures />
         <SessionBridge />
         <CheckoutModal />
         {/* reads the path, which on a dynamic route is known only at request time */}

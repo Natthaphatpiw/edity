@@ -345,7 +345,7 @@ function JobForm() {
                   label="ช่องทาง"
                   render={(p, text) => (
                     <>
-                      <PlatformIcon p={p} size={14} /> {text}
+                      <PlatformIcon p={p} size={14} decor /> {text}
                     </>
                   )}
                 />

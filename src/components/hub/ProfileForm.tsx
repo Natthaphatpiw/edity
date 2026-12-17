@@ -270,7 +270,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
               }}
               render={(k, text) => (
                 <>
-                  <PlatformIcon p={k} size={14} /> {text}
+                  <PlatformIcon p={k} size={14} decor /> {text}
                 </>
               )}
             />
@@ -279,7 +279,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
                 {f.platforms.map((r) => (
                   <li key={r.platform} className="grid grid-cols-1 gap-3.5 py-4 last:pb-0 sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
                     <p className="flex items-center gap-2 text-base font-medium sm:pb-3">
-                      <PlatformIcon p={r.platform} size={18} /> {PLATFORMS[r.platform]}
+                      <PlatformIcon p={r.platform} size={18} decor /> {PLATFORMS[r.platform]}
                     </p>
                     <Field label="ผู้ติดตาม">
                       <NumberInput value={r.followers} onChange={(v) => setRow(r.platform, { followers: v })} suffix="คน" aria-label={`ผู้ติดตาม ${PLATFORMS[r.platform]}`} />

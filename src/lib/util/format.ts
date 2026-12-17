@@ -36,3 +36,9 @@ export function clock(s: number) {
   const m = Math.floor(s / 60);
   return `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 }
+
+/** the letter that stands for a name: "แพรว" goes by พ, because the vowel written in front of it says nothing alone */
+export function initialOf(name: string): string {
+  const letters = Array.from(name.trim());
+  return (letters.find((ch) => /[\p{L}\p{N}]/u.test(ch) && !/[เแโใไ]/.test(ch)) ?? letters[0] ?? "?").toUpperCase();
+}

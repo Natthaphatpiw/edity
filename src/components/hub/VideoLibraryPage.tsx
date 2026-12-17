@@ -277,7 +277,7 @@ function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | n
               <IconTile name="chatCheck" className="max-sm:hidden" />
               <div className="min-w-0 flex-1 basis-60">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <Link href={`/review/${r.token}`} className="max-w-full truncate font-medium hover:text-sky-deep">
+                  <Link href={`/review/${r.token}`} className="-my-2.5 max-w-full truncate py-2.5 font-medium hover:text-sky-deep">
                     {r.title}
                   </Link>
                   <Tag tone={toneOf(r)}>{stateOf(r)}</Tag>

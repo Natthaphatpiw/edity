@@ -143,7 +143,7 @@ function OpenRow({ j, addon, onClosed, onFeatured }: { j: JobPost; addon: Return
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-[280px]">
           <h3 className="font-medium">
-            <Link href={`/jobs/${j.id}`} className="hover:underline">
+            <Link href={`/jobs/${j.id}`} className="-my-2.5 inline-block py-2.5 hover:underline">
               {j.title}
             </Link>
           </h3>

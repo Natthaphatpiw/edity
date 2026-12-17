@@ -8,6 +8,7 @@ import { ASPECT_SIZES } from "@/lib/editor/types";
 import { projectDuration } from "@/lib/editor/ops";
 import { FONT_FAMILIES, ensureTextFonts, ensureVideoFonts, projectTexts } from "./fonts-client";
 import { btn, cx, fmtTime } from "./ui";
+import { useFocusInside } from "@/lib/util/focus";
 import { SaveClip } from "@/components/clips/SaveClip";
 import { countExport } from "@/lib/templates/open";
 
@@ -26,6 +27,8 @@ export function ExportDialog() {
   const [state, setState] = useState<{ phase: "idle" | "running" | "done" | "error"; p: number; label: string; error?: string }>({ phase: "idle", p: 0, label: "" });
   const [out, setOut] = useState<{ url: string; r: ExportResult } | null>(null);
   const acRef = useRef<AbortController | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusInside(box, open);
 
   useEffect(() => {
     if (!open) acRef.current?.abort();
@@ -83,7 +86,7 @@ export function ExportDialog() {
   const filename = `${project.name || "edity"}-${project.aspectRatio.replace(":", "x")}-${res}p.${out?.r.ext ?? "mp4"}`;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-n-900/40 p-4" role="dialog" aria-modal aria-label="ส่งออกวิดีโอ">
+    <div ref={box} className="fixed inset-0 z-50 grid place-items-center bg-n-900/40 p-4" role="dialog" aria-modal aria-label="ส่งออกวิดีโอ">
       <div className="ed-scroll max-h-[90dvh] w-full max-w-md overflow-y-auto pop p-5 text-ed-text sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold">ส่งออกวิดีโอ</h2>
@@ -126,7 +129,7 @@ export function ExportDialog() {
               <span>{state.label}</span>
               <span>{Math.round(state.p * 100)}%</span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-n-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(state.p * 100)}>
+            <div className="h-2 overflow-hidden rounded-full bg-n-100" role="progressbar" aria-label={state.label || "ส่งออกวิดีโอ"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(state.p * 100)}>
               <div className="h-full w-full origin-left bg-ed-accent transition-transform" style={{ transform: `scaleX(${state.p})` }} />
             </div>
           </div>

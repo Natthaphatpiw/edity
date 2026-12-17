@@ -352,7 +352,7 @@ function Stages({ p }: { p: AdminPricing }) {
         </p>
       </div>
 
-      <div className="relative mt-4 overflow-x-auto">
+      <div role="group" aria-label="กราฟ" tabIndex={0} className="relative mt-4 overflow-x-auto">
         <table className={cn("w-full text-sm", cols.length > 3 ? "min-w-[580px]" : "min-w-[470px]")}>
           <thead>
             <tr>

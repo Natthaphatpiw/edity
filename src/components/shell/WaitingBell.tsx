@@ -9,13 +9,17 @@ import { Dropdown, menuRow } from "./Dropdown";
 /** everything that waits for this person, from both sides of Edity, behind one bell */
 export function WaitingBell() {
   const user = useSession((s) => s.user);
-  const hub = useWaitingStore((s) => s.hub);
+  const hub = useWaitingStore((s) => s.hubOrders);
+  const invites = useWaitingStore((s) => s.invites);
+  const inquiries = useWaitingStore((s) => s.inquiries);
   const orders = useWaitingStore((s) => s.employerOrders);
   const offers = useWaitingStore((s) => s.employerOffers);
   if (!user) return null;
-  const total = hub + orders + offers;
+  const total = hub + invites + inquiries + orders + offers;
   const rows: { n: number; href: string; icon: DuoName; title: string; text: string }[] = [
     { n: hub, href: "/hub", icon: "briefcase", title: `งานที่รอคุณทำต่อ ${hub} งาน`, text: "ส่งร่าง แก้ตามที่ขอ หรือลงโพสต์" },
+    { n: invites, href: "/hub/deals", icon: "deal", title: `แบรนด์ชวนร่วมงาน ${invites} คำเชิญ`, text: "ตอบรับหรือปฏิเสธคำชวน" },
+    { n: inquiries, href: "/hub/deals", icon: "chat", title: `มีคนติดต่อผ่านมีเดียคิท ${inquiries} ราย`, text: "อ่านข้อความแล้วติดต่อกลับ" },
     { n: orders, href: "/employer/orders", icon: "receipt", title: `ออเดอร์ที่รอคุณ ${orders} รายการ`, text: "จ่ายเงิน ตรวจร่าง หรือยืนยันโพสต์" },
     { n: offers, href: "/employer/jobs", icon: "megaphone", title: `มีคนเสนองานใหม่ ${offers} คน`, text: "ดูข้อเสนอในประกาศของคุณ" },
   ].filter((r) => r.n > 0) as { n: number; href: string; icon: DuoName; title: string; text: string }[];
@@ -35,7 +39,7 @@ export function WaitingBell() {
           <p className="px-3 pb-1.5 pt-2 text-lg font-semibold">รอคุณอยู่</p>
           {rows.length ? (
             rows.map((r) => (
-              <Link key={r.href} href={r.href} className={`${menuRow} py-2.5`}>
+              <Link key={r.title} href={r.href} className={`${menuRow} py-2.5`}>
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-n-100">
                   <Duo name={r.icon} size={22} />
                 </span>

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHead } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
 import { Mark } from "@/components/ui/Marks";
-import { byDate, dayLabel, dayLong, dayOf, entriesByDay, entryDone, entryLate, EntryRow, isTemp, KIND_LOOK, kindOf, monthGrid, monthKey, press, stateOf, useDrag, WEEKDAYS, type Entry, type EntryKind } from "./shared";
+import { byDate, dayLong, dayOf, entriesByDay, entryDone, entryLate, EntryRow, isTemp, KIND_LOOK, kindOf, monthGrid, monthKey, press, stateOf, useDrag, WEEKDAYS, type Entry, type EntryKind } from "./shared";
 
 const TRAY = "tray";
 const SHOWN = 3;
@@ -147,7 +147,7 @@ export function CalendarView({
                     <button
                       type="button"
                       onClick={(e) => onAdd(d, e.currentTarget)}
-                      aria-label={`เพิ่มรายการวันที่ ${dayLabel(d, today)}${isToday ? " (วันนี้)" : ""}`}
+                      aria-label={`${dayOf(d).getDate()}${isToday ? " วันนี้" : ""} เพิ่มรายการ ${dayLong(d, today)}`}
                       aria-current={isToday ? "date" : undefined}
                       className="flex h-7 w-full items-center gap-1.5 rounded-md text-left"
                     >
@@ -212,7 +212,7 @@ export function CalendarView({
           title={dayLong(day, today)}
           sub={day === today ? "วันนี้" : undefined}
           action={
-            <Button variant="line" size="sm" aria-label={`เพิ่มรายการ${dayLong(day, today)}`} onClick={(e) => onAdd(day, e.currentTarget)}>
+            <Button variant="line" size="sm" aria-label={`เพิ่ม รายการ${dayLong(day, today)}`} onClick={(e) => onAdd(day, e.currentTarget)}>
               <Plus size={16} aria-hidden />
               เพิ่ม
             </Button>

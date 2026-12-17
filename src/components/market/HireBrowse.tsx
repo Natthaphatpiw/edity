@@ -97,7 +97,7 @@ export function HireBrowse({ startWith = "" }: { startWith?: MarketCategory | ""
         options={(Object.entries(PLATFORMS) as [Platform, string][]).map(([k, name]) => [
           k,
           <>
-            <PlatformIcon p={k} size={logos ? 18 : 15} /> {!logos && name}
+            <PlatformIcon p={k} size={logos ? 18 : 15} decor={!logos} /> {!logos && name}
           </>,
           name,
         ])}

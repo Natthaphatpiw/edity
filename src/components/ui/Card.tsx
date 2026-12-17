@@ -32,7 +32,7 @@ export function CardHead({ title, sub, action, id, as: As = "h2", className }: {
 /** "ดูทั้งหมด" at the right of a card's first line */
 export function MoreLink({ href, children = "ดูทั้งหมด" }: { href: string; children?: ReactNode }) {
   return (
-    <Link href={href} className="-my-2 inline-flex min-h-11 items-center rounded-full text-sm text-sky-deep hover:text-ink hover:underline">
+    <Link href={href} className="-my-2 inline-flex min-h-11 min-w-11 items-center justify-end rounded-full text-sm text-sky-deep hover:text-ink hover:underline">
       {children}
     </Link>
   );

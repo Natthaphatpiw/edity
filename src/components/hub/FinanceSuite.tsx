@@ -88,14 +88,14 @@ export function FinanceSuite() {
             <div className="min-w-0 @5xl:sticky @5xl:top-28 low:static">
               {/* the year in one look: what reached the account, then how it got there and what is still out */}
               <Card tone="sky" as="div">
-                <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-8 @2xl:grid-cols-2 @5xl:grid-cols-[minmax(0,1fr)]">
-                  <div>
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 @2xl:grid-cols-2 @5xl:grid-cols-[minmax(0,1fr)]">
+                  <dl>
                     <dt className="font-medium">
                       รับสุทธิ <span className="tnum font-normal text-n-700">ปี {be(f.year)}</span>
                     </dt>
                     <dd className="tnum mt-1.5 text-4xl font-semibold">{baht(f.netThb)}</dd>
-                  </div>
-                  <div className="mt-4 divide-y divide-[#c6dcf1] border-t border-[#c6dcf1] @2xl:mt-0 @2xl:border-t-0 @5xl:mt-4 @5xl:border-t">
+                  </dl>
+                  <dl className="mt-4 divide-y divide-[#c6dcf1] border-t border-[#c6dcf1] @2xl:mt-0 @2xl:border-t-0 @5xl:mt-4 @5xl:border-t">
                     {(
                       [
                         ["รอโอน", f.pendingThb, f.pendingCount ? `${f.pendingCount} งาน` : "ไม่มีค้าง"],
@@ -109,8 +109,8 @@ export function FinanceSuite() {
                         <dd className="tnum text-sm text-n-700">{note}</dd>
                       </div>
                     ))}
-                  </div>
-                </dl>
+                  </dl>
+                </div>
                 {fromEdity > 0 && <p className="tnum mt-3 border-t border-[#c6dcf1] pt-3 text-sm text-n-700">ยังไม่รวมเงินจาก Edity {baht(fromEdity)} ที่โอนในปีนี้ ดูรายการด้านล่าง ไฟล์ Excel รวมให้แล้ว</p>}
               </Card>
             </div>

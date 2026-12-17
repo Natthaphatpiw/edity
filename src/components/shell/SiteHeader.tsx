@@ -11,7 +11,7 @@ export function SiteHeader() {
     <>
       <SkipLink />
       <header className="wrap sticky top-[max(1rem,env(safe-area-inset-top))] z-40 mt-4 short:static print:hidden">
-        <div className="flex h-17 items-center gap-3 rounded-full border-2 border-white bg-[rgb(246_248_250/0.95)] pl-5 pr-2 shadow-lift sm:pl-6 short:h-15">
+        <div className="relative flex h-17 items-center gap-3 rounded-full border-2 border-white bg-[rgb(246_248_250/0.95)] pl-5 pr-2 shadow-lift sm:pl-6 short:h-15">
           <Logo />
           <div className="mx-auto">
             <Suspense fallback={<NavLinksStatic />}>

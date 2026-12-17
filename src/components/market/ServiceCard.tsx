@@ -55,11 +55,13 @@ export function ServiceTile({ s }: { s: SC }) {
         </div>
       </div>
 
-      <h3 className="mt-3.5 line-clamp-2 min-h-[3.1em] text-base">
-        <Link href={`/hire/services/${s.id}`} className="hover:underline">
+      <h2 className="mt-1 text-base">
+        <Link href={`/hire/services/${s.id}`} className="block pt-2.5 hover:underline">
+          <span className="line-clamp-2 min-h-[3.1em]">
           {s.title}
+          </span>
         </Link>
-      </h3>
+      </h2>
 
       <dl className="tnum mt-3 grid grid-cols-[1fr_auto_1fr] items-end gap-x-3">
         <div className="flex flex-col-reverse">

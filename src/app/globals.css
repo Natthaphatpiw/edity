@@ -236,6 +236,12 @@ html {
   /* a focused field never hides under the floating header */
   scroll-padding-top: 6rem;
 }
+/* nor under the save row of a long form */
+@media (min-height: 30.01rem) {
+  html:has([data-savebar]) {
+    scroll-padding-bottom: 8.5rem;
+  }
+}
 body {
   /* the page draws edge to edge (viewport-fit=cover): keep its text clear of a notch or a rounded side */
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);

@@ -48,7 +48,7 @@ export function MonthSummary({ month, today, sum, filter, onFilter }: { month: s
   const nodate = sum.lists.nodate.length;
 
   return (
-    <Card aria-labelledby="month-h" className="!p-0">
+    <Card aria-label="สรุปเดือนนี้" className="!p-0">
       <div className="grid grid-cols-2 @3xl:grid-cols-4">
         {cells.map((c, i) => {
           const on = filter === c.key;

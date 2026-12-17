@@ -177,7 +177,7 @@ function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
       <p className="mt-2 truncate text-[0.9375rem] font-medium">{p.title}</p>
       <p className="flex items-baseline justify-between gap-2 text-sm text-ink-2">
         {p.authorHandle ? (
-          <Link href={`/hire/creators/${p.authorHandle}`} className="truncate hover:text-ink hover:underline">
+          <Link href={`/hire/creators/${p.authorHandle}`} className="-my-3 truncate py-3 hover:text-ink hover:underline">
             @{p.authorHandle}
           </Link>
         ) : (

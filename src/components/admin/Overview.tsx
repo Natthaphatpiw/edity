@@ -233,7 +233,7 @@ function Body({ o }: { o: AdminOverview }) {
 function DayTable({ rows, cols }: { rows: AdminDay[]; cols: [string, (d: AdminDay) => string][] }) {
   return (
     <details className="mt-3 text-sm">
-      <summary className="inline-flex min-h-10 cursor-pointer items-center text-ink-2 hover:text-ink">ดูเป็นตาราง</summary>
+      <summary className="inline-flex min-h-10 cursor-pointer pointer-coarse:min-h-11 items-center text-ink-2 hover:text-ink">ดูเป็นตาราง</summary>
       <TableBox className="mt-1 max-h-64">
         <table className="w-full">
           <thead className="text-left text-xs text-ink-2">

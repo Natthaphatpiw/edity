@@ -25,7 +25,7 @@ export function ActionLog() {
                 <p className="break-words text-base">{describeAction(a)}</p>
                 <p className="mt-0.5 text-ink-2">
                   {a.target ? (
-                    <Link href={`/admin/users/${a.target.id}`} className="font-medium text-ink underline decoration-n-300 underline-offset-4">
+                    <Link href={`/admin/users/${a.target.id}`} className="-my-3 inline-flex min-h-11 items-center font-medium text-ink underline decoration-n-300 underline-offset-4">
                       {a.target.name}
                     </Link>
                   ) : a.action === "royalty" ? (

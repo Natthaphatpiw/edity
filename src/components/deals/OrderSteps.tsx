@@ -676,7 +676,7 @@ function ReviewForm({ d, onChange }: StepProps) {
             <span className="flex" role="radiogroup" aria-label={SCORE_LABEL[k]}>
               {[1, 2, 3, 4, 5].map((n) => (
                 <button key={n} type="button" role="radio" aria-checked={scores[k] === n} aria-label={`${n} ดาว`} onClick={() => setScores({ ...scores, [k]: n })} className="grid h-11 w-10 place-items-center">
-                  <Star size={22} className={cn(n <= (scores[k] ?? 0) ? "fill-star text-star" : "text-n-400")} aria-hidden />
+                  <Star size={22} className={cn(n <= (scores[k] ?? 0) ? "fill-star text-star" : "text-n-500")} aria-hidden />
                 </button>
               ))}
             </span>

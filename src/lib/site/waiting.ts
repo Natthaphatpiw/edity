@@ -3,7 +3,8 @@
 /**
  * How many things wait for the signed-in person on each side of Edity, read from the two
  * overview endpoints the workspaces already use (no extra backend work):
- *   Creator Hub : orders where the creator has the next move (send a draft, fix it, post)
+ *   Creator Hub : orders where the creator has the next move (send a draft, fix it, post), invites
+ *                 to a campaign and brands that wrote through the media kit
  *   employer    : orders where the employer has the next move (pay, check a draft, confirm a
  *                 post) plus offers on their open job posts that have no answer yet
  *
@@ -18,7 +19,11 @@ import type { EmployerOverview, HubOverview } from "@/lib/api/types";
 const FRESH_MS = 60_000;
 
 interface WaitingState {
+  /** hubOrders + invites + inquiries */
   hub: number;
+  hubOrders: number;
+  invites: number;
+  inquiries: number;
   /** employerOrders + employerOffers */
   employer: number;
   employerOrders: number;
@@ -29,27 +34,30 @@ interface WaitingState {
   load: (userId: string | null, force?: boolean) => void;
 }
 
+const NO_HUB = { hub: 0, hubOrders: 0, invites: 0, inquiries: 0 };
 const NO_EMPLOYER = { employer: 0, employerOrders: 0, employerOffers: 0 };
 
 export const useWaitingStore = create<WaitingState>((set, get) => ({
-  hub: 0,
+  ...NO_HUB,
   ...NO_EMPLOYER,
   userId: null,
   at: 0,
   load: (userId, force) => {
     const s = get();
     if (!userId) {
-      if (s.userId || s.hub || s.employer) set({ hub: 0, ...NO_EMPLOYER, userId: null, at: 0 });
+      if (s.userId || s.hub || s.employer) set({ ...NO_HUB, ...NO_EMPLOYER, userId: null, at: 0 });
       return;
     }
     if (!force && s.userId === userId && Date.now() - s.at < FRESH_MS) return;
     // marked before the answer comes back, so two menus on one page ask once
-    set(s.userId === userId ? { at: Date.now() } : { hub: 0, ...NO_EMPLOYER, userId, at: Date.now() });
+    set(s.userId === userId ? { at: Date.now() } : { ...NO_HUB, ...NO_EMPLOYER, userId, at: Date.now() });
     void Promise.allSettled([api<HubOverview>("/v1/hub/overview"), api<EmployerOverview>("/v1/employer/overview")]).then(([h, e]) => {
       if (get().userId !== userId) return;
       // a side that could not be read keeps its last number instead of dropping to zero
       set((now) => ({
-        hub: h.status === "fulfilled" ? h.value.ordersToDo : now.hub,
+        ...(h.status === "fulfilled"
+          ? { hub: h.value.ordersToDo + h.value.invitesNew + h.value.inquiriesNew, hubOrders: h.value.ordersToDo, invites: h.value.invitesNew, inquiries: h.value.inquiriesNew }
+          : { hub: now.hub }),
         ...(e.status === "fulfilled"
           ? { employer: e.value.ordersToDo + e.value.proposalsNew, employerOrders: e.value.ordersToDo, employerOffers: e.value.proposalsNew }
           : { employer: now.employer }),

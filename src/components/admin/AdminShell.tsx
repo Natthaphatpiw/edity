@@ -124,7 +124,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </aside>
 
         {/* below the rail's width: a floating bar, then the same pages as one row of pills */}
-        <div className="pt-4 lg:hidden">
+        <header className="pt-4 lg:hidden">
           <div className="flex h-17 items-center gap-3 rounded-full border-2 border-white bg-[rgb(246_248_250/0.95)] pl-5 pr-2 shadow-lift short:h-15">
             <Logo />
             <span className="min-w-0 truncate text-sm text-ink-2 max-[26rem]:sr-only">ผู้ดูแลระบบ</span>
@@ -136,7 +136,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </span>
           </div>
           <Tabs label="ผู้ดูแลระบบ" current={current} items={ITEMS} className="mt-3" />
-        </div>
+        </header>
 
         <main {...MAIN_TARGET} className="min-w-0">
           {children}
