@@ -1,6 +1,8 @@
 # Edity · ดัชนีเส้นทาง Phase 2
 
-[กลับแผนและผลตรวจ](UX_UI_Phone_plan.md) · 17 ธันวาคม 2569 · Web `72e7cb1` และ API `4a57435` · Local QA
+[กลับแผนและผลตรวจ](UX_UI_Phone_plan.md) · 17 ธันวาคม 2569 · รอบสำรวจ Web `72e7cb1` และ API `4a57435` · Local QA
+
+[ตรวจซ้ำ 17 ธ.ค. 2569](UX_UI_Phone_plan.md#followup) · Android `9590dc8` เปิดถูกปลายทาง 9/9 กรณี · iOS `ee51211` และ Web `967fcff` แยกร่างและสื่อตามบัญชี · บัญชี Google จริงผ่านทั้งสองแอป ค่า HTTP และจำนวนรายการด้านล่างเป็นหลักฐานรอบสำรวจเดิม
 
 เทียบไฟล์ `src/app/**/page.tsx` กับ Web `54a46fb` หลังตัดชื่อ route group และเทียบชุด method กับ path ที่ Hono ลงทะเบียนจริงใน `app.routes` กับ API `846f448` โดยตัด ALL และ OPTIONS ออก ไม่พบรายการเดิมหาย เว็บ 65 → 65 และ API 171 → 191 ส่วน `/api/auth/*` อยู่บน Next.js และนับแยกจาก API ชุดนี้
 
@@ -54,11 +56,11 @@ Chrome 1368×916 ภาษาไทย จำกัดคำขอไว้ใ�
 | W14 · F01 | `/auth/sign-out` | guest | 200 | 30 | ออกจากบัญชีใน Settings · ห้ามใช้ลิงก์เว็บเป็นปุ่มออกจากแอป |
 | W15 · F01 | `/auth/sign-up` | guest | 200 | 30 | สมัครในหน้าเข้าสู่ระบบของ iOS และ Sign up ใน Android |
 | W16 · F01 | `/auth/verify-email` | guest | 200 | 21 | ขั้นตอนย่อยของ Auth บนเว็บ · ใช้ฟอร์มมือถือหรือเบราว์เซอร์ตามลิงก์ |
-| W17 · F02 | `/studio` | creator | 200 | 47 | Studio · mode และ order ดู BUG-008 |
-| W18 · F03 | `/editor` | creator | 200 | 103 | iOS เปิดงานล่าสุด · Android ให้เลือกงาน |
-| W19 · F04 | `/hub/videos` | creator | 200 | 37 | Videos · tab และ order ดู BUG-009 |
+| W17 · F02 | `/studio` | creator | 200 | 47 | Studio · โหมดตามต้นแบบและบรีฟออเดอร์ผ่าน F02d/e · BUG-008 ปิด |
+| W18 · F03 | `/editor` | creator | 200 | 103 | iOS เปิดงานล่าสุด · Android ให้เลือกงาน · แยกร่างและสื่อในเครื่องตามบัญชี EV-D |
+| W19 · F04 | `/hub/videos` | creator | 200 | 37 | Videos · เปิดแท็บลิงก์และเลือกคลิปตามออเดอร์ผ่าน F04d/e · BUG-009 ปิด |
 | W20 · F05 | `/images` | creator | 200 | 42 | Images |
-| W21 · F06 | `/templates` | creator | 200 | 77 | Templates · ตรวจ tab=styles แยก BUG-007 |
+| W21 · F06 | `/templates` | creator | 200 | 77 | Templates · `tab=styles` ผ่าน F06c · BUG-007 ปิด |
 | W22 · F06 | `/templates/[id]` | creator | 200 | 32 | Template detail |
 | W23 · F06 | `/templates/new` | creator | 200 | 33 | Template new |
 | W24 · F07 | `/hire` | creator | 200 | 94 | Work · Hire |
@@ -76,14 +78,14 @@ Chrome 1368×916 ภาษาไทย จำกัดคำขอไว้ใ�
 | W36 · F10 | `/hub/portfolio` | creator | 200 | 33 | Portfolio |
 | W37 · F10 | `/hub/profile` | creator | 200 | 89 | Creator profile |
 | W38 · F10 | `/hub/services` | creator | 200 | 33 | Services |
-| W39 · F10 | `/hub/services/[id]` | creator | 200 | 32 | iOS ฟอร์มแก้ · Android รายการบริการ (F10e) |
-| W40 · F10 | `/hub/services/new` | creator | 200 | 68 | iOS ฟอร์ม · Android รายการบริการ (BUG-005) |
+| W39 · F10 | `/hub/services/[id]` | creator | 200 | 32 | ฟอร์มแก้ไข · แจ้งเมื่อไม่พบบริการในบัญชี F10e · BUG-005 ปิด |
+| W40 · F10 | `/hub/services/new` | creator | 200 | 68 | ฟอร์มลงบริการโดยตรง F10c · BUG-005 ปิด |
 | W41 · F10 | `/m/[handle]` | guest | 200 | 3 | Media Kit สาธารณะ |
 | W42 · F11 | `/employer` | brand | 200 | 46 | Employer home |
 | W43 · F11 | `/employer/campaigns` | brand | 200 | 31 | Campaigns |
 | W44 · F11 | `/employer/find` | brand | 200 | 74 | Find |
 | W45 · F11 | `/employer/jobs` | brand | 200 | 31 | My jobs |
-| W46 · F11 | `/employer/jobs/new` | brand | 200 | 78 | iOS ฟอร์ม · Android รายการงาน (BUG-006) |
+| W46 · F11 | `/employer/jobs/new` | brand | 200 | 78 | ฟอร์มลงประกาศงาน F11c · BUG-006 ปิด |
 | W47 · F11 | `/employer/orders` | brand | 200 | 31 | Employer orders |
 | W48 · F11 | `/employer/packs` | brand | 200 | 32 | Packs |
 | W49 · F11 | `/employer/plan` | brand | 200 | 32 | Employer plan |
@@ -91,7 +93,7 @@ Chrome 1368×916 ภาษาไทย จำกัดคำขอไว้ใ�
 | W51 · F11 | `/employer/saved` | brand | 200 | 31 | Saved |
 | W52 · F12 | `/hub/planner` | creator | 200 | 119 | Planner |
 | W53 · F13 | `/hub/finance` | creator | 200 | 42 | Finance |
-| W54 · F14 | `/account` | creator | 200 | 39 | Credits · Android แก้แล้ว ยกเว้น #orders ตาม BUG-010 |
+| W54 · F14 | `/account` | creator | 200 | 39 | Credits ตามปกติ · `#orders` เปิดแชท F14d · BUG-010 ปิด |
 | W55 · F15 | `/hub/plan` | creator | 200 | 37 | Creator plan และทางเชิญเพื่อน |
 | W56 · F16 | `/account/settings/account` | creator | 200 | 30 | Settings แล้วเลือกเมนูย่อย |
 | W57 · F16 | `/account/settings/security` | creator | 200 | 38 | Settings แล้วเลือกเมนูย่อย |
