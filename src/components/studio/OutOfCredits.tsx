@@ -60,7 +60,7 @@ export function OutOfCredits({
       title="เครดิตไม่พอสำหรับคลิปนี้"
       sub={
         <>
-          {typical ? `คลิปหนึ่งใช้ราว ${typical} เครดิต ตอนนี้มี ${balance}` : `ตอนนี้มี ${balance} เครดิต`} {canPreview ? "คลิปที่เลือกไว้ยังอยู่ครบ" : "งานที่ทำไว้ยังอยู่ครบ"}
+          {typical ? `คลิปหนึ่งใช้ราว ${typical} เครดิต ตอนนี้มี ${balance.toLocaleString("th-TH")} เครดิต` : `ตอนนี้มี ${balance.toLocaleString("th-TH")} เครดิต`} {canPreview ? "คลิปที่เลือกไว้ยังอยู่ครบ" : "งานที่ทำไว้ยังอยู่ครบ"}
         </>
       }
     >

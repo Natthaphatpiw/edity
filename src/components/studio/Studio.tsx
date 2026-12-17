@@ -330,6 +330,8 @@ export function Studio() {
     setStartedAt(Date.now());
     setNow(Date.now());
     setPhase("revising");
+    // a change is followed on the clip, where its progress is: on a phone that is far above the box it was asked in
+    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     try {
       const tier = intake?.tier ?? DEFAULT_AI_TIER;
       const res = await sendToAI(request, full ? { prompt: briefPrompt(intake?.brief || "ตัดต่อคลิปนี้ให้พร้อมโพสต์"), full: true, tier } : { tier });
@@ -570,6 +572,9 @@ export function Studio() {
                     <Mascot size={96} action="think" className="mx-auto" />
                     <p className="mt-4 font-medium">กำลังแก้คลิปตามที่ขอ</p>
                     <WaitBar value={shownProgress} elapsed={clock(elapsed)} tone="dark" className="mt-3 text-left" />
+                    <button type="button" onClick={cancel} className="mt-3 min-h-11 rounded-full px-5 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-white">
+                      ยกเลิก
+                    </button>
                   </div>
                 </div>
               )}
