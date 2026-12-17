@@ -214,7 +214,7 @@ export function Studio() {
     // a preview is only for watching: it does not become the project in the editor
     if (preview) useEditor.getState().replaceProject(createProject("คลิปใหม่"));
     else {
-      saveProject(p);
+      if (!(await saveProject(p))) setError("ส่งออกวิดีโอแล้ว แต่เก็บร่างในเครื่องไม่ได้ โปรดเพิ่มพื้นที่ว่างก่อนปิดหน้านี้");
       countExport(p);
     }
     setPhase("done");

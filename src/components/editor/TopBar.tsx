@@ -38,7 +38,7 @@ function RoundButton({ label, keys, className, ...rest }: React.ButtonHTMLAttrib
   return <button type="button" aria-label={label} title={`${label} (${keyLabel(keys, mod)})`} className={cx(round, className)} {...rest} />;
 }
 
-export function TopBar({ saved }: { saved: boolean }) {
+export function TopBar({ saved }: { saved: boolean | null }) {
   const name = useEditor((s) => s.project.name);
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
@@ -73,7 +73,7 @@ export function TopBar({ saved }: { saved: boolean }) {
           className="h-9 w-full min-w-0 max-w-96 truncate rounded-full bg-transparent px-3 text-center text-base font-medium text-ed-text outline-none transition-colors [field-sizing:content] hover:bg-white/60 focus:bg-white focus:ring-1 focus:ring-ed-accent"
         />
         <span className="-mt-1 hidden text-xs leading-4 text-n-700 dock:block" role="status">
-          {saved ? "บันทึกในเครื่องแล้ว" : "กำลังบันทึก…"}
+          {saved === null ? "ยังไม่ได้บันทึก" : saved ? "บันทึกในเครื่องแล้ว" : "กำลังบันทึก…"}
         </span>
       </div>
 

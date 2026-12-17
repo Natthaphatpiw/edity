@@ -161,11 +161,13 @@ function create() {
 
   const google = authMethods().google;
   const appleBundle = process.env.APPLE_BUNDLE_ID?.trim();
+  const appleWeb = appleBundle && process.env.APPLE_SERVICE_ID?.trim() && process.env.APPLE_CLIENT_SECRET?.trim()
+    ? process.env.APPLE_SERVICE_ID.trim() : undefined;
 
   return betterAuth({
     appName: "Edity",
     baseURL: baseURL(),
-    trustedOrigins: trustedOrigins(),
+    trustedOrigins: [...trustedOrigins(), ...(appleWeb ? ["https://appleid.apple.com"] : [])],
     secret: process.env.BETTER_AUTH_SECRET,
     database: pool,
 
@@ -236,8 +238,11 @@ function create() {
             },
           }
         : {}),
-      // only the iPhone app signs in with Apple: it sends an ID token, which needs no client secret
-      ...(appleBundle ? { apple: { clientId: appleBundle, appBundleIdentifier: appleBundle } } : {}),
+      // iPhone uses the bundle ID. An optional Services ID enables the browser flow for Android.
+      ...(appleBundle ? { apple: {
+        clientId: appleWeb ?? appleBundle, appBundleIdentifier: appleBundle,
+        ...(appleWeb ? { clientSecret: process.env.APPLE_CLIENT_SECRET!.trim(), audience: [appleBundle, appleWeb] } : {}),
+      } } : {}),
     },
 
     plugins: [

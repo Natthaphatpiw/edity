@@ -30,7 +30,7 @@ let handOff: Promise<unknown> | null = null;
 
 export function EditorApp() {
   const [ready, setReady] = useState(false);
-  const [saved, setSaved] = useState(true);
+  const [saved, setSaved] = useState<boolean | null>(true);
   const [mobileSheet, setMobileSheet] = useState<MobileSheet>("none");
   const [page, setPage] = useState<LibraryPage>("media");
 
@@ -75,7 +75,7 @@ export function EditorApp() {
     }
     // coming from the quick-create screen: the project is already in memory (keep its undo history)
     const current = useEditor.getState().project;
-    if (current.assets.length > 0) {
+    if (current.assets.length > 0 || current.clips.length > 0) {
       current.assets.forEach(ensureSignals);
       queueMicrotask(() => alive && setReady(true));
       return () => {
@@ -106,11 +106,24 @@ export function EditorApp() {
       return;
     }
     setSaved(false);
-    const t = setTimeout(() => {
-      saveProject(project);
-      setSaved(true);
-    }, 600);
-    return () => clearTimeout(t);
+    let live = true;
+    let started = false;
+    const flush = () => {
+      if (started) return;
+      started = true;
+      void saveProject(project).then((ok) => { if (live) setSaved(ok ? true : null); });
+    };
+    const hide = () => { if (document.hidden) flush(); };
+    const t = setTimeout(flush, 600);
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      live = false;
+      clearTimeout(t);
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", flush);
+      if (useEditor.getState().project === project) flush();
+    };
   }, [project, ready]);
 
   useShortcuts();
@@ -156,6 +169,15 @@ export function EditorApp() {
     <div className="ed-ground flex h-dvh flex-col overflow-hidden text-ed-text [--player:clamp(11.5rem,34vw,18rem)] short:grid short:grid-cols-[var(--player)_minmax(0,1fr)] short:grid-rows-[auto_minmax(0,1fr)_auto] short:[&>header]:col-span-2">
       <h1 className="sr-only">ห้องตัดต่อวิดีโอ</h1>
       <TopBar saved={saved} />
+      {saved === null && (
+        <div role="alert" className="fixed inset-x-4 top-20 z-50 mx-auto max-w-lg rounded-2xl bg-white px-4 py-3 text-sm text-ed-text shadow-lift">
+          บันทึกร่างในเครื่องไม่ได้ กรุณาเพิ่มพื้นที่ว่างก่อนปิดหน้านี้
+          <button className="ml-3 min-h-11 font-semibold underline" onClick={() => {
+            const current = useEditor.getState().project;
+            void saveProject(current).then((ok) => { if (useEditor.getState().project === current) setSaved(ok ? true : null); });
+          }}>ลองบันทึกอีกครั้ง</button>
+        </div>
+      )}
 
       <div className="relative flex min-h-0 flex-1 flex-col dock:flex-row dock:gap-3 dock:px-3">
         {/* left: the tools, and the page of the library they open (a sheet on small screens) */}

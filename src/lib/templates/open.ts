@@ -36,7 +36,7 @@ export async function openTemplateInEditor(spec: TemplateSpec, title: string, fi
   const ed = useEditor.getState();
   ed.setPlaying(false);
   ed.replaceProject(p);
-  saveProject(p);
+  if (!(await saveProject(p))) errors.push("บันทึกร่างในเครื่องไม่ได้ ตรวจพื้นที่ว่างก่อนปิดหน้านี้");
   return { project: p, errors, empty: emptySlots(p).length };
 }
 

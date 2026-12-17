@@ -182,7 +182,7 @@ export function QuickStudio() {
       if (prev) URL.revokeObjectURL(prev.url);
       return { url: URL.createObjectURL(r.blob), ext: r.ext, size: r.blob.size, name: `edity-${Date.now().toString(36)}.${r.ext}` };
     });
-    saveProject(p);
+    if (!(await saveProject(p))) setError("ส่งออกวิดีโอแล้ว แต่เก็บร่างในเครื่องไม่ได้ โปรดเพิ่มพื้นที่ว่างก่อนปิดหน้านี้");
     setPhase("done");
   };
 

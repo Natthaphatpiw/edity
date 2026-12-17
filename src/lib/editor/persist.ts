@@ -64,12 +64,61 @@ export async function blobForAsset(id: string, url: string): Promise<Blob> {
   return b;
 }
 
-export function saveProject(p: Project) {
+// Keep old drafts readable. When localStorage fills up, commit the large value
+// to IndexedDB first, then swap a small pointer. A failed write keeps the old draft.
+const pointer = "edity-idb:";
+let generation = 0;
+let pending: Promise<boolean> = Promise.resolve(true);
+
+async function draftRecord(key: string, value?: string | null): Promise<string | null> {
+  const db = await openDb();
   try {
-    localStorage.setItem(PROJECT_KEY, JSON.stringify(p));
-  } catch {
-    /* storage full or blocked — ignore */
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, value === undefined ? "readonly" : "readwrite");
+      const store = tx.objectStore(STORE);
+      // Composite keys are disjoint from the string keys used for media blobs.
+      const id = ["draft", key];
+      const req = value === undefined ? store.get(id) : value === null ? store.delete(id) : store.put(value, id);
+      tx.oncomplete = () => resolve(typeof req.result === "string" ? req.result : null);
+      tx.onabort = () => reject(tx.error);
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
   }
+}
+
+function discard(key: string | null) {
+  if (key?.startsWith(pointer)) void draftRecord(key, null).catch(() => {});
+}
+
+async function storeDraft(p: Project, version: number): Promise<boolean> {
+  let next: string | null = null;
+  try {
+    const raw = JSON.stringify(p);
+    const before = localStorage.getItem(PROJECT_KEY);
+    try {
+      localStorage.setItem(PROJECT_KEY, raw);
+    } catch {
+      next = pointer + crypto.randomUUID();
+      await draftRecord(next, raw);
+      if (generation !== version || localStorage.getItem(PROJECT_KEY) !== before) {
+        discard(next);
+        return false;
+      }
+      localStorage.setItem(PROJECT_KEY, next);
+    }
+    discard(before);
+    return true;
+  } catch {
+    discard(next);
+    return false;
+  }
+}
+
+export function saveProject(p: Project) {
+  pending = storeDraft(p, ++generation);
+  return pending;
 }
 
 /**
@@ -99,7 +148,9 @@ export async function reviveProject(p: Project): Promise<{ project: Project; mis
 export async function loadProject(): Promise<Project | null> {
   let raw: string | null = null;
   try {
+    await pending;
     raw = localStorage.getItem(PROJECT_KEY);
+    if (raw?.startsWith(pointer)) raw = await draftRecord(raw);
   } catch {
     return null;
   }
@@ -113,7 +164,10 @@ export async function loadProject(): Promise<Project | null> {
 
 export function clearSavedProject() {
   try {
+    generation++;
+    const previous = localStorage.getItem(PROJECT_KEY);
     localStorage.removeItem(PROJECT_KEY);
+    discard(previous);
   } catch {
     /* ignore */
   }

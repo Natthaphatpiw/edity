@@ -80,5 +80,5 @@ export async function openHandedProject(raw: Record<string, unknown>, o: { onPro
   }
   const { project, missing } = await reviveProject(p);
   if (missing) throw new Error("ไฟล์บางส่วนของโปรเจกต์นี้โหลดไม่ครบ ลองอีกครั้ง");
-  openProject(project);
+  await openProject(project);
 }

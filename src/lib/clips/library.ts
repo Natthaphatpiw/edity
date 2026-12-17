@@ -18,13 +18,13 @@ import type { Project } from "@/lib/editor/types";
 import { singleClipProject, watermarked } from "./render";
 
 /** the server keeps at most this much project text */
-const MAX_PROJECT = 1_000_000;
+const MAX_PROJECT = 3_500_000;
 
 /** the project as it is stored next to a clip: no object URLs, thumbnails or AI upload ids */
 export function snapshotProject(p: Project): Record<string, unknown> | undefined {
   const assets = p.assets.map((a) => ({ ...a, thumbnail: undefined, gemini: undefined, url: a.source === "upload" ? "" : a.url }));
   const snap = { ...p, assets };
-  return JSON.stringify(snap).length <= MAX_PROJECT ? (snap as unknown as Record<string, unknown>) : undefined;
+  return new TextEncoder().encode(JSON.stringify(snap)).byteLength <= MAX_PROJECT ? (snap as unknown as Record<string, unknown>) : undefined;
 }
 
 const isProject = (v: unknown): v is Project =>
@@ -46,18 +46,21 @@ export interface SaveClip {
 }
 
 export async function saveClip(o: SaveClip): Promise<CreatorVideo> {
+  const projectJson = o.project && snapshotProject(o.project);
+  if (o.project && !projectJson) throw new Error("โปรเจกต์ใหญ่เกิน 3.5 MB ลดจำนวนคลิปหรือแยกเป็นสองโปรเจกต์ก่อนบันทึก");
   const up = await uploadVideo(o.blob, o.name, o.userId, o.onProgress, o.signal);
-  const r = await api<{ video: CreatorVideo }>("/v1/hub/videos", {
+  const r = await api<{ video: CreatorVideo; projectSaved?: boolean }>("/v1/hub/videos", {
     body: {
       ...up,
       title: o.title.trim().slice(0, 100) || "คลิปจาก Edity",
       source: o.source ?? "edity",
       aspectRatio: o.aspectRatio ?? o.project?.aspectRatio,
-      projectJson: o.project && snapshotProject(o.project),
+      projectJson,
       parentVideoId: o.parentVideoId,
       variantLabel: o.variantLabel,
     },
   });
+  if (projectJson && (r.projectSaved === false || !r.video.hasProject)) throw new Error("บันทึกวิดีโอแล้ว แต่ยังเก็บไทม์ไลน์ไม่ได้ โปรดเก็บร่างและไฟล์ต้นฉบับในเครื่องไว้");
   return r.video;
 }
 
@@ -82,13 +85,13 @@ export async function clipProject(id: string): Promise<Project | null> {
 }
 
 /** puts a project in the editor as the one being worked on */
-export function openProject(p: Project) {
+export async function openProject(p: Project) {
+  if (!(await saveProject(p))) throw new Error("บันทึกร่างในเครื่องไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง");
   resetAIMemory();
   clearChat();
   const ed = useEditor.getState();
   ed.setPlaying(false);
   ed.replaceProject(p);
-  saveProject(p);
   // drawn afterwards: the editor opens at once and the pictures appear in the media bin and on the timeline
   void missingPictures(p.assets).then((pics) => {
     if (!Object.keys(pics).length) return;
@@ -100,13 +103,17 @@ export function openProject(p: Project) {
  * Opens a library clip in the editor: its project when the footage is on this device, otherwise
  * the finished clip as one piece. Says which one it was.
  */
-export async function editClip(v: CreatorVideo): Promise<"project" | "clip"> {
-  const project = v.hasProject ? await clipProject(v.id).catch(() => null) : null;
+export async function editClip(v: CreatorVideo, onMissing?: () => void): Promise<"project" | "clip" | "missing"> {
+  const project = v.hasProject ? await clipProject(v.id) : null;
   if (project) {
-    openProject(project);
+    await openProject(project);
     return "project";
   }
-  openProject(singleClipProject(await importFile(await clipFile(v)), v.title));
+  if (v.hasProject && onMissing) {
+    onMissing();
+    return "missing";
+  }
+  await openProject(singleClipProject(await importFile(await clipFile(v)), v.title));
   return "clip";
 }
 

@@ -56,6 +56,7 @@ export function ClipWindow({
   const [view, setView] = useState<ClipView>(initial);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [flatten, setFlatten] = useState(false);
   const { job, error, run, cancel } = useJob(setBusy);
 
   const rename = (title: string) => {
@@ -65,7 +66,8 @@ export function ClipWindow({
   const openEditor = () =>
     void run("กำลังเปิดใน Editor", async ({ step }) => {
       step("กำลังเปิดใน Editor", 40);
-      await editClip(video);
+      const opened = await editClip(flatten ? { ...video, hasProject: false } : video, () => setFlatten(true));
+      if (opened === "missing") return;
       router.push("/editor");
     });
   const remove = () =>
@@ -116,9 +118,10 @@ export function ClipWindow({
                 </div>
               )}
             </div>
+            {flatten && <p role="status" className="mt-3 text-sm text-ink-2">เปิดไทม์ไลน์เดิมบนเครื่องนี้ไม่ได้ ลองเปิดจากเครื่องที่มีสื่อต้นฉบับ หรือแก้ไฟล์วิดีโอเป็นคลิปเดียว</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" variant="line" disabled={busy} onClick={openEditor}>
-                <Duo name="pen" size={18} /> แก้ใน Editor
+                <Duo name="pen" size={18} /> {flatten ? "เปิดเป็นคลิปเดียว" : "แก้ใน Editor"}
               </Button>
               <a href={video.url} download={`${video.title}.mp4`} className={buttonClass("line", "sm")}>
                 <Duo name="download" size={18} /> ดาวน์โหลด
