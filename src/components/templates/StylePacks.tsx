@@ -26,6 +26,8 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { HoldButton } from "@/components/ui/HoldButton";
 import { tooShort, useChecks } from "@/lib/util/checks";
 import { useSubmit } from "@/lib/util/use-submit";
+import { RemovedTag } from "@/components/safety/Removed";
+import { SafetyMenu } from "@/components/safety/SafetyMenu";
 
 export function StylePacks() {
   const user = useSession((s) => s.user);
@@ -114,10 +116,12 @@ export function StylePacks() {
                   }
                   right={
                     <>
-                      {p.status === "draft" && <Tag>ปิดการขายอยู่</Tag>}
-                      <Button size="sm" variant="line" onClick={() => setEditing(p)}>
-                        แก้ไข
-                      </Button>
+                      {p.removedAt ? <RemovedTag /> : p.status === "draft" && <Tag>ปิดการขายอยู่</Tag>}
+                      {!p.removedAt && (
+                        <Button size="sm" variant="line" onClick={() => setEditing(p)}>
+                          แก้ไข
+                        </Button>
+                      )}
                     </>
                   }
                 />
@@ -188,7 +192,10 @@ function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
           </p>
         )}
       </div>
-      <p className="mt-2 truncate text-[0.9375rem] font-medium">{p.title}</p>
+      <div className="mt-2 flex items-center gap-1">
+        <p className="min-w-0 flex-1 truncate text-[0.9375rem] font-medium">{p.title}</p>
+        {!p.removedAt && p.authorId !== user?.id && <SafetyMenu className="-my-2.5 -mr-2 shrink-0" report={{ target: "style_pack", id: p.id, name: p.title }} reportLabel="รายงานสไตล์นี้" />}
+      </div>
       <p className="flex items-baseline justify-between gap-2 text-sm text-ink-2">
         {p.authorHandle ? (
           <Link href={`/hire/creators/${p.authorHandle}`} className="-my-3 truncate py-3 hover:text-ink hover:underline">

@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api/client";
+import { everyRow } from "@/lib/api/pages";
 import { useUndo } from "@/components/ui/Toast";
 import type { CrmStage, DealType, PayStatus, PlannerCheck, PlannerData, PlannerItem, PlannerKind, PlannerStatus, Platform, ScriptData } from "@/lib/api/types";
 
@@ -55,6 +56,13 @@ function applied(it: PlannerItem, p: ItemPatch): PlannerItem {
 
 const blank = (id: string, now: string): PlannerItem => ({ id, kind: "content", title: "", status: "idea", platforms: [], brand: "", amount: 0, pay: "none", notes: "", checklist: [], createdAt: now, updatedAt: now });
 
+/** the calendar and the sums need every order, so the pages after the first are read too */
+async function readPlanner(): Promise<PlannerData> {
+  const d = await api<PlannerData>("/v1/hub/planner");
+  if (!d.ordersPage?.nextCursor) return d;
+  return { ...d, orders: await everyRow("/v1/hub/planner/orders", { items: d.orders, page: d.ordersPage }) };
+}
+
 export function usePlanner() {
   const [data, setData] = useState<PlannerData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -82,7 +90,7 @@ export function usePlanner() {
 
   useEffect(() => {
     let live = true;
-    api<PlannerData>("/v1/hub/planner").then(
+    readPlanner().then(
       (d) => {
         if (!live) return;
         commit({ ...d, items: d.items.filter((x) => !hidden.current.has(x.id)) });

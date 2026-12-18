@@ -16,6 +16,7 @@ import { AdminPage } from "./AdminShell";
 import { ChatLines } from "./ChatLines";
 import { ErrorLine, StatusBadge, ago, dateTime, num } from "./ui";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Photos } from "@/components/ui/Photos";
 
 const PAGE = 30;
 type Which = "open" | "resolved";
@@ -309,6 +310,7 @@ function Content({ r, what, busy, setBusy, onChanged }: { r: AdminReport; what: 
   return (
     <section ref={box} tabIndex={-1} aria-label={`${name}ที่ถูกรายงาน`} className="outline-none">
       {r.content.text && <blockquote className="max-h-44 overflow-y-auto whitespace-pre-line break-words rounded-2xl bg-n-100 px-4 py-2.5 text-sm">{r.content.text}</blockquote>}
+      <Photos urls={r.content.images ?? []} of={r.content.title || name} className="mt-3 max-w-sm" />
       {asking ? (
         <div role="group" aria-label={`ยืนยันการนำ${name}ออก`} className="mt-3 rounded-2xl bg-bad-tint px-4 py-4">
           <p className="font-medium">นำ{name}นี้ออก?</p>

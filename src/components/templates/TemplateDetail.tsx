@@ -14,7 +14,7 @@ import { MUSIC_LIBRARY } from "@/lib/library/catalog";
 import { FILTER_PRESETS, TRANSITION_LABELS } from "@/lib/editor/presets";
 import { openTemplateInEditor } from "@/lib/templates/open";
 import { isVideo } from "@/lib/studio/intake";
-import { onePerKind } from "@/lib/templates/mix";
+import { isSample, onePerKind } from "@/lib/templates/mix";
 import { cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, Pair } from "@/components/ui/Card";
@@ -26,6 +26,9 @@ import { Problem } from "@/components/workspace/Modal";
 import { TemplateTile } from "./TemplateTile";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { sayProblem } from "@/components/ui/Toast";
+import { ShareButton } from "@/components/ui/CopyButton";
+import { Removed } from "@/components/safety/Removed";
+import { SafetyMenu } from "@/components/safety/SafetyMenu";
 
 type View = Template & { saved?: boolean; owned?: boolean };
 
@@ -148,13 +151,22 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
 
   return (
     <Page>
-      <nav aria-label="ตำแหน่ง" className="-mt-2 text-sm text-n-700">
-        <Link href="/templates" className="inline-flex min-h-11 items-center hover:text-ink hover:underline">
-          เทมเพลต
-        </Link>{" "}
-        / {TEMPLATE_CATEGORIES[t.category]}
-      </nav>
+      <div className="-mt-2 flex items-center justify-between gap-3">
+        <nav aria-label="ตำแหน่ง" className="text-sm text-n-700">
+          <Link href="/templates" className="inline-flex min-h-11 items-center hover:text-ink hover:underline">
+            เทมเพลต
+          </Link>{" "}
+          / {TEMPLATE_CATEGORIES[t.category]}
+        </nav>
+        {t.status === "published" && !t.removedAt && (
+          <div className="-mr-2 flex">
+            <ShareButton icon path={`/templates/${t.id}`} title={t.title} />
+            {t.author.handle !== "edity" && t.author.id !== user?.id && <SafetyMenu report={{ target: "template", id: t.id, name: t.title }} reportLabel="รายงานเทมเพลตนี้" />}
+          </div>
+        )}
+      </div>
       <PageHead title={t.title} sub={t.description} />
+      {t.removedAt && <Removed what="template" className="mt-4" />}
 
       <input
         ref={files}
@@ -215,7 +227,7 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
           <dl className="mt-4 border-t border-line-2 pt-2">
             <Pair name="โดย">
               <span className="inline-flex items-center gap-2">
-                {t.author.handle === "edity" ? "ทีม Edity" : `@${t.author.handle}`} {t.source === "community" && <SampleTag />}
+                {t.author.handle === "edity" ? "ทีม Edity" : `@${t.author.handle}`} {isSample(t) && <SampleTag />}
               </span>
             </Pair>
             <Pair name="ความยาว">{`${t.slotCount} ช่อง ${Math.round(t.duration)} วินาที`}</Pair>

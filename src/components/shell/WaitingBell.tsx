@@ -17,11 +17,15 @@ export function WaitingBell() {
   const inquiries = useWaitingStore((s) => s.inquiries);
   const orders = useWaitingStore((s) => s.employerOrders);
   const offers = useWaitingStore((s) => s.employerOffers);
-  const known = useWaitingStore((s) => s.known.hub && s.known.employer);
-  const total = hub + invites + inquiries + orders + offers;
+  const notices = useWaitingStore((s) => s.notices);
+  const employer = useWaitingStore((s) => s.employer);
+  const known = useWaitingStore((s) => s.known);
+  const total = hub + invites + inquiries + orders + offers + notices;
   const rises = useRise(known ? total : null);
   if (!user) return null;
   const rows: { n: number; href: string; icon: DuoName; title: string; text: string }[] = [
+    // the notice itself stands on top of both workspaces: go to the one this person works in
+    { n: notices, href: employer > 0 && !hub ? "/employer" : "/hub", icon: "shield", title: `ข่าวจากทีม Edity ${notices} เรื่อง`, text: "ทีมงานจัดการเนื้อหาที่คุณลงไว้" },
     { n: hub, href: "/hub", icon: "briefcase", title: `งานที่รอคุณทำต่อ ${hub} งาน`, text: "ส่งร่าง แก้ตามที่ขอ หรือลงโพสต์" },
     { n: invites, href: "/hub/deals", icon: "deal", title: `แบรนด์ชวนร่วมงาน ${invites} คำเชิญ`, text: "ตอบรับหรือปฏิเสธคำชวน" },
     { n: inquiries, href: "/hub/deals", icon: "chat", title: `มีคนติดต่อผ่านมีเดียคิท ${inquiries} ราย`, text: "อ่านข้อความแล้วติดต่อกลับ" },

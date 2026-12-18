@@ -22,6 +22,7 @@ import { nextOf } from "./Orders";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useChecks } from "@/lib/util/checks";
 import { useSubmit } from "@/lib/util/use-submit";
+import { Notices } from "@/components/safety/Notices";
 
 type Mine = { employer?: EmployerProfile };
 
@@ -170,6 +171,7 @@ function Desk({ employer }: { employer: EmployerProfile }) {
   return (
     <Page>
       <PageHead title={employer.name} />
+      <Notices className="mt-5" />
       {error && (
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
           <Problem className="min-w-0 flex-1 basis-72">โหลดงานที่ค้างอยู่ไม่ได้ {error}</Problem>

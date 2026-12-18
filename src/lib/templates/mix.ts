@@ -4,6 +4,9 @@ import type { Template } from "@/lib/api/types";
 const SAME_TAKE = /\/tpl\/(capcut|cinema|full|glitch|meme|minimal|paper|podcast|punch|scrapbook|tutor)\./;
 export const sameTake = (t: Pick<Template, "cover">) => SAME_TAKE.test(t.cover);
 
+/** made by Edity under the name of a sample creator (`cr_…`); what a person publishes carries their account (`usr_…`) */
+export const isSample = (t: Pick<Template, "source" | "author">) => t.source === "community" && !t.author.id.startsWith("usr_");
+
 /** spreads the covers that share a take through the list, two or three others between them, so a page of templates looks like its templates */
 export function mixCovers(all: Template[]): Template[] {
   const same = all.filter(sameTake);

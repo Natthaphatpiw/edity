@@ -7,9 +7,11 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useApi } from "@/lib/api/hooks";
-import type { AdminMoney, AdminPayment, AdminPayout, PaymentMode } from "@/lib/api/types";
+import { useRest } from "@/lib/api/pages";
+import type { AdminDispute, AdminMoney, AdminPayment, AdminPayout, PaymentMode } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Mark } from "@/components/ui/Marks";
 import { AdminPage } from "../AdminShell";
 import { ago, baht, dateTime, ErrorLine, Nothing, Panel, Stat, Stats } from "../ui";
@@ -67,29 +69,37 @@ export function Money() {
 }
 
 function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => void; onShared: (text: string) => void }) {
-  const due = m.recent.filter((p) => p.refundThb > p.refundedThb);
-  const past = m.recent.filter((p) => p.refundThb <= p.refundedThb);
-  const owed = m.payouts.filter((p) => p.status === "pending");
-  const settled = m.payouts.filter((p) => p.status !== "pending");
+  const review = useRest<AdminPayment>("/v1/admin/money/list/review", { items: m.review, page: m.pages.review });
+  const recent = useRest<AdminPayment>("/v1/admin/money/list/recent", { items: m.recent, page: m.pages.recent });
+  const unpaid = useRest<AdminPayment>("/v1/admin/money/list/unpaid", { items: m.unpaid, page: m.pages.unpaid });
+  const payouts = useRest<AdminPayout>("/v1/admin/money/list/payouts", { items: m.payouts, page: m.pages.payouts });
+  const disputes = useRest<AdminDispute>("/v1/admin/money/list/disputes", { items: m.disputes, page: m.pages.disputes });
+  // one list feeds two panels each time: what still has to be paid comes first in it
+  const due = recent.items.filter((p) => p.refundThb > p.refundedThb);
+  const past = recent.items.filter((p) => p.refundThb <= p.refundedThb);
+  const owed = payouts.items.filter((p) => p.status === "pending");
+  const settled = payouts.items.filter((p) => p.status !== "pending");
   const refundThb = due.reduce((s, p) => s + p.refundThb - p.refundedThb, 0);
+  /** nothing settled in sight yet: there may be more to pay on the next page */
+  const orMore = (open: unknown[], closed: unknown[], left: boolean) => `${open.length} รายการ${left && !closed.length ? "ขึ้นไป" : ""}`;
 
   // a queue with something in it takes the full width; the empty ones stand two by two
-  const empty = [m.review, m.disputes, owed, due].map((q) => q.length === 0);
+  const empty = [review.items, disputes.items, owed, due].map((q) => q.length === 0);
   const lone = empty.filter(Boolean).length % 2 ? empty.lastIndexOf(true) : -1;
   const span = (i: number) => (!empty[i] || i === lone ? "@4xl:col-span-2" : undefined);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Stats>
-        <Stat label="สลิปรอตรวจ" value={baht(m.totals.reviewThb)} sub={`${m.review.length} รายการ`} />
-        <Stat label="รอโอนให้ผู้รับ" value={baht(m.totals.payoutsThb)} sub={`${owed.length} รายการ`} />
-        <Stat label="รอโอนคืน" value={baht(refundThb)} sub={`${due.length} รายการ`} />
+        <Stat label="สลิปรอตรวจ" value={baht(m.totals.reviewThb)} sub={`${review.more.total} รายการ`} />
+        <Stat label="รอโอนให้ผู้รับ" value={baht(m.totals.payoutsThb)} sub={orMore(owed, settled, payouts.more.left)} />
+        <Stat label="รอโอนคืน" value={baht(refundThb)} sub={orMore(due, past, recent.more.left)} />
         <Stat label="พักไว้ใน Safe Pay" value={baht(m.totals.heldThb)} sub="เงินของผู้จ้าง งานยังไม่จบ ไม่ใช่รายได้" />
       </Stats>
 
       <div className="grid grid-flow-row-dense grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-2">
         <Panel title="สลิปรอตรวจ" sub={MODE[m.mode]} className={span(0)}>
           <Rows empty="ไม่มีสลิปรอตรวจ">
-            {m.review.map((p) => (
+            {review.items.map((p) => (
               <Row key={p.id} who={<Person u={p.user} />} what={p.label} meta={p.slipAt ? `ส่งสลิป ${ago(p.slipAt)}` : `เปิดรายการ ${ago(p.createdAt)}`} amount={p.amountThb}>
                 <Button variant="line" size="sm" onClick={() => onOpen({ kind: "confirm", p })}>
                   ดูสลิปและยืนยัน
@@ -100,11 +110,12 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
               </Row>
             ))}
           </Rows>
+          <LoadMore more={review.more} small />
         </Panel>
 
         <Panel title="งานที่มีปัญหา รอตัดสิน" sub="สอบถามทั้งสองฝั่งก่อนตัดสิน เงินยังพักอยู่จนกว่าจะตัดสิน" className={span(1)}>
           <Rows empty="ไม่มีงานที่รอตัดสิน">
-            {m.disputes.map((d) => (
+            {disputes.items.map((d) => (
               <Row
                 key={d.id}
                 who={
@@ -122,6 +133,7 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
               </Row>
             ))}
           </Rows>
+          <LoadMore more={disputes.more} small />
         </Panel>
 
         <Panel title="ต้องโอนให้ผู้รับ" sub="โอนในแอปธนาคารก่อน แล้วกลับมาบันทึกเลขอ้างอิง" className={span(2)}>
@@ -148,6 +160,7 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
               </Row>
             ))}
           </Rows>
+          {!settled.length && <LoadMore more={payouts.more} small />}
         </Panel>
 
         <Panel title="ต้องโอนคืนผู้ซื้อ" sub="งานที่ยกเลิกหรือแพ้ข้อพิพาท และเงินที่เข้ามาแล้วส่งของให้ไม่ได้" className={span(3)}>
@@ -160,16 +173,17 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
               </Row>
             ))}
           </Rows>
+          {!past.length && <LoadMore more={recent.more} small />}
         </Panel>
 
       </div>
 
       <Royalties onShared={onShared} />
 
-      {m.unpaid.length > 0 && (
+      {unpaid.items.length > 0 && (
         <Panel title="เปิดรายการไว้แต่ยังไม่ส่งสลิป" sub="14 วันล่าสุด ถ้ามีเงินเข้าตรงกับรายการไหน ยืนยันด้วยเลขอ้างอิงจากธนาคารได้">
           <Rows empty="">
-            {m.unpaid.map((p) => (
+            {unpaid.items.map((p) => (
               <Row key={p.id} who={<Person u={p.user} />} what={p.label} meta={`${PAY_STATUS[p.status]}, เปิดรายการ ${ago(p.createdAt)}`} amount={p.amountThb}>
                 <Button variant="line" size="sm" onClick={() => onOpen({ kind: "confirm", p })}>
                   เงินเข้าแล้ว ยืนยัน
@@ -177,6 +191,7 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
               </Row>
             ))}
           </Rows>
+          <LoadMore more={unpaid.more} small />
         </Panel>
       )}
 
@@ -199,6 +214,7 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
             </Row>
           ))}
         </Rows>
+        {past.length > 0 && <LoadMore more={recent.more} small />}
       </Panel>
 
       {settled.length > 0 && (
@@ -214,6 +230,7 @@ function Body({ m, onOpen, onShared }: { m: AdminMoney; onOpen: (o: Open) => voi
               />
             ))}
           </Rows>
+          <LoadMore more={payouts.more} small />
         </Panel>
       )}
     </div>

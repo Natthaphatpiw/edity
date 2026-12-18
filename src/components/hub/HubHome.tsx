@@ -12,6 +12,7 @@ import { Card, CardHead, MoreLink, Row, Tag } from "@/components/ui/Card";
 import type { DuoName } from "@/components/ui/Duo";
 import { Mark } from "@/components/ui/Marks";
 import { Page, PageHead } from "@/components/ui/PageHead";
+import { Notices } from "@/components/safety/Notices";
 import { Problem } from "@/components/workspace/Modal";
 import { summarise, ymd } from "./planner/shared";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -77,6 +78,7 @@ export function HubHome() {
   return (
     <Page>
       <PageHead title={user ? `สวัสดี ${user.name}` : "Creator Hub"} />
+      <Notices className="mt-5" />
       <Problem className="mt-4">{error}</Problem>
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]">
