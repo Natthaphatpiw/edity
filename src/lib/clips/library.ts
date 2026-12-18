@@ -8,6 +8,7 @@
 import { api } from "@/lib/api/client";
 import { uploadVideo } from "@/lib/api/media";
 import type { CreatorVideo } from "@/lib/api/types";
+import { downloadFile } from "@/lib/api/download";
 import { uploadFile, uploadStatus } from "@/lib/api/upload";
 import { clearChat, wantHeld } from "@/lib/ai/chat-store";
 import { keep as keepRun, projectOf, type RunView } from "@/lib/ai/held-runs";
@@ -66,14 +67,12 @@ export async function saveClip(o: SaveClip): Promise<CreatorVideo> {
   return r.video;
 }
 
-/** the finished file of a clip in the library */
-export async function clipFile(v: Pick<CreatorVideo, "url" | "title">, signal?: AbortSignal): Promise<File> {
-  const r = await fetch(v.url, { signal }).catch((e) => {
+/** the finished file of a clip in the library. `onProgress`: 0 to 100, when the shelf knows how big the clip is */
+export async function clipFile(v: Pick<CreatorVideo, "url" | "title"> & { bytes?: number }, signal?: AbortSignal, onProgress?: (pct: number) => void): Promise<File> {
+  const blob = await downloadFile(v.url, { signal, onBytes: (n) => v.bytes && onProgress?.(Math.min(100, (n / v.bytes) * 100)) }).catch((e) => {
     if ((e as Error).name === "AbortError") throw e;
-    return null;
+    throw new Error("โหลดไฟล์คลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
   });
-  if (!r?.ok) throw new Error("โหลดไฟล์คลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
-  const blob = await r.blob();
   const ext = blob.type === "video/webm" ? "webm" : blob.type === "video/quicktime" ? "mov" : "mp4";
   return new File([blob], `${v.title}.${ext}`, { type: blob.type || "video/mp4" });
 }

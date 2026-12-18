@@ -20,6 +20,9 @@ type Send = {
 };
 
 const AT_ONCE = 4;
+/** a PUT that sends nothing for this long is dropped and tried again. Once all of it has left, the answer may take longer: part of it can still be in the line */
+const QUIET = 60_000;
+const ANSWER = 180_000;
 const ROUNDS = 3;
 
 const aborted = () => new DOMException("ยกเลิกแล้ว", "AbortError");
@@ -36,15 +39,22 @@ function put(to: UploadPut, body: Blob, onSent: (bytes: number) => void, signal?
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(aborted());
     const x = new XMLHttpRequest();
+    let quiet: ReturnType<typeof setTimeout> | undefined;
+    const listen = (ms: number) => {
+      clearTimeout(quiet);
+      quiet = setTimeout(() => (done(0), x.abort()), ms);
+    };
     const stop = () => x.abort();
-    const done = (status: number) => (signal?.removeEventListener("abort", stop), resolve(status));
+    const done = (status: number) => (clearTimeout(quiet), signal?.removeEventListener("abort", stop), resolve(status));
     x.open("PUT", to.url);
     for (const [k, v] of Object.entries(to.headers)) x.setRequestHeader(k, v);
-    x.upload.onprogress = (e) => onSent(e.loaded);
+    x.upload.onprogress = (e) => (listen(QUIET), onSent(e.loaded));
+    x.upload.onload = () => listen(ANSWER);
     x.onload = () => done(x.status);
     x.onerror = () => done(0);
-    x.onabort = () => reject(aborted());
+    x.onabort = () => (clearTimeout(quiet), reject(aborted()));
     signal?.addEventListener("abort", stop, { once: true });
+    listen(QUIET);
     x.send(body);
   });
 }

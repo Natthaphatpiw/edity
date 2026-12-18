@@ -10,6 +10,7 @@
  */
 import { api, ApiError, getToken } from "../api/client";
 import { useSession } from "../api/session";
+import { downloadFile } from "../api/download";
 import type { CloudProject, CloudProjectDetail, CloudProjects, DeletedProject, PlanState, ProjectFile, SavedProject, SaveProjectRequest } from "../api/types";
 import { uploadFile, uploadStatus } from "../api/upload";
 import { clearChat, useAIChat } from "../ai/chat-store";
@@ -22,8 +23,6 @@ import { useEditor } from "./store";
 import type { MediaAsset, Project } from "./types";
 
 const MAX_BYTES = 3_500_000;
-/** one read of a file: short enough for the server to finish, and lost alone when the line drops */
-const PIECE = 8 * 1024 * 1024;
 const MIME: Record<MediaAsset["kind"], string> = { video: "video/mp4", audio: "audio/mpeg", image: "image/jpeg" };
 
 const path = (id: string) => `/v1/projects/${encodeURIComponent(id)}`;
@@ -451,53 +450,6 @@ export async function setKeepFiles(id: string, on: boolean) {
 
 /* ---------------- footage of another device ---------------- */
 
-/** a connection that brings nothing for this long is dropped and asked again; what it brought stays */
-const QUIET = 15_000;
-
-async function read(f: ProjectFile, onBytes: (n: number) => void): Promise<Blob> {
-  const parts: Blob[] = [];
-  let at = 0;
-  for (let tries = 0; at < f.bytes; ) {
-    const stop = new AbortController();
-    const room: BlobPart[] = [];
-    let came = 0;
-    let quiet: ReturnType<typeof setTimeout> | undefined;
-    const listen = () => {
-      clearTimeout(quiet);
-      quiet = setTimeout(() => stop.abort(), QUIET);
-    };
-    try {
-      listen();
-      const r = await fetch(f.url, { headers: { range: `bytes=${at}-${Math.min(f.bytes, at + PIECE) - 1}` }, signal: stop.signal });
-      if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
-      // a server that sends the whole file anyway
-      if (r.status === 200) {
-        parts.length = 0;
-        at = 0;
-      }
-      const body = r.body.getReader();
-      for (let next = await body.read(); !next.done; next = await body.read()) {
-        room.push(next.value);
-        came += next.value.length;
-        onBytes(at + came);
-        listen();
-      }
-      if (!came) throw new Error("empty");
-    } catch (e) {
-      if (!came && ++tries > 3) throw e;
-      await new Promise((done) => setTimeout(done, 1000 * Math.max(1, tries)));
-    } finally {
-      clearTimeout(quiet);
-    }
-    if (came) {
-      parts.push(new Blob(room));
-      at += came;
-      tries = 0;
-    }
-  }
-  return new Blob(parts, { type: f.contentType });
-}
-
 /** a file is here now: every version of the project on screen gets it, undo included */
 function arrived(assetId: string, blob: Blob) {
   blobCache.set(assetId, blob);
@@ -528,7 +480,7 @@ export async function bringFiles(id: string) {
     for (const f of want) {
       if (scope !== currentDraft()) return;
       setBusy(id, "device", (got / all) * 100);
-      const blob = await read(f, (n) => setBusy(id, "device", ((got + n) / all) * 100));
+      const blob = await downloadFile(f.url, { bytes: f.bytes, onBytes: (n) => setBusy(id, "device", ((got + n) / all) * 100) });
       const file = new File([blob], f.name || data.assets.find((a) => a.id === f.assetId)?.name || f.assetId, { type: f.contentType });
       await putBlob(f.assetId, file, scope);
       if (scope !== currentDraft()) return;

@@ -172,7 +172,7 @@ function FromClip({ video, onBusy, onAdded }: Props) {
     const chosen = all.filter((x) => x.on);
     if (!user || !chosen.length) return;
     void run("กำลังเตรียมคลิป", async ({ signal, step }) => {
-      const asset = await tempAsset(await clipFile(video, signal));
+      const asset = await tempAsset(await clipFile(video, signal, (pct) => step("กำลังโหลดคลิป", pct * 0.1)));
       // words only: on the editable project, when its footage is here, so titles do not pile up
       const editable = chosen.some((x) => x.to <= x.from) && video.hasProject ? await clipProject(video.id).catch(() => null) : null;
       try {
@@ -180,8 +180,8 @@ function FromClip({ video, onBusy, onAdded }: Props) {
           const name = `${video.title} แบบเปิด ${i + 1}`;
           const textOnly = x.to <= x.from;
           const project = textOnly && editable ? retitled(editable, x.headline, name) : openingProject(asset, { headline: x.headline, from: x.from, to: x.to, name });
-          const span = 100 / chosen.length;
-          const r = await renderProject(project, { fps: 30, signal, onProgress: (pct) => step(`กำลังทำแบบที่ ${i + 1} จาก ${chosen.length}`, span * (i + (pct * 0.8) / 100)) });
+          const span = 90 / chosen.length;
+          const r = await renderProject(project, { fps: 30, signal, onProgress: (pct) => step(`กำลังทำแบบที่ ${i + 1} จาก ${chosen.length}`, 10 + span * (i + (pct * 0.8) / 100)) });
           const v = await saveClip({
             blob: r.blob,
             name: `${name}.${r.ext}`,
@@ -190,7 +190,7 @@ function FromClip({ video, onBusy, onAdded }: Props) {
             parentVideoId: video.id,
             variantLabel: `แบบเปิด: ${x.label}`,
             signal,
-            onProgress: (pct) => step(`กำลังเก็บแบบที่ ${i + 1}`, span * (i + 0.8 + (pct * 0.2) / 100)),
+            onProgress: (pct) => step(`กำลังเก็บแบบที่ ${i + 1}`, 10 + span * (i + 0.8 + (pct * 0.2) / 100)),
           });
           onAdded(v);
           setMade((m) => [...m, v]);

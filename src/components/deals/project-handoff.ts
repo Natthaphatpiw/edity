@@ -5,6 +5,7 @@
  * so every file the project uses goes up to the order's folder first and the project then points
  * at those files. On the brand's side the files come down again before the editor opens.
  */
+import { downloadFile } from "@/lib/api/download";
 import { uploadFile, uploadStatus } from "@/lib/api/upload";
 import { clipProject, openProject } from "@/lib/clips/library";
 import { blobCache, blobForAsset, loadProject, putBlob, reviveProject } from "@/lib/editor/persist";
@@ -69,9 +70,9 @@ export async function openHandedProject(raw: Record<string, unknown>, o: { onPro
   let done = 0;
   for (const a of files) {
     if (!blobCache.has(a.id)) {
-      const r = await fetch(a.url).catch(() => null);
-      if (!r?.ok) throw new Error(`โหลดไฟล์ ${a.name} ไม่สำเร็จ โหลดหน้านี้ใหม่แล้วลองอีกครั้ง`);
-      const blob = await r.blob();
+      const blob = await downloadFile(a.url).catch(() => {
+        throw new Error(`โหลดไฟล์ ${a.name} ไม่สำเร็จ โหลดหน้านี้ใหม่แล้วลองอีกครั้ง`);
+      });
       blobCache.set(a.id, blob);
       await putBlob(a.id, blob);
     }

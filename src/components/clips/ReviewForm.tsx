@@ -75,13 +75,13 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
     void run("กำลังเตรียมคลิป", async ({ signal, step }) => {
       let previewUrl: string | undefined;
       if (protect) {
-        const file = await clipFile(video, signal);
+        const file = await clipFile(video, signal, (pct) => step("กำลังโหลดคลิป", pct * 0.2));
         previewUrl = await uploadReviewCopy(file, {
           title: video.title,
           // Pro leaves our name off everything a client sees
           mark: user.plan === "pro" ? "ตัวอย่างตรวจงาน" : "ตัวอย่างตรวจงาน Edity",
           signal,
-          onProgress: (pct, s) => (s === "render" ? step("กำลังใส่ลายน้ำ", pct * 0.7) : step("กำลังอัปโหลดตัวอย่าง", 70 + pct * 0.28)),
+          onProgress: (pct, s) => (s === "render" ? step("กำลังใส่ลายน้ำ", 20 + pct * 0.55) : step("กำลังอัปโหลดตัวอย่าง", 75 + pct * 0.23)),
         });
       }
       step("กำลังสร้างลิงก์", 99);
