@@ -1885,13 +1885,15 @@ The API is `docs/MOBILE_API.md` 4.22 in the API repo; the web's code is `src/lib
 | `base` | the account's version this device has; 0 = the account has none |
 | `changed`, `synced` | time of the last change, and the `changed` that was last sent or received. Different = there is something to send |
 | `saveId` | the save under way. Written down **before** it is sent, cleared by its answer |
+| `mark` | a hash of the timeline in this row, by the rule for a change below. It tells whether the copy on screen was made from this row |
 | `keepFiles`, `stay` | `stay` says why a project only lives here: `plan` (no room for another project), `storage` (no room for its files), `big` (over 3.5 MB of timeline) |
 
 A change is a change of the timeline without `url`, `thumbnail` and `gemini` of its assets. Giving an asset its address back, or drawing its thumbnail, is not one; otherwise two devices answer each other for ever.
 
 **One round**, when the editor or the project list opens, when the app comes back to the front, when the line comes back, and 4 s after the last save:
 
-1. Send the deletions that were made without a line. Then read the whole list.
+0. Every call names the account this device's store belongs to (`X-Edity-Account`). 409 `account`: somebody else is signed in by now. Stop, and touch nothing.
+1. Send the deletions that were made without a line, each with the version this device had. 409 `conflict`: it was worked on elsewhere since, so it is not deleted and comes back in the list. Then read the whole list.
 2. For every project of this device, the one changed last first:
    - the account has another version than `base`, and its `saveId` is ours: the answer to our save got lost. Take the version number, nothing else.
    - the account has another version and nothing changed here: the account's takes its place. On the open project the playhead stays, undo starts again, and one line says which device it came from.
@@ -1899,6 +1901,18 @@ A change is a change of the timeline without `url`, `thumbnail` and `gemini` of 
    - the account no longer has it (asked by id, 404 `deleted`), nothing changed and it is not open: it is removed here too. When it is open or changed, it stays with `base: 0` and is sent as a new project after the next change.
    - something to send: `PUT`. `stay: "plan"` is tried again only once the list has room.
 3. Upload the files in `missing` that are on this device.
+
+A project the account refuses for a reason of its own does not stop the ones after it. Only a lost line, a busy server or a wrong account ends the round.
+
+**Nothing on screen is older than it looks.** The same project can be open twice (two tabs, two windows), and a draft can be older than the stored project (the page closed between the two writes). So the copy on screen, and the draft, remember the `mark` they were made from. Before a save, compare it with the row:
+
+- the same: save.
+- another, and the copy on screen was not changed: the stored one is newer. Show it.
+- another, and it was changed: both were worked on. The copy on screen goes on under a new id, "… (สำเนาจากเครื่องนี้)".
+
+A row is never overwritten by a copy that was not made from it. That holds for a snapshot too: the project of a finished clip (`projectJson`), of an AI edit that waits, or one handed over with an order. When the stored project with that id has changed since, the snapshot opens as a new project named "… (รุ่นที่บันทึกไว้)", and the stored one stays as it is.
+
+**Deleting.** The project goes from this device and, with its version, from the account. Files that only it uses go too, but never the footage of clips in the video library (`inClips` in the answer), and not before that answer is here.
 
 While น้อง Edity is at work on the open project it is not replaced or renamed; the next round does that.
 
