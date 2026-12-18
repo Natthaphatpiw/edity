@@ -85,6 +85,16 @@ def picture(name, w, h):
     return path
 
 
+def tagged(name, source, matrix):
+    """the first 3 seconds of a file again, with a colour tag: 6 = BT.601, 1 = BT.709. The pixels stay the same"""
+    path = os.path.join(OUT, name)
+    tag = {6: "smpte170m", 1: "bt709"}[matrix]
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", os.path.join(OUT, source), "-t", "3", "-c", "copy",
+                    "-bsf:v", f"h264_metadata=colour_primaries={matrix}:transfer_characteristics={matrix}:matrix_coefficients={matrix}",
+                    "-color_primaries", tag, "-color_trc", tag, "-colorspace", tag, "-movflags", "+faststart", path], check=True)
+    return path
+
+
 made = {}
 made["e01-2s-60.mp4"] = make("e01-2s-60.mp4", 360, 640, 60, 2)
 made["e02-15s-30.mp4"] = make("e02-15s-30.mp4", 540, 960, 30, 15)
@@ -103,5 +113,7 @@ made["e05-sfx.m4a"] = tone("e05-sfx.m4a", 0.5, 3000, 0.1, length=0.05, every=10)
 made["e07-720.mp4"] = make("e07-720.mp4", 720, 1280, 30, 5)
 made["e07-1080.mp4"] = make("e07-1080.mp4", 1080, 1920, 30, 5)
 made["e07-4k.mp4"] = make("e07-4k.mp4", 2160, 3840, 30, 5, crf=24)
+made["e08-tag601.mp4"] = tagged("e08-tag601.mp4", "e04-green-6s.mp4", 6)
+made["e08-tag709.mp4"] = tagged("e08-tag709.mp4", "e04-green-6s.mp4", 1)
 json.dump({k: os.path.basename(v) for k, v in made.items()}, open(os.path.join(OUT, "media.json"), "w"), indent=1)
 print("made", len(made))
