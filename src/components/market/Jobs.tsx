@@ -25,6 +25,7 @@ import { Problem } from "@/components/workspace/Modal";
 import { FeatureJob, useFeatureAddon } from "@/components/deals/FeatureJob";
 import { NeedProfile, ProposalForm } from "@/components/deals/ProposalForm";
 import { adRights, BriefFacts, Confirm, Promoted, Rush, type RoomData } from "@/components/deals/shared";
+import { SafetyMenu } from "@/components/safety/SafetyMenu";
 import { Face, listCard, listRow, Verified } from "./Cover";
 import { Select } from "./HireBrowse";
 import { Stars } from "./ServiceDetail";
@@ -355,6 +356,13 @@ export function JobDetail() {
                   </Button>
                 )}
                 <span className="text-sm text-ink-2">{thDate(p.createdAt)}</span>
+                <SafetyMenu
+                  className="ml-auto"
+                  report={{ target: "user", id: p.creatorId, name: p.creator?.name ?? "ครีเอเตอร์คนนี้" }}
+                  reportLabel="รายงานครีเอเตอร์คนนี้"
+                  person={{ id: p.creatorId, name: p.creator?.name ?? "ครีเอเตอร์คนนี้" }}
+                  onBlocked={reload}
+                />
               </div>
             </li>
           ))}
@@ -369,11 +377,22 @@ export function JobDetail() {
         {MARKET_CATEGORIES[j.category]}
       </Crumb>
       <PageHead
+        className="!flex-nowrap !items-start"
         title={j.title}
         sub={
           <span className="flex flex-wrap items-center gap-2">
             {j.brandName} {j.featured && <Promoted />} <Rush job={j} />
           </span>
+        }
+        action={
+          !isOwner && (
+            <SafetyMenu
+              report={{ target: "job", id: j.id, name: j.title }}
+              reportLabel="รายงานประกาศนี้"
+              person={{ id: j.ownerId, name: j.brandName }}
+              onBlocked={() => router.push("/jobs")}
+            />
+          )
         }
       />
 

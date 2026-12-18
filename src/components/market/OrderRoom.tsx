@@ -28,6 +28,8 @@ import { Problem } from "@/components/workspace/Modal";
 import { Panel, ParcelPanel, ProjectPanel, SparkPanel, TermsPanel } from "@/components/deals/OrderPanels";
 import { Dispute, NextStep } from "@/components/deals/OrderSteps";
 import { BriefFacts, type RoomData } from "@/components/deals/shared";
+import { BLOCKED_HREF } from "@/components/safety/BlockDialog";
+import { ReportButton, SafetyMenu } from "@/components/safety/SafetyMenu";
 import { Face } from "./Cover";
 import { Crumb, NotHere, SplitSkeleton } from "./Shape";
 
@@ -66,7 +68,7 @@ export function OrderRoom() {
     setData(d);
     reload();
   };
-  if (data) return <Room d={data} stale={error} onChange={changed} />;
+  if (data) return <Room d={data} stale={error} onChange={changed} onReload={reload} />;
   if (error)
     return (
       <Page narrow>
@@ -86,7 +88,7 @@ export function OrderRoom() {
   return <SplitSkeleton title />;
 }
 
-function Room({ d, stale, onChange }: { d: RoomData; stale: string | null; onChange: (d: RoomData) => void }) {
+function Room({ d, stale, onChange, onReload }: { d: RoomData; stale: string | null; onChange: (d: RoomData) => void; onReload: () => void }) {
   const { order: o, party, actingAsDemoCreator } = d;
   const isBuyer = party === "buyer";
   const canCreator = party === "creator" || actingAsDemoCreator;
@@ -163,7 +165,7 @@ function Room({ d, stale, onChange }: { d: RoomData; stale: string | null; onCha
         </div>
 
         <div className="@container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <Chat d={d} canCreator={canCreator} onChange={onChange} />
+          <Chat d={d} canCreator={canCreator} onChange={onChange} onBlocked={onReload} />
           {o.deliveries.length > 0 && (
             <Card id="work" aria-labelledby="work-h" className="scroll-mt-28">
               <CardHead id="work-h" title="งานที่ส่ง" />
@@ -281,7 +283,9 @@ function Contact({ d, isBuyer, first }: { d: RoomData; isBuyer: boolean; first: 
   return (
     <div className={first ? "mt-2" : "mt-4 border-t border-line-2 pt-4"}>
       <h3 className="text-base font-semibold">ช่องทางติดต่อ</h3>
-      {!c ? (
+      {d.order.chatClosed ? (
+        <p className="mt-0.5 text-sm text-ink-2">แชตของออเดอร์นี้ปิดอยู่ จึงไม่แสดงช่องทางติดต่อ</p>
+      ) : !c ? (
         <p className="mt-0.5 text-sm text-ink-2">เปิดให้หลังชำระเงิน ก่อนหน้านั้นคุยในแชตของออเดอร์</p>
       ) : (
         <>
@@ -386,7 +390,7 @@ function timeline(o: RoomData["order"]): Line[] {
   return lines.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
-function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; onChange: (d: RoomData) => void }) {
+function Chat({ d, canCreator, onChange, onBlocked }: { d: RoomData; canCreator: boolean; onChange: (d: RoomData) => void; onBlocked: () => void }) {
   const o = d.order;
   const [text, setText] = useState("");
   const [asCreator, setAsCreator] = useState(false);
@@ -415,17 +419,29 @@ function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; o
     }
   };
   const other = me === "buyer" ? o.creatorName : o.buyerName;
+  // whoever really is on the other side, also while the buyer plays a sample creator's part
+  const them = d.party === "creator" ? { id: o.buyerId, name: o.buyerName } : { id: o.creatorId, name: o.creatorName };
+  const person = d.actingAsDemoCreator ? undefined : them;
   return (
     <Card aria-labelledby="chat-h" className="!p-0 print:hidden">
       <div className="flex items-center gap-3 border-b border-line-2 px-4.5 py-3.5 sm:px-6">
         <Face name={other} size={44} image={me === "buyer" ? d.creator?.avatar : undefined} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 id="chat-h" className="truncate text-lg font-semibold">
             <span className="sr-only">แชต </span>
             {other}
           </h2>
           <p className="text-sm text-ink-2">{me === "buyer" ? BY.creator : BY.buyer}</p>
         </div>
+        {d.party && (
+          <SafetyMenu
+            className="-mr-2"
+            report={{ target: "user", id: them.id, orderId: o.id, name: them.name }}
+            reportLabel={`รายงาน ${them.name}`}
+            person={o.blockId ? undefined : person}
+            onBlocked={onBlocked}
+          />
+        )}
       </div>
 
       <div ref={box} role="log" aria-label="ข้อความในออเดอร์" tabIndex={0} className="max-h-[min(60dvh,36rem)] min-h-56 space-y-3 overflow-y-auto overscroll-contain px-4.5 py-4 sm:px-6 lg:min-h-96">
@@ -439,37 +455,82 @@ function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; o
           ) : (
             <div key={x.m.id} className={cn("flex flex-col", x.m.from === me ? "items-end" : "items-start")}>
               <p className={cn("max-w-[82%] whitespace-pre-line break-words rounded-2xl px-4 py-2.5 text-base", x.m.from === me ? "rounded-br-md bg-ink text-white" : "rounded-bl-md bg-n-100 text-ink")}>{x.m.text}</p>
-              <p className="mt-1 px-1 text-xs text-ink-2">
-                {x.m.from === "buyer" ? o.buyerName : o.creatorName} <span className="tnum ml-1">{thDate(x.m.at, true)}</span>
-              </p>
+              <div className="mt-1 flex items-center gap-1 px-1 text-xs text-ink-2">
+                <span>
+                  {x.m.from === "buyer" ? o.buyerName : o.creatorName} <span className="tnum ml-1">{thDate(x.m.at, true)}</span>
+                </span>
+                {x.m.from !== d.party && !d.actingAsDemoCreator && (
+                  <ReportButton what={{ target: "message", id: x.m.id, orderId: o.id, name: x.m.text }} person={person} label="รายงานข้อความนี้" onBlocked={onBlocked} className="-my-1.5" />
+                )}
+              </div>
             </div>
           ),
         )}
-        {o.messages.every((m) => m.from === "system") && <p className="py-2 text-center text-sm text-ink-2">ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย</p>}
+        {!o.chatClosed && o.messages.every((m) => m.from === "system") && <p className="py-2 text-center text-sm text-ink-2">ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย</p>}
       </div>
 
-      <div className="px-3 pb-3 sm:px-4 sm:pb-4">
-        <Problem className="mb-2">{err}</Problem>
-        <form onSubmit={send} className="flex items-center gap-2 rounded-full bg-n-100 p-1.5 pl-5 focus-within:shadow-[inset_0_0_0_2px_var(--ink)]">
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={1000}
-            placeholder={o.contactUnlocked ? "พิมพ์ข้อความ" : "พิมพ์ข้อความ เบอร์และ LINE แลกได้หลังชำระเงิน"}
-            className="h-11 min-w-0 flex-1 text-ellipsis bg-transparent text-base outline-none placeholder:text-muted"
-            aria-label="ข้อความ"
-          />
-          <button type="submit" disabled={busy || !text.trim()} aria-label="ส่งข้อความ" className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white transition-opacity disabled:bg-n-300">
-            <ArrowUp size={19} aria-hidden />
-          </button>
-        </form>
-        {d.actingAsDemoCreator && canCreator && (
-          <div className="mt-2 px-2 text-sm">
-            <Switch checked={asCreator} onChange={setAsCreator} label="ตอบในนามครีเอเตอร์ตัวอย่าง" />
-          </div>
-        )}
-      </div>
+      {o.chatClosed ? (
+        <ClosedChat o={o} other={other} onOpen={onBlocked} />
+      ) : (
+        <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+          <Problem className="mb-2">{err}</Problem>
+          <form onSubmit={send} className="flex items-center gap-2 rounded-full bg-n-100 p-1.5 pl-5 focus-within:shadow-[inset_0_0_0_2px_var(--ink)]">
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={1000}
+              placeholder={o.contactUnlocked ? "พิมพ์ข้อความ" : "พิมพ์ข้อความ เบอร์และ LINE แลกได้หลังชำระเงิน"}
+              className="h-11 min-w-0 flex-1 text-ellipsis bg-transparent text-base outline-none placeholder:text-muted"
+              aria-label="ข้อความ"
+            />
+            <button type="submit" disabled={busy || !text.trim()} aria-label="ส่งข้อความ" className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white transition-opacity disabled:bg-n-300">
+              <ArrowUp size={19} aria-hidden />
+            </button>
+          </form>
+          {d.actingAsDemoCreator && canCreator && (
+            <div className="mt-2 px-2 text-sm">
+              <Switch checked={asCreator} onChange={setAsCreator} label="ตอบในนามครีเอเตอร์ตัวอย่าง" />
+            </div>
+          )}
+        </div>
+      )}
     </Card>
+  );
+}
+
+/** one side blocked the other. Only the one who did is told so; the work of the order goes on */
+function ClosedChat({ o, other, onOpen }: { o: RoomData["order"]; other: string; onOpen: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const unblock = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api(`/v1/safety/blocks/${o.blockId}`, { method: "DELETE" });
+      onOpen();
+    } catch (e) {
+      setErr(`เลิกบล็อกไม่สำเร็จ ${(e as Error).message}`);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="border-t border-line-2 px-4.5 py-4 sm:px-6">
+      <p className="text-base font-medium">{o.blockId ? `คุณบล็อก ${other} ไว้` : "แชตนี้ปิดแล้ว"}</p>
+      <p className="mt-0.5 text-sm text-ink-2">
+        {o.blockId ? "ทั้งสองฝ่ายส่งข้อความหากันไม่ได้" : "ส่งข้อความในออเดอร์นี้ไม่ได้"} งานที่จ่ายเงินแล้วยังส่ง ตรวจ และแจ้งปัญหาได้ตามเดิม
+      </p>
+      <Problem className="mt-3">{err}</Problem>
+      {o.blockId && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="line" size="sm" onClick={() => void unblock()} disabled={busy}>
+            {busy ? "กำลังเลิกบล็อก…" : "เลิกบล็อก"}
+          </Button>
+          <ButtonLink href={BLOCKED_HREF} variant="quiet" size="sm">
+            ดูคนที่บล็อกไว้
+          </ButtonLink>
+        </div>
+      )}
+    </div>
   );
 }
 

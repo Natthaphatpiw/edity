@@ -131,6 +131,7 @@ function PayStep({ d, onChange }: StepProps) {
         </Button>
       </>
     );
+  if (o.chatClosed) return <ClosedBeforePay d={d} onChange={onChange} />;
   return (
     <>
       <Head title={d.freePay ? "ซ้อมจ่าย แล้วเริ่มงาน" : `ชำระ ${baht(d.payable)} เพื่อเริ่มงาน`}>
@@ -143,6 +144,22 @@ function PayStep({ d, onChange }: StepProps) {
           {busy && busy !== "cancel" ? "กำลังบันทึก…" : `${o.termsText && !o.buyerAgreedAt ? "ตกลงตามนี้ และ" : ""}${d.freePay ? "ซ้อมจ่าย" : "ชำระเงิน"}`}
         </Button>
         <Button variant="quiet" className={WIDE} onClick={() => setCalling(true)} disabled={!!busy}>
+          {ACTION_LABEL.cancel}
+        </Button>
+      </div>
+      {calling && <CancelOrder d={d} onChange={onChange} onClose={() => setCalling(false)} />}
+    </>
+  );
+}
+
+/** one side blocked the other before any money moved: the order can only be called off */
+function ClosedBeforePay({ d, onChange }: StepProps) {
+  const [calling, setCalling] = useState(false);
+  return (
+    <>
+      <Head title="ออเดอร์นี้ไปต่อไม่ได้">{d.order.blockId ? "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" : "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย"}</Head>
+      <div className={ACTIONS}>
+        <Button variant="line" className={WIDE} onClick={() => setCalling(true)}>
           {ACTION_LABEL.cancel}
         </Button>
       </div>
@@ -165,6 +182,7 @@ function WaitForPayment({ d, onChange }: StepProps) {
   const { busy, err, act } = useOrderAction(o.id, onChange);
   const [calling, setCalling] = useState(false);
   const agree = !!o.termsText && !o.creatorAgreedAt;
+  if (o.chatClosed) return <ClosedBeforePay d={d} onChange={onChange} />;
   return (
     <>
       <Head title={agree ? "อ่านข้อตกลง แล้วกดตกลงไว้ก่อน" : "รอแบรนด์ชำระเงิน"}>ยังไม่ต้องเริ่มทำงาน เงินเข้า Safe Pay แล้วหน้านี้จะบอกให้เริ่ม</Head>

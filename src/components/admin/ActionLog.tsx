@@ -10,7 +10,7 @@ import { ErrorLine, Skeleton, dateTime, describeAction } from "./ui";
 export function ActionLog() {
   const { data, error, reload } = useApi<{ items: AdminAction[] }>("/v1/admin/actions?limit=300");
   return (
-    <AdminPage title="บันทึกการแก้ไข" sub="ทุกครั้งที่ผู้ดูแลเพิ่มเครดิต เปลี่ยนสถานะหรือแพ็กเกจ และทุกการตัดสินเรื่องเงิน (300 รายการล่าสุด)">
+    <AdminPage title="บันทึกการแก้ไข" sub="ทุกครั้งที่ผู้ดูแลเพิ่มเครดิต เปลี่ยนสถานะหรือแพ็กเกจ ตอบรายงานจากผู้ใช้ และทุกการตัดสินเรื่องเงิน (300 รายการล่าสุด)">
       {error && <ErrorLine error={error} onRetry={reload} />}
       {!data ? (
         !error && <Skeleton className="h-[360px]" />
@@ -30,6 +30,8 @@ export function ActionLog() {
                     </Link>
                   ) : a.action === "royalty" ? (
                     "เจ้าของเทมเพลตหลายคน"
+                  ) : a.action === "report" ? (
+                    "โปรไฟล์ตัวอย่าง หรือบัญชีที่ถูกลบ"
                   ) : (
                     "บัญชีที่ถูกลบ"
                   )}
@@ -64,7 +66,7 @@ export function ActionLog() {
                         </>
                       ) : (
                         // a month's royalties belong to many people, so that row has no single account
-                        <span className="text-ink-2">{a.action === "royalty" ? "เจ้าของเทมเพลตหลายคน" : "บัญชีที่ถูกลบ"}</span>
+                        <span className="text-ink-2">{a.action === "royalty" ? "เจ้าของเทมเพลตหลายคน" : a.action === "report" ? "โปรไฟล์ตัวอย่าง หรือบัญชีที่ถูกลบ" : "บัญชีที่ถูกลบ"}</span>
                       )}
                     </td>
                     <td className="px-3 py-2.5">{describeAction(a)}</td>

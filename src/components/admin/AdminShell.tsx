@@ -18,6 +18,7 @@ import { MAIN_TARGET, SkipLink } from "@/components/shell/SkipLink";
 const ITEMS: { href: string; label: string; icon: DuoName }[] = [
   { href: "/admin", label: "ภาพรวม", icon: "home" },
   { href: "/admin/users", label: "ผู้ใช้", icon: "users" },
+  { href: "/admin/reports", label: "รายงานจากผู้ใช้", icon: "megaphone" },
   { href: "/admin/money", label: "เงินเข้าและออก", icon: "wallet" },
   { href: "/admin/revenue", label: "รายได้และราคา", icon: "receipt" },
   { href: "/admin/costs", label: "ต้นทุน AI", icon: "coin" },

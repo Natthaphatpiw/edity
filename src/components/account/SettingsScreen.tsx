@@ -7,7 +7,7 @@ import { Page, PageHead } from "@/components/ui/PageHead";
 import { AuthUi } from "./AuthUi";
 import { DeleteAccount } from "./DeleteAccount";
 
-/** /account/settings/account and /account/settings/security: name, picture, email, password, devices, deleting the account */
+/** /account/settings/account, /security and /blocked: name, picture, email, password, devices, deleting the account, who I blocked */
 export function SettingsScreen({ path, google }: { path: string; google: boolean }) {
   return (
     <AuthUi google={google} redirectTo={`/account/settings/${path}`}>
@@ -16,7 +16,7 @@ export function SettingsScreen({ path, google }: { path: string; google: boolean
           <ChevronLeft size={16} aria-hidden />
           บัญชีของฉัน
         </Link>
-        <PageHead title="ตั้งค่าบัญชี" sub="ชื่อ รูป อีเมล รหัสผ่าน และอุปกรณ์ที่เข้าสู่ระบบอยู่" />
+        <PageHead title="ตั้งค่าบัญชี" sub="ชื่อ รูป อีเมล รหัสผ่าน อุปกรณ์ที่เข้าสู่ระบบอยู่ และคนที่บล็อกไว้" />
         <Settings path={path} className="mt-5" />
         {path === "security" && <DeleteAccount />}
       </Page>

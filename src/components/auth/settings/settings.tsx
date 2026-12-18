@@ -68,32 +68,32 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
       value={currentView}
       className={cn("w-full gap-5", className)}
     >
-      <div className={cn(hideNav && "hidden")}>
+      <div className={cn("no-scrollbar max-w-full overflow-x-auto", hideNav && "hidden")}>
         <TabsList aria-label={localization.settings.settings}>
           <TabsTrigger
             value="account"
-            className="gap-2"
+            className="gap-2 max-sm:px-4"
             onClick={() => {
               navigate({
                 to: `${basePaths.settings}/${viewPaths.settings.account}`
               })
             }}
           >
-            <Duo name="user" size={18} />
+            <Duo name="user" size={18} className="max-sm:hidden" />
 
             {localization.settings.account}
           </TabsTrigger>
 
           <TabsTrigger
             value="security"
-            className="gap-2"
+            className="gap-2 max-sm:px-4"
             onClick={() => {
               navigate({
                 to: `${basePaths.settings}/${viewPaths.settings.security}`
               })
             }}
           >
-            <Duo name="shield" size={18} />
+            <Duo name="shield" size={18} className="max-sm:hidden" />
 
             {localization.settings.security}
           </TabsTrigger>
@@ -104,7 +104,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
                 <TabsTrigger
                   key={`${plugin.id}-${settingsTab.view}`}
                   value={settingsTab.view}
-                  className="gap-2"
+                  className="gap-2 max-sm:px-4"
                   onClick={() => {
                     navigate({
                       to: `${basePaths.settings}/${plugin.viewPaths?.settings?.[settingsTab.view]}`

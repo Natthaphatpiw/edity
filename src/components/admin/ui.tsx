@@ -4,7 +4,8 @@ import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
-import type { AiProvider, PlanId, UserStatus } from "@/lib/api/types";
+import type { AiProvider, PlanId, ReportOutcome, ReportReason, ReportTarget, UserStatus } from "@/lib/api/types";
+import { REPORT_OUTCOMES, REPORT_REASONS, REPORT_TARGETS } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Tag } from "@/components/ui/Card";
@@ -285,6 +286,10 @@ export function describeAction(a: { action: string; detail: Record<string, unkno
   }
   if (a.action === "dispute") return `ตัดสินงานที่มีปัญหา ${d.outcome === "refund" ? "คืนเงินผู้จ้าง" : "ปล่อยเงินให้ครีเอเตอร์"}${tail(d.title, d.note)}`;
   if (a.action === "order") return `เปิดดูงานที่มีปัญหา${tail(d.title, d.order)}`;
+  if (a.action === "report") {
+    const what = REPORT_TARGETS[d.target as ReportTarget] ?? "เนื้อหา";
+    return `ตอบรายงานเรื่อง${what} (${REPORT_REASONS[d.reason as ReportReason] ?? String(d.reason)}) ${REPORT_OUTCOMES[d.outcome as ReportOutcome] ?? String(d.outcome)}${tail(d.note)}`;
+  }
   if (a.action === "royalty") return `แบ่งส่วนแบ่งเทมเพลตเดือน ${String(d.month)} ${money(d.poolThb)} ให้ ${Number(d.authors ?? 0)} คน`;
   return a.action;
 }

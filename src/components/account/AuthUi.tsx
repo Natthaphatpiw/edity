@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { Toaster } from "@/components/shadcn/sonner";
 import { authClient } from "@/lib/auth-client";
+import { blockedPlugin } from "@/lib/auth/blocked-plugin";
 import { emailOtpPlugin } from "@/lib/auth/email-otp-plugin";
 import { thEmailOtp, thTH } from "@/lib/auth/thai";
 import { getQueryClient } from "@/lib/query-client";
@@ -45,6 +46,7 @@ export function AuthUi({ children, google, redirectTo = "/account" }: { children
             otpLength: 6,
             localization: thEmailOtp,
           }),
+          blockedPlugin(),
         ]}
       >
         {children}

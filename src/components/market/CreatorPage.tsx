@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { Play, Star } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
@@ -20,6 +20,7 @@ import { Page } from "@/components/ui/PageHead";
 import { Options } from "@/components/ui/Pick";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { SaveBar } from "@/components/ui/SaveBar";
+import { SafetyMenu } from "@/components/safety/SafetyMenu";
 import { TemplateTile } from "@/components/templates/TemplateTile";
 import { Face, Verified } from "./Cover";
 import { topPlatform } from "./CreatorCard";
@@ -56,6 +57,7 @@ function View({ d }: { d: Data }) {
   const { creator: c, services, reviews, templates, mine } = d;
   const user = useSession((s) => s.user);
   const path = usePathname();
+  const router = useRouter();
   const [saved, setSaved] = useState(!!d.saved);
   const [saveErr, setSaveErr] = useState(false);
   const [pick, setPick] = useState(services[0]?.id ?? null);
@@ -122,7 +124,7 @@ function View({ d }: { d: Data }) {
           <Card as="article" aria-labelledby="cr-h">
             <div className="flex items-center gap-4 sm:gap-5">
               <Face name={c.name} image={c.avatar} size={88} />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h1 id="cr-h" className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl font-semibold md:text-3xl">
                   {c.name}
                   {c.verified && <Verified size={22} />}
@@ -135,6 +137,15 @@ function View({ d }: { d: Data }) {
                   {`เข้าร่วม ${thDate(c.joinedAt)}`}
                 </Facts>
               </div>
+              {!mine && (
+                <SafetyMenu
+                  className="-mr-2 self-start"
+                  report={{ target: "user", id: c.id, name: c.name }}
+                  reportLabel="รายงานโปรไฟล์นี้"
+                  person={c.demo ? undefined : { id: c.id, name: c.name }}
+                  onBlocked={() => router.push("/hire")}
+                />
+              )}
             </div>
             {c.tagline && <p className="mt-5 text-lg font-medium">{c.tagline}</p>}
             <p className={cn("max-w-[66ch] whitespace-pre-line text-base", c.tagline ? "mt-1" : "mt-5")}>{c.bio}</p>

@@ -31,6 +31,7 @@ import { SaveBar } from "@/components/ui/SaveBar";
 import { Field, Switch, areaClass } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { AdRightsPicker } from "@/components/deals/shared";
+import { ReportButton, SafetyMenu } from "@/components/safety/SafetyMenu";
 import { Face, Verified } from "./Cover";
 import { SampleCover } from "./SampleCover";
 import { ServiceRows } from "./ServiceCard";
@@ -132,9 +133,20 @@ function View({ d }: { d: Data }) {
       <div className={cn(SPLIT, "!mt-2")}>
         <div className={LEAD}>
           <Card as="article" aria-labelledby="svc-h">
-            <h1 id="svc-h" className="text-2xl font-semibold md:text-3xl">
-              {s.title}
-            </h1>
+            <div className="flex items-start justify-between gap-3">
+              <h1 id="svc-h" className="min-w-0 text-2xl font-semibold md:text-3xl">
+                {s.title}
+              </h1>
+              {!ownService && (
+                <SafetyMenu
+                  className="-mr-2 -mt-1"
+                  report={{ target: "service", id: s.id, name: s.title }}
+                  reportLabel="รายงานบริการนี้"
+                  person={c.demo ? undefined : { id: c.id, name: c.name }}
+                  onBlocked={() => router.push("/hire")}
+                />
+              )}
+            </div>
             <div className="mt-3 flex items-center gap-3">
               <Face name={c.name} image={c.avatar} size={48} />
               <div className="min-w-0">
@@ -342,11 +354,12 @@ export function ReviewList({ reviews, scores }: { reviews: Review[]; scores?: bo
       <ul className="mt-2 divide-y divide-line-2">
         {reviews.map((r) => (
           <li key={r.id} className="py-4 last:pb-0">
-            <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
               <b className="text-base font-medium">{r.buyerName}</b>
               <Stars value={r.rating} size={13} />
               <span className="ml-auto text-ink-2">{thDate(r.at)}</span>
-            </p>
+              <ReportButton what={{ target: "review", id: r.id, name: r.text || `รีวิวของ ${r.buyerName}` }} label={`รายงานรีวิวของ ${r.buyerName}`} className="-my-2 -mr-2" />
+            </div>
             <p className="mt-1 max-w-[68ch] text-base">{r.text}</p>
           </li>
         ))}
