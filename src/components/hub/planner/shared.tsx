@@ -5,7 +5,7 @@
  * shifted through a time zone), the rules for what counts as late or as money, and the small
  * pieces every view draws the same way.
  */
-import { useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
   PLANNER_STATUS,
@@ -351,42 +351,6 @@ export function useDrag(onMove: (id: string, place: string) => void) {
     },
   });
   return { dragId, over, source, target };
-}
-
-/* ---------------- a value remembered in this browser ---------------- */
-const listeners = new Set<() => void>();
-const read = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-const subscribe = (on: () => void) => {
-  listeners.add(on);
-  window.addEventListener("storage", on);
-  return () => {
-    listeners.delete(on);
-    window.removeEventListener("storage", on);
-  };
-};
-/** like useState, kept in localStorage; a render with no browser (the server's) uses `fallback` */
-export function useStored<T extends string>(key: string, fallback: T, allowed: readonly T[]): [T, (v: T) => void] {
-  const raw = useSyncExternalStore(
-    subscribe,
-    () => read(key),
-    () => null,
-  );
-  const value = raw && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
-  const set = (v: T) => {
-    try {
-      localStorage.setItem(key, v);
-    } catch {
-      /* private mode: the choice is not kept */
-    }
-    listeners.forEach((l) => l());
-  };
-  return [value, set];
 }
 
 /* ---------------- CSV ---------------- */

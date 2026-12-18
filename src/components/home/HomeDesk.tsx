@@ -13,8 +13,8 @@ import { cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { CardHead, MoreLink } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
-import { Star } from "@/components/ui/Star";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Walker } from "./Walker";
 
 const MAX_CLIPS = 6;
 
@@ -30,10 +30,8 @@ export function HomeDesk() {
         <DropCard />
       </div>
       <div className="flex flex-col">
-        {/* น้อง Edity stands on the card: the picture ends where the card begins */}
-        <div className="flex h-44 grow items-end justify-center overflow-hidden md:h-auto md:min-h-48">
-          <Star size={236} priority className="-mb-11 max-md:!w-52 max-md:-mb-9" />
-        </div>
+        {/* น้อง Edity walks on the card: this box ends where the card begins */}
+        <Walker className="h-44 grow md:h-auto md:min-h-50" />
         <NextCard />
       </div>
     </div>

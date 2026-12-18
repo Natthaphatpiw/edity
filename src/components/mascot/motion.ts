@@ -22,20 +22,37 @@ export function blink(t: number, every = 4.3, offset = 0) {
   return u < 0.16 ? Math.sin((u / 0.16) * Math.PI) : 0;
 }
 
+/** how far a leg swings to each side, degrees */
+const SWING = 19;
+/** -1 back … 1 forward. In the air it swings; on the ground it goes back evenly, as fast as the ground passes */
+const swing = (phase: number) => {
+  if (Math.cos(phase) > 0) return Math.sin(phase);
+  const u = (((phase - Math.PI / 2) / (2 * Math.PI)) % 1 + 1) % 1;
+  return 1 - 4 * u;
+};
+/** how much a leg is raised (or let down) so that its sole still touches the ground at this angle; measured from its shape */
+const footing = (deg: number) => (deg > 0 ? deg * (0.75 - 0.0062 * deg) : deg * (0.37 - 0.0042 * deg));
+
 /** legs and body for one point `phase` (radians) of a walk; `amount` 0…1 fades it in and out */
 export function walkCycle(phase: number, amount = 1): Pose {
   const s = Math.sin(phase);
+  const c = Math.cos(phase);
   const lift = (v: number) => (v > 0 ? v * 10 * amount : 0);
+  const legL = swing(phase) * SWING * amount;
+  const legR = swing(phase + Math.PI) * SWING * amount;
   return {
-    legL: s * 19 * amount,
-    legR: -s * 19 * amount,
-    liftL: lift(Math.cos(phase)),
-    liftR: lift(-Math.cos(phase)),
-    bodyY: -Math.abs(Math.cos(phase)) * 7 * amount,
+    legL,
+    legR,
+    liftL: lift(c) + footing(legL),
+    liftR: lift(-c) + footing(-legR),
+    bodyY: -Math.abs(c) * 7 * amount,
     bodyRot: s * 1.6 * amount,
   };
 }
-/** ground covered per radian of walk phase, in picture px (multiply by the figure's scale) */
+/**
+ * Ground covered per radian of walk phase, in picture px (multiply by the figure's scale, and by
+ * `amount`). Move the figure by this and the foot on the ground stays where it was put.
+ */
 export const STRIDE = 23;
 
 function subscribeMotion(cb: () => void) {
