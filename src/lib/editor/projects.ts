@@ -3,12 +3,15 @@
 /**
  * The projects of one account on this device. Each is kept as two rows: a card for lists, and its
  * timeline. The editor's draft (./persist.ts) is one of them, and writes here every time it is saved.
- * ./cloud.ts keeps them in step with the account.
+ * ./cloud.ts keeps them in step with the account, and what is on screen in step with them.
+ *
+ * The same project can be open in two tabs, and the account can put a newer version in its row. So a
+ * tab remembers the `mark` of the row its copy was made from, and a copy never overwrites another row.
  */
 import { create } from "zustand";
 import type { CloudProject } from "../api/types";
-import { allRows, currentDraft, dropBlob, dropRow, getRow, heldFiles, onSaved, putRow, type DraftScope } from "./persist";
-import { projectDuration } from "./ops";
+import { allRows, currentDraft, dropBlob, dropRow, getRow, heldFiles, putRow, readDraft, type DraftScope } from "./persist";
+import { projectDuration, uid } from "./ops";
 import type { AspectRatio, Project } from "./types";
 
 /** a project on this device */
@@ -20,6 +23,8 @@ export interface Held {
   thumb?: string;
   /** asset ids of the user's own files */
   files: string[];
+  /** stands for the timeline in this row: another timeline, another mark */
+  mark: string;
   /** ms; the last change, made here or taken from the account */
   changed: number;
   /** `changed` of what the account has. Not the same: there is something to send */
@@ -78,7 +83,17 @@ export const timelineOf = (p: Project): Project => ({
   ...p,
   assets: p.assets.map((a) => ({ ...a, thumbnail: undefined, gemini: undefined, url: a.source === "upload" ? "" : a.url })),
 });
-const textOf = (p: Project) => JSON.stringify(timelineOf(p));
+/** short, and the same for the same work: not for a thumbnail that was drawn, nor the order a database keeps its keys in */
+export function markOf(p: Project): string {
+  const text = JSON.stringify(timelineOf(p), (_k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  return `${text.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
 const ownFiles = (p: Project) => [...new Set(p.assets.filter((a) => a.source === "upload").map((a) => a.id))];
 
 /** the picture of the first thing on the timeline */
@@ -91,17 +106,20 @@ function coverOf(p: Project): string | undefined {
 
 /* ---------------- the rows ---------------- */
 
-// one change at a time, so a save and an answer from the account never overwrite each other
+// one change at a time, in every tab: a save and an answer from the account never overwrite each other
 let line: Promise<unknown> = Promise.resolve();
 export function inLine<T>(work: () => Promise<T>): Promise<T> {
-  const next = line.then(work, work);
+  const turn = () => (navigator.locks ? (navigator.locks.request("edity-project-rows", work) as Promise<T>) : work());
+  const next = line.then(turn, turn);
   line = next.catch(() => undefined);
   return next;
 }
 
-/** what each timeline looked like when it was last written: drawing a thumbnail is not a change */
-const marks = new Map<string, string>();
-const markKey = (scope: DraftScope, id: string) => `${scope.key}/${id}`;
+/** the mark of the row each project on this tab's screen was made from */
+const made = new Map<string, string>();
+const keyOf = (scope: DraftScope, id: string) => `${scope.key}/${id}`;
+export const madeFrom = (scope: DraftScope, id: string) => made.get(keyOf(scope, id));
+export const setMadeFrom = (scope: DraftScope, id: string, mark: string | undefined) => void (mark ? made.set(keyOf(scope, id), mark) : made.delete(keyOf(scope, id)));
 
 export const heldProject = (scope: DraftScope, id: string) => getRow<Held>(scope, "project", id);
 export const heldTimeline = (scope: DraftScope, id: string) => getRow<Project>(scope, "timeline", id);
@@ -114,8 +132,8 @@ export async function patchHeld(scope: DraftScope, id: string, change: Partial<H
   });
 }
 
-/** writes a project down; `as` says what the account has of it when it comes from there */
-async function write(scope: DraftScope, p: Project, had: Held | undefined, as: Partial<Held> = {}) {
+/** writes a project down and answers with its mark; `as` says what the account has of it when it comes from there */
+async function write(scope: DraftScope, p: Project, had: Held | undefined, as: Partial<Held> = {}): Promise<string> {
   await putRow(scope, "timeline", p.id, { ...p, assets: p.assets.map((a) => (a.source === "upload" ? { ...a, url: "" } : a)) });
   const card: Held = {
     base: 0,
@@ -127,35 +145,73 @@ async function write(scope: DraftScope, p: Project, had: Held | undefined, as: P
     duration: projectDuration(p),
     thumb: coverOf(p) ?? had?.thumb,
     files: ownFiles(p),
+    mark: markOf(p),
     changed: Date.now(),
     ...as,
   };
   await putRow(scope, "project", p.id, card);
-  marks.set(markKey(scope, p.id), textOf(p));
+  return card.mark;
 }
 
-/** the draft was saved: its project follows. An empty one is not worth a line in the list */
-export function keep(p: Project, scope = currentDraft()): Promise<void> {
-  return inLine(async () => {
+/**
+ * What became of a copy that was to be written down.
+ * kept: its row has it · older: the row has newer work and this copy has none of its own ·
+ * apart: both were worked on · gone: it was deleted in another tab and nothing was done to it since
+ */
+export type Kept = "kept" | "older" | "apart" | "gone";
+
+/** writes a copy into the row it was made from. An empty project is not worth a line in the list */
+export const keepRow = (scope: DraftScope, p: Project): Promise<Kept> =>
+  inLine(async () => {
     const had = await heldProject(scope, p.id);
-    if (!had && !p.clips.length && !p.assets.length) return;
-    const key = markKey(scope, p.id);
-    if (had && !marks.has(key)) {
-      const was = await heldTimeline(scope, p.id);
-      if (was) marks.set(key, textOf(was));
-    }
-    if (had && marks.get(key) === textOf(p)) {
+    if (!had && !p.clips.length && !p.assets.length) return "kept";
+    const [from, mark] = [madeFrom(scope, p.id), markOf(p)];
+    if (had?.mark === mark) {
       const thumb = had.thumb ? undefined : coverOf(p);
       if (thumb) await putRow(scope, "project", p.id, { ...had, thumb });
-      return;
+    } else {
+      if (!had && from === mark) return "gone";
+      if (had && from !== had.mark) return from === mark ? "older" : "apart";
+      await write(scope, p, had, had?.stay === "big" ? { stay: undefined } : {});
     }
-    await write(scope, p, had, had?.stay === "big" ? { stay: undefined } : {});
-  }).then(
-    () => refreshCards(scope),
-    (e) => console.warn("project list", e),
-  );
+    setMadeFrom(scope, p.id, mark);
+    return "kept";
+  });
+
+/** "ชื่อ (สำเนาจากเครื่องนี้)": a name of 120 letters at most that says why there are two of them */
+export function named(name: string, why: "สำเนาจากเครื่องนี้" | "รุ่นที่บันทึกไว้") {
+  const plain = name.replace(/( \((สำเนาจากเครื่องนี้|รุ่นที่บันทึกไว้)\))+$/, "");
+  return `${[...plain].slice(0, 90).join("")} (${why})`;
 }
-onSaved((p, scope) => void keep(p, scope));
+
+/**
+ * A project that does not come from the list (a finished clip's, one that waited with an AI edit, one handed
+ * over with an order), the way it may be opened. When the one in the list was worked on since, this is
+ * another version of it and gets an id of its own, the same one when it was opened before.
+ */
+export async function asOpened(p: Project, scope = currentDraft()): Promise<Project> {
+  const rows = await heldProjects(scope);
+  const long = projectDuration(p);
+  const same = (h: Held) => h.duration === long && h.mark === markOf({ ...p, id: h.id, name: h.name });
+  const own = rows.find((h) => h.id === p.id);
+  if (!own) {
+    // deleted before, and now wanted again
+    setMadeFrom(scope, p.id, undefined);
+    return p;
+  }
+  if (same(own)) return { ...p, name: own.name };
+  const name = named(p.name, "รุ่นที่บันทึกไว้");
+  return { ...p, name, id: rows.find((h) => h.name === name && same(h))?.id ?? uid("prj") };
+}
+
+/** a draft from before there was a list gets its line in it. Asked before another project takes its place */
+export async function adoptDraft(scope = currentDraft()) {
+  const p = await readDraft(scope);
+  if (!p || p.id === "prj_initial" || !(p.clips.length || p.assets.length)) return;
+  await inLine(async () => {
+    if (!(await heldProject(scope, p.id)) && !localStorage.getItem(scope.from)) await write(scope, p, undefined);
+  }).catch((e) => console.warn("project list", e));
+}
 
 /** what the account sent takes the place of what is here. Answers false when somebody worked on it meanwhile */
 export const takeIn = (scope: DraftScope, data: Project, cloud: CloudProject, seen: number | undefined) =>
@@ -177,25 +233,49 @@ export const splitOff = (scope: DraftScope, id: string, as: { id: string; name: 
   inLine(async () => {
     const [had, data] = [await heldProject(scope, id), await heldTimeline(scope, id)];
     if (!had || !data) return;
-    await write(scope, { ...data, ...as }, had, { base: 0, synced: undefined, saveId: undefined, stay: undefined, thumb: had.thumb });
+    setMadeFrom(scope, as.id, await write(scope, { ...data, ...as }, had, { base: 0, synced: undefined, saveId: undefined, stay: undefined, thumb: had.thumb }));
     await drop(scope, id);
   });
 
 async function drop(scope: DraftScope, id: string) {
   await dropRow(scope, "project", id);
   await dropRow(scope, "timeline", id);
-  marks.delete(markKey(scope, id));
+  setMadeFrom(scope, id, undefined);
 }
 
-/** takes a project off this device, with the files nothing else here uses */
-export const forgetHere = (scope: DraftScope, id: string) =>
+/** a project that is off this device, until the account has answered. Its files wait with it */
+export interface Gone {
+  id: string;
+  /** the account's version this device had: newer work of another device is not deleted with it */
+  version: number;
+  /** a save of this device whose answer had not come */
+  saveId?: string;
+  files: string[];
+}
+
+/** takes a project off this device. `wait`: the account is told first, and its files stay until then */
+export const forgetHere = (scope: DraftScope, id: string, wait?: { version: number }) =>
   inLine(async () => {
-    const files = (await heldProject(scope, id))?.files ?? [];
+    const had = await heldProject(scope, id);
+    const gone: Gone = { id, version: wait?.version ?? 0, saveId: had?.saveId, files: had?.files ?? [] };
+    if (wait) await putRow(scope, "gone", id, gone);
     await drop(scope, id);
-    // other projects, and AI work that was started from this one and still waits
-    const rest = JSON.stringify([await allRows(scope, "timeline"), await allRows(scope, "run")]);
-    for (const f of files) if (!rest.includes(f)) await dropBlob(scope, f);
+    if (!wait) await dropFiles(scope, gone.files);
+    return gone;
   });
+
+/** the account has answered: the files go too, but for those of clips in the video library */
+export const letGo = (scope: DraftScope, g: Gone, inClips: string[]) =>
+  inLine(async () => {
+    await dropRow(scope, "gone", g.id);
+    await dropFiles(scope, g.files.filter((f) => !inClips.includes(f)));
+  });
+
+/** deletes files nothing else here uses: other projects, and AI work that was started from this one and still waits */
+async function dropFiles(scope: DraftScope, files: string[]) {
+  const rest = JSON.stringify([await allRows(scope, "timeline"), await allRows(scope, "run")]);
+  for (const f of files) if (!rest.includes(f)) await dropBlob(scope, f);
+}
 
 /* ---------------- the list ---------------- */
 
@@ -205,7 +285,7 @@ export const setAccountList = (scope: DraftScope, items: CloudProject[]) => void
 export const accountList = (scope: DraftScope) => (account.key === scope.key ? account.items : []);
 
 export async function refreshCards(scope = currentDraft()) {
-  const [rows, files, gone] = await Promise.all([heldProjects(scope), heldFiles(scope), allRows<{ id: string }>(scope, "gone")]).catch(() => [[], new Set<string>(), []] as [Held[], Set<string>, { id: string }[]]);
+  const [rows, files, gone] = await Promise.all([heldProjects(scope), heldFiles(scope), allRows<Gone>(scope, "gone")]).catch(() => [[], new Set<string>(), []] as [Held[], Set<string>, Gone[]]);
   if (scope !== currentDraft()) return;
   const cloud = new Map(accountList(scope).map((c) => [c.id, c]));
   const cards = rows.map((h): ProjectCard => {

@@ -1908,9 +1908,10 @@ A project the account refuses for a reason of its own does not stop the ones aft
 
 - the same: save.
 - another, and the copy on screen was not changed: the stored one is newer. Show it.
+- none, and the copy on screen was not changed: it was deleted in another window. Leave it on screen and write nothing; the next change makes it a project again.
 - another, and it was changed: both were worked on. The copy on screen goes on under a new id, "… (สำเนาจากเครื่องนี้)".
 
-A row is never overwritten by a copy that was not made from it. That holds for a snapshot too: the project of a finished clip (`projectJson`), of an AI edit that waits, or one handed over with an order. When the stored project with that id has changed since, the snapshot opens as a new project named "… (รุ่นที่บันทึกไว้)", and the stored one stays as it is.
+A row is never overwritten by a copy that was not made from it. That holds for a snapshot too: the project of a finished clip (`projectJson`), of an AI edit that waits, or one handed over with an order. When the stored project with that id has changed since, the snapshot opens as a new project named "… (รุ่นที่บันทึกไว้)", and the stored one stays as it is. Opened again, it finds that same copy as long as nobody changed it. An AI edit goes on with the stored project when that still has every file the request is about; otherwise the request moves to the copy.
 
 **Deleting.** The project goes from this device and, with its version, from the account. Files that only it uses go too, but never the footage of clips in the video library (`inClips` in the answer), and not before that answer is here.
 

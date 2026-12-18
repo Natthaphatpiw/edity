@@ -15,6 +15,7 @@ import { useEditor } from "@/lib/editor/store";
 import { createProject } from "@/lib/editor/ops";
 import { ASPECT_SIZES } from "@/lib/editor/types";
 import { draftMark, saveProject } from "@/lib/editor/persist";
+import { adoptDraft } from "@/lib/editor/projects";
 import { clearChat, goOn, lastRun, sendToAI, skipClarifyWithDefaults, startOver, stopAI, submitClarify, useAIChat } from "@/lib/ai/chat-store";
 import { filesOf, forget, inThai, intakeOf, projectOf, useHeldRuns, type Desk, type RunView } from "@/lib/ai/held-runs";
 import { resetAIMemory, type AIRunResult, type StepId, type StepState, type StyleReference } from "@/lib/ai/pipeline-client";
@@ -248,6 +249,7 @@ export function Studio() {
     // a preview is only for watching: it does not become the project in the editor
     if (preview) useEditor.getState().replaceProject(createProject("คลิปใหม่"));
     else {
+      await adoptDraft();
       if (!(await saveProject(p))) setError("ส่งออกวิดีโอแล้ว แต่เก็บร่างในเครื่องไม่ได้ โปรดเพิ่มพื้นที่ว่างก่อนปิดหน้านี้");
       countExport(p);
     }

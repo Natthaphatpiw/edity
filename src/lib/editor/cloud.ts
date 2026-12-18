@@ -5,17 +5,19 @@
  * themselves; footage only for a project with `keepFiles`. The rules, shared with the two apps, are in
  * docs/EDITOR_FORMAT.md section 7.7. In short: the newer version takes the place of one nobody touched,
  * and work that was made on an older version is kept beside it as a copy. Two timelines are never merged.
+ *
+ * The screen follows the same rule towards the list on this device: see `keep`.
  */
 import { api, ApiError, getToken } from "../api/client";
 import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { useSession } from "../api/session";
-import type { CloudProject, CloudProjectDetail, CloudProjects, PlanState, ProjectFile, SavedProject, SaveProjectRequest } from "../api/types";
+import type { CloudProject, CloudProjectDetail, CloudProjects, DeletedProject, PlanState, ProjectFile, SavedProject, SaveProjectRequest } from "../api/types";
 import { clearChat, useAIChat } from "../ai/chat-store";
 import { resetAIMemory } from "../ai/pipeline-client";
 import { missingPictures, probeFile } from "./media";
 import { createProject, uid } from "./ops";
-import { allRows, blobCache, currentDraft, dropRow, getBlob, heldFiles, putBlob, putRow, reviveProject, saveProject, type DraftScope } from "./persist";
-import { accountList, forgetHere, heldProject, heldProjects, heldTimeline, isDirty, keep, patchHeld, refreshCards, setAccountList, signedInScope, splitOff, takeIn, timelineOf, useProjects, type Held } from "./projects";
+import { allRows, blobCache, currentDraft, draftFrom, dropRow, getBlob, heldFiles, loadProject, onSaved, putBlob, reviveProject, saveProject, type DraftScope } from "./persist";
+import { accountList, forgetHere, heldProject, heldProjects, heldTimeline, inLine, isDirty, keepRow, letGo, madeFrom, markOf, named, patchHeld, refreshCards, setAccountList, setMadeFrom, signedInScope, splitOff, takeIn, timelineOf, useProjects, type Gone, type Held, type Kept } from "./projects";
 import { useEditor } from "./store";
 import type { MediaAsset, Project } from "./types";
 
@@ -25,6 +27,12 @@ const PIECE = 8 * 1024 * 1024;
 const MIME: Record<MediaAsset["kind"], string> = { video: "video/mp4", audio: "audio/mpeg", image: "image/jpeg" };
 
 const path = (id: string) => `/v1/projects/${encodeURIComponent(id)}`;
+/** every call says whose projects these are: somebody else may have signed in from another tab by now */
+const call = <T,>(scope: DraftScope, at: string, o: { method?: string; body?: unknown; keepalive?: boolean } = {}) =>
+  api<T>(at, { ...o, headers: { "x-edity-account": ownerOf(scope) } });
+const ownerOf = (scope: DraftScope) => decodeURIComponent(scope.key.slice("user:".length));
+/** this one project's own trouble. A lost line, a busy server or another account is everyone's, and ends the round */
+const itsOwn = (e: unknown) => e instanceof ApiError && ![0, 401, 429, 502, 503, 504].includes(e.status) && e.code !== "account";
 const worthKeeping = (p: Project) => p.clips.length > 0 || p.assets.length > 0;
 const inEditor = (id: string) => useEditor.getState().project.id === id;
 
@@ -48,6 +56,95 @@ const setBusy = (id: string, to: "account" | "device", pct: number | null) =>
     return { busy };
   });
 
+/* ---------------- the screen and the list ---------------- */
+
+/** a name between Thai words, with a space where it is Latin: "จาก iPhone แล้ว", "จากอีกแท็บแล้ว" */
+const among = (by: string) => by.replace(/^(?=[a-z])/i, " ").replace(/(?<=[a-z])$/i, " ");
+const keptApart = (by: string) => useEditor.getState().say(`${among(by).trimStart()}แก้โปรเจกต์นี้ไว้ก่อนแล้ว งานบนหน้าจอนี้จึงเก็บแยกเป็นสำเนา`);
+/** projects that were on this tab's screen and go on there under another id */
+const moved = new Set<string>();
+
+/** what is on screen goes on under another id and name, undo included */
+function rename(id: string, as: { id: string; name: string }): Project {
+  const give = (p: Project) => (p.id === id ? { ...p, ...as } : p);
+  moved.add(id);
+  useEditor.setState((s) => ({ project: give(s.project), past: s.past.map(give), future: s.future.map(give) }));
+  return useEditor.getState().project;
+}
+
+/**
+ * Writes a project down in the list. Its row can hold something else by now, from another tab (`by`) or from the
+ * account: a copy nobody touched follows it, and one that was worked on goes on beside it. Neither takes the other's place.
+ */
+export async function keep(p: Project, scope = currentDraft(), by = "อีกแท็บ"): Promise<Kept | undefined> {
+  try {
+    const how = await keepRow(scope, p);
+    // น้อง Edity needs the project as it is. The draft has it meanwhile, and the next round looks again
+    const atWork = inEditor(p.id) && useAIChat.getState().busy;
+    if (how === "older" && !atWork) await follow(scope, p.id, by);
+    if (how === "apart" && !atWork) await goApart(scope, p, by);
+    await refreshCards(scope);
+    return how;
+  } catch (e) {
+    console.warn("project list", e);
+  }
+}
+onSaved({ saved: async (p, scope) => ((await keep(p, scope)) === "kept" ? madeFrom(scope, p.id) : undefined), madeFrom });
+
+/** a project of this device with its row, read together */
+const readHeld = (scope: DraftScope, id: string) => inLine(async () => ({ row: await heldProject(scope, id), data: await heldTimeline(scope, id) }));
+
+/** the newer version goes on screen. The place on the timeline stays, undo starts again */
+async function follow(scope: DraftScope, id: string, by: string) {
+  const { row, data } = await readHeld(scope, id);
+  if (!row || !data) return;
+  const { project, missing } = await reviveProject(data);
+  const open = useEditor.getState().project;
+  if (open.id !== id || scope !== currentDraft()) return;
+  // worked on while the files were read
+  if (markOf(open) !== madeFrom(scope, id)) return goApart(scope, open, by);
+  setMadeFrom(scope, id, row.mark);
+  useEditor.setState({ project, past: [], future: [], selection: [], gestureBase: null });
+  if (by) useEditor.getState().say(`อัปเดตงานล่าสุดจาก${among(by)}แล้ว`);
+  await saveProject(project, scope);
+  void drawPictures(project.assets);
+  if (missing) void bringFiles(id).catch((e) => console.warn("project files", e));
+}
+
+/** both were worked on: this copy gets a row of its own, and the other one stays as it is */
+async function goApart(scope: DraftScope, p: Project, by: string) {
+  const as = { id: uid("prj"), name: named(p.name, "สำเนาจากเครื่องนี้") };
+  const had = await heldProject(scope, p.id);
+  const open = inEditor(p.id);
+  // an earlier save of what is on screen under its new id already
+  if (!open && moved.has(p.id)) return;
+  moved.add(p.id);
+  const mine = open ? rename(p.id, as) : { ...p, ...as };
+  if (open) {
+    keptApart(by || "อีกแท็บ");
+    await saveProject(mine, scope);
+  }
+  await keepRow(scope, mine);
+  if (had?.keepFiles) await patchHeld(scope, as.id, { keepFiles: true });
+}
+
+/** puts this device's draft on screen when the editor opens. `still`: whether it is still open */
+export async function openDraft(scope: DraftScope, still: () => boolean) {
+  const p = await loadProject(scope);
+  if (!still()) return;
+  const ed = useEditor.getState();
+  // every project starts under an id of its own: the one a fresh page has is the same everywhere
+  if (!p) return ed.replaceProject({ ...ed.project, id: uid("prj") });
+  const own = p.id === "prj_initial" ? { ...p, id: uid("prj") } : p;
+  setMadeFrom(scope, own.id, draftFrom(scope, own.id));
+  ed.replaceProject(own);
+  if (own !== p) await saveProject(own, scope);
+  // deleted in another tab, and nothing was done to it since
+  if ((await keep(own, scope, "")) === "gone" && still()) return ed.replaceProject(createProject());
+  const open = useEditor.getState().project;
+  if (open.assets.some((a) => a.source === "upload" && !a.url)) void bringFiles(open.id).catch(() => undefined);
+}
+
 /* ---------------- one project ---------------- */
 
 /** sends what changed. The caller knows the account has no newer version, or finds out here */
@@ -59,7 +156,7 @@ async function push(scope: DraftScope, id: string): Promise<void> {
   if (bytes > MAX_BYTES) return patchHeld(scope, id, { stay: "big" });
   await patchHeld(scope, id, { saveId: body.saveId });
   try {
-    const r = await api<SavedProject>(path(id), { method: "PUT", body, keepalive: bytes < 60_000 });
+    const r = await call<SavedProject>(scope, path(id), { method: "PUT", body, keepalive: bytes < 60_000 });
     await patchHeld(scope, id, { base: r.project.version, synced: h.changed, saveId: undefined, keepFiles: r.project.keepFiles, ...(h.stay === "storage" ? {} : { stay: undefined }) });
     noteInList(scope, r.project);
     if (r.missing.length) await upload(scope, id, r.missing);
@@ -80,7 +177,7 @@ async function push(scope: DraftScope, id: string): Promise<void> {
       return push(scope, id);
     }
     if (e.code === "plan") return patchHeld(scope, id, { stay: "plan" });
-    if (e.status === 413) return patchHeld(scope, id, { stay: "big" });
+    if (e.status === 413) return patchHeld(scope, id, { stay: e.code === "storage" ? "storage" : "big" });
     throw e;
   }
 }
@@ -88,28 +185,21 @@ async function push(scope: DraftScope, id: string): Promise<void> {
 /** takes the account's version, when nobody works on the one here */
 async function pull(scope: DraftScope, id: string): Promise<void> {
   const seen = (await heldProject(scope, id))?.changed;
-  const d = await api<CloudProjectDetail>(path(id));
+  const d = await call<CloudProjectDetail>(scope, path(id));
   // what is on screen may be newer than what was saved
-  const open = useEditor.getState().project;
-  if (open.id === id) await keep(open, scope);
+  if (inEditor(id)) await keep(useEditor.getState().project, scope);
   if (!d.data || !(await takeIn(scope, d.data, d.project, seen)) || scope !== currentDraft()) return;
   noteInList(scope, d.project);
-  if (!inEditor(id)) return;
-  await show(scope, id, true);
-  useEditor.getState().say(`อัปเดตงานล่าสุดจาก${d.project.device ? ` ${d.project.device}` : "อีกเครื่อง"}แล้ว`);
+  if (inEditor(id)) await keep(useEditor.getState().project, scope, d.project.device || "อีกเครื่อง");
 }
 
 /** both were worked on: the account's keeps its name, the one here goes on as a copy */
 async function split(scope: DraftScope, h: Held, newer: CloudProject) {
-  const tail = " (สำเนาจากเครื่องนี้)";
-  const as = { id: uid("prj"), name: `${h.name.replace(tail, "").slice(0, 90)}${tail}` };
-  const open = inEditor(h.id);
+  const as = { id: uid("prj"), name: named(h.name, "สำเนาจากเครื่องนี้") };
   await splitOff(scope, h.id, as);
-  if (open) {
-    const copy = (p: Project) => ({ ...p, ...as });
-    useEditor.setState((s) => ({ project: copy(s.project), past: s.past.map(copy), future: s.future.map(copy) }));
-    await saveProject(useEditor.getState().project, scope);
-    useEditor.getState().say(`${newer.device || "อีกเครื่อง"} แก้โปรเจกต์นี้ไว้ก่อนแล้ว งานบนหน้าจอนี้จึงเก็บแยกเป็นสำเนา`);
+  if (inEditor(h.id)) {
+    await saveProject(rename(h.id, as), scope);
+    keptApart(newer.device || "อีกเครื่อง");
   }
   await pull(scope, h.id);
   await push(scope, as.id);
@@ -120,7 +210,6 @@ const noteInList = (scope: DraftScope, p: CloudProject) => setAccountList(scope,
 /** sends the files this device has */
 async function upload(scope: DraftScope, id: string, missing: string[]) {
   const status = await uploadStatus();
-  const userId = useSession.getState().user?.id;
   const assets = new Map(((await heldTimeline(scope, id))?.assets ?? []).map((a) => [a.id, a]));
   const files: { a: MediaAsset; blob: Blob }[] = [];
   for (const m of missing) {
@@ -128,7 +217,7 @@ async function upload(scope: DraftScope, id: string, missing: string[]) {
     const blob = a && (await getBlob(m, scope));
     if (a && blob) files.push({ a, blob });
   }
-  if (!files.length || !status?.ready || !userId) return;
+  if (!files.length || !status?.ready) return;
   const { storage, plans, plan } = await api<PlanState>("/v1/hub/plan");
   let room = storage.limitBytes - storage.usedBytes;
   const all = files.reduce((s, f) => s + f.blob.size, 0) || 1;
@@ -144,18 +233,18 @@ async function upload(scope: DraftScope, id: string, missing: string[]) {
         stay = "storage";
         continue;
       }
-      const url = await uploadToBlob(`${status.prefix}/projects/${userId}/${blobFileName(a.name, a.kind)}`, blob, {
+      const url = await uploadToBlob(`${status.prefix}/projects/${ownerOf(scope)}/${blobFileName(a.name, a.kind)}`, blob, {
         status,
         clientPayload: { kind: "project" },
         contentType: /^(video|image|audio)\//.test(blob.type) ? blob.type : MIME[a.kind],
         onProgress: (pct) => setBusy(id, "account", ((sent + (blob.size * pct) / 100) / all) * 100),
       });
-      await api("/v1/projects/files", { body: { assetId: a.id, url, name: a.name } });
+      await call(scope, "/v1/projects/files", { body: { assetId: a.id, url, name: a.name } });
       sent += blob.size;
       room -= blob.size;
     }
     await patchHeld(scope, id, { stay });
-    noteInList(scope, (await api<CloudProjectDetail>(`${path(id)}?have=${(await heldProject(scope, id))?.base ?? 0}`)).project);
+    noteInList(scope, (await call<CloudProjectDetail>(scope, `${path(id)}?have=${(await heldProject(scope, id))?.base ?? 0}`)).project);
   } finally {
     setBusy(id, "account", null);
   }
@@ -163,10 +252,10 @@ async function upload(scope: DraftScope, id: string, missing: string[]) {
 
 /* ---------------- everything ---------------- */
 
-async function wholeList(): Promise<{ items: CloudProject[]; max: number }> {
+async function wholeList(scope: DraftScope): Promise<{ items: CloudProject[]; max: number }> {
   let items: CloudProject[] = [];
   for (let cursor: string | null = ""; cursor !== null; ) {
-    const p: CloudProjects = await api(`/v1/projects?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    const p: CloudProjects = await call(scope, `/v1/projects?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
     items = [...items, ...p.items.filter((x) => !items.some((y) => y.id === x.id))];
     if (p.nextCursor === null) return { items, max: p.max };
     cursor = p.nextCursor;
@@ -174,12 +263,30 @@ async function wholeList(): Promise<{ items: CloudProject[]; max: number }> {
   return { items, max: 0 };
 }
 
+/** deletes it in the account too, and then its files here. What another device did since is not deleted with it: the project comes back in the list */
+async function tellGone(scope: DraftScope, g: Gone) {
+  const ask = (version: number) =>
+    call<DeletedProject>(scope, `${path(g.id)}?version=${version}`, { method: "DELETE" }).catch((e) => {
+      if (e instanceof ApiError && e.code === "conflict") return (e.body as { project: CloudProject }).project;
+      throw e;
+    });
+  let r = await ask(g.version);
+  // the last save of this device got there after all
+  if (!("ok" in r) && g.saveId && r.saveId === g.saveId) r = await ask(r.version);
+  if ("ok" in r) return letGo(scope, g, r.inClips);
+  await dropRow(scope, "gone", g.id);
+  useEditor.getState().say(`${among(r.device || "อีกเครื่อง").trimStart()}ทำงานต่อใน “${r.name}” แล้ว จึงยังไม่ลบ`);
+}
+
 async function everything(scope: DraftScope) {
-  for (const g of await allRows<{ id: string }>(scope, "gone")) {
-    await api(path(g.id), { method: "DELETE" });
-    await dropRow(scope, "gone", g.id);
-  }
-  const { items, max } = await wholeList();
+  let failed: unknown;
+  const alike = (e: unknown) => {
+    if (!itsOwn(e)) throw e;
+    console.warn("project", e);
+    failed ??= e;
+  };
+  for (const g of await allRows<Gone>(scope, "gone")) await tellGone(scope, g).catch(alike);
+  const { items, max } = await wholeList(scope);
   if (scope !== currentDraft()) return;
   setAccountList(scope, items);
   useProjects.setState({ max });
@@ -189,31 +296,36 @@ async function everything(scope: DraftScope) {
 
   for (const { id } of (await heldProjects(scope)).sort((a, b) => b.changed - a.changed)) {
     if (scope !== currentDraft()) return;
-    let h = await heldProject(scope, id);
-    if (!h) continue;
-    const c = accountList(scope).find((x) => x.id === id);
-    // น้อง Edity is at work on this one and needs it as it is; the next round looks again
-    const atWork = inEditor(id) && useAIChat.getState().busy;
-    if (c && c.version !== h.base) {
-      if (h.saveId && c.saveId === h.saveId) await patchHeld(scope, id, { base: c.version });
-      else if (atWork) continue;
-      else if (isDirty(h)) await split(scope, h, c);
-      else await pull(scope, id);
-    } else if (!c && h.base) {
-      // asked by name before anything is taken away: a list can be a moment old
-      const gone = await api(path(id)).then(() => false, (e) => (e instanceof ApiError && e.code === "deleted" ? true : Promise.reject(e)));
-      if (gone && !isDirty(h) && !inEditor(id)) await forgetHere(scope, id);
-      else if (gone) await patchHeld(scope, id, { base: 0, ...(isDirty(h) ? { synced: undefined } : {}) });
-    }
-    h = await heldProject(scope, id);
-    if (!h) continue;
-    const full = h.stay === "plan" && accountList(scope).length >= max;
-    if (isDirty(h) && !full && h.stay !== "big") await push(scope, id);
-    else if (c && h.keepFiles && c.filesKept < c.files) {
-      const d = await api<CloudProjectDetail>(`${path(id)}?have=${h.base}`);
-      await upload(scope, id, h.files.filter((f) => !d.files.some((x) => x.assetId === f)));
-    }
+    await one(scope, id, max).catch(alike);
     await refreshCards(scope);
+  }
+  if (failed) throw failed;
+}
+
+async function one(scope: DraftScope, id: string, max: number) {
+  let h = await heldProject(scope, id);
+  if (!h) return;
+  const c = accountList(scope).find((x) => x.id === id);
+  // น้อง Edity is at work on this one and needs it as it is; the next round looks again
+  const atWork = inEditor(id) && useAIChat.getState().busy;
+  if (c && c.version !== h.base) {
+    if (h.saveId && c.saveId === h.saveId) await patchHeld(scope, id, { base: c.version });
+    else if (atWork) return;
+    else if (isDirty(h)) await split(scope, h, c);
+    else await pull(scope, id);
+  } else if (!c && h.base) {
+    // asked by name before anything is taken away: a list can be a moment old
+    const gone = await call(scope, path(id)).then(() => false, (e) => (e instanceof ApiError && e.code === "deleted" ? true : Promise.reject(e)));
+    if (gone && !isDirty(h) && !inEditor(id)) await tellGone(scope, await forgetHere(scope, id, { version: h.base }));
+    else if (gone) await patchHeld(scope, id, { base: 0, ...(isDirty(h) ? { synced: undefined } : {}) });
+  }
+  h = await heldProject(scope, id);
+  if (!h) return;
+  const full = h.stay === "plan" && accountList(scope).length >= max;
+  if (isDirty(h) && !full && h.stay !== "big") await push(scope, id);
+  else if (c && h.keepFiles && c.filesKept < c.files) {
+    const d = await call<CloudProjectDetail>(scope, `${path(id)}?have=${h.base}`);
+    await upload(scope, id, h.files.filter((f) => !d.files.some((x) => x.assetId === f)));
   }
 }
 
@@ -243,6 +355,8 @@ export function syncProjects(): Promise<void> {
     } catch (e) {
       // no line, or a server that is busy: everything is safe here, and the next round tries again
       if (scope === currentDraft()) useProjects.setState({ sync: "offline" });
+      // somebody else signed in from another tab: this one reads who it is
+      if (e instanceof ApiError && e.code === "account") void useSession.getState().hydrate();
       console.warn("projects", e);
     } finally {
       if (round === mine) round = null;
@@ -261,20 +375,19 @@ export function syncSoon(ms = 4000) {
 
 /* ---------------- opening, starting, deleting ---------------- */
 
-/** puts a project of this device on screen. `still`: it was there already, so the place on the timeline stays */
-async function show(scope: DraftScope, id: string, still = false) {
-  const data = await heldTimeline(scope, id);
-  if (!data) throw new Error("เปิดโปรเจกต์นี้ไม่ได้ ลองอีกครั้ง");
+/** puts a project of this device on screen */
+async function show(scope: DraftScope, id: string) {
+  const { row, data } = await readHeld(scope, id);
+  if (!row || !data) throw new Error("เปิดโปรเจกต์นี้ไม่ได้ ลองอีกครั้ง");
   const { project, missing } = await reviveProject(data);
+  setMadeFrom(scope, id, row.mark);
+  moved.delete(id);
   if (!(await saveProject(project, scope))) throw new Error("บันทึกร่างในเครื่องไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง");
   const ed = useEditor.getState();
-  if (still) useEditor.setState({ project, past: [], future: [], selection: [], gestureBase: null });
-  else {
-    resetAIMemory();
-    clearChat();
-    ed.setPlaying(false);
-    ed.replaceProject(project);
-  }
+  resetAIMemory();
+  clearChat();
+  ed.setPlaying(false);
+  ed.replaceProject(project);
   void drawPictures(project.assets);
   if (missing) void bringFiles(id).catch((e) => console.warn("project files", e));
 }
@@ -311,18 +424,18 @@ export async function startProject() {
 /** from this device and from the account, so from every other device too */
 export async function deleteProject(id: string) {
   const scope = currentDraft();
-  const kept = signedInScope(scope) && ((await heldProject(scope, id))?.base || accountList(scope).some((c) => c.id === id));
-  // written down first: without a line the account hears about it later
-  if (kept) await putRow(scope, "gone", id, { id });
+  const version = (await heldProject(scope, id))?.base || accountList(scope).find((c) => c.id === id)?.version || 0;
   if (inEditor(id)) {
     const p = createProject();
     await saveProject(p, scope);
     useEditor.getState().replaceProject(p);
   }
-  await forgetHere(scope, id);
+  // without a line the account hears about it later, and the files wait for its answer
+  const told = signedInScope(scope);
+  await forgetHere(scope, id, told ? { version } : undefined);
   setAccountList(scope, accountList(scope).filter((c) => c.id !== id));
   await refreshCards(scope);
-  if (kept) void syncProjects();
+  if (told) void syncProjects();
 }
 
 /** turns "keep the files too" on or off */
@@ -380,7 +493,7 @@ export async function bringFiles(id: string) {
   try {
     const [h, data, here] = [await heldProject(scope, id), await heldTimeline(scope, id), await heldFiles(scope)];
     if (!h?.base || !data) return;
-    const d = await api<CloudProjectDetail>(`${path(id)}?have=${h.base}`);
+    const d = await call<CloudProjectDetail>(scope, `${path(id)}?have=${h.base}`);
     const first = (f: ProjectFile) => Math.min(...data.clips.filter((c) => "assetId" in c && c.assetId === f.assetId).map((c) => c.start), Infinity);
     const want = d.files.filter((f) => h.files.includes(f.assetId) && !here.has(f.assetId)).sort((a, b) => first(a) - first(b));
     const all = want.reduce((s, f) => s + f.bytes, 0) || 1;

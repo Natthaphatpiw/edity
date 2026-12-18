@@ -7,10 +7,10 @@ import { useEditor } from "@/lib/editor/store";
 import { goOnHere, useAIChat } from "@/lib/ai/chat-store";
 import { useAssistant } from "@/lib/editor/assistant-store";
 import { useSession } from "@/lib/api/session";
-import { currentDraft, loadProject, saveProject } from "@/lib/editor/persist";
-import { keep, useProjects } from "@/lib/editor/projects";
-import { bringFiles, syncProjects, syncSoon } from "@/lib/editor/cloud";
-import { createProject, uid } from "@/lib/editor/ops";
+import { currentDraft, saveProject } from "@/lib/editor/persist";
+import { adoptDraft, useProjects } from "@/lib/editor/projects";
+import { openDraft, syncProjects, syncSoon } from "@/lib/editor/cloud";
+import { createProject } from "@/lib/editor/ops";
 import { useIntake } from "@/lib/studio/intake";
 import { TopBar } from "./TopBar";
 import { SidePanel } from "./SidePanel";
@@ -63,6 +63,8 @@ function AccountEditor() {
     let alive = true;
     // the list of the account that was here before is not this one's
     useProjects.setState({ cards: null, busy: {}, sync: "off", max: undefined });
+    // what is handed over below takes the place of the draft
+    void adoptDraft(scope);
     track("editor_open");
     void ensureVideoFonts();
     // "ตัดต่อเองใน Editor" from the desk: start a fresh project with the chosen clips
@@ -97,21 +99,7 @@ function AccountEditor() {
         alive = false;
       };
     }
-    loadProject(scope)
-      .then((p) => {
-        if (!alive) return;
-        if (!p) {
-          // every project starts under an id of its own: the one a fresh page has is the same everywhere
-          useEditor.setState((s) => ({ project: { ...s.project, id: uid("prj") } }));
-          return;
-        }
-        const own = p.id === "prj_initial" ? { ...p, id: uid("prj") } : p;
-        useEditor.getState().replaceProject(own);
-        // a draft from before there was a list gets its line in it
-        void (own === p ? keep(p, scope) : saveProject(own, scope));
-        if (own.assets.some((a) => a.source === "upload" && !a.url)) void bringFiles(own.id).catch(() => undefined);
-      })
-      .finally(() => alive && setReady(true));
+    void openDraft(scope, () => alive).finally(() => alive && setReady(true));
     return () => {
       alive = false;
     };

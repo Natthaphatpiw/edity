@@ -4,6 +4,7 @@ import { api, getToken, quietly } from "@/lib/api/client";
 import { track } from "@/lib/site/track";
 import { useEditor } from "@/lib/editor/store";
 import { saveProject } from "@/lib/editor/persist";
+import { adoptDraft } from "@/lib/editor/projects";
 import { importFile } from "@/lib/editor/media";
 import { clearChat } from "@/lib/ai/chat-store";
 import { resetAIMemory } from "@/lib/ai/pipeline-client";
@@ -36,6 +37,7 @@ export async function openTemplateInEditor(spec: TemplateSpec, title: string, fi
   const ed = useEditor.getState();
   ed.setPlaying(false);
   ed.replaceProject(p);
+  await adoptDraft();
   if (!(await saveProject(p))) errors.push("บันทึกร่างในเครื่องไม่ได้ ตรวจพื้นที่ว่างก่อนปิดหน้านี้");
   return { project: p, errors, empty: emptySlots(p).length };
 }

@@ -10,10 +10,12 @@ import { blobFileName, uploadStatus, uploadToBlob } from "@/lib/api/blob-upload"
 import { uploadVideo } from "@/lib/api/media";
 import type { CreatorVideo } from "@/lib/api/types";
 import { clearChat, wantHeld } from "@/lib/ai/chat-store";
-import { projectOf, type RunView } from "@/lib/ai/held-runs";
+import { keep as keepRun, projectOf, type RunView } from "@/lib/ai/held-runs";
 import { resetAIMemory } from "@/lib/ai/pipeline-client";
 import { importFile, missingPictures } from "@/lib/editor/media";
-import { loadProject, reviveProject, saveProject } from "@/lib/editor/persist";
+import { openHeldProject } from "@/lib/editor/cloud";
+import { currentDraft, reviveProject, saveProject } from "@/lib/editor/persist";
+import { adoptDraft, asOpened, heldTimeline } from "@/lib/editor/projects";
 import { useEditor } from "@/lib/editor/store";
 import type { Project } from "@/lib/editor/types";
 import { singleClipProject, watermarked } from "./render";
@@ -85,8 +87,10 @@ export async function clipProject(id: string): Promise<Project | null> {
   return r.missing ? null : r.project;
 }
 
-/** puts a project in the editor as the one being worked on */
-export async function openProject(p: Project) {
+/** puts a project in the editor as the one being worked on, and answers with it: an older version of one in the list opens beside it */
+export async function openProject(from: Project): Promise<Project> {
+  await adoptDraft();
+  const p = await asOpened(from);
   if (!(await saveProject(p))) throw new Error("บันทึกร่างในเครื่องไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง");
   resetAIMemory();
   clearChat();
@@ -98,17 +102,25 @@ export async function openProject(p: Project) {
     if (!Object.keys(pics).length) return;
     useEditor.setState((s) => ({ project: { ...s.project, assets: s.project.assets.map((a) => (pics[a.id] ? { ...a, thumbnail: pics[a.id] } : a)) } }));
   });
+  return p;
 }
 
 /** opens a request that was made in the editor where it was made; the editor goes on with it. The Studio's go on there */
 export async function openHeld(v: RunView, router: { push: (href: string) => void }) {
   if (v.run.where === "studio") return router.push(`/studio?run=${encodeURIComponent(v.run.id)}`);
-  // the draft may have been worked on since: it is only replaced when it is another clip
-  const same = (p: Project | null) => p?.id === v.run.project.id && v.run.project.assets.every((a) => p.assets.some((b) => b.id === a.id));
-  if (!same(useEditor.getState().project) && !same(await loadProject())) {
-    const project = await projectOf(v.run);
-    if (!project) throw new Error("ไฟล์ของคลิปนี้ไม่อยู่ในเบราว์เซอร์นี้แล้ว");
-    await openProject(project);
+  const was = v.run.project;
+  // the project may have been worked on since: it goes on as it is now, when it still has what the request is about
+  const whole = (p?: Project) => p?.id === was.id && was.assets.every((a) => p.assets.some((b) => b.id === a.id));
+  if (!whole(useEditor.getState().project)) {
+    await adoptDraft();
+    if (whole(await heldTimeline(currentDraft(), was.id))) await openHeldProject(was.id);
+    else {
+      const project = await projectOf(v.run);
+      if (!project) throw new Error("ไฟล์ของคลิปนี้ไม่อยู่ในเบราว์เซอร์นี้แล้ว");
+      const { id, name } = await openProject(project);
+      // opened beside the one in the list: the request belongs to this version from now on
+      if (id !== was.id) await keepRun({ ...v.run, project: { ...was, id, name } });
+    }
   }
   wantHeld(v.run.id);
   router.push("/editor");

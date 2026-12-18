@@ -25,6 +25,7 @@ import { useEditor } from "@/lib/editor/store";
 import { createProject } from "@/lib/editor/ops";
 import { ASPECT_SIZES } from "@/lib/editor/types";
 import { saveProject } from "@/lib/editor/persist";
+import { adoptDraft } from "@/lib/editor/projects";
 import { checkFileAudioHealth } from "@/lib/editor/audio-analysis";
 import { clearChat, sendToAI, skipClarifyWithDefaults, stopAI, submitClarify, useAIChat } from "@/lib/ai/chat-store";
 import { ClarifyCards } from "@/components/ai/ClarifyCards";
@@ -182,6 +183,7 @@ export function QuickStudio() {
       if (prev) URL.revokeObjectURL(prev.url);
       return { url: URL.createObjectURL(r.blob), ext: r.ext, size: r.blob.size, name: `edity-${Date.now().toString(36)}.${r.ext}` };
     });
+    await adoptDraft();
     if (!(await saveProject(p))) setError("ส่งออกวิดีโอแล้ว แต่เก็บร่างในเครื่องไม่ได้ โปรดเพิ่มพื้นที่ว่างก่อนปิดหน้านี้");
     setPhase("done");
   };

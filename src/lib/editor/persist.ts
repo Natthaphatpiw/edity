@@ -12,6 +12,8 @@ const STORE = "blobs";
 function storage(owner: string | null) {
   const key = owner ? "user:" + encodeURIComponent(owner) : "guest";
   return { key, db: "edity-media:v2:" + key, project: "edity:project:v2:" + key,
+    /** what the draft was made from: "<project id> <mark of its row in the list>" (./projects.ts) */
+    from: "edity:project:v2:" + key + ":from",
     generation: 0, pending: Promise.resolve(true) };
 }
 let active = storage(null);
@@ -104,7 +106,7 @@ async function draftRecord(scope: typeof active, key: string, value?: string | n
   }
 }
 
-/** what else is kept per account next to its drafts: "run" = an AI edit under way, "run-files" = the files it was given, "tool" = a request to one of the smaller AI tools, "made" = what those tools answered (lib/ai/held-tools.ts), "project" and "timeline" = the projects of this device (./projects.ts), "gone" = projects deleted here that the account has not heard about */
+/** what else is kept per account next to its drafts: "run" = an AI edit under way, "run-files" = the files it was given, "tool" = a request to one of the smaller AI tools, "made" = what those tools answered (lib/ai/held-tools.ts), "project" and "timeline" = the projects of this device (./projects.ts), "gone" = projects deleted here that the account has not answered about yet */
 type RowKind = "run" | "run-files" | "tool" | "made" | "project" | "timeline" | "gone";
 export type DraftScope = typeof active;
 async function rows<T>(scope: DraftScope, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
@@ -133,7 +135,7 @@ function discard(scope: typeof active, key: string | null) {
   if (key?.startsWith(pointer)) void draftRecord(scope, key, null).catch(() => {});
 }
 
-async function storeDraft(scope: typeof active, p: Project, version: number): Promise<boolean> {
+async function storeDraft(scope: typeof active, p: Project, version: number, from?: string): Promise<boolean> {
   let next: string | null = null;
   try {
     const raw = JSON.stringify(p);
@@ -149,6 +151,7 @@ async function storeDraft(scope: typeof active, p: Project, version: number): Pr
       }
       localStorage.setItem(scope.project, next);
     }
+    noteFrom(scope, p.id, from);
     discard(scope, before);
     return true;
   } catch {
@@ -157,14 +160,33 @@ async function storeDraft(scope: typeof active, p: Project, version: number): Pr
   }
 }
 
-let saved: ((p: Project, scope: DraftScope) => void) | null = null;
-/** the list of projects (./projects.ts) hears about every draft that was saved */
-export const onSaved = (hear: typeof saved) => void (saved = hear);
+function noteFrom(scope: DraftScope, id: string, mark?: string) {
+  try {
+    if (mark) localStorage.setItem(scope.from, `${id} ${mark}`);
+    else localStorage.removeItem(scope.from);
+  } catch {
+    localStorage.removeItem(scope.from);
+  }
+}
+/** the mark of the row this device's draft was made from, when it is known */
+export function draftFrom(scope: DraftScope, id: string): string | undefined {
+  const [of, mark] = (localStorage.getItem(scope.from) ?? "").split(" ");
+  return of === id ? mark : undefined;
+}
+
+let list: { saved: (p: Project, scope: DraftScope) => Promise<string | undefined>; madeFrom: (scope: DraftScope, id: string) => string | undefined } | null = null;
+/** the list of projects (./cloud.ts) hears about every draft that was saved, and answers with the mark of its row */
+export const onSaved = (hear: typeof list) => void (list = hear);
 
 export function saveProject(p: Project, scope = active) {
-  scope.pending = storeDraft(scope, p, ++scope.generation);
-  saved?.(p, scope);
-  return scope.pending;
+  const version = ++scope.generation;
+  const from = list?.madeFrom(scope, p.id);
+  const pending = (scope.pending = storeDraft(scope, p, version, from));
+  void list?.saved(p, scope).then(async (mark) => {
+    // the row has what the draft has: from here on only a later change makes them differ. Another tab may have saved since
+    if (mark && (await pending) && scope.generation === version && draftFrom(scope, p.id) === from) noteFrom(scope, p.id, mark);
+  });
+  return pending;
 }
 
 /**
@@ -192,23 +214,23 @@ export async function reviveProject(p: Project): Promise<{ project: Project; mis
   return { project: { ...p, assets }, missing };
 }
 
-/** Loads the saved project and re-creates object URLs for uploaded media. */
-export async function loadProject(scope = active): Promise<Project | null> {
-  let raw: string | null = null;
+/** the draft as it was written, without its files */
+export async function readDraft(scope = active): Promise<Project | null> {
   try {
     await scope.pending;
-    if (scope !== active) return null;
-    raw = localStorage.getItem(scope.project);
+    let raw = localStorage.getItem(scope.project);
     if (raw?.startsWith(pointer)) raw = await draftRecord(scope, raw);
+    return raw ? (JSON.parse(raw) as Project) : null;
   } catch {
     return null;
   }
-  if (!raw || scope !== active) return null;
-  try {
-    return (await reviveProject(JSON.parse(raw) as Project)).project;
-  } catch {
-    return null;
-  }
+}
+
+/** Loads the saved project and re-creates object URLs for uploaded media. */
+export async function loadProject(scope = active): Promise<Project | null> {
+  const p = await readDraft(scope);
+  if (!p || scope !== active) return null;
+  return reviveProject(p).then((r) => r.project, () => null);
 }
 
 /** changes whenever the draft is saved: tells whether the creator worked on it since */
@@ -230,6 +252,7 @@ export function clearSavedProject() {
     scope.generation++;
     const previous = localStorage.getItem(scope.project);
     localStorage.removeItem(scope.project);
+    localStorage.removeItem(scope.from);
     discard(scope, previous);
   } catch {
     /* ignore */
