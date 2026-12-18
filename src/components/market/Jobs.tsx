@@ -12,11 +12,13 @@ import type { EmployerPublic, JobPost, Proposal } from "@/lib/api/types";
 import { DEAL_TYPES, EMPLOYER_KINDS, FEES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
 import { hasBrief, readBrief } from "@/lib/market/brief";
 import { JOB_GOAL, LEVEL_LABEL } from "@/lib/market/labels";
-import { baht, cn, count, thDate } from "@/lib/util/format";
+import { ago, baht, cn, count, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, Pair, Tag } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
+import { ShareButton } from "@/components/ui/CopyButton";
 import { LoadMore } from "@/components/ui/LoadMore";
+import { Photos } from "@/components/ui/Photos";
 import { Dash, Mark } from "@/components/ui/Marks";
 import { Page, PageHead } from "@/components/ui/PageHead";
 import { chipClass } from "@/components/ui/Pick";
@@ -65,14 +67,10 @@ export function JobsBoard() {
       <PageHead
         title="งานจากแบรนด์"
         sub="แบรนด์ลงประกาศ ครีเอเตอร์ยื่นข้อเสนอพร้อมราคา เฉพาะเจ้าของประกาศที่เห็นราคาที่คุณเสนอ"
-        action={
-          <ButtonLink href="/employer/jobs/new" variant="line">
-            ลงประกาศงาน
-          </ButtonLink>
-        }
       />
+      <AskForCreators />
 
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:mt-6 sm:grid-cols-[minmax(0,22rem)_auto]">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,22rem)_auto]">
         <label className="relative block">
           <span className="sr-only">ค้นหางาน</span>
           <Search size={18} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-2" />
@@ -136,6 +134,18 @@ export function JobsBoard() {
         )}
       </div>
     </Page>
+  );
+}
+
+/** where a post starts, in the place people look for it: a line to write in */
+function AskForCreators() {
+  const user = useSession((s) => s.user);
+  return (
+    <Link href="/employer/jobs/new" className="card mt-5 flex items-center gap-3 !py-3.5 transition-colors hover:bg-white md:mt-6">
+      {user && <Face name={user.name} image={user.image} size={40} />}
+      <span className="flex min-h-11 min-w-0 flex-1 items-center truncate rounded-full bg-n-100 px-4 text-ink-2">กำลังหาครีเอเตอร์แบบไหน</span>
+      <span className="shrink-0 font-medium max-sm:sr-only">ลงประกาศงาน</span>
+    </Link>
   );
 }
 
@@ -242,6 +252,7 @@ export function JobDetail() {
       <CardHead id="brief-h" title="รายละเอียดงาน" />
       {/* a campaign writes its post from the same brief, so showing both would say everything twice */}
       {!(j.campaignId && hasBrief(readBrief(j.smartBrief))) && <p className="mt-2 max-w-[68ch] whitespace-pre-line break-words text-base">{j.body}</p>}
+      <Photos urls={j.images} of={j.title} className="mt-4 max-w-[40rem]" />
       <h3 className="mt-5 text-base font-semibold">สิ่งที่ต้องส่ง</h3>
       <ul className="mt-1.5 space-y-1.5 text-base">
         {j.deliverables.map((d) => (
@@ -378,18 +389,27 @@ export function JobDetail() {
         title={j.title}
         sub={
           <span className="flex flex-wrap items-center gap-2">
-            {j.brandName} {j.featured && <Promoted />} <Rush job={j} />
+            <Face name={j.employer?.name ?? j.brandName} image={j.employer?.logo} size={32} />
+            <span className="text-ink">{j.brandName}</span>
+            {j.employer?.verified && <Verified />}
+            <time dateTime={j.createdAt} className="text-sm text-ink-2" suppressHydrationWarning>
+              {ago(j.createdAt)}
+            </time>
+            {j.featured && <Promoted />} <Rush job={j} />
           </span>
         }
         action={
-          !isOwner && (
-            <SafetyMenu
-              report={{ target: "job", id: j.id, name: j.title }}
-              reportLabel="รายงานประกาศนี้"
-              person={{ id: j.ownerId, name: j.brandName }}
-              onBlocked={() => router.push("/jobs")}
-            />
-          )
+          <>
+            {!j.removedAt && <ShareButton icon path={`/jobs/${j.id}`} title={j.title} />}
+            {!isOwner && (
+              <SafetyMenu
+                report={{ target: "job", id: j.id, name: j.title }}
+                reportLabel="รายงานประกาศนี้"
+                person={{ id: j.ownerId, name: j.brandName }}
+                onBlocked={() => router.push("/jobs")}
+              />
+            )}
+          </>
         }
       />
 

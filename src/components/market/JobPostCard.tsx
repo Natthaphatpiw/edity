@@ -74,7 +74,7 @@ export function JobPostCard({ job: j, preview, onBlocked }: { job: JobPost; /** 
 
       <dl className="tnum mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-n-100 px-4 py-3.5 sm:grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]">
         <Fact name={j.dealType === "retainer" ? DEAL_TYPES.retainer : j.creatorsWanted > 1 ? "งบต่อคน" : "งบ"} className="col-span-2 sm:min-w-max">
-          <span className={j.budgetMax > 0 ? "text-lg font-semibold" : undefined}>{budget(j)}</span>
+          <span className={j.budgetMax > 0 ? "text-lg font-semibold" : undefined}>{preview && j.budgetMax <= 0 && (j.dealType === "paid" || j.dealType === "retainer") ? "ยังไม่ได้ใส่" : budget(j)}</span>
         </Fact>
         <Fact name="ส่งงานภายใน">{thDate(j.due)}</Fact>
         <Fact name="รับ">{j.creatorsWanted} คน</Fact>

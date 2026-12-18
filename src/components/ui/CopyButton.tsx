@@ -67,9 +67,10 @@ export function CopyButton({
 
 /**
  * Sends a page on: the phone's own share sheet where there is one, else the link is copied and says so.
- * `path` starts with "/". The words are for the app it is shared to.
+ * `path` starts with "/". The words are for the app it is shared to. `icon`: a round button without a
+ * word, for beside the "⋯" of a heading.
  */
-export function ShareButton({ path, title, label = "แชร์", variant = "quiet", size = "sm", className }: { path: string; title: string; label?: string; variant?: "line" | "quiet"; size?: "sm" | "md"; className?: string }) {
+export function ShareButton({ path, title, label = "แชร์", icon, className }: { path: string; title: string; label?: string; icon?: boolean; className?: string }) {
   const { state, copy } = useCopy(() => `${location.origin}${path}`);
   const share = () => {
     // a desktop's share sheet is a detour: there a link is what people want
@@ -77,13 +78,22 @@ export function ShareButton({ path, title, label = "แชร์", variant = "qu
     navigator.share({ title, url: `${location.origin}${path}` }).catch((e: Error) => e.name !== "AbortError" && copy());
   };
   return (
-    <Button variant={variant} size={size} className={className} onClick={share} aria-label={`${label} ${title}`}>
-      {state === "done" ? <Check size={17} aria-hidden /> : <Share2 size={17} aria-hidden />}
-      <span role="status" className="grid justify-items-center">
-        <span className={cn("[grid-area:1/1]", state !== "idle" && "invisible")}>{label}</span>
-        {state !== "idle" && <span className="whitespace-nowrap">{state === "done" ? "คัดลอกลิงก์แล้ว" : "คัดลอกไม่ได้"}</span>}
+    <span className={cn("relative inline-flex", className)}>
+      {icon ? (
+        <button type="button" onClick={share} aria-label={`${label} ${title}`} title={label} className="grid size-11 place-items-center rounded-full text-n-700 transition-colors hover:bg-n-100 hover:text-ink">
+          {state === "done" ? <Check size={20} aria-hidden /> : <Share2 size={20} aria-hidden />}
+        </button>
+      ) : (
+        <Button variant="quiet" size="sm" onClick={share} aria-label={`${label} ${title}`}>
+          {state === "done" ? <Check size={17} aria-hidden /> : <Share2 size={17} aria-hidden />}
+          {label}
+        </Button>
+      )}
+      {/* on top of the page, so nothing beside the button moves */}
+      <span role="status" className="pointer-events-none absolute right-0 top-full z-10 mt-1">
+        {state !== "idle" && <span className="block whitespace-nowrap rounded-full bg-ink px-3 py-1 text-sm text-white">{state === "done" ? "คัดลอกลิงก์แล้ว" : "คัดลอกไม่ได้"}</span>}
       </span>
-    </Button>
+    </span>
   );
 }
 
