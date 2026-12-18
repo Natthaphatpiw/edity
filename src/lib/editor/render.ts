@@ -402,6 +402,21 @@ function filterString(f: FilterSettings | undefined, extraBlur: number, k: numbe
   return parts.length ? parts.join(" ") : "none";
 }
 
+/**
+ * A still with one look on it, drawn by the same steps a clip's look takes in the export, so a sample tile
+ * looks the way the video will. The picture covers the canvas.
+ */
+export function paintLook(ctx: Ctx, src: CanvasImageSource, sw: number, sh: number, f: FilterSettings, k = 1) {
+  const W = ctx.canvas.width,
+    H = ctx.canvas.height;
+  const { w, h } = fitRect(sw, sh, W, H, "cover");
+  ctx.save();
+  ctx.filter = filterString(f, 0, k);
+  ctx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
+  ctx.restore();
+  drawTone(ctx, f, 0, 0, W, H);
+}
+
 function drawTone(ctx: Ctx, f: FilterSettings | undefined, x: number, y: number, w: number, h: number) {
   if (!f) return;
   if (Math.abs(f.temperature) > 0.01) {

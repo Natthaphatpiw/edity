@@ -81,7 +81,10 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
   for (const c of withAudio) {
     if (decoded.has(c.assetId)) continue;
     const asset = project.assets.find((a) => a.id === c.assetId)!;
-    const buf = await decodeAssetAudio(asset.id, asset.url, SR);
+    // a file that is gone or broken stops the export with its name, not the decoder's own words
+    const buf = await decodeAssetAudio(asset.id, asset.url, SR).catch(() => {
+      throw new Error(unreadable(asset));
+    });
     if (buf) decoded.set(c.assetId, buf);
   }
 
@@ -196,6 +199,19 @@ function drawWatermark(ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingC
   ctx.restore();
 }
 
+/**
+ * A source time this close before a frame shows that frame. Clip edges rarely sit on the frame grid (a clip that
+ * follows a 9.967 s clip starts 0.3 ms before a frame), and float sums can land a hair short. The iPhone and Android
+ * exports use the same 2 ms, so one project gives the same frames everywhere.
+ */
+export const FRAME_GRACE = 0.002;
+
+/** what the person reads when a file of the project cannot be opened */
+function unreadable(a: { name: string; kind: string }) {
+  const what = a.kind === "image" ? "รูป" : a.kind === "audio" ? "เสียง" : "คลิป";
+  return `เปิด${what} "${a.name}" ไม่ได้ ไฟล์อาจถูกลบหรือย้ายไป ลองเลือกไฟล์นี้ใหม่แล้วส่งออกอีกครั้ง`;
+}
+
 export async function exportProject(
   project: Project,
   settings: ExportSettings,
@@ -260,9 +276,10 @@ export async function exportProject(
         (async () => {
           const asset = project.assets.find((a) => a.id === assetId);
           if (!asset) return null;
-          const blob = await blobForAsset(asset.id, asset.url);
-          const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
-          const track = await input.getPrimaryVideoTrack();
+          // a missing or unreadable file reads as "no picture", which stops the export in Thai below
+          const track = await blobForAsset(asset.id, asset.url)
+            .then((blob) => new Input({ source: new BlobSource(blob), formats: ALL_FORMATS }).getPrimaryVideoTrack())
+            .catch(() => null);
           if (!track) return null;
           const dw = track.displayWidth,
             dh = track.displayHeight;
@@ -280,15 +297,18 @@ export async function exportProject(
   const current = new Map<string, Drawable | null>();
   const images = new Map<string, Drawable>();
   for (const a of project.assets.filter((x) => x.kind === "image")) {
-    const blob = await blobForAsset(a.id, a.url);
-    const bmp = await createImageBitmap(blob);
+    const bmp = await blobForAsset(a.id, a.url)
+      .then((blob) => createImageBitmap(blob))
+      .catch(() => {
+        throw new Error(unreadable(a));
+      });
     images.set(a.id, { src: bmp, w: bmp.width, h: bmp.height });
   }
 
   const frameTimes = (c: VideoClip) => {
     const out: number[] = [];
     const first = Math.ceil(c.start * fps - 1e-6);
-    for (let i = first; i / fps < clipEnd(c) - 1e-6; i++) out.push(Math.max(0, sourceTimeAt(c, i / fps)));
+    for (let i = first; i / fps < clipEnd(c) - 1e-6; i++) out.push(Math.max(0, sourceTimeAt(c, i / fps) + FRAME_GRACE));
     return out;
   };
 

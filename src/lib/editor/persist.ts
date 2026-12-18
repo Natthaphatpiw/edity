@@ -74,6 +74,8 @@ export async function blobForAsset(id: string, url: string): Promise<Blob> {
     return fromDb;
   }
   const res = await fetch(url);
+  // a page that says "not found" is not the file
+  if (!res.ok) throw new Error(`file ${id}: ${res.status}`);
   const b = await res.blob();
   cache.set(id, b);
   return b;

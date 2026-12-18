@@ -206,6 +206,8 @@ export function Timeline() {
   const pendingLeft = useRef<number | null>(null);
   /** the moment that stays under the same pixel through the next zoom; without one, the playhead does */
   const anchor = useRef<{ t: number; x: number } | null>(null);
+  /** where the playhead sat through a run of zooms: the browser rounds each scroll, and re-reading it would let the playhead creep */
+  const held = useRef<{ t: number; x: number } | null>(null);
   const dragging = useRef<(() => void) | null>(null);
   const span: Span = useMemo(() => ({ origin: view.origin, x0: Math.max(0, view.left - 320), x1: view.left + view.width + VIEW_STEP + 320 }), [view]);
 
@@ -275,9 +277,12 @@ export function Timeline() {
     anchor.current = null;
     if (!keep) {
       const t = useEditor.getState().currentTime;
-      const x = (t - was.origin) * was.pps - was.left;
+      const seen = (t - was.origin) * was.pps - was.left;
+      // the same playhead, only a rounding away from where the last zoom put it: keep that place, not the rounded one
+      const x = held.current && held.current.t === t && Math.abs(held.current.x - seen) < 1.5 ? held.current.x : seen;
       keep = x >= 0 && x <= laneW ? { t, x } : { t: was.origin + (was.left + laneW / 2) / was.pps, x: laneW / 2 };
-    }
+      held.current = keep.t === t ? keep : null;
+    } else held.current = null;
     goTo(keep.t * pps - keep.x);
   }, [pps, maxOrigin, headerW, goTo]);
 
@@ -1072,7 +1077,7 @@ const ClipView = memo(function ClipView({
         style={{ left, width }}
         onPointerDown={(e) => onDrag(e, clip, "move")}
         onContextMenu={(e) => onMenu(e, clip)}
-        title={clip.aiNote ? `AI: ${clip.aiNote}` : undefined}
+        title={clip.aiNote ? `น้อง Edity ใส่ให้: ${clip.aiNote}` : undefined}
       >
         {dark && asset && (
           <Frames
@@ -1097,7 +1102,12 @@ const ClipView = memo(function ClipView({
             style={{ left: labelAt }}
           >
             <Icon size={dark ? 11 : 14} className="shrink-0" aria-hidden />
-            {clip.aiNote && <Sparkles size={11} className={cx("shrink-0", dark ? "text-sky" : "text-sky-deep")} aria-label="AI ใส่ให้" />}
+            {/* the same mark the phones draw: a small sky dot, named for screen readers */}
+            {clip.aiNote && (
+              <span className={cx("size-1.5 shrink-0 rounded-full", dark ? "bg-sky" : "bg-sky-deep")}>
+                <span className="sr-only">น้อง Edity ใส่ให้</span>
+              </span>
+            )}
             <span className="truncate">{clipLabel(clip, project)}</span>
           </div>
         </div>

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, Image as ImageIcon, Loader2, MessageSquareText, Pause, Play, Plus, Search, TriangleAlert } from "lucide-react";
 import { Duo } from "@/components/ui/Duo";
 import { Segmented } from "@/components/ui/Pick";
-import { ASPECT_SIZES, type AspectRatio, type MediaAsset } from "@/lib/editor/types";
+import { ASPECT_SIZES, type AspectRatio, type ImageClip, type MediaAsset, type VideoClip } from "@/lib/editor/types";
+import { useLookSamples } from "@/lib/editor/look-samples";
 import { blobForAsset } from "@/lib/editor/persist";
 import { mainTrack } from "@/lib/editor/ops";
 import { handOver, handOverOverlays } from "@/lib/studio/intake";
@@ -621,6 +622,19 @@ function TransitionsTab() {
 
 function FiltersTab() {
   const hasSel = useEditor((s) => s.selection.length > 0);
+  const project = useEditor((s) => s.project);
+  const selection = useEditor((s) => s.selection);
+  const time = useEditor((s) => s.currentTime);
+  // the picture the looks are shown on: the picked one, else the one under the playhead, the way the phones do it
+  const shown = useMemo(() => {
+    const media = project.clips.filter((c): c is VideoClip | ImageClip => c.type === "video" || c.type === "image");
+    const picked = media.find((c) => selection.includes(c.id));
+    if (picked) return picked;
+    const there = media.filter((c) => c.start <= time && time < c.start + c.duration);
+    return there.find((c) => c.trackId === mainTrack(project).id) ?? there[0] ?? media[0];
+  }, [project, selection, time]);
+  const samples = useLookSamples(shown, shown && project.assets.find((a) => a.id === shown.assetId), time);
+  const now = shown?.filter.preset || "none";
   return (
     <div>
       <PanelTitle hint={hasSel ? "ใช้กับคลิปที่เลือก" : "ยังไม่ได้เลือกคลิป จะใช้กับวิดีโอทั้งหมด"}>ฟิลเตอร์</PanelTitle>
@@ -629,11 +643,17 @@ function FiltersTab() {
           <button
             key={id}
             type="button"
+            aria-pressed={id === now}
             onClick={() => applyFilter(id, !hasSel)}
-            className="rounded-2xl bg-n-100 px-3 py-2.5 text-left transition-colors hover:bg-n-200"
+            className="rounded-2xl bg-n-100 p-1.5 text-left transition-colors hover:bg-n-200"
           >
-            <div className="text-xs font-medium text-ed-text">{f.label}</div>
-            <div className="mt-0.5 text-xs leading-snug text-ed-muted">{f.desc}</div>
+            <span className={cx("block aspect-[1.15] overflow-hidden rounded-xl bg-n-200 ring-2", id === now ? "ring-ed-text" : "ring-transparent")}>
+              {/* a picture made in this page: nothing for the image service to resize */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {samples[id] && <img src={samples[id]} alt="" className="size-full object-cover" />}
+            </span>
+            <span className="block px-1.5 pt-1.5 text-xs font-medium text-ed-text">{f.label}</span>
+            <span className="block px-1.5 pb-1 pt-0.5 text-xs leading-snug text-ed-muted">{f.desc}</span>
           </button>
         ))}
       </div>

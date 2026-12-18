@@ -61,7 +61,11 @@ export function decodeAssetAudio(assetId: string, url: string, sampleRate = 1600
       (async () => {
         const blob = await blobForAsset(assetId, url);
         return decodeBlobAudio(blob, sampleRate);
-      })(),
+      })().catch((e) => {
+        // a failed read is not kept: once the file is chosen again it must be read again
+        decodeCache.delete(key);
+        throw e;
+      }),
     );
   }
   return decodeCache.get(key)!;
