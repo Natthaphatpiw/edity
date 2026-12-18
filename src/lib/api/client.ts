@@ -33,6 +33,8 @@ export class ApiError extends Error {
     message: string,
     /** the server's reason: "signin" (sign in first), "credits" (none left) or "suspended" */
     public code?: string,
+    /** what the answer is about, when the server names it: the job that does this already */
+    public id?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -68,7 +70,8 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   const headers: Record<string, string> = { ...opts.headers };
   if (token) headers.authorization = `Bearer ${token}`;
   if (opts.body !== undefined) headers["content-type"] = "application/json";
-  if (run && path.startsWith("/v1/ai/")) headers["x-edity-run"] = run;
+  // a request that is its own (a picture drawn while an edit runs) brings its own id
+  if (run && path.startsWith("/v1/ai/")) headers["x-edity-run"] ??= run;
   let r: Response;
   try {
     r = await fetch(API_URL + path, {
@@ -79,16 +82,16 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
     });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
-    throw new ApiError(0, "ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจว่า backend เปิดอยู่");
+    throw new ApiError(0, "ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
   }
-  const j = (await r.json().catch(() => ({}))) as { error?: string; code?: string };
+  const j = (await r.json().catch(() => ({}))) as { error?: string; code?: string; id?: string };
   // the stored session is no longer valid (signed out elsewhere, or expired): forget it everywhere
   if (r.status === 401 && token && getToken() === token) {
     setToken(null);
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }
   // Vercel answers an oversized body (over 4.5 MB) with its own non-JSON 413 page
-  if (!r.ok) throw new ApiError(r.status, j.error || (r.status === 413 ? "ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้" : `เกิดข้อผิดพลาด (HTTP ${r.status})`), j.code);
+  if (!r.ok) throw new ApiError(r.status, j.error || (r.status === 413 ? "ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้" : `เกิดข้อผิดพลาด (HTTP ${r.status})`), j.code, j.id);
   return j as T;
 }
 

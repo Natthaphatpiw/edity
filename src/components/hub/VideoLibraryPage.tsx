@@ -16,7 +16,7 @@ import { VIDEO_TYPES } from "@/lib/api/media";
 import { useSession } from "@/lib/api/session";
 import type { CreatorVideo, HubProfile, PlanState, ReviewLink } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
-import { saveClip } from "@/lib/clips/library";
+import { openHeld, saveClip } from "@/lib/clips/library";
 import { fileSize } from "@/lib/market/labels";
 import { clock, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -25,6 +25,7 @@ import { Duo } from "@/components/ui/Duo";
 import { Facts } from "@/components/ui/Facts";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { chipClass } from "@/components/ui/Pick";
+import { HeldRuns } from "@/components/ai/HeldRuns";
 import { ClipWindow, type ClipView } from "@/components/clips/ClipWindow";
 import { CopyButton, reviewUrl } from "@/components/clips/ReviewForm";
 import { JobStatus, useJob } from "@/components/clips/useJob";
@@ -126,6 +127,8 @@ export function VideoLibraryPage() {
           </button>
         </p>
       )}
+
+      <HeldRuns className="mt-5" onGo={(v) => void run("กำลังเปิดคลิป", () => openHeld(v, router))} />
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
         <div className="flex gap-1.5" role="tablist" aria-label="คลังวิดีโอ">

@@ -9,10 +9,11 @@ import { api } from "@/lib/api/client";
 import { blobFileName, uploadStatus, uploadToBlob } from "@/lib/api/blob-upload";
 import { uploadVideo } from "@/lib/api/media";
 import type { CreatorVideo } from "@/lib/api/types";
-import { clearChat } from "@/lib/ai/chat-store";
+import { clearChat, wantHeld } from "@/lib/ai/chat-store";
+import { projectOf, type RunView } from "@/lib/ai/held-runs";
 import { resetAIMemory } from "@/lib/ai/pipeline-client";
 import { importFile, missingPictures } from "@/lib/editor/media";
-import { reviveProject, saveProject } from "@/lib/editor/persist";
+import { loadProject, reviveProject, saveProject } from "@/lib/editor/persist";
 import { useEditor } from "@/lib/editor/store";
 import type { Project } from "@/lib/editor/types";
 import { singleClipProject, watermarked } from "./render";
@@ -97,6 +98,20 @@ export async function openProject(p: Project) {
     if (!Object.keys(pics).length) return;
     useEditor.setState((s) => ({ project: { ...s.project, assets: s.project.assets.map((a) => (pics[a.id] ? { ...a, thumbnail: pics[a.id] } : a)) } }));
   });
+}
+
+/** opens a request that was made in the editor where it was made; the editor goes on with it. The Studio's go on there */
+export async function openHeld(v: RunView, router: { push: (href: string) => void }) {
+  if (v.run.where === "studio") return router.push(`/studio?run=${encodeURIComponent(v.run.id)}`);
+  // the draft may have been worked on since: it is only replaced when it is another clip
+  const same = (p: Project | null) => p?.id === v.run.project.id && v.run.project.assets.every((a) => p.assets.some((b) => b.id === a.id));
+  if (!same(useEditor.getState().project) && !same(await loadProject())) {
+    const project = await projectOf(v.run);
+    if (!project) throw new Error("ไฟล์ของคลิปนี้ไม่อยู่ในเบราว์เซอร์นี้แล้ว");
+    await openProject(project);
+  }
+  wantHeld(v.run.id);
+  router.push("/editor");
 }
 
 /**

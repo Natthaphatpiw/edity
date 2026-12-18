@@ -10,7 +10,7 @@ import { MAX_USER_OVERLAYS, type AITier, type OverlayClipInfo } from "./contract
 import type { MediaAsset, Project } from "../editor/types";
 import { mainTrack } from "../editor/ops";
 import { blobCache } from "../editor/persist";
-import { runAI } from "../api/ai";
+import { hasResult, runAI } from "../api/ai";
 import { handedOverlay } from "../studio/intake";
 
 export { forPlannerOverlays, settleUserOverlays } from "./settle";
@@ -50,7 +50,9 @@ export async function readOverlays(
   if (!todo.length) return out;
   await Promise.all(
     todo.map(async (a) => {
-      const f = await uploadAsset(a, signal);
+      const step = `overlays:${a.id}`;
+      // read before the page was closed: the answer is there, the clip need not travel again
+      const f = hasResult(step) ? { uri: "", mimeType: "" } : await uploadAsset(a, signal);
       const res = await runAI<{ overlay: OverlayClipInfo }>(
         "overlays",
         {
@@ -64,6 +66,7 @@ export async function readOverlays(
           ...(tier ? { tier } : {}),
         },
         signal,
+        step,
       );
       if (res?.overlay) {
         const up = a.userPrompt?.trim() || res.overlay.userPrompt?.trim() || undefined;
