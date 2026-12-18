@@ -31,6 +31,7 @@ import { Segmented } from "@/components/ui/Pick";
 import { Field, inputClass, Switch } from "@/components/workspace/form";
 import { Problem, Progress } from "@/components/workspace/Modal";
 import { JobStatus, useJob } from "./useJob";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const WAYS = [
   ["clip", "จากคลิปนี้"],
@@ -205,7 +206,7 @@ function FromClip({ video, onBusy, onAdded }: Props) {
   };
 
   if (video.duration < 6) return <Problem>คลิปต้องยาวอย่างน้อย 6 วินาที</Problem>;
-  if (detail.loading && !detail.data) return <p className="text-sm text-ink-2">กำลังเปิดคลิป…</p>;
+  if (detail.loading && !detail.data) return <Skeleton className="h-40" aria-busy="true" aria-label="กำลังเปิดคลิป" />;
   const left = picks?.some((x) => x.on);
   return (
     <div className="grid grid-cols-1 gap-5">

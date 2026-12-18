@@ -25,6 +25,7 @@ import { LatePayments } from "./finance/LatePayments";
 import { be, dayOf, saveText, thaiDay, whtOf, yearCsv } from "./finance/money";
 import { TaxInfoForm } from "./finance/TaxInfoForm";
 import { Payouts, YearTables } from "./finance/YearTables";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export function FinanceSuite() {
   const [thisYear] = useState(() => Number(thaiDay(Date.now()).slice(0, 4)));
@@ -77,8 +78,8 @@ export function FinanceSuite() {
             <span className="w-[136px]">
               <Dropdown label="ปีภาษี" value={String(year)} onChange={(v) => setYear(Number(v))} options={years.map((y) => [String(y), `ปี ${be(y)}`] as const)} className="tnum !rounded-full !pl-5 !shadow-raise focus-visible:!shadow-[inset_0_0_0_2px_var(--ink)]" />
             </span>
-            <Button variant="line" disabled={!f || file.busy || (f.isPro && f.paidCount === 0 && !fromEdity)} onClick={() => f && (f.isPro ? void save(f) : pro("ไฟล์สรุปปีภาษีด้วย Edity Pro"))}>
-              <Duo name="download" size={18} /> {file.busy ? "กำลังเตรียมไฟล์" : "ไฟล์ Excel"}
+            <Button variant="line" busy={file.busy} disabled={!f || (f.isPro && f.paidCount === 0 && !fromEdity)} onClick={() => f && (f.isPro ? void save(f) : pro("ไฟล์สรุปปีภาษีด้วย Edity Pro"))}>
+              <Duo name="download" size={18} /> ไฟล์ Excel
             </Button>
           </>
         }
@@ -94,8 +95,8 @@ export function FinanceSuite() {
         </div>
       ) : !f ? (
         <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 @5xl:grid-cols-[356px_minmax(0,1fr)]" role="status" aria-label={`กำลังโหลดปี ${be(year)}`}>
-          <div className="h-72 animate-pulse rounded-3xl bg-ink/5" />
-          <div className="h-96 animate-pulse rounded-3xl bg-ink/5" />
+          <Skeleton className="h-72 rounded-3xl" />
+          <Skeleton className="h-96 rounded-3xl" />
         </div>
       ) : (
         <>

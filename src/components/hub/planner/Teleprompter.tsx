@@ -2,10 +2,9 @@
 
 /** the script in large letters over the whole screen, moving by itself while the creator films */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Minus, Pause, Play, Plus, RotateCcw, X } from "lucide-react";
+import { Pause, Play, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/util/format";
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+import { Stepper } from "@/components/workspace/form";
 
 export function Teleprompter({ text, onClose }: { text: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -81,7 +80,7 @@ export function Teleprompter({ text, onClose }: { text: string; onClose: () => v
         onClose();
       }}
       onKeyDown={(e) => {
-        if (e.key !== " " || (e.target as HTMLElement).closest("button")) return;
+        if (e.key !== " " || (e.target as HTMLElement).closest("button, input")) return;
         e.preventDefault();
         toggle();
       }}
@@ -108,8 +107,14 @@ export function Teleprompter({ text, onClose }: { text: string; onClose: () => v
         >
           <RotateCcw size={16} /> ต้นบท
         </button>
-        <Step label="ความเร็ว" less={() => setSpeed((v) => clamp(v - 1, 1, 14))} more={() => setSpeed((v) => clamp(v + 1, 1, 14))} value={speed} />
-        <Step label="ตัวหนังสือ" less={() => setSize((v) => clamp(v - 4, 20, 80))} more={() => setSize((v) => clamp(v + 4, 20, 80))} value={size} />
+        <span className="flex items-center gap-1">
+          <span className="mr-1 text-white/70">ความเร็ว</span>
+          <Stepper dark label="ความเร็ว" min={1} max={14} value={speed} onChange={setSpeed} />
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="mr-1 text-white/70">ตัวหนังสือ</span>
+          <Stepper dark label="ขนาดตัวหนังสือ" min={20} max={80} by={4} value={size} onChange={setSize} />
+        </span>
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} className="size-4 accent-white" /> กลับด้านสำหรับกระจก
         </label>
@@ -118,20 +123,5 @@ export function Teleprompter({ text, onClose }: { text: string; onClose: () => v
         </button>
       </div>
     </dialog>
-  );
-}
-
-function Step({ label, value, less, more }: { label: string; value: number; less: () => void; more: () => void }) {
-  return (
-    <span className="inline-flex items-center gap-1" role="group" aria-label={label}>
-      <span className="mr-1 text-white/70">{label}</span>
-      <button type="button" onClick={less} aria-label={`ลด${label}`} className="grid size-11 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
-        <Minus size={16} />
-      </button>
-      <span className="tnum w-6 text-center">{value}</span>
-      <button type="button" onClick={more} aria-label={`เพิ่ม${label}`} className="grid size-11 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20">
-        <Plus size={16} />
-      </button>
-    </span>
   );
 }

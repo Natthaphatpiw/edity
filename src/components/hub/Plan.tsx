@@ -6,8 +6,7 @@
  */
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Copy } from "lucide-react";
-import { api, ApiError } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { PlanId, PlanInfo, PlanState, ReferralSummary } from "@/lib/api/types";
@@ -20,6 +19,9 @@ import { Mark } from "@/components/ui/Marks";
 import { Field, inputClass, NumberInput } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { useSubmit } from "@/lib/util/use-submit";
 
 const perMonth = (n: number | undefined, unit: string) => (n === undefined ? "–" : n < 0 ? "ไม่จำกัด" : `${n} ${unit}ต่อเดือน`);
 
@@ -60,8 +62,8 @@ export function PlanPage() {
     return (
       <Page>
         <div className="mt-20 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]" role="status" aria-label="กำลังโหลดแพ็กเกจ">
-          <div className="h-[50vh] animate-pulse rounded-3xl bg-ink/5" />
-          <div className="h-72 animate-pulse rounded-3xl bg-ink/5" />
+          <Skeleton className="h-[50vh] rounded-3xl" />
+          <Skeleton className="h-72 rounded-3xl" />
         </div>
       </Page>
     );
@@ -219,16 +221,6 @@ function Savings({ real, price, freePct, proPct, credits }: { real: number; pric
 
 function Referral() {
   const { data: r, error, reload } = useApi<ReferralSummary>("/v1/referrals/me");
-  const [copied, setCopied] = useState(false);
-  const copy = async (link: string) => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      document.querySelector<HTMLInputElement>("#ref-link")?.select();
-    }
-  };
   return (
     <Card aria-labelledby="ref-h">
       <CardHead id="ref-h" title="ชวนเพื่อนมาใช้ Edity" />
@@ -240,7 +232,7 @@ function Referral() {
           </button>
         </p>
       ) : !r ? (
-        <div className="mt-3 h-21 animate-pulse rounded-2xl bg-ink/5" role="status" aria-label="กำลังโหลดลิงก์ชวนเพื่อน" />
+        <Skeleton className="mt-3 h-21" role="status" aria-label="กำลังโหลดลิงก์ชวนเพื่อน" />
       ) : (
         <>
           <p className="mt-1 max-w-[62ch] text-sm text-ink-2">
@@ -248,9 +240,7 @@ function Referral() {
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <input id="ref-link" readOnly aria-label="ลิงก์ชวนเพื่อน" value={r.link} onFocus={(e) => e.target.select()} className={cn(inputClass, "min-w-0 flex-1 basis-[240px] truncate")} />
-            <Button variant="line" onClick={() => void copy(r.link)}>
-              {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
-            </Button>
+            <CopyButton text={r.link} label="คัดลอกลิงก์" field="ref-link" size="md" />
           </div>
           <p className="tnum mt-2 text-sm text-ink-2">
             {r.rewardedCount > 0 ? `ชวนสำเร็จ ${r.rewardedCount} คน ได้แล้ว ${r.totalCreditsEarned} เครดิต` : "ยังไม่มีเพื่อนที่สมัครครบขั้นตอน"}
@@ -264,26 +254,19 @@ function Referral() {
 
 /** only on a server that lets accounts switch without paying (test mode) */
 function TestSwitch({ isPro, onDone }: { isPro: boolean; onDone: (p: PlanState) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { busy, error: err, run } = useSubmit();
   const change = async (to: PlanId) => {
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       const out = await api<PlanState & { creditsAdded: number; credits: number }>("/v1/hub/plan", { method: "POST", body: { plan: to } });
       onDone(out);
       const u = useSession.getState().user;
       if (u) useSession.setState({ user: { ...u, plan: out.plan, planUntil: out.until, credits: out.credits } });
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "เปลี่ยนแพ็กเกจไม่สำเร็จ ลองอีกครั้ง");
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   return (
     <Card className="flex flex-wrap items-center gap-3 !py-3 text-sm">
       <span className="min-w-0 flex-1">เซิร์ฟเวอร์นี้อยู่ในโหมดทดสอบ สลับแพ็กเกจได้โดยไม่จ่ายเงิน</span>
-      <Button size="sm" variant="line" disabled={busy} className={cn(busy && "opacity-60")} onClick={() => void change(isPro ? "free" : "pro")}>
+      <Button size="sm" variant="line" busy={busy} onClick={() => void change(isPro ? "free" : "pro")}>
         {isPro ? "กลับเป็นฟรี" : "เปิด Pro"}
       </Button>
       {err && <Problem className="basis-full">{err}</Problem>}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Plus } from "lucide-react";
-import { api, ApiError } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import { MARKET_CATEGORIES, type HubOverview, type PaymentCatalog, type Service } from "@/lib/api/types";
@@ -14,12 +14,14 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, Tag } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
 import { Facts } from "@/components/ui/Facts";
+import { HoldButton } from "@/components/ui/HoldButton";
 import { Mark } from "@/components/ui/Marks";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
-import { Empty } from "@/components/workspace/form";
+import { Empty, LiveSwitch } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Removed, RemovedTag } from "@/components/safety/Removed";
 import { myFeePct } from "./finance/rates";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const MAX = 12;
 
@@ -28,28 +30,28 @@ export function ServiceList() {
   const { data: o } = useApi<HubOverview>("/v1/hub/overview");
   const user = useSession((s) => s.user);
   const [busy, setBusy] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const items = data?.items;
   const profileOpen = o?.profile.status === "published";
 
-  const act = async (s: Service, body: { publish?: boolean; status?: "paused" | "draft" } | "delete") => {
+  /** the switch moves at once and goes back with the reason when the server says no */
+  const sell = async (s: Service, on: boolean) => {
+    const { service } = await api<{ service: Service }>(`/v1/hub/services/${s.id}`, { method: "PUT", body: on ? { publish: true } : { status: "paused" } });
+    setData({ items: (items ?? []).map((x) => (x.id === s.id ? service : x)) });
+  };
+  const remove = async (s: Service) => {
     setBusy(s.id);
     setErr(null);
     try {
-      if (body === "delete") {
-        await api(`/v1/hub/services/${s.id}`, { method: "DELETE" });
-        setData({ items: (items ?? []).filter((x) => x.id !== s.id) });
-      } else {
-        const { service } = await api<{ service: Service }>(`/v1/hub/services/${s.id}`, { method: "PUT", body });
-        setData({ items: (items ?? []).map((x) => (x.id === s.id ? service : x)) });
-      }
+      await api(`/v1/hub/services/${s.id}`, { method: "DELETE" });
+      setData({ items: (items ?? []).filter((x) => x.id !== s.id) });
+      return true;
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "ทำรายการไม่สำเร็จ ลองอีกครั้ง");
+      setErr(`ลบ “${s.title}” ไม่สำเร็จ (${(e as Error).message})`);
+      return false;
     } finally {
       setBusy(null);
-      setConfirm(null);
     }
   };
 
@@ -79,7 +81,7 @@ export function ServiceList() {
 
       <div className="mt-5">
         {!items ? (
-          !error && <div className="h-64 animate-pulse rounded-3xl bg-ink/5" aria-busy />
+          !error && <Skeleton className="h-64 rounded-3xl" aria-busy />
         ) : items.length === 0 ? (
           <Empty
             icon="store"
@@ -96,9 +98,7 @@ export function ServiceList() {
           <Card as="div" className="!py-1.5 sm:!py-2">
             <ul className="divide-y divide-line-2">
               {items.map((s) => {
-                const st = SERVICE_STATUS[s.status];
                 const from = s.packages.length ? Math.min(...s.packages.map((p) => p.price)) : 0;
-                const working = busy === s.id;
                 const removed = !!s.removedAt;
                 const live = s.status === "published" && !removed;
                 // what was taken down cannot be edited: its name opens the page as it was
@@ -122,10 +122,13 @@ export function ServiceList() {
                           {removed ? (
                             <RemovedTag />
                           ) : (
-                            <Tag tone={live ? "good" : "plain"}>
-                              <Mark kind={st.mark} className="!size-3.5" />
-                              {st.label}
-                            </Tag>
+                            // whether it is on sale is said by the switch below
+                            s.status === "draft" && (
+                              <Tag>
+                                <Mark kind={SERVICE_STATUS.draft.mark} className="!size-3.5" />
+                                {SERVICE_STATUS.draft.label}
+                              </Tag>
+                            )
                           )}
                           <Facts as="span" className="tnum">
                             {MARKET_CATEGORIES[s.category]}
@@ -139,45 +142,31 @@ export function ServiceList() {
                       </p>
                     </div>
                     <div className="col-span-2 flex flex-wrap items-center gap-2 @2xl:col-span-1 @2xl:col-start-2">
-                      {confirm === s.id ? (
-                        <>
-                          <span className="mr-1 text-sm">ลบบริการนี้?</span>
-                          <Button size="sm" variant="delete" disabled={working} onClick={() => void act(s, "delete")}>
-                            ลบ
-                          </Button>
-                          <Button size="sm" variant="quiet" onClick={() => setConfirm(null)}>
-                            ไม่ลบ
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          {removed && <Removed what="service" />}
-                          {!live && !removed && (
-                            <Button size="sm" disabled={working || !profileOpen} title={profileOpen ? undefined : "เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย"} onClick={() => void act(s, { publish: true })}>
-                              เปิดขาย
-                            </Button>
-                          )}
-                          {!removed && (
-                            <ButtonLink size="sm" variant="line" href={href}>
-                              แก้ไข
-                            </ButtonLink>
-                          )}
-                          {live && (
-                            <Button size="sm" variant="line" disabled={working} onClick={() => void act(s, { status: "paused" })}>
-                              ปิดการขายชั่วคราว
-                            </Button>
-                          )}
-                          {s.orders === 0 && (
-                            <Button size="sm" variant="quiet" onClick={() => setConfirm(s.id)}>
-                              ลบ
-                            </Button>
-                          )}
-                          {live && (
-                            <Link href={`/hire/services/${s.id}`} className="inline-flex min-h-11 items-center gap-1 px-1 text-sm text-sky-deep hover:text-ink hover:underline @2xl:ml-auto">
-                              ดูหน้าขาย <ArrowUpRight size={15} />
-                            </Link>
-                          )}
-                        </>
+                      {removed && <Removed what="service" />}
+                      {!removed && (
+                        <LiveSwitch
+                          label="เปิดขาย"
+                          sub={!profileOpen && !live ? "เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย" : undefined}
+                          checked={live}
+                          disabled={!live && !profileOpen}
+                          onSave={(on) => sell(s, on)}
+                          className="mr-3"
+                        />
+                      )}
+                      {!removed && (
+                        <ButtonLink size="sm" variant="line" href={href}>
+                          แก้ไข
+                        </ButtonLink>
+                      )}
+                      {s.orders === 0 && (
+                        <HoldButton variant="quiet" busy={busy === s.id} error={err} ask={{ title: "ลบบริการนี้", text: `ลบ “${s.title}” แล้วกู้คืนไม่ได้`, yes: "ลบบริการ" }} onConfirm={() => remove(s)}>
+                          กดค้างเพื่อลบ
+                        </HoldButton>
+                      )}
+                      {live && (
+                        <Link href={`/hire/services/${s.id}`} className="inline-flex min-h-11 items-center gap-1 px-1 text-sm text-sky-deep hover:text-ink hover:underline @2xl:ml-auto">
+                          ดูหน้าขาย <ArrowUpRight size={15} />
+                        </Link>
                       )}
                     </div>
                   </li>

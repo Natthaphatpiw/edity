@@ -15,6 +15,8 @@ import { IconTile } from "@/components/ui/Card";
 import { SkyTop } from "@/components/ui/SkyTop";
 import { InquiryForm } from "./InquiryForm";
 import { KitPage } from "./KitPage";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/util/format";
 
 export function PublicMediaKit({ handle, initial }: { handle: string; initial: Kit | null }) {
   const path = `/v1/mediakit/${encodeURIComponent(handle)}`;
@@ -33,7 +35,7 @@ export function PublicMediaKit({ handle, initial }: { handle: string; initial: K
 
   if (!kit)
     return (
-      <main className="relative isolate grid min-h-dvh content-center px-4 py-10">
+      <main className={cn("relative isolate grid min-h-dvh px-4 py-10", error && "content-center")}>
         <SkyTop />
         {error ? (
           <div className="card mx-auto flex w-full max-w-[480px] flex-col items-center !py-9 text-center">
@@ -48,9 +50,10 @@ export function PublicMediaKit({ handle, initial }: { handle: string; initial: K
             </div>
           </div>
         ) : (
-          <p role="status" className="text-center text-n-700">
-            กำลังเปิดหน้า…
-          </p>
+          <div className="mx-auto grid w-full max-w-[1160px] self-start grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-5" aria-busy="true" aria-label="กำลังเปิดหน้า">
+            <Skeleton className="h-80 rounded-3xl" />
+            <Skeleton className="h-[60vh] rounded-3xl" />
+          </div>
         )}
       </main>
     );

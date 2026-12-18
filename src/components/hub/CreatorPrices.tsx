@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Dash } from "@/components/ui/Marks";
 import { Empty } from "@/components/workspace/form";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 /** what a creator pays, for someone who has not signed in; prices and limits come from the server */
 export function CreatorPrices() {
@@ -25,7 +26,7 @@ export function CreatorPrices() {
         }
       />
     ) : (
-      <div className="h-72 animate-pulse rounded-3xl bg-ink/5" aria-busy />
+      <Skeleton className="h-72 rounded-3xl" aria-busy />
     );
   const pro = data.proPlan;
   const small = [...data.creditPacks].sort((a, b) => a.priceThb - b.priceThb)[0];

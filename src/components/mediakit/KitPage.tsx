@@ -13,6 +13,7 @@ import { DEAL_TYPES, MARKET_CATEGORIES, PLATFORMS, type MediaKitConfig, type Pla
 import { baht, cn, count } from "@/lib/util/format";
 import { SampleTag } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
+import { press } from "@/components/ui/Button";
 
 /** the same as the server's, for a page that was never changed */
 export const KIT_DEFAULT: MediaKitConfig = { theme: "clean", accent: "#1E7FC2", layout: "grid", headline: "", showRateCard: true, showStats: true, showInquiry: true, featuredIds: [] };
@@ -184,7 +185,7 @@ export function KitPage({
 }
 
 const CARD = "rounded-3xl border border-(--k-line) bg-(--k-fill) p-4.5 shadow-object @2xl:p-6 print:p-4 print:shadow-none";
-const ASK = "h-13.5 items-center justify-center rounded-full bg-(--k-button) px-7 text-base font-semibold text-(--k-on) transition-transform active:scale-[0.98]";
+const ASK = `h-13.5 items-center justify-center rounded-full bg-(--k-button) px-7 text-base font-semibold text-(--k-on) ${press}`;
 
 /** where the audience is, largest first figure as the full bar */
 function Channels({ platforms, figures, preview }: { platforms: PlatformStat[]; figures: boolean; preview?: boolean }) {

@@ -26,6 +26,7 @@ import { TableView } from "./TableView";
 import { Upcoming } from "./Upcoming";
 import { ScriptStudio } from "./ScriptStudio";
 import { newId, usePlanner, type NewItem } from "./usePlanner";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const VIEWS = [
   ["calendar", "ปฏิทิน"],
@@ -226,9 +227,9 @@ export function Planner() {
       )}
       {p.loading && (
         <div aria-busy="true" aria-label="กำลังโหลด" className="mt-6 grid gap-4 md:gap-5">
-          <div className="h-11 w-64 animate-pulse rounded-full bg-ink/5" />
-          <div className="h-30 animate-pulse rounded-3xl bg-ink/5" />
-          <div className="h-[26rem] animate-pulse rounded-3xl bg-ink/5" />
+          <Skeleton className="h-11 w-64 rounded-full" />
+          <Skeleton className="h-30 rounded-3xl" />
+          <Skeleton className="h-[26rem] rounded-3xl" />
         </div>
       )}
 
@@ -241,8 +242,8 @@ export function Planner() {
             <p className="mt-1.5 max-w-[64ch] text-ink-2">ที่นี่เก็บคลิปที่คุณจะทำพร้อมขั้นตอนของแต่ละคลิป งานจ้างพร้อมวันส่ง และเงินที่ได้รับแล้วหรือยังรออยู่</p>
             <p className="mt-1 max-w-[64ch] text-ink-2">พิมพ์ไอเดียแรกในช่องด้านบน หรือใส่ตัวอย่าง 3 รายการดูก่อนก็ได้ ลบออกได้ทุกเมื่อ</p>
           </div>
-          <Button variant="line" onClick={addSamples} disabled={seeding} className="justify-self-start">
-            {seeding ? "กำลังใส่ตัวอย่าง…" : "ลองใส่ตัวอย่างให้ดู"}
+          <Button variant="line" onClick={addSamples} busy={seeding} className="justify-self-start">
+            ลองใส่ตัวอย่างให้ดู
           </Button>
         </Card>
       )}
@@ -275,7 +276,7 @@ export function Planner() {
             {sampleRows.length > 0 && (
               <p className="px-1 text-sm text-ink-2">
                 มีรายการตัวอย่าง {sampleRows.length} รายการ และตัวเลขด้านบนนับรวมอยู่ด้วย{" "}
-                <button type="button" onClick={() => sampleRows.forEach((i) => void p.remove(i.id))} className="-my-2 min-h-11 font-medium text-sky-deep hover:text-ink hover:underline">
+                <button type="button" onClick={() => p.remove(...sampleRows.map((i) => i.id))} className="-my-2 min-h-11 font-medium text-sky-deep hover:text-ink hover:underline">
                   ลบตัวอย่างออก
                 </button>
               </p>

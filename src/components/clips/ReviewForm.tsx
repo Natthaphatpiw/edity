@@ -6,7 +6,7 @@
  * released.
  */
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { usePages } from "@/lib/api/pages";
@@ -18,6 +18,7 @@ import { Duo } from "@/components/ui/Duo";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { areaClass, Chips, Dropdown, Field, inputClass, Switch } from "@/components/workspace/form";
 import { JobStatus, useJob } from "./useJob";
+import { CopyButton } from "@/components/ui/CopyButton";
 
 const ACCESS: readonly (readonly [ReviewAccessMode, string])[] = [
   ["public", "ทุกคนที่มีลิงก์"],
@@ -32,28 +33,6 @@ const EXPIRES = [
 ] as const;
 
 export const reviewUrl = (token: string) => `${window.location.origin}/review/${token}`;
-
-export function CopyButton({ text, label = "คัดลอกลิงก์", size = "md" }: { text: string; label?: string; size?: "sm" | "md" }) {
-  const [done, setDone] = useState<"ok" | "no" | null>(null);
-  return (
-    <Button
-      size={size}
-      variant="line"
-      onClick={() =>
-        void navigator.clipboard.writeText(text).then(
-          () => {
-            setDone("ok");
-            setTimeout(() => setDone(null), 1800);
-          },
-          () => setDone("no"),
-        )
-      }
-    >
-      {done === "ok" ? <Check size={16} className="text-good" /> : <Copy size={16} />}
-      {done === "ok" ? "คัดลอกแล้ว" : done === "no" ? "คัดลอกไม่ได้ กดค้างที่ลิงก์แทน" : label}
-    </Button>
-  );
-}
 
 export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorVideo; orderId?: string; onBusy: (b: boolean) => void; onMade: () => void }) {
   const user = useSession((s) => s.user);
@@ -134,7 +113,7 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
         </p>
         <p className="mt-4 select-all break-all rounded-xl bg-n-100 px-4 py-3 text-sm">{url}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <CopyButton text={url} />
+          <CopyButton text={url} label="คัดลอกลิงก์" size="md" />
           <ButtonLink href={`/review/${made.token}`} variant="quiet">
             <Duo name="screen" size={20} /> ดูแบบที่ลูกค้าเห็น
           </ButtonLink>

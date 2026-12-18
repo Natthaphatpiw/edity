@@ -10,6 +10,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { SaveBar } from "@/components/ui/SaveBar";
 import { Chips, Field, Group, inputClass, SaveNote, Switch } from "@/components/workspace/form";
 import { KIT_DEFAULT, KitPage, THEMES } from "./KitPage";
+import { useSubmit } from "@/lib/util/use-submit";
 
 const ACCENTS = ["#1E7FC2", "#16191D", "#2F7D32", "#C2410C", "#BE185D", "#6D4AA8"];
 const MAX_CLIPS = 6;
@@ -18,13 +19,9 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
   const cr = kit.creator;
   const [cfg, setCfg] = useState<MediaKitConfig>({ ...KIT_DEFAULT, ...(cr.mediaKit ?? {}) });
   const [saved, setSaved] = useState(() => JSON.stringify(cfg));
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [err, setErr] = useState<string | null>(null);
+  const submit = useSubmit();
   const dirty = JSON.stringify(cfg) !== saved;
-  const set = (p: Partial<MediaKitConfig>) => {
-    setCfg((x) => ({ ...x, ...p }));
-    setState("idle");
-  };
+  const set = (p: Partial<MediaKitConfig>) => setCfg((x) => ({ ...x, ...p }));
 
   const clips = cr.portfolio.filter((p) => !!p.id);
   const featured = cfg.featuredIds.filter((x) => clips.some((c) => c.id === x));
@@ -47,20 +44,13 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
     };
   }, [kit, cr, cfg, services]);
 
-  const save = async () => {
-    setState("saving");
-    setErr(null);
-    try {
+  const save = () =>
+    submit.run(async () => {
       const { mediaKit } = await api<{ mediaKit: MediaKitConfig }>("/v1/mediakit/hub/config", { method: "PUT", body: { ...cfg, featuredIds: featured } });
       setCfg(mediaKit);
       setSaved(JSON.stringify(mediaKit));
-      setState("saved");
       onSaved();
-    } catch (e) {
-      setErr((e as Error).message);
-      setState("error");
-    }
-  };
+    });
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 @4xl:grid-cols-[minmax(0,1fr)_390px]">
@@ -186,11 +176,11 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
         </Group>
 
         <SaveBar stick={dirty} className="mt-5">
-          <Button type="submit" disabled={state === "saving" || !dirty}>
+          <Button type="submit" {...submit.button} disabled={!dirty}>
             บันทึก
           </Button>
-          <SaveNote state={dirty && state === "saved" ? "idle" : state} error={err} />
-          {dirty && state === "idle" && <span className="text-sm text-ink-2">หน้าจริงยังไม่เปลี่ยนจนกว่าจะบันทึก</span>}
+          <SaveNote beside state={submit.note} error={submit.error} />
+          {dirty && submit.note === "idle" && <span className="text-sm text-ink-2">หน้าจริงยังไม่เปลี่ยนจนกว่าจะบันทึก</span>}
         </SaveBar>
       </form>
 

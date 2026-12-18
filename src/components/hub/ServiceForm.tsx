@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ChevronLeft, Plus, Trash2 } from "lucide-react";
-import { api, ApiError } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import { FEES, MARKET_CATEGORIES, PLATFORMS, REMOVED_NOTES, type HubProfile, type MarketCategory, type Platform, type Service } from "@/lib/api/types";
@@ -17,7 +17,10 @@ import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { Problem } from "@/components/workspace/Modal";
 import { askCoach, myFeePct, RATES_NOTE } from "./finance/rates";
 import { Offer } from "./Offer";
-import { areaClass, Chips, Empty, Field, focusFirstInvalid, Group, inputClass, NumberInput, PicturePicker, SaveNote } from "@/components/workspace/form";
+import { areaClass, Chips, Empty, Field, focusFirstInvalid, Group, inputClass, NumberInput, PicturePicker, SaveNote, Stepper } from "@/components/workspace/form";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { tooShort, useChecks } from "@/lib/util/checks";
+import { useSubmit } from "@/lib/util/use-submit";
 
 type Pack = { name: string; description: string; price: string; days: string; revisions: string; deliverables: string; usageRights: string };
 type Form = { title: string; category: MarketCategory; platforms: Platform[]; cover: string; description: string; packages: Pack[]; faq: { q: string; a: string }[] };
@@ -56,19 +59,20 @@ function toForm(s?: Service, p?: HubProfile): Form {
   };
 }
 
-/** what stops this form from being saved, in the order the fields appear */
-function problems(f: Form): string[] {
-  const out: string[] = [];
-  if (f.title.trim().length < 8) out.push("ชื่อบริการอย่างน้อย 8 ตัวอักษร");
-  if (!f.platforms.length) out.push("เลือกช่องทางที่จะลงงานอย่างน้อยหนึ่งที่");
-  if (f.description.trim().length < 30) out.push("รายละเอียดบริการอย่างน้อย 30 ตัวอักษร");
-  f.packages.forEach((p, i) => {
-    const n = Number(p.price);
-    if (!(n >= 100 && n <= 1_000_000)) out.push(`แพ็กเกจ ${i + 1}: ราคา 100 ถึง 1,000,000 บาท`);
-    if (!p.deliverables.trim()) out.push(`แพ็กเกจ ${i + 1}: บอกว่าลูกค้าได้อะไรอย่างน้อยหนึ่งข้อ`);
-  });
-  return out;
-}
+const priceOk = (p: Pack) => Number(p.price) >= 100 && Number(p.price) <= 1_000_000;
+
+/** what stops this form from being saved, by field; a package's fields carry its number */
+const problems = (f: Form): Record<string, string | false> => ({
+  title: tooShort(f.title, 8) || false,
+  platforms: !f.platforms.length && "เลือกช่องทางที่จะลงงานอย่างน้อย 1 ช่อง",
+  description: tooShort(f.description, 30) || false,
+  ...Object.fromEntries(
+    f.packages.flatMap((p, i) => [
+      [`price${i}`, !priceOk(p) && "ใส่ราคาระหว่าง 100 ถึง 1,000,000 บาท"],
+      [`gets${i}`, !p.deliverables.trim() && "ใส่อย่างน้อย 1 ข้อ"],
+    ]),
+  ),
+});
 
 /** three sizes of the same job, priced by Edity's formula from the biggest channel on the profile */
 async function threePacks(f: Form, profile: HubProfile): Promise<Pack[]> {
@@ -86,8 +90,8 @@ async function threePacks(f: Form, profile: HubProfile): Promise<Pack[]> {
 const Loading = () => (
   <Page>
     <div className="mt-24 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]" aria-busy>
-      <div className="h-[60vh] animate-pulse rounded-3xl bg-ink/5" />
-      <div className="h-52 animate-pulse rounded-3xl bg-ink/5 max-lg:hidden" />
+      <Skeleton className="h-[60vh] rounded-3xl" />
+      <Skeleton className="h-52 rounded-3xl max-lg:hidden" />
     </div>
   </Page>
 );
@@ -128,22 +132,16 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
   const router = useRouter();
   const user = useSession((s) => s.user);
   const [f, setF] = useState<Form>(() => toForm(service, profile));
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [err, setErr] = useState<string | null>(null);
-  const [tried, setTried] = useState(false);
+  const submit = useSubmit();
+  const [publishing, setPublishing] = useState(false);
+  const c = useChecks(problems(f));
   const form = useRef<HTMLFormElement>(null);
   const fee = myFeePct(user);
   const [pricing, setPricing] = useState<{ busy?: boolean; err?: string; before?: Pack[] }>({});
 
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
-    setF((x) => ({ ...x, [k]: v }));
-    if (state !== "saving") setState("idle");
-  };
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const setPack = (i: number, patch: Partial<Pack>) => set("packages", f.packages.map((p, j) => (j === i ? { ...p, ...patch } : p)));
 
-  const bad = problems(f);
-  const titleBad = tried && f.title.trim().length < 8;
-  const descBad = tried && f.description.trim().length < 30;
   const profileOpen = profile.creator?.status === "published";
   const live = service?.status === "published";
 
@@ -159,15 +157,12 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
   };
 
   const save = async (publish: boolean) => {
-    setTried(true);
-    if (bad.length) {
-      setState("error");
-      setErr("ยังกรอกไม่ครบ ดูรายการด้านล่าง");
-      focusFirstInvalid(form.current);
-      return;
+    c.showAll();
+    if (!c.ok) {
+      submit.setError("ยังบันทึกไม่ได้ ดูช่องที่มีข้อความสีแดง");
+      return focusFirstInvalid(form.current);
     }
-    setState("saving");
-    setErr(null);
+    setPublishing(publish);
     const body = {
       title: f.title,
       category: f.category,
@@ -186,14 +181,10 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
       faq: f.faq.filter((x) => x.q.trim() && x.a.trim()),
       ...(publish ? { publish: true } : {}),
     };
-    try {
-      if (service) await api(`/v1/hub/services/${service.id}`, { method: "PUT", body });
-      else await api("/v1/hub/services", { method: "POST", body });
+    await submit.run(async () => {
+      await api(service ? `/v1/hub/services/${service.id}` : "/v1/hub/services", { method: service ? "PUT" : "POST", body });
       router.push("/hub/services");
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "บันทึกไม่สำเร็จ ลองอีกครั้ง");
-      setState("error");
-    }
+    }, "leave");
   };
 
   if (!user) return null;
@@ -213,10 +204,11 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
           e.preventDefault();
           void save(false);
         }}
+        noValidate
       >
         <Group title="บริการนี้คืออะไร">
-          <Field label="ชื่อบริการ" hint="บอกสิ่งที่ลูกค้าได้ เช่น รีวิวสกินแคร์ลง TikTok 1 คลิป พร้อมปักตะกร้า" count={`${f.title.length}/100`} error={titleBad ? "อย่างน้อย 8 ตัวอักษร" : null}>
-            <input value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={100} aria-invalid={titleBad || undefined} className={inputClass} />
+          <Field label="ชื่อบริการ" hint="บอกสิ่งที่ลูกค้าได้ เช่น รีวิวสกินแคร์ลง TikTok 1 คลิป พร้อมปักตะกร้า" count={`${f.title.length}/100`} {...c.field("title")}>
+            <input {...c.input("title")} value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={100} className={inputClass} />
           </Field>
           <div>
             <p className="text-sm font-medium">หมวด</p>
@@ -224,7 +216,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
               <Chips single label="หมวด" options={entries(MARKET_CATEGORIES)} value={[f.category]} onChange={(v) => set("category", v[0])} />
             </div>
           </div>
-          <div>
+          <div data-invalid={c.error("platforms") ? "" : undefined}>
             <p className="text-sm font-medium">ลงงานที่ช่องไหน</p>
             <div className="mt-2">
               <Chips
@@ -240,9 +232,14 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                 )}
               />
             </div>
+            {c.error("platforms") && (
+              <p role="alert" className="mt-1 text-sm text-bad">
+                {c.error("platforms")}
+              </p>
+            )}
           </div>
-          <Field label="รายละเอียด" hint="ทำอะไรให้บ้าง ขั้นตอนเป็นอย่างไร ต้องการอะไรจากลูกค้า (สินค้า บรีฟ ข้อห้าม)" count={`${f.description.trim().length}/3000`} error={descBad ? "อย่างน้อย 30 ตัวอักษร" : null}>
-            <textarea value={f.description} onChange={(e) => set("description", e.target.value)} maxLength={3000} rows={7} aria-invalid={descBad || undefined} className={areaClass} />
+          <Field label="รายละเอียด" hint="ทำอะไรให้บ้าง ขั้นตอนเป็นอย่างไร ต้องการอะไรจากลูกค้า (สินค้า บรีฟ ข้อห้าม)" count={`${f.description.trim().length}/3000`} {...c.field("description")}>
+            <textarea {...c.input("description")} value={f.description} onChange={(e) => set("description", e.target.value)} maxLength={3000} rows={7} className={areaClass} />
           </Field>
           <div>
             <p className="text-sm font-medium">
@@ -273,8 +270,8 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                   กลับไปแบบเดิม
                 </Button>
               ) : (
-                <Button type="button" size="sm" variant="line" disabled={pricing.busy} onClick={() => void suggest()}>
-                  {pricing.busy ? "กำลังคิดราคา…" : "ช่วยตั้ง 3 แพ็กเกจ"}
+                <Button type="button" size="sm" variant="line" busy={pricing.busy} onClick={() => void suggest()}>
+                  ช่วยตั้ง 3 แพ็กเกจ
                 </Button>
               )
             }
@@ -302,8 +299,8 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                   <Field label="ชื่อแพ็กเกจ">
                     <input value={p.name} onChange={(e) => setPack(i, { name: e.target.value })} maxLength={40} className={inputClass} />
                   </Field>
-                  <Field label="ราคา" error={tried && !(price >= 100 && price <= 1_000_000) ? "100 ถึง 1,000,000 บาท" : null}>
-                    <NumberInput value={p.price} onChange={(v) => setPack(i, { price: v })} suffix="บาท" aria-invalid={(tried && !(price >= 100 && price <= 1_000_000)) || undefined} />
+                  <Field label="ราคา" {...c.field(`price${i}`)}>
+                    <NumberInput {...c.input(`price${i}`)} value={p.price} onChange={(v) => setPack(i, { price: v })} suffix="บาท" />
                   </Field>
                 </div>
                 {price >= 100 && (
@@ -311,15 +308,15 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
                     คุณได้รับ {baht(Math.round(price * (1 - fee / 100)))} นายจ้างจ่าย {baht(Math.round(price * (1 + FEES.buyerPct / 100)))} (รวมค่าบริการฝั่งนายจ้าง {FEES.buyerPct}%)
                   </p>
                 )}
-                <Field label="ลูกค้าได้อะไร" hint="บรรทัดละหนึ่งข้อ เช่น คลิปแนวตั้ง 30-45 วินาที 1 คลิป" error={tried && !p.deliverables.trim() ? "ใส่อย่างน้อยหนึ่งข้อ" : null}>
-                  <textarea value={p.deliverables} onChange={(e) => setPack(i, { deliverables: e.target.value })} rows={3} aria-invalid={(tried && !p.deliverables.trim()) || undefined} className={areaClass} />
+                <Field label="ลูกค้าได้อะไร" hint="บรรทัดละหนึ่งข้อ เช่น คลิปแนวตั้ง 30-45 วินาที 1 คลิป" {...c.field(`gets${i}`)}>
+                  <textarea {...c.input(`gets${i}`)} value={p.deliverables} onChange={(e) => setPack(i, { deliverables: e.target.value })} rows={3} className={areaClass} />
                 </Field>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                  <Field label="ส่งงานภายใน">
-                    <NumberInput value={p.days} onChange={(v) => setPack(i, { days: v === "" ? "" : String(Math.min(90, Number(v))) })} suffix="วัน" />
+                  <Field group label="ส่งงานภายใน">
+                    <Stepper label="จำนวนวัน" unit="วัน" min={1} max={90} value={Number(p.days) || 7} onChange={(v) => setPack(i, { days: String(v) })} />
                   </Field>
-                  <Field label="แก้งานได้">
-                    <NumberInput value={p.revisions} onChange={(v) => setPack(i, { revisions: v === "" ? "" : String(Math.min(10, Number(v))) })} suffix="ครั้ง" placeholder="0" />
+                  <Field group label="แก้งานได้">
+                    <Stepper label="จำนวนครั้งที่แก้ได้" unit="ครั้ง" max={10} value={Number(p.revisions) || 0} onChange={(v) => setPack(i, { revisions: String(v) })} />
                   </Field>
                   <Field label="สิทธิ์ยิงโฆษณา" optional className="max-sm:col-span-2">
                     <input value={p.usageRights} onChange={(e) => setPack(i, { usageRights: e.target.value })} maxLength={120} className={inputClass} placeholder="เช่น 30 วัน หรือ ไม่รวม" />
@@ -377,30 +374,22 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
           )}
         </Group>
 
-        {tried && bad.length > 0 && (
-          <ul role="alert" className="mt-5 grid gap-1 rounded-2xl bg-bad-tint px-4 py-3 text-sm text-bad">
-            {bad.map((b) => (
-              <li key={b}>{b}</li>
-            ))}
-          </ul>
-        )}
-
         <SaveBar className="mt-5">
           {live ? (
-            <Button type="submit" disabled={state === "saving"}>
+            <Button type="submit" {...submit.button}>
               บันทึก
             </Button>
           ) : (
             <>
-              <Button type="button" disabled={state === "saving" || !profileOpen} onClick={() => void save(true)}>
+              <Button type="button" {...(publishing ? submit.button : {})} disabled={submit.busy || !profileOpen} onClick={() => void save(true)}>
                 บันทึกและเปิดขาย
               </Button>
-              <Button type="submit" variant="line" disabled={state === "saving"}>
+              <Button type="submit" variant="line" {...(publishing ? {} : submit.button)} disabled={submit.busy}>
                 บันทึกฉบับร่าง
               </Button>
             </>
           )}
-          <SaveNote state={state} error={err} />
+          <SaveNote beside state={submit.note} error={submit.error} />
           {!live && !profileOpen && (
             <span className="text-sm text-ink-2">
               เปิดขายได้เมื่อ{" "}

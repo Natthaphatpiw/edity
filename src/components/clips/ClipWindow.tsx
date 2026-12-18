@@ -4,7 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Trash2 } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { TOOL_CREDITS, type CreatorVideo } from "@/lib/api/types";
 import { editClip } from "@/lib/clips/library";
@@ -13,6 +13,7 @@ import { thDate } from "@/lib/util/format";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Row } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
+import { HoldButton } from "@/components/ui/HoldButton";
 import { inputClass } from "@/components/workspace/form";
 import { Modal } from "@/components/workspace/Modal";
 import { HooksTool } from "./HooksTool";
@@ -55,7 +56,6 @@ export function ClipWindow({
   const router = useRouter();
   const [view, setView] = useState<ClipView>(initial);
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [flatten, setFlatten] = useState(false);
   const { job, error, run, cancel } = useJob(setBusy);
 
@@ -71,7 +71,7 @@ export function ClipWindow({
       router.push("/editor");
     });
   const remove = () =>
-    void run("กำลังลบ", async () => {
+    run("กำลังลบ", async () => {
       await api(`/v1/hub/videos/${video.id}`, { method: "DELETE" });
       onRemoved(video);
     });
@@ -167,23 +167,16 @@ export function ClipWindow({
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                 className={inputClass}
               />
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {asking ? (
-                  <>
-                    <span>ลบไฟล์นี้ถาวร กู้คืนไม่ได้</span>
-                    <Button size="sm" variant="delete" disabled={busy} onClick={remove}>
-                      ลบคลิป
-                    </Button>
-                    <Button size="sm" variant="quiet" onClick={() => setAsking(false)}>
-                      ไม่ลบ
-                    </Button>
-                  </>
-                ) : (
-                  <Button size="sm" variant="quiet" disabled={busy} onClick={() => setAsking(true)}>
-                    <Trash2 size={15} /> ลบคลิปนี้
-                  </Button>
-                )}
-              </div>
+              <HoldButton
+                className="mt-3"
+                disabled={busy}
+                error={(error as Error | null)?.message}
+                ask={{ title: "ลบคลิปนี้", text: "ลบไฟล์นี้ถาวร กู้คืนไม่ได้", yes: "ลบคลิป" }}
+                onConfirm={remove}
+              >
+                กดค้างเพื่อลบคลิป
+              </HoldButton>
+              <p className="mt-1.5 text-ink-2">ลบแล้วกู้คืนไม่ได้</p>
             </details>
           </div>
         </div>

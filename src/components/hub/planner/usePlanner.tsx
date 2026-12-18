@@ -2,10 +2,12 @@
 
 /**
  * The planner's data: loaded once, then changed in place. Every change shows at once and is sent to
- * the API behind it; if the API refuses, the change is taken back and a plain line says so.
+ * the API behind it; if the API refuses, the change is taken back and a plain line says so. A deletion
+ * is sent 5 s later, so it can be taken back.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api/client";
+import { useUndo } from "@/components/ui/Toast";
 import type { CrmStage, DealType, PayStatus, PlannerCheck, PlannerData, PlannerItem, PlannerKind, PlannerStatus, Platform, ScriptData } from "@/lib/api/types";
 
 /** the fields a creator can change; `null` clears the ones that can be empty */
@@ -62,6 +64,9 @@ export function usePlanner() {
   const latest = useRef<PlannerData | null>(null);
   // changes still on their way, per item: the server's copy is taken only when the last one lands
   const inFlight = useRef(new Map<string, number>());
+  // deleted here, and the server may not know yet: a reload must not bring them back
+  const hidden = useRef(new Set<string>());
+  const { offer } = useUndo();
 
   const commit = useCallback((next: PlannerData) => {
     latest.current = next;
@@ -80,7 +85,7 @@ export function usePlanner() {
     api<PlannerData>("/v1/hub/planner").then(
       (d) => {
         if (!live) return;
-        commit(d);
+        commit({ ...d, items: d.items.filter((x) => !hidden.current.has(x.id)) });
         setLoadError(null);
       },
       (e: unknown) => live && setLoadError((e as Error).message),
@@ -137,21 +142,28 @@ export function usePlanner() {
   );
 
   const remove = useCallback(
-    async (id: string): Promise<Saved> => {
-      const cur = latest.current?.items.find((x) => x.id === id);
-      if (!cur) return { ok: true };
-      mutate((l) => l.filter((x) => x.id !== id));
-      try {
-        await api(`/v1/hub/planner/items/${id}`, { method: "DELETE" });
-        return { ok: true };
-      } catch (e) {
-        const error = (e as Error).message;
-        mutate((l) => (l.some((x) => x.id === id) ? l : [...l, cur]));
-        setNotice(`ลบ “${cur.title}” ไม่สำเร็จ จึงใส่กลับให้แล้ว (${error})`);
-        return { ok: false, error };
-      }
+    (...ids: string[]) => {
+      const before = latest.current?.items ?? [];
+      const rows = before.filter((x) => ids.includes(x.id));
+      if (!rows.length) return;
+      rows.forEach((x) => hidden.current.add(x.id));
+      mutate((l) => l.filter((x) => !ids.includes(x.id)));
+      const gone = new Set<string>();
+      offer(rows.length === 1 ? `ลบ “${rows[0].title}” แล้ว` : `ลบ ${rows.length} รายการแล้ว`, {
+        commit: () => Promise.all(rows.map((x) => api(`/v1/hub/planner/items/${x.id}`, { method: "DELETE", keepalive: true }).then(() => gone.add(x.id)))),
+        back: () => {
+          const again = rows.filter((x) => !gone.has(x.id));
+          again.forEach((x) => hidden.current.delete(x.id));
+          // each to the place it had
+          mutate((l) => {
+            const next = [...l];
+            for (const x of again) if (!next.some((y) => y.id === x.id)) next.splice(before.indexOf(x), 0, x);
+            return next;
+          });
+        },
+      });
     },
-    [mutate],
+    [mutate, offer],
   );
 
   return {

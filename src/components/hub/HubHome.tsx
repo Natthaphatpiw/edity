@@ -14,6 +14,7 @@ import { Mark } from "@/components/ui/Marks";
 import { Page, PageHead } from "@/components/ui/PageHead";
 import { Problem } from "@/components/workspace/Modal";
 import { summarise, ymd } from "./planner/shared";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 /** what the hub is for, in the order a clip goes through it */
 const PATH = [
@@ -113,7 +114,7 @@ export function HubHome() {
               !error && (
                 <div className="mt-4 grid gap-2.5" aria-busy="true">
                   {[0, 1, 2].map((i) => (
-                    <div key={i} className="h-13 animate-pulse rounded-2xl bg-ink/5" />
+                    <Skeleton key={i} className="h-13" />
                   ))}
                 </div>
               )
@@ -143,7 +144,7 @@ export function HubHome() {
             {!planner ? (
               <div className="mt-4 grid gap-2.5" aria-busy="true">
                 {[0, 1].map((i) => (
-                  <div key={i} className="h-13 animate-pulse rounded-2xl bg-ink/5" />
+                  <Skeleton key={i} className="h-13" />
                 ))}
               </div>
             ) : upcoming.length ? (

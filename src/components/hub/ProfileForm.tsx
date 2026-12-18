@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { api, ApiError, outOfCredits } from "@/lib/api/client";
+import { api, outOfCredits } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import {
@@ -31,10 +31,14 @@ import { SaveBar } from "@/components/ui/SaveBar";
 import { Mark } from "@/components/ui/Marks";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
-import { areaClass, Chips, Field, Group, inputClass, NumberInput, PicturePicker, SaveNote } from "@/components/workspace/form";
+import { areaClass, Chips, Field, Group, inputClass, NumberInput, PicturePicker, SaveNote, focusFirstInvalid } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { askCoach, RATES_NOTE, type Coach, type Rates } from "./finance/rates";
 import { Offer } from "./Offer";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useHandleCheck } from "@/lib/hub/handle-check";
+import { badEmail, badLink, badPhone, tooShort, useChecks } from "@/lib/util/checks";
+import { useSubmit } from "@/lib/util/use-submit";
 
 type Row = { platform: Platform; followers: string; avgViews: string; url: string };
 type Form = {
@@ -102,8 +106,8 @@ export function ProfileForm() {
     return (
       <Page>
         <div className="mt-20 grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]" aria-busy>
-          <div className="h-[60vh] animate-pulse rounded-3xl bg-ink/5" />
-          <div className="h-64 animate-pulse rounded-3xl bg-ink/5 max-lg:hidden" />
+          <Skeleton className="h-[60vh] rounded-3xl" />
+          <Skeleton className="h-64 rounded-3xl max-lg:hidden" />
         </div>
       </Page>
     );
@@ -114,8 +118,19 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
   const [data, setData] = useState(first);
   const [f, setF] = useState<Form>(() => toForm(first, user.name, user.image ?? ""));
   const [saved, setSaved] = useState(() => JSON.stringify(f));
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [err, setErr] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const submit = useSubmit();
+  // the form has more than one button: the one that was pressed shows the work
+  const [pressed, setPressed] = useState<"save" | "publish" | "hide">("save");
+  const button = (which: typeof pressed, disabled?: boolean) => ({ ...(pressed === which ? submit.button : {}), disabled: submit.busy || disabled });
+  const name = useHandleCheck(f.handle, data.creator?.handle);
+  const c = useChecks<string>({
+    handle: f.handle.length > 0 && f.handle.length < 3 ? "ชื่อลิงก์ต้องยาว 3 ถึง 24 ตัว" : name?.message,
+    bio: f.bio.trim().length > 0 && tooShort(f.bio, PROFILE_MIN.bio),
+    phone: badPhone(f.phone),
+    email: badEmail(f.email),
+    ...Object.fromEntries(f.platforms.map((r) => [`url-${r.platform}`, badLink(r.url)])),
+  });
   const dirty = JSON.stringify(f) !== saved;
   // leaving with unsaved changes asks first
   useEffect(() => {
@@ -128,18 +143,20 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
   const missing = useMemo(() => missingOf(f), [f]);
   const status = data.creator?.status ?? "draft";
 
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
-    setF((x) => ({ ...x, [k]: v }));
-    if (state !== "saving") setState("idle");
-  };
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const setRow = (p: Platform, patch: Partial<Row>) => set("platforms", f.platforms.map((r) => (r.platform === p ? { ...r, ...patch } : r)));
   const togglePlatform = (p: Platform) =>
     set("platforms", f.platforms.some((r) => r.platform === p) ? f.platforms.filter((r) => r.platform !== p) : [...f.platforms, { platform: p, followers: "", avgViews: "", url: "" }]);
 
   const save = async (publish?: boolean) => {
-    setState("saving");
-    setErr(null);
-    try {
+    setPressed(publish === undefined ? "save" : publish ? "publish" : "hide");
+    c.showAll();
+    // a short introduction may be kept in a draft
+    if (["handle", "phone", "email", ...f.platforms.map((r) => `url-${r.platform}`)].some((k) => c.wrong(k))) {
+      submit.setError("ยังบันทึกไม่ได้ ดูช่องที่มีข้อความสีแดง");
+      return focusFirstInvalid(form.current);
+    }
+    await submit.run(async () => {
       const out = await api<HubProfile>("/v1/hub/profile", {
         method: "PUT",
         body: {
@@ -164,13 +181,9 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
       const next = toForm(out, user.name, user.image ?? "");
       setF(next);
       setSaved(JSON.stringify(next));
-      setState("saved");
       // the header and the job pages read the creator from the session
       if (out.creator) useSession.setState({ creator: out.creator });
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "บันทึกไม่สำเร็จ ลองอีกครั้ง");
-      setState("error");
-    }
+    });
   };
 
   const published = status === "published";
@@ -196,6 +209,8 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]">
         <form
+          ref={form}
+          noValidate
           className="min-w-0"
           onSubmit={(e) => {
             e.preventDefault();
@@ -204,12 +219,22 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
         >
           <Group title="ตัวตน" sub="ชื่อ รูป และคำแนะนำตัวสั้น ๆ ที่ขึ้นบนสุดของโปรไฟล์">
             <PicturePicker value={f.avatar} onChange={(v) => set("avatar", v)} userId={user.id} shape="round" label="ใส่รูปโปรไฟล์" />
-            <div className="grid grid-cols-1 items-end gap-5 sm:grid-cols-2">
+            {/* the two inputs stay on one line while what is said under them comes and goes */}
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-y-0 sm:[&>*]:row-span-2 sm:[&>*]:grid sm:[&>*]:grid-rows-subgrid sm:[&>*>label]:self-end">
               <Field label="ชื่อที่ใช้ในวงการ" hint="ชื่อช่องหรือชื่อที่คนดูรู้จัก">
                 <input value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={60} className={inputClass} autoComplete="nickname" />
               </Field>
-              <Field label="ชื่อลิงก์โปรไฟล์" hint={<>ลิงก์ของคุณ: edity/hire/creators/<b className="font-medium text-ink">{f.handle || "ชื่อลิงก์"}</b></>}>
+              <Field label="ชื่อลิงก์โปรไฟล์" hint={<>ลิงก์ของคุณ: edity/hire/creators/<b className="font-medium text-ink">{f.handle || "ชื่อลิงก์"}</b></>}
+                {...c.field("handle")}
+                error={c.error("handle") ?? (name?.message || null)}
+                note={
+                  <p role="status" className="mt-1 text-sm text-good empty:hidden">
+                    {name?.ok && "ใช้ชื่อนี้ได้"}
+                  </p>
+                }
+              >
                 <input
+                  {...c.input("handle")}
                   value={f.handle}
                   onChange={(e) => set("handle", e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, "").slice(0, 24))}
                   className={inputClass}
@@ -226,9 +251,9 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
               label="แนะนำตัว"
               hint="ทำคอนเทนต์แนวไหน จุดเด่นคืออะไร คนดูเป็นใคร รับงานแบบไหน"
               count={`${f.bio.trim().length}/600`}
-              error={f.bio.trim().length > 0 && f.bio.trim().length < PROFILE_MIN.bio ? `อีก ${PROFILE_MIN.bio - f.bio.trim().length} ตัวอักษรถึงขั้นต่ำ` : null}
+              {...c.field("bio")}
             >
-              <textarea value={f.bio} onChange={(e) => set("bio", e.target.value)} maxLength={600} rows={5} className={areaClass} />
+              <textarea {...c.input("bio")} value={f.bio} onChange={(e) => set("bio", e.target.value)} maxLength={600} rows={5} className={areaClass} />
             </Field>
             <BioDraft f={f} onUse={(p) => (p.tagline !== undefined ? set("tagline", p.tagline.slice(0, 80)) : set("bio", (p.bio ?? "").slice(0, 600)))} />
             <Field label="จังหวัดที่อยู่" hint="มีผลกับงานที่ต้องไปถ่ายที่ร้านหรือรับของด่วน" optional className="max-w-[320px]">
@@ -287,8 +312,8 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
                     <Field label="ยอดดูเฉลี่ยต่อคลิป" optional>
                       <NumberInput value={r.avgViews} onChange={(v) => setRow(r.platform, { avgViews: v })} suffix="ครั้ง" aria-label={`ยอดดูเฉลี่ย ${PLATFORMS[r.platform]}`} />
                     </Field>
-                    <Field label="ลิงก์ช่อง" optional className="sm:col-span-2 sm:col-start-2">
-                      <input value={r.url} onChange={(e) => setRow(r.platform, { url: e.target.value })} maxLength={200} className={inputClass} placeholder="https://" inputMode="url" autoCapitalize="none" spellCheck={false} />
+                    <Field label="ลิงก์ช่อง" optional className="sm:col-span-2 sm:col-start-2" {...c.field(`url-${r.platform}`)}>
+                      <input {...c.input(`url-${r.platform}`)} value={r.url} onChange={(e) => setRow(r.platform, { url: e.target.value })} maxLength={200} className={inputClass} placeholder="https://" inputMode="url" autoCapitalize="none" spellCheck={false} />
                     </Field>
                   </li>
                 ))}
@@ -346,38 +371,38 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
               <Field label="LINE ID" optional>
                 <input value={f.line} onChange={(e) => set("line", e.target.value)} maxLength={60} className={inputClass} autoCapitalize="none" spellCheck={false} />
               </Field>
-              <Field label="เบอร์โทร" optional>
-                <input value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/[^\d+\- ]/g, ""))} maxLength={20} className={cn(inputClass, "tnum")} inputMode="tel" autoComplete="tel" />
+              <Field label="เบอร์โทร" optional {...c.field("phone")}>
+                <input {...c.input("phone")} value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/[^\d+\- ]/g, ""))} maxLength={20} className={cn(inputClass, "tnum")} inputMode="tel" autoComplete="tel" />
               </Field>
-              <Field label="อีเมลรับงาน" optional>
-                <input value={f.email} onChange={(e) => set("email", e.target.value)} maxLength={120} className={inputClass} type="email" autoComplete="email" />
+              <Field label="อีเมลรับงาน" optional {...c.field("email")}>
+                <input {...c.input("email")} value={f.email} onChange={(e) => set("email", e.target.value)} maxLength={120} className={inputClass} type="email" autoComplete="email" />
               </Field>
             </div>
           </Group>
 
           <SaveBar stick={dirty || !published} className="mt-5">
             {published ? (
-              <Button type="submit" disabled={state === "saving" || !dirty}>
+              <Button type="submit" {...button("save", !dirty)}>
                 บันทึก
               </Button>
             ) : (
               <>
-                <Button type="button" className="max-sm:!px-4" onClick={() => void save(true)} disabled={state === "saving" || !canPublish} title={canPublish ? undefined : "กรอกข้อที่จำเป็นให้ครบก่อน"}>
+                <Button type="button" className="max-sm:!px-4" onClick={() => void save(true)} {...button("publish", !canPublish)} title={canPublish ? undefined : "กรอกข้อที่จำเป็นให้ครบก่อน"}>
                   บันทึกและเปิดโปรไฟล์
                 </Button>
-                <Button type="submit" variant="line" className="max-sm:!px-4" disabled={state === "saving" || !dirty}>
+                <Button type="submit" variant="line" className="max-sm:!px-4" {...button("save", !dirty)}>
                   บันทึกฉบับร่าง
                 </Button>
               </>
             )}
-            <SaveNote state={dirty && state === "saved" ? "idle" : state} error={err} />
-            {!published && !canPublish && state !== "error" && (
+            <SaveNote beside state={submit.note} error={submit.error} />
+            {!published && !canPublish && !submit.error && (
               <span className="text-sm text-ink-2 @4xl:hidden">เหลืออีก {missing.length} ข้อก่อนเปิดโปรไฟล์ได้</span>
             )}
             {published && (
-              <button type="button" onClick={() => void save(false)} disabled={state === "saving"} className="ml-auto inline-flex min-h-11 items-center rounded-full px-3 text-sm text-ink-2 hover:bg-ink/5 hover:text-ink">
+              <Button variant="quiet" size="sm" className="ml-auto" onClick={() => void save(false)} {...button("hide")}>
                 ซ่อนโปรไฟล์ชั่วคราว
-              </button>
+              </Button>
             )}
           </SaveBar>
         </form>
@@ -448,8 +473,8 @@ function BioDraft({ f, onUse }: { f: Form; onUse: (p: { tagline?: string; bio?: 
         </>
       }
       action={
-        <Button type="button" size="sm" variant="line" disabled={busy} onClick={() => void write()}>
-          {busy ? "กำลังร่าง…" : draft ? "ร่างใหม่" : "ให้ AI ช่วยร่าง"}
+        <Button type="button" size="sm" variant="line" busy={busy} onClick={() => void write()}>
+          {draft ? "ร่างใหม่" : "ให้ AI ช่วยร่าง"}
         </Button>
       }
     >
@@ -505,8 +530,8 @@ function RateHelp({ f, onUse }: { f: Form; onUse: (price: number) => void }) {
     <Offer
       text="ไม่แน่ใจว่าควรตั้งเท่าไร ให้ Edity ประเมินจากผู้ติดตามและยอดดูที่กรอกไว้ ไม่ใช้เครดิต"
       action={
-        <Button type="button" size="sm" variant="line" disabled={busy} onClick={() => void work()}>
-          {busy ? "กำลังคิดราคา…" : r ? "ประเมินใหม่" : "ช่วยประเมินราคา"}
+        <Button type="button" size="sm" variant="line" busy={busy} onClick={() => void work()}>
+          {r ? "ประเมินใหม่" : "ช่วยประเมินราคา"}
         </Button>
       }
     >

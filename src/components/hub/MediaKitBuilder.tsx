@@ -3,7 +3,7 @@
 /** Creator Hub → media kit: the link to put in a bio, how the page looks, and which brands came. */
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Check, Copy } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useApi } from "@/lib/api/hooks";
 import type { BrandViewRadar, HubProfile, PublicMediaKit, Service } from "@/lib/api/types";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
@@ -14,6 +14,8 @@ import { LinkQr } from "@/components/mediakit/LinkQr";
 import { Chips, Empty, inputClass } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { CopyButton } from "@/components/ui/CopyButton";
 
 export function MediaKitBuilder() {
   const profile = useApi<HubProfile>("/v1/hub/profile");
@@ -64,7 +66,7 @@ export function MediaKitBuilder() {
             ) : tab === "brands" && radar.data ? (
               <KitRadar radar={radar.data} onChange={radar.reload} />
             ) : (
-              <div role="status" aria-label="กำลังโหลด" className="h-[46vh] animate-pulse rounded-3xl bg-ink/5" />
+              <Skeleton role="status" aria-label="กำลังโหลด" className="h-[46vh] rounded-3xl" />
             )}
           </div>
         </>
@@ -81,16 +83,6 @@ function LinkBar({ handle, draft }: { handle: string; draft: boolean }) {
     () => "",
   );
   const url = origin && `${origin}/m/${handle}`;
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      document.querySelector<HTMLInputElement>("#kit-link")?.select();
-    }
-  };
   return (
     <Card aria-label="ลิงก์ของคุณ" className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
       <div className="min-w-0 flex-1">
@@ -100,9 +92,7 @@ function LinkBar({ handle, draft }: { handle: string; draft: boolean }) {
         <div className="mt-3 flex flex-wrap gap-2">
           <input id="kit-link" readOnly value={url.replace(/^https?:\/\//, "")} onFocus={(e) => e.target.select()} className={`${inputClass} min-w-0 flex-1 basis-[260px] truncate font-medium`} />
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void copy()}>
-              {copied ? <Check size={17} /> : <Copy size={17} />} {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
-            </Button>
+            <CopyButton text={url} label="คัดลอกลิงก์" field="kit-link" variant="ink" size="md" />
             <a href={`/m/${handle}`} target="_blank" rel="noreferrer" className={buttonClass("line")}>
               เปิดหน้าจริง <ArrowUpRight size={17} />
             </a>

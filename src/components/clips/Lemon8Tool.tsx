@@ -13,7 +13,7 @@ import type { MediaAsset, Project } from "@/lib/editor/types";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Duo } from "@/components/ui/Duo";
 import { Field, inputClass } from "@/components/workspace/form";
-import { CopyButton } from "./ReviewForm";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { JobStatus, useJob } from "./useJob";
 
 export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; onBusy: (b: boolean) => void; onAdded: (v: CreatorVideo) => void }) {
@@ -93,7 +93,7 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <CopyButton label="คัดลอกแคปชัน" text={`${copy.caption}\n\n${copy.tags.map((x) => `#${x.replace(/\s+/g, "")}`).join(" ")}`} />
+            <CopyButton size="md" label="คัดลอกแคปชัน" text={`${copy.caption}\n\n${copy.tags.map((x) => `#${x.replace(/\s+/g, "")}`).join(" ")}`} />
             <a href={made.url} download={`${made.title}.mp4`} className={buttonClass("ink", "md")}>
               <Duo name="download" size={20} invert /> ดาวน์โหลดคลิป 3:4
             </a>

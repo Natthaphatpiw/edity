@@ -15,6 +15,7 @@ import { Modal, Problem } from "@/components/workspace/Modal";
 import { cn } from "@/lib/util/format";
 import { addDays, dayOf, DOC, defaultDocNo, longDate, thaiDay, whtOf, type DocKind } from "./money";
 import { Paper, PrintOnly, type PaperData } from "./Paper";
+import { useSubmit } from "@/lib/util/use-submit";
 
 const KINDS = Object.keys(DOC) as DocKind[];
 
@@ -30,8 +31,7 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
     days: "15",
     withhold: (item.whtPct ?? 0) > 0,
   });
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { busy, error: err, run } = useSubmit();
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
 
   const [today] = useState(() => thaiDay(Date.now()));
@@ -53,9 +53,7 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
   const blocked = kind === "receipt" && !paid;
 
   const print = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       // the server keeps it first: a paper that went out always has its number and tax on the job
       const { item: saved } = await api<{ item: PlannerItem }>(`/v1/hub/planner/items/${item.id}`, {
         method: "PATCH",
@@ -67,11 +65,7 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
       document.title = `${DOC[kind].name} ${d.no}`;
       window.addEventListener("afterprint", () => (document.title = was), { once: true });
       window.print();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (
@@ -86,8 +80,8 @@ export function DocumentModal({ item, tax, onSaved, onClose, onPaid, onFillTax }
           <Button variant="line" onClick={onClose}>
             ปิด
           </Button>
-          <Button disabled={busy || blocked || !tax.fullName || !f.no.trim()} onClick={() => void print()}>
-            <Printer size={17} /> {busy ? "กำลังเตรียม…" : "พิมพ์หรือบันทึก PDF"}
+          <Button busy={busy} disabled={blocked || !tax.fullName || !f.no.trim()} onClick={() => void print()}>
+            <Printer size={17} /> พิมพ์หรือบันทึก PDF
           </Button>
         </>
       }

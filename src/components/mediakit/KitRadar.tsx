@@ -15,6 +15,7 @@ import { Chips, Empty } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Facts } from "@/components/ui/Facts";
 import { LoadMore } from "@/components/ui/LoadMore";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const DID: Record<string, string> = { view: "เปิดหน้า", ratecard: "ดูเรตการ์ด", clip: "ดูคลิป", inquiry: "ส่งข้อความ" };
 
@@ -35,7 +36,7 @@ export function KitRadar({ radar, onChange }: { radar: BrandViewRadar; onChange:
               </Button>
             </div>
           ) : (
-            <div className="mt-3 h-32 animate-pulse rounded-2xl bg-ink/5" aria-busy="true" aria-label="กำลังโหลดข้อความ" />
+            <Skeleton className="mt-3 h-32" aria-busy="true" aria-label="กำลังโหลดข้อความ" />
           )}
         </Card>
       ) : asks.data.items.length === 0 ? (

@@ -14,11 +14,17 @@ import { Card } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
-import { Chips, Empty, Field, inputClass, NumberInput, PicturePicker, SaveNote } from "@/components/workspace/form";
+import { Chips, Empty, Field, inputClass, NumberInput, PicturePicker, SaveNote, focusFirstInvalid } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useUndo } from "@/components/ui/Toast";
+import { badSite, useChecks } from "@/lib/util/checks";
 
 const MAX_ITEMS = 12;
 const entries = <T extends string>(o: Record<T, string>) => Object.entries(o) as [T, string][];
+
+/** older rows have no id */
+const keyOf = (it: PortfolioItem) => it.id ?? `${it.title} ${it.url ?? ""} ${it.thumb}`;
 
 type Draft = { title: string; platform: Platform; url: string; views: string; brand: string; thumb: string; videoUrl?: string };
 const emptyDraft = (): Draft => ({ title: "", platform: "tiktok", url: "", views: "", brand: "", thumb: "" });
@@ -33,24 +39,39 @@ export function Portfolio() {
   const [err, setErr] = useState<string | null>(null);
   const [typed, setDraft] = useState<Draft | null | undefined>(undefined);
 
-  const items = profile?.creator?.portfolio ?? [];
+  // taken out: not shown, though the server may still have them
+  const [gone, setGone] = useState<string[]>([]);
+  const { offer, drop } = useUndo();
+  const items = (profile?.creator?.portfolio ?? []).filter((x) => !gone.includes(keyOf(x)));
   // "โชว์ในโปรไฟล์" in the library opens this page with the clip already in the form
   const given = clip?.video;
   const draft = typed !== undefined ? typed : given && items.length < MAX_ITEMS && !items.some((x) => x.videoUrl === given.url) ? { ...emptyDraft(), title: given.title.slice(0, 80), thumb: given.thumb ?? "", videoUrl: given.url } : null;
 
+  const c = useChecks({ title: draft && !draft.title.trim() ? "ใส่ชื่อผลงานก่อน" : null, url: draft ? badSite(draft.url) : null });
+
   /** the whole list goes back each time: it is short, and the order is part of it */
+  const put = async (next: PortfolioItem[]) => {
+    setProfile(await api<HubProfile>("/v1/hub/portfolio", { method: "PUT", body: { items: next }, keepalive: true }));
+  };
   const saveItems = async (next: PortfolioItem[]) => {
+    // `next` is without what was just taken out, so this save removes it too
+    drop();
     setState("saving");
     setErr(null);
     try {
-      setProfile(await api<HubProfile>("/v1/hub/portfolio", { method: "PUT", body: { items: next } }));
+      await put(next);
       setState("saved");
       return true;
     } catch (e) {
+      setGone([]);
       setErr(e instanceof ApiError ? e.message : "บันทึกไม่สำเร็จ ลองอีกครั้ง");
       setState("error");
       return false;
     }
+  };
+  const takeOut = (it: PortfolioItem) => {
+    offer(`เอา “${it.title}” ออกแล้ว`, { commit: () => put(items.filter((x) => x !== it)), back: () => setGone((l) => l.filter((k) => k !== keyOf(it))) });
+    setGone((l) => [...l, keyOf(it)]);
   };
   const move = (i: number, d: -1 | 1) => {
     const next = [...items];
@@ -64,7 +85,9 @@ export function Portfolio() {
       { title: draft.title.trim(), platform: draft.platform, views: Number(draft.views) || 0, thumb: draft.thumb, url: draft.url.trim() || undefined, brand: draft.brand.trim() || undefined, videoUrl: draft.videoUrl },
       ...items,
     ]);
-    if (ok) setDraft(null);
+    if (!ok) return;
+    setDraft(null);
+    c.reset();
   };
 
   if (!user) return null;
@@ -85,14 +108,16 @@ export function Portfolio() {
       className="grid gap-5"
       onSubmit={(e) => {
         e.preventDefault();
+        c.showAll();
+        if (!c.ok) return focusFirstInvalid(e.currentTarget);
         void addDraft();
       }}
     >
       <h2 id="add-h" className="text-xl font-semibold">
         เพิ่มผลงาน
       </h2>
-      <Field label="ชื่อผลงาน" hint="สินค้าและแนวคลิป เช่น รีวิวเซรั่ม 7 วัน">
-        <input autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={80} className={inputClass} />
+      <Field label="ชื่อผลงาน" hint="สินค้าและแนวคลิป เช่น รีวิวเซรั่ม 7 วัน" {...c.field("title")}>
+        <input {...c.input("title")} autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={80} className={inputClass} />
       </Field>
       <Field label="แบรนด์ที่ทำให้" optional>
         <input value={draft.brand} onChange={(e) => setDraft({ ...draft, brand: e.target.value })} maxLength={60} className={inputClass} />
@@ -114,8 +139,8 @@ export function Portfolio() {
           />
         </div>
       </div>
-      <Field label="ลิงก์โพสต์จริง" hint="นายจ้างกดไปดูคลิปและยอดจริงได้" optional>
-        <input value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} maxLength={300} className={inputClass} placeholder="https://" inputMode="url" autoCapitalize="none" spellCheck={false} />
+      <Field label="ลิงก์โพสต์จริง" hint="นายจ้างกดไปดูคลิปและยอดจริงได้" optional {...c.field("url")}>
+        <input {...c.input("url")} value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} maxLength={300} className={inputClass} placeholder="https://" inputMode="url" autoCapitalize="none" spellCheck={false} />
       </Field>
       <Field label="ยอดดู" optional>
         <NumberInput value={draft.views} onChange={(v) => setDraft({ ...draft, views: v })} suffix="ครั้ง" />
@@ -137,10 +162,10 @@ export function Portfolio() {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={state === "saving" || !draft.title.trim()}>
+        <Button type="submit" busy={state === "saving"}>
           เพิ่มในโปรไฟล์
         </Button>
-        <Button type="button" variant="quiet" onClick={() => setDraft(null)}>
+        <Button type="button" variant="quiet" onClick={() => (setDraft(null), c.reset())}>
           ยกเลิก
         </Button>
       </div>
@@ -153,7 +178,7 @@ export function Portfolio() {
       <Problem className="mt-4">{error}</Problem>
 
       {!profile ? (
-        !error && <div className="mt-5 h-64 animate-pulse rounded-3xl bg-ink/5" aria-busy />
+        !error && <Skeleton className="mt-5 h-64 rounded-3xl" aria-busy />
       ) : items.length === 0 && !draft ? (
         <Card as="div" className="mt-5">
           <Empty
@@ -190,7 +215,7 @@ export function Portfolio() {
             ) : (
               <ol className="mt-2 divide-y divide-line-2">
                 {items.map((it, i) => (
-                  <li key={it.id ?? i} className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-4 py-3.5 last:pb-0 sm:grid-cols-[3.75rem_minmax(0,1fr)_auto]">
+                  <li key={keyOf(it)} className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-4 py-3.5 last:pb-0 sm:grid-cols-[3.75rem_minmax(0,1fr)_auto]">
                     <span className="relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-xl bg-n-100 text-n-500 max-sm:row-span-2">
                       {it.thumb ? (
                         // eslint-disable-next-line @next/next/no-img-element -- a picture the creator uploaded, served from the API
@@ -222,7 +247,7 @@ export function Portfolio() {
                       <IconBtn label={`เลื่อน ${it.title} ลง`} disabled={i === items.length - 1 || state === "saving"} onClick={() => move(i, 1)}>
                         <ArrowDown size={18} />
                       </IconBtn>
-                      <IconBtn label={`เอา ${it.title} ออกจากโปรไฟล์`} danger disabled={state === "saving"} onClick={() => void saveItems(items.filter((_, j) => j !== i))}>
+                      <IconBtn label={`เอา ${it.title} ออกจากโปรไฟล์`} danger disabled={state === "saving"} onClick={() => takeOut(it)}>
                         <Trash2 size={18} />
                       </IconBtn>
                     </div>

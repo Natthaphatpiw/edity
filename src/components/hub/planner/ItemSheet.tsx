@@ -19,6 +19,7 @@ import { daysBetween, KIND_OPTIONS, STATUS_OPTIONS } from "./shared";
 import { stageOf, STAGE_OPTIONS } from "./DealBoard";
 import { ScriptStudio } from "./ScriptStudio";
 import { newId, type ItemPatch, type NewItem, type Planner } from "./usePlanner";
+import { useChecks } from "@/lib/util/checks";
 
 /* ---------------- the form's own copy of an item: every field as the input holds it ---------------- */
 type Draft = {
@@ -286,7 +287,8 @@ function Fields({
   const amount = Number(d.amount || 0);
   const late = d.date && d.date < today ? daysBetween(d.date, today) : 0;
   const done = d.checklist.filter((c) => c.done).length;
-  const badLink = (k: "draftUrl" | "postUrl") => (cleanUrl(d[k]) === false ? "ลิงก์นี้ยังไม่ถูก ลองวางลิงก์เต็มที่ขึ้นต้นด้วย https://" : null);
+  const badUrl = (k: "draftUrl" | "postUrl") => cleanUrl(d[k]) === false && "ลิงก์นี้ยังไม่ถูก ลองวางลิงก์เต็มที่ขึ้นต้นด้วย https://";
+  const c = useChecks({ draftUrl: badUrl("draftUrl"), postUrl: badUrl("postUrl") });
   /** after leaving a link field, show it the way it is saved */
   const tidyLink = (k: "draftUrl" | "postUrl") => {
     const u = cleanUrl(d[k]);
@@ -491,11 +493,11 @@ function Fields({
 
       {work && (
         <>
-          <Field label="ลิงก์ร่าง" optional hint="ไฟล์หรือคลิปที่ส่งให้ตรวจก่อนโพสต์" error={badLink("draftUrl")}>
-            <input value={d.draftUrl} onChange={(e) => set("draftUrl", e.target.value)} onBlur={() => tidyLink("draftUrl")} inputMode="url" placeholder="https://" className={inputClass} />
+          <Field label="ลิงก์ร่าง" optional hint="ไฟล์หรือคลิปที่ส่งให้ตรวจก่อนโพสต์" {...c.field("draftUrl")}>
+            <input {...c.input("draftUrl")} value={d.draftUrl} onChange={(e) => set("draftUrl", e.target.value)} onBlur={(e) => (c.input("draftUrl").onBlur(e), tidyLink("draftUrl"))} inputMode="url" placeholder="https://" className={inputClass} />
           </Field>
-          <Field label="ลิงก์โพสต์" optional error={badLink("postUrl")}>
-            <input value={d.postUrl} onChange={(e) => set("postUrl", e.target.value)} onBlur={() => tidyLink("postUrl")} inputMode="url" placeholder="https://" className={inputClass} />
+          <Field label="ลิงก์โพสต์" optional {...c.field("postUrl")}>
+            <input {...c.input("postUrl")} value={d.postUrl} onChange={(e) => set("postUrl", e.target.value)} onBlur={(e) => (c.input("postUrl").onBlur(e), tidyLink("postUrl"))} inputMode="url" placeholder="https://" className={inputClass} />
           </Field>
           {(d.status === "posted" || d.views !== "" || d.gmv !== "") && (
             <div className="grid grid-cols-2 gap-3" onBlur={commit}>
@@ -565,8 +567,8 @@ export function NewSheet({ kind, date, today, planner, onClose }: { kind: Planne
       keep={!!(d.title.trim() || d.notes.trim() || d.brand.trim() || d.amount || d.checklist.length)}
       footer={
         <>
-          <Button type="submit" form={fid} disabled={busy}>
-            {busy ? "กำลังเพิ่ม…" : "เพิ่มรายการ"}
+          <Button type="submit" form={fid} busy={busy}>
+            เพิ่มรายการ
           </Button>
           <Button variant="quiet" onClick={onClose}>
             ยกเลิก
@@ -616,7 +618,6 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
   const [busy, setBusy] = useState(0);
   const [saved, setSaved] = useState(false);
   const [fail, setFail] = useState<{ error: string; keys: Key[] } | null>(null);
-  const [asking, setAsking] = useState(false);
   const [script, setScript] = useState(false);
 
   // the newest draft and the fields not yet sent, read when the save actually goes out
@@ -643,6 +644,12 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
       } else setFail((f) => ({ error: r.error, keys: [...new Set([...(f?.keys ?? []), ...keys])] }));
     });
   }, [patch, id]);
+
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 1500);
+    return () => clearTimeout(t);
+  }, [saved]);
 
   // closing the sheet sends whatever was still waiting for a pause
   useEffect(() => flush, [flush]);
@@ -723,30 +730,20 @@ export function EditSheet({ item, items, today, planner, onClose }: { item: Plan
       )}
 
       <div className="mt-8 border-t border-line-2 pt-5">
-        {asking ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="w-full text-sm">ลบ “{item.title}” เลยไหม ลบแล้วกู้คืนไม่ได้</p>
-            <Button
-              variant="delete"
-              size="sm"
-              onClick={() => {
-                dirty.current.clear();
-                onClose();
-                void planner.remove(id);
-              }}
-            >
-              ลบเลย
-            </Button>
-            <Button variant="quiet" size="sm" autoFocus onClick={() => setAsking(false)}>
-              ไม่ลบ
-            </Button>
-          </div>
-        ) : (
-          <Button variant="quiet" size="sm" className="-ml-3" onClick={() => setAsking(true)}>
-            <Trash2 size={17} aria-hidden />
-            ลบรายการนี้
-          </Button>
-        )}
+        <Button
+          variant="quiet"
+          size="sm"
+          className="-ml-3"
+          onClick={() => {
+            // what was typed last is kept in case the item is brought back
+            flush();
+            onClose();
+            planner.remove(id);
+          }}
+        >
+          <Trash2 size={17} aria-hidden />
+          ลบรายการนี้
+        </Button>
       </div>
     </Sheet>
   );

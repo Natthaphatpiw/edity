@@ -27,11 +27,14 @@ import { LoadMore } from "@/components/ui/LoadMore";
 import { chipClass } from "@/components/ui/Pick";
 import { HeldRuns } from "@/components/ai/HeldRuns";
 import { ClipWindow, type ClipView } from "@/components/clips/ClipWindow";
-import { CopyButton, reviewUrl } from "@/components/clips/ReviewForm";
+import { reviewUrl } from "@/components/clips/ReviewForm";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { JobStatus, useJob } from "@/components/clips/useJob";
 import { Empty } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useSubmit } from "@/lib/util/use-submit";
 
 export function VideoLibraryPage() {
   const user = useSession((s) => s.user);
@@ -185,7 +188,7 @@ export function VideoLibraryPage() {
       ) : !vids.data ? (
         <div className="mt-6 grid grid-cols-2 gap-4 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5" aria-busy>
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="aspect-[9/16] animate-pulse rounded-[1.25rem] bg-ink/5" />
+            <Skeleton key={i} className="aspect-[9/16] rounded-[1.25rem]" />
           ))}
         </div>
       ) : videos.length === 0 ? (
@@ -261,8 +264,7 @@ function Links({ list }: { list: ReturnType<typeof usePages<ReviewLink>> }) {
   const { error, reload } = list;
   const data = list.data?.items;
   const [asking, setAsking] = useState<ReviewLink | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, error: err, setError: setErr, run } = useSubmit();
   if (error && !data)
     return (
       <div className="mt-5 grid justify-items-start gap-3">
@@ -272,7 +274,7 @@ function Links({ list }: { list: ReturnType<typeof usePages<ReviewLink>> }) {
         </Button>
       </div>
     );
-  if (!data) return <div className="mt-5 h-40 animate-pulse rounded-3xl bg-ink/5" aria-busy />;
+  if (!data) return <Skeleton className="mt-5 h-40 rounded-3xl" aria-busy />;
   if (!data.length)
     return (
       <div className="mt-5">
@@ -281,17 +283,11 @@ function Links({ list }: { list: ReturnType<typeof usePages<ReviewLink>> }) {
     );
   const remove = async () => {
     if (!asking) return;
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       await api(`/v1/reviews/${asking.id}`, { method: "DELETE" });
       setAsking(null);
       reload();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   return (
     <>
@@ -315,7 +311,7 @@ function Links({ list }: { list: ReturnType<typeof usePages<ReviewLink>> }) {
                 </Facts>
               </div>
               <div className="flex items-center gap-1">
-                <CopyButton size="sm" text={reviewUrl(r.token)} />
+                <CopyButton label="คัดลอกลิงก์" text={reviewUrl(r.token)} />
                 <button type="button" onClick={() => (setErr(null), setAsking(r))} aria-label={`ลบลิงก์ ${r.title}`} className="grid size-11 place-items-center rounded-full text-ink-2 transition-colors hover:bg-bad-tint hover:text-bad">
                   <Trash2 size={18} />
                 </button>
@@ -335,8 +331,8 @@ function Links({ list }: { list: ReturnType<typeof usePages<ReviewLink>> }) {
               <Button variant="quiet" onClick={() => setAsking(null)} disabled={busy}>
                 ไม่ลบ
               </Button>
-              <Button variant="delete" onClick={() => void remove()} disabled={busy}>
-                {busy ? "กำลังลบ…" : "ลบลิงก์"}
+              <Button variant="delete" onClick={() => void remove()} busy={busy}>
+                ลบลิงก์
               </Button>
             </>
           }

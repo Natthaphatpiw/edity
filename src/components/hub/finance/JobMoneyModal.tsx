@@ -2,7 +2,6 @@
 
 /** One job's money: has it come in, was tax taken off, and the 50 ทวิ that proves it. */
 import { useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import { uploadDocument } from "@/lib/api/media";
 import { useSession } from "@/lib/api/session";
@@ -15,6 +14,7 @@ import { Duo } from "@/components/ui/Duo";
 import { Chips, Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { be, dayOf, thaiDay, whtOf } from "./money";
+import { HoldButton } from "@/components/ui/HoldButton";
 
 const RATES = [0, 1, 2, 3, 5];
 
@@ -28,7 +28,7 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
   const [pct, setPct] = useState(item.whtPct ?? 0);
   const [year, setYear] = useState(item.taxYear ? String(item.taxYear) : "");
   const [doc, setDoc] = useState(item.taxDocUrl);
-  const [busy, setBusy] = useState<"save" | "file" | null>(null);
+  const [busy, setBusy] = useState<"save" | "file" | "drop" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const wht = whtOf(item.amount, pct);
@@ -56,11 +56,12 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
     }
   };
   const removeDoc = async () => {
-    setBusy("file");
+    setBusy("drop");
     setErr(null);
     try {
       onSaved(await patch({ taxDocUrl: null }));
       setDoc(undefined);
+      return true;
     } catch (e) {
       fail(e);
     } finally {
@@ -90,8 +91,8 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
           <Button variant="line" onClick={onClose} disabled={busy !== null}>
             ปิด
           </Button>
-          <Button onClick={() => void save()} disabled={busy !== null || (paid && !day)}>
-            {busy === "save" ? "กำลังบันทึก…" : "บันทึก"}
+          <Button onClick={() => void save()} busy={busy === "save"} disabled={paid && !day}>
+            บันทึก
           </Button>
         </>
       }
@@ -146,14 +147,13 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
                 <Duo name="receipt" size={18} /> เปิดใบ 50 ทวิ
               </a>
             )}
-            <Button size="sm" variant="line" disabled={busy !== null} onClick={() => (isPro ? file.current?.click() : askPro())}>
-              {busy === "file" ? <Loader2 size={15} className="animate-spin" /> : <Duo name="upload" size={18} />}
-              {busy === "file" ? "กำลังเก็บไฟล์…" : doc ? "เปลี่ยนไฟล์" : "แนบไฟล์"}
+            <Button size="sm" variant="line" busy={busy === "file"} disabled={busy !== null} onClick={() => (isPro ? file.current?.click() : askPro())}>
+              <Duo name="upload" size={18} /> {doc ? "เปลี่ยนไฟล์" : "แนบไฟล์"}
             </Button>
             {doc && (
-              <Button size="sm" variant="quiet" disabled={busy !== null} onClick={() => void removeDoc()}>
-                เอาออก
-              </Button>
+              <HoldButton variant="quiet" busy={busy === "drop"} error={err} disabled={busy !== null} onConfirm={removeDoc} ask={{ title: "เอาใบ 50 ทวิ ออก", text: "ไฟล์จะไม่อยู่กับงานนี้แล้ว ถ้าต้องใช้อีกต้องแนบใหม่", yes: "เอาออก" }}>
+                กดค้างเพื่อเอาออก
+              </HoldButton>
             )}
           </div>
           {!isPro && !doc && <p className="mt-2 text-sm text-ink-2">การเก็บใบ 50 ทวิ เป็นส่วนหนึ่งของแพ็กเกจ Pro</p>}
