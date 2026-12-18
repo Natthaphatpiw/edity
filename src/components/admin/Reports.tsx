@@ -198,8 +198,10 @@ const TAKES_DOWN: Record<RemovableTarget, string> = {
   service: "คนอื่นจะไม่เห็นบริการนี้ และสั่งซื้อไม่ได้ ออเดอร์ที่จ่ายเงินแล้วทำต่อได้ ที่ยังไม่จ่ายทำได้แค่ยกเลิก เจ้าของยังเห็น พร้อมบอกว่าทีม Edity นำออก",
   review: "คนอื่นจะไม่เห็นรีวิวนี้ และคะแนนจะไม่ถูกนับ คนเขียนยังเห็น พร้อมบอกว่าทีม Edity นำออก",
 };
+  template: "คนอื่นจะไม่เห็นเทมเพลตนี้ คนที่ใช้เครดิตเปิดไว้แล้วยังใช้ต่อได้ เจ้าของยังเห็น พร้อมบอกว่าทีม Edity นำออก",
+  style_pack: "คนอื่นจะไม่เห็น Style Pack นี้ และซื้อไม่ได้ คนที่มีอยู่แล้วใช้ต่อได้ เจ้าของยังเห็น พร้อมบอกว่าทีม Edity นำออก",
 /** in a button or a question, where "ข้อความในแชต" is too long */
-const SHORT: Record<RemovableTarget, string> = { message: "ข้อความ", job: "ประกาศ", service: "บริการ", review: "รีวิว" };
+const SHORT: Record<RemovableTarget, string> = { message: "ข้อความ", job: "ประกาศ", service: "บริการ", review: "รีวิว", template: "เทมเพลต", style_pack: "Style Pack" };
 const STATE = { shown: "ยังแสดงอยู่", removed: "นำออกแล้ว", gone: "เจ้าของลบไปแล้ว" } as const;
 
 /** one report up close: the reported thing and what to do with it, then the decision, while the report is open */

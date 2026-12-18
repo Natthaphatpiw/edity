@@ -25,6 +25,8 @@ const TITLE: Record<ReportTarget, string> = {
   service: "รายงานบริการ",
   review: "รายงานรีวิว",
 };
+  template: "รายงานเทมเพลต",
+  style_pack: "รายงาน Style Pack",
 
 export function ReportDialog({ what, person, onClose, onBlocked }: { what: Reportable; person?: Person; onClose: () => void; onBlocked?: () => void }) {
   const group = useId();
