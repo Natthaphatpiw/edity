@@ -67,7 +67,7 @@ function Body({ s, reload }: { s: EmployerPlanState; reload: () => void }) {
       <Card as="div">
         <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-4 @2xl:grid-cols-3 @2xl:divide-x @2xl:divide-line-2">
           <Figure k="แพ็กเกจตอนนี้" v={cur.name} sub={s.until ? `ใช้ได้ถึง ${thDate(s.until)}` : forever ? "ไม่มีวันหมดอายุ" : undefined} />
-          <Figure k="AI Match เดือนนี้" v={cur.aiMatchesPerMonth < 0 ? `${s.matchesThisMonth} ครั้ง` : `${s.matchesThisMonth} จาก ${cur.aiMatchesPerMonth} ครั้ง`} sub={cur.aiMatchesPerMonth < 0 ? "ไม่จำกัดจำนวนครั้ง" : undefined} />
+          <Figure k="AI Match เดือนนี้" v={cur.aiMatchesPerMonth < 0 ? `${s.matchesThisMonth} ครั้ง` : `${Math.min(s.matchesThisMonth, cur.aiMatchesPerMonth)} จาก ${cur.aiMatchesPerMonth} ครั้ง`} sub={cur.aiMatchesPerMonth < 0 ? "ไม่จำกัดจำนวนครั้ง" : undefined} />
           <Figure k="ค่าจ้างที่จ่ายใน 30 วัน" v={baht(s.monthlySpendThb)} sub={s.plan === "free" && s.proSavingsThb > 0 ? `${pro.name} จะลดค่าบริการได้ ${baht(s.proSavingsThb)}` : undefined} />
         </dl>
         {s.plan === "free" && breakEven > 0 && (
