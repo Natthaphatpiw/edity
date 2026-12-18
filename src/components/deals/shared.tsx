@@ -72,6 +72,13 @@ export const needsSpark = (o: Pick<Order, "sparkAdsDays" | "needsPost">) => !!o.
 
 /* ---------------- words ---------------- */
 
+/** a tip that sends people to the chat, left out when one side blocked the other and the chat is closed */
+export const chatTip = (o: Pick<Order, "chatClosed">, tip: string) => (o.chatClosed ? "" : ` ${tip}`);
+
+/** blocked before any money moved: what the lists say instead of "pay" or "wait for the money" */
+export const STUCK = "ไปต่อไม่ได้เพราะแชตปิดอยู่ ยกเลิกออเดอร์นี้ได้";
+export const isStuck = (o: Pick<Order, "chatClosed" | "status">) => !!o.chatClosed && o.status === "awaiting_payment";
+
 /** ad rights in plain words */
 export const adRights = (days: number | undefined) => (!days ? "ไม่รวมสิทธิ์ยิงแอด" : days === 365 ? "ยิงแอดได้ 1 ปี" : `ยิงแอดได้ ${days} วัน`);
 

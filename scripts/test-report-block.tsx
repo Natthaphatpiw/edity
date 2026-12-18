@@ -3,9 +3,11 @@
 import assert from "node:assert/strict";
 import { createElement as h, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { REPORT_OUTCOMES, REPORT_REASONS, REPORT_TARGETS, type ReportTarget, type User } from "../src/lib/api/types";
+import { REPORT_OUTCOMES, REPORT_REASONS, REPORT_TARGETS, type Order, type ReportTarget, type User } from "../src/lib/api/types";
 import { useSession } from "../src/lib/api/session";
 import { describeAction } from "../src/components/admin/ui";
+import { chatTip } from "../src/components/deals/shared";
+import { nextOf } from "../src/components/employer/Orders";
 import { BlockDialog } from "../src/components/safety/BlockDialog";
 import { ReportDialog } from "../src/components/safety/ReportDialog";
 import { ReportButton } from "../src/components/safety/SafetyMenu";
@@ -60,6 +62,14 @@ check("a guest is sent to sign in; someone signed in gets a button", () => {
 check("the admin log tells what was decided", () => {
   const line = describeAction({ action: "report", detail: { target: "message", reason: "scam", outcome: "no_action", note: "คุยกันเล่น" } });
   for (const part of [REPORT_TARGETS.message, REPORT_REASONS.scam, REPORT_OUTCOMES.no_action, "คุยกันเล่น"]) assert(line.includes(part), part);
+});
+
+check("an order that a block stopped asks nobody to pay, and nobody is sent to a closed chat", () => {
+  const order = { status: "awaiting_payment", buyerId: "u1" } as Order;
+  assert.equal(nextOf(order).mine, true);
+  assert(!nextOf({ ...order, chatClosed: true }).mine);
+  assert.equal(chatTip({}, "ทักในแชต"), " ทักในแชต");
+  assert.equal(chatTip({ chatClosed: true }, "ทักในแชต"), "");
 });
 
 check("the words follow the house rules: no middle dots, long dashes or emoji", () => {

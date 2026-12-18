@@ -17,7 +17,7 @@ import { chipClass } from "@/components/ui/Pick";
 import { Field, areaClass, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { OpenProject, SparkForm, Terms, TrackingForm } from "./OrderPanels";
-import { adRights, Confirm, CopyButton, needsSpark, useOrderAction, type RoomData } from "./shared";
+import { adRights, chatTip, Confirm, CopyButton, isStuck, needsSpark, useOrderAction, type RoomData } from "./shared";
 
 interface StepProps {
   d: RoomData;
@@ -46,6 +46,7 @@ export function NextStep({ d, isBuyer, canCreator, now, onChange }: StepProps & 
   const p = { d, onChange };
   switch (o.status) {
     case "awaiting_payment":
+      if (isStuck(o)) return <ClosedBeforePay {...p} />;
       return isBuyer ? <PayStep {...p} /> : <WaitForPayment {...p} />;
     case "in_progress":
     case "revision_requested": {
@@ -53,7 +54,7 @@ export function NextStep({ d, isBuyer, canCreator, now, onChange }: StepProps & 
       if (isBuyer && o.sendsProduct && !o.trackingNo && !o.productReceivedAt)
         return (
           <>
-            <Head title="ส่งสินค้าให้ครีเอเตอร์ แล้วใส่เลขพัสดุ">กำหนดส่งร่าง {o.days} วันจะเริ่มนับตอนครีเอเตอร์กดว่าได้รับของ ที่อยู่จัดส่งคุยกันในแชตของออเดอร์นี้</Head>
+            <Head title="ส่งสินค้าให้ครีเอเตอร์ แล้วใส่เลขพัสดุ">กำหนดส่งร่าง {o.days} วันจะเริ่มนับตอนครีเอเตอร์กดว่าได้รับของ{chatTip(o, "ที่อยู่จัดส่งคุยกันในแชตของออเดอร์นี้")}</Head>
             <div className="mt-4">
               <TrackingForm {...p} />
             </div>
@@ -96,7 +97,7 @@ export function NextStep({ d, isBuyer, canCreator, now, onChange }: StepProps & 
     case "completed":
       return isBuyer ? <AfterBuyer {...p} /> : <AfterCreator d={d} />;
     case "disputed":
-      return <Head title="ทีม Edity กำลังดูเรื่องนี้">{d.actingAsDemoCreator ? "นี่คืองานซ้อมกับครีเอเตอร์ตัวอย่าง จึงไม่มีทีมงานมาตัดสิน" : "เงินยังพักไว้จนกว่าจะตัดสิน ส่งหลักฐานหรือเล่าเพิ่มในแชตของออเดอร์นี้ได้"}</Head>;
+      return <Head title="ทีม Edity กำลังดูเรื่องนี้">{d.actingAsDemoCreator ? "นี่คืองานซ้อมกับครีเอเตอร์ตัวอย่าง จึงไม่มีทีมงานมาตัดสิน" : `เงินยังพักไว้จนกว่าจะตัดสิน${chatTip(o, "ส่งหลักฐานหรือเล่าเพิ่มในแชตของออเดอร์นี้ได้")}`}</Head>;
     default:
       return <Head title={ORDER_STATUS[o.status].label}>{o.events.at(-1)?.note}</Head>;
   }
@@ -131,7 +132,6 @@ function PayStep({ d, onChange }: StepProps) {
         </Button>
       </>
     );
-  if (o.chatClosed) return <ClosedBeforePay d={d} onChange={onChange} />;
   return (
     <>
       <Head title={d.freePay ? "ซ้อมจ่าย แล้วเริ่มงาน" : `ชำระ ${baht(d.payable)} เพื่อเริ่มงาน`}>
@@ -182,7 +182,6 @@ function WaitForPayment({ d, onChange }: StepProps) {
   const { busy, err, act } = useOrderAction(o.id, onChange);
   const [calling, setCalling] = useState(false);
   const agree = !!o.termsText && !o.creatorAgreedAt;
-  if (o.chatClosed) return <ClosedBeforePay d={d} onChange={onChange} />;
   return (
     <>
       <Head title={agree ? "อ่านข้อตกลง แล้วกดตกลงไว้ก่อน" : "รอแบรนด์ชำระเงิน"}>ยังไม่ต้องเริ่มทำงาน เงินเข้า Safe Pay แล้วหน้านี้จะบอกให้เริ่ม</Head>
@@ -467,7 +466,7 @@ function ReviewDraft({ d, onChange, auto }: StepProps & { auto: string | null })
         <Button variant="line" className={WIDE} onClick={() => setAsking("revise")} disabled={left === 0}>
           {ACTION_LABEL.request_revision}
         </Button>
-        <span className="text-sm text-ink-2">{left > 0 ? `ขอแก้ได้อีก ${left} ครั้ง` : "ขอแก้ครบตามที่ตกลงแล้ว ถ้าอยากเพิ่ม คุยกับครีเอเตอร์ในแชต"}</span>
+        <span className="text-sm text-ink-2">{left > 0 ? `ขอแก้ได้อีก ${left} ครั้ง` : `ขอแก้ครบตามที่ตกลงแล้ว${chatTip(o, "ถ้าอยากเพิ่ม คุยกับครีเอเตอร์ในแชต")}`}</span>
       </div>
       {asking === "approve" && <Approve d={d} onChange={onChange} onClose={() => setAsking(null)} finishes={finishes} />}
       {asking === "revise" && <Revise d={d} onChange={onChange} onClose={() => setAsking(null)} left={left} />}
@@ -564,7 +563,7 @@ function ConfirmPost({ d, onChange, auto }: StepProps & { auto: string | null })
   return (
     <>
       <Head title="เปิดดูโพสต์ แล้วยืนยัน">ยืนยันแล้ว Safe Pay จะปล่อยเงินให้ครีเอเตอร์{auto && ` ถ้าไม่ตอบ ระบบจะยืนยันให้เอง ${auto}`}</Head>
-      {missing && <p className="mt-4 rounded-2xl bg-warn-tint px-4 py-3 text-sm text-warn">ครีเอเตอร์ยังไม่ได้ส่ง{missing} ทักขอในแชตก่อนยืนยันได้</p>}
+      {missing && <p className="mt-4 rounded-2xl bg-warn-tint px-4 py-3 text-sm text-warn">ครีเอเตอร์ยังไม่ได้ส่ง{missing}{chatTip(o, "ทักขอในแชตก่อนยืนยันได้")}</p>}
       <div className={ACTIONS}>
         <Button size="lg" className={WIDE} onClick={() => setAsking(true)}>โพสต์ถูกต้อง ปล่อยเงิน</Button>
         {post && (
@@ -575,7 +574,7 @@ function ConfirmPost({ d, onChange, auto }: StepProps & { auto: string | null })
       </div>
       {asking && (
         <Confirm title="ยืนยันโพสต์และปล่อยเงิน" yes="ปล่อยเงิน" busy={!!busy} error={err} onClose={() => setAsking(false)} onYes={() => void act("confirm_post")}>
-          ปล่อยเงินแล้วเรียกคืนไม่ได้ ถ้าโพสต์ยังไม่ตรงกับร่างที่อนุมัติ คุยในแชตหรือแจ้งปัญหาก่อน
+          ปล่อยเงินแล้วเรียกคืนไม่ได้ ถ้าโพสต์ยังไม่ตรงกับร่างที่อนุมัติ {o.chatClosed ? "" : "คุยในแชตหรือ"}แจ้งปัญหาก่อน
         </Confirm>
       )}
     </>
@@ -604,12 +603,12 @@ function AfterBuyer({ d, onChange }: StepProps) {
           </After>
         )}
         {needsSpark(o) && (
-          <After title="ยิงแอดจากโพสต์ของครีเอเตอร์" sub={o.sparkCode ? `${adRights(o.sparkAdsDays)} วางรหัสนี้ใน TikTok Ads Manager` : "ครีเอเตอร์ยังไม่ได้ส่งรหัส ทักขอในแชตได้"}>
+          <After title="ยิงแอดจากโพสต์ของครีเอเตอร์" sub={o.sparkCode ? `${adRights(o.sparkAdsDays)} วางรหัสนี้ใน TikTok Ads Manager` : `ครีเอเตอร์ยังไม่ได้ส่งรหัส${chatTip(o, "ทักขอในแชตได้")}`}>
             {o.sparkCode && <CopyButton text={o.sparkCode} label="คัดลอกรหัส" />}
           </After>
         )}
         {o.editableHandoff && (
-          <After title="แก้คลิปเองใน Edity" sub={o.editableProject ? "เปลี่ยนข้อความ ราคา หรือช่วงเปิดคลิปได้" : "ครีเอเตอร์ยังไม่ได้แนบโปรเจกต์ ทักขอในแชตได้"}>
+          <After title="แก้คลิปเองใน Edity" sub={o.editableProject ? "เปลี่ยนข้อความ ราคา หรือช่วงเปิดคลิปได้" : `ครีเอเตอร์ยังไม่ได้แนบโปรเจกต์${chatTip(o, "ทักขอในแชตได้")}`}>
             {o.editableProject && <OpenProject raw={o.editableProject} />}
           </After>
         )}
@@ -720,7 +719,7 @@ export function Dispute({ d, onChange, onClose }: StepProps & { onClose: () => v
   return (
     <Modal
       title="แจ้งปัญหากับทีม Edity"
-      sub={d.actingAsDemoCreator ? "งานนี้เป็นงานซ้อมกับครีเอเตอร์ตัวอย่าง จะไม่มีทีมงานมาตัดสิน" : "เงินจะพักไว้จนกว่าจะตัดสิน และระบบจะหยุดอนุมัติอัตโนมัติ ถ้ายังไม่ได้คุยกัน ลองทักในแชตก่อนมักจบเร็วกว่า"}
+      sub={d.actingAsDemoCreator ? "งานนี้เป็นงานซ้อมกับครีเอเตอร์ตัวอย่าง จะไม่มีทีมงานมาตัดสิน" : `เงินจะพักไว้จนกว่าจะตัดสิน และระบบจะหยุดอนุมัติอัตโนมัติ${chatTip(d.order, "ถ้ายังไม่ได้คุยกัน ลองทักในแชตก่อนมักจบเร็วกว่า")}`}
       onClose={onClose}
       busy={!!busy}
       footer={

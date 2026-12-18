@@ -14,7 +14,7 @@ import { Options } from "@/components/ui/Pick";
 import { Empty, Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem, Progress } from "@/components/workspace/Modal";
 import { editorProject, openHandedProject, packProject, projectOfClip } from "./project-handoff";
-import { adRights, Confirm, CopyButton, needsSpark, useOrderAction, type RoomData } from "./shared";
+import { adRights, chatTip, Confirm, CopyButton, needsSpark, useOrderAction, type RoomData } from "./shared";
 
 interface PanelProps {
   d: RoomData;
@@ -201,7 +201,7 @@ export function SparkPanel({ d, isBuyer, canCreator, onChange }: PanelProps) {
       ) : !open ? (
         <p className="text-ink-2">{canCreator && !isBuyer ? "ส่งรหัสได้หลังแบรนด์อนุมัติร่างและคุณลงโพสต์แล้ว" : "ครีเอเตอร์จะส่งรหัสให้หลังลงโพสต์จริง แล้วคุณยิงแอดจากโพสต์ของครีเอเตอร์ได้เลย"}</p>
       ) : !canCreator ? (
-        <p className="text-ink-2">รอครีเอเตอร์ส่งรหัส ถ้าจำเป็นต้องใช้ด่วน ทักในแชตของออเดอร์นี้ได้</p>
+        <p className="text-ink-2">รอครีเอเตอร์ส่งรหัส{chatTip(o, "ถ้าจำเป็นต้องใช้ด่วน ทักในแชตของออเดอร์นี้ได้")}</p>
       ) : null}
       {canCreator && open && (o.sparkCode ? (
         <details className="mt-3 text-sm">
