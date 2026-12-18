@@ -3,12 +3,11 @@
 import { useApi } from "@/lib/api/hooks";
 import type { AdminOrder } from "@/lib/api/types";
 import { ORDER_STATUS } from "@/lib/market/labels";
-import { cn } from "@/lib/util/format";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { Button } from "@/components/ui/Button";
+import { BY, ChatLines } from "../ChatLines";
 import { baht, dateTime, Skeleton } from "../ui";
 
-const BY = { buyer: "ผู้จ้าง", creator: "ครีเอเตอร์", system: "ระบบ" } as const;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** an order as both sides see it, for an admin who has to settle it. Nothing here can be changed, and opening it is logged */
@@ -104,16 +103,7 @@ export function OrderLook({ id, onSettle, onClose }: { id: string; onSettle: () 
           <section>
             <h3 className="text-base font-semibold">ข้อความในห้องงาน</h3>
             {o.messages.length ? (
-              <ul className="mt-2 grid gap-2.5">
-                {o.messages.map((m) => (
-                  <li key={m.id} className={cn("w-fit max-w-[90%] rounded-2xl px-4 py-2.5", m.from === "creator" ? "bg-note-sky" : "bg-n-100")}>
-                    <span className="tnum text-xs text-ink-2">
-                      {BY[m.from]}, {dateTime(m.at)}
-                    </span>
-                    <span className="block whitespace-pre-line break-words">{m.text}</span>
-                  </li>
-                ))}
-              </ul>
+              <ChatLines messages={o.messages} className="mt-2" />
             ) : (
               <p className="mt-1 text-ink-2">ไม่มีข้อความ</p>
             )}

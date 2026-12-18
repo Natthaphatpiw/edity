@@ -20,6 +20,7 @@ import { Page } from "@/components/ui/PageHead";
 import { Options } from "@/components/ui/Pick";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { SaveBar } from "@/components/ui/SaveBar";
+import { RemovedTag } from "@/components/safety/Removed";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
 import { TemplateTile } from "@/components/templates/TemplateTile";
 import { Face, Verified } from "./Cover";
@@ -60,7 +61,7 @@ function View({ d }: { d: Data }) {
   const router = useRouter();
   const [saved, setSaved] = useState(!!d.saved);
   const [saveErr, setSaveErr] = useState(false);
-  const [pick, setPick] = useState(services[0]?.id ?? null);
+  const [pick, setPick] = useState((services.find((s) => !s.removedAt) ?? services[0])?.id ?? null);
 
   const toggleSave = async () => {
     const next = !saved;
@@ -76,7 +77,8 @@ function View({ d }: { d: Data }) {
 
   const draft = c.status === "draft";
   const closed = c.availability === "closed";
-  const cheapest = services.length ? Math.min(...services.map((s) => s.startingPrice)) : 0;
+  const onSale = services.filter((s) => !s.removedAt);
+  const cheapest = onSale.length ? Math.min(...onSale.map((s) => s.startingPrice)) : 0;
   const rate = c.rateFrom || cheapest;
   const av = AVAILABILITY[c.availability ?? "open"];
   const aud = c.audience ?? {};
@@ -264,7 +266,9 @@ function View({ d }: { d: Data }) {
                   options={services.map((s) => ({
                     key: s.id,
                     title: s.title,
-                    text: (
+                    text: s.removedAt ? (
+                      <RemovedTag className="mt-1" />
+                    ) : (
                       <span className="flex items-center gap-2">
                         {s.platforms.slice(0, 4).map((p) => (
                           <PlatformIcon key={p} p={p} size={15} />

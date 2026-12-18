@@ -13,7 +13,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, Tag } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
 import { Mark } from "@/components/ui/Marks";
-import { isStuck, STUCK } from "@/components/deals/shared";
+import { isStuck, stuckText } from "@/components/deals/shared";
 import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
@@ -34,7 +34,7 @@ const NEXT: Record<OrderStatus, { mine?: boolean; done?: boolean; text: string }
 
 /** the step for this order: a parcel, an ad-only clip or a finished review changes who moves next */
 export function nextOf(o: Order): { mine?: boolean; done?: boolean; text: string } {
-  if (isStuck(o)) return { text: STUCK };
+  if (isStuck(o)) return { text: stuckText(o) };
   if (["in_progress", "revision_requested"].includes(o.status) && o.sendsProduct && !o.productReceivedAt)
     return o.trackingNo ? { text: "สินค้ากำลังเดินทาง รอครีเอเตอร์กดว่าได้รับของ" } : { mine: true, text: "คุณต้องส่งสินค้าแล้วใส่เลขพัสดุ กำหนดส่งงานเริ่มนับตอนของถึง" };
   if (o.status === "draft_submitted" && o.needsPost === false) return { mine: true, text: "คุณต้องตรวจร่าง อนุมัติแล้วงานจบและ Safe Pay ปล่อยเงิน" };

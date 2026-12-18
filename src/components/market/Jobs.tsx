@@ -25,6 +25,7 @@ import { Problem } from "@/components/workspace/Modal";
 import { FeatureJob, useFeatureAddon } from "@/components/deals/FeatureJob";
 import { NeedProfile, ProposalForm } from "@/components/deals/ProposalForm";
 import { adRights, BriefFacts, Confirm, Promoted, Rush, type RoomData } from "@/components/deals/shared";
+import { Removed } from "@/components/safety/Removed";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
 import { Face, listCard, listRow, Verified } from "./Cover";
 import { Select } from "./HireBrowse";
@@ -228,7 +229,8 @@ export function JobDetail() {
     }
   };
 
-  const offering = !isOwner && j.status === "open";
+  const open = j.status === "open" && !j.removedAt;
+  const offering = !isOwner && open;
   const facts: [string, React.ReactNode][] = [
     ["สินค้า", j.sendsProduct ? "ร้านส่งสินค้าให้" : "ไม่ได้ส่งสินค้าให้"],
     ["สิทธิ์ยิงแอด", j.sparkAdsDays ? adRights(j.sparkAdsDays) : "ไม่รวม"],
@@ -292,7 +294,7 @@ export function JobDetail() {
           </>
         }
         action={
-          j.status === "open" && (
+          open && (
             <Button
               variant="quiet"
               size="sm"
@@ -308,7 +310,7 @@ export function JobDetail() {
         }
       />
       <div className="mt-2 empty:hidden">
-        <FeatureJob job={j} addon={addon} onDone={reload} />
+        {!j.removedAt && <FeatureJob job={j} addon={addon} onDone={reload} />}
       </div>
       {!closing && <Problem className="mt-3">{err}</Problem>}
       {closing && (
@@ -317,8 +319,8 @@ export function JobDetail() {
         </Confirm>
       )}
       {proposals.length === 0 ? (
-        <Empty plain icon="clock" title={j.status === "open" ? "ยังไม่มีข้อเสนอ" : "ไม่มีข้อเสนอ"}>
-          {j.status === "open" ? "ครีเอเตอร์จะเห็นประกาศนี้ในหน้างานจากแบรนด์" : "ประกาศนี้ปิดรับไปโดยไม่มีข้อเสนอ ถ้ายังอยากหาครีเอเตอร์ ให้ลงประกาศใหม่"}
+        <Empty plain icon="clock" title={open ? "ยังไม่มีข้อเสนอ" : "ไม่มีข้อเสนอ"}>
+          {j.removedAt ? "ครีเอเตอร์ไม่เห็นประกาศนี้แล้ว จึงยื่นข้อเสนอเข้ามาไม่ได้" : open ? "ครีเอเตอร์จะเห็นประกาศนี้ในหน้างานจากแบรนด์" : "ประกาศนี้ปิดรับไปโดยไม่มีข้อเสนอ ถ้ายังอยากหาครีเอเตอร์ ให้ลงประกาศใหม่"}
         </Empty>
       ) : (
         <ul className="mt-2 divide-y divide-line-2">
@@ -350,7 +352,7 @@ export function JobDetail() {
                   <Tag tone="good">
                     <Mark kind="tick" className="size-3.5" /> รับข้อเสนอนี้แล้ว
                   </Tag>
-                ) : (
+                ) : j.removedAt ? null : (
                   <Button variant={proposals.length === 1 ? "ink" : "line"} onClick={() => void accept(p.id)} disabled={!!busy}>
                     {busy === p.id ? "กำลังสร้างออเดอร์…" : p.price > 0 ? "รับข้อเสนอ ไปหน้าชำระเงิน" : "รับข้อเสนอ"}
                   </Button>
@@ -396,6 +398,8 @@ export function JobDetail() {
         }
       />
 
+      {j.removedAt && <Removed what="job" className="mt-4" />}
+
       <div className={SPLIT}>
         {/* a creator reads the work first; whoever posted it came back for the offers */}
         <div className={LEAD}>{offers || brief}</div>
@@ -410,7 +414,7 @@ export function JobDetail() {
               <Pair name="รับ">{j.creatorsWanted || 1} คน</Pair>
               <Pair name="ส่งงานภายใน">{thDate(j.due)}</Pair>
               <Pair name="ข้อเสนอ">{j.proposalCount} รายการ</Pair>
-              <Pair name="สถานะ">{j.status === "open" ? "เปิดรับข้อเสนอ" : "ปิดรับแล้ว"}</Pair>
+              <Pair name="สถานะ">{j.removedAt ? "ทีม Edity นำออกแล้ว" : open ? "เปิดรับข้อเสนอ" : "ปิดรับแล้ว"}</Pair>
             </dl>
           </Card>
           {offering && (

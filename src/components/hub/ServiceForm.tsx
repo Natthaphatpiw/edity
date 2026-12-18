@@ -7,7 +7,7 @@ import { ChevronLeft, Plus, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
-import { FEES, MARKET_CATEGORIES, PLATFORMS, type HubProfile, type MarketCategory, type Platform, type Service } from "@/lib/api/types";
+import { FEES, MARKET_CATEGORIES, PLATFORMS, REMOVED_NOTES, type HubProfile, type MarketCategory, type Platform, type Service } from "@/lib/api/types";
 import { baht, cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -111,6 +111,14 @@ export function ServiceEdit() {
     return (
       <Page>
         <Empty icon="store" title="ไม่พบบริการนี้ในบัญชีของคุณ" action={<ButtonLink href="/hub/services">กลับไปรายการบริการ</ButtonLink>} />
+      </Page>
+    );
+  if (s.removedAt)
+    return (
+      <Page>
+        <Empty icon="store" title={s.title} action={<ButtonLink href="/hub/services">กลับไปรายการบริการ</ButtonLink>}>
+          {REMOVED_NOTES.service}
+        </Empty>
       </Page>
     );
   return <ServiceForm key={s.id} service={s} profile={profile} />;

@@ -28,6 +28,7 @@ function toneOf(m: CampaignMember) {
   if (!st) return m.status === "applied" ? "sky" : "plain";
   if (st === "completed") return "good";
   if (st === "disputed") return "bad";
+  if (m.order?.stuck) return "plain";
   return st === "awaiting_payment" || st === "draft_submitted" || st === "posted" ? "sky" : "plain";
 }
 
@@ -55,7 +56,7 @@ function Row({ campaign, m, onAction }: { campaign: Campaign; m: CampaignMember;
   const c = m.creator;
   const price = o?.price ?? m.price ?? campaign.budgetPerCreator;
   const st = o && m.status !== "shipped" ? ORDER_STATUS[o.status] : null;
-  const myMove = !!o && ["awaiting_payment", "draft_submitted", "posted"].includes(o.status);
+  const myMove = !!o && !o.stuck && ["awaiting_payment", "draft_submitted", "posted"].includes(o.status);
   const canShip = !!o && (o.status === "in_progress" || o.status === "revision_requested");
 
   return (
@@ -133,11 +134,11 @@ function Row({ campaign, m, onAction }: { campaign: Campaign; m: CampaignMember;
       <div className="flex flex-wrap gap-2 @max-2xl:pl-[7.25rem] @5xl:flex-col @5xl:items-stretch @5xl:gap-1">
         {o ? (
           <ButtonLink href={`/orders/${o.id}`} size="sm" variant={myMove ? "line" : "quiet"} className={myMove ? undefined : quietFirst}>
-            {o.status === "awaiting_payment" ? (c?.demo ? "ซ้อมจ่าย" : "ชำระคนนี้") : o.status === "draft_submitted" ? "ตรวจร่าง" : o.status === "posted" ? "ยืนยันโพสต์" : "เปิดห้องงาน"}
+            {o.stuck ? "ไปต่อไม่ได้ ดูออเดอร์" : o.status === "awaiting_payment" ? (c?.demo ? "ซ้อมจ่าย" : "ชำระคนนี้") : o.status === "draft_submitted" ? "ตรวจร่าง" : o.status === "posted" ? "ยืนยันโพสต์" : "เปิดห้องงาน"}
           </ButtonLink>
         ) : (
           <>
-            {m.status === "applied" && campaign.status !== "completed" && (
+            {m.status === "applied" && campaign.status !== "completed" && !campaign.jobRemoved && (
               <Button variant="line" size="sm" onClick={() => onAction("hire", m)}>
                 จ้างคนนี้
               </Button>

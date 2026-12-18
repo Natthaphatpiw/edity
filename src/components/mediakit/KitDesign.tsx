@@ -39,7 +39,7 @@ export function KitDesign({ kit, services, onSaved }: { kit: PublicMediaKit; ser
     return {
       ...kit,
       creator: { ...cr, mediaKit: cfg },
-      services: cfg.showRateCard ? services.filter((s) => s.status === "published").map((s) => ({ ...s, creator: cr, startingPrice: Math.min(...s.packages.map((p) => p.price)) })) : [],
+      services: cfg.showRateCard ? services.filter((s) => s.status === "published" && !s.removedAt).map((s) => ({ ...s, creator: cr, startingPrice: Math.min(...s.packages.map((p) => p.price)) })) : [],
       avgViewsComputed: cfg.showStats ? avg : 0,
       avgViewsFrom: !cfg.showStats || !avg ? "none" : own ? kit.avgViewsFrom : "platforms",
       totalFollowers: cfg.showStats ? cr.platforms.reduce((s, p) => s + (p.followers || 0), 0) : 0,

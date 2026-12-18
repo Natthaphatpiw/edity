@@ -26,8 +26,9 @@ export function EmployerJobs() {
   const { data, error, reload, setData } = useApi<{ posted: JobPost[] }>("/v1/market/jobs/mine");
   const [showClosed, setShowClosed] = useState(false);
   const posted = data?.posted ?? null;
-  const open = posted?.filter((j) => j.status === "open") ?? [];
-  const closed = posted?.filter((j) => j.status !== "open") ?? [];
+  const removed = posted?.filter((j) => j.removedAt) ?? [];
+  const open = posted?.filter((j) => !j.removedAt && j.status === "open") ?? [];
+  const closed = posted?.filter((j) => !j.removedAt && j.status !== "open") ?? [];
   const addon = useFeatureAddon(open.length > 0);
   const closedOne = (j: JobPost) => data && setData({ ...data, posted: data.posted.map((x) => (x.id === j.id ? j : x)) });
 
@@ -80,6 +81,35 @@ export function EmployerJobs() {
                 </ul>
               )}
             </Card>
+
+            {removed.length > 0 && (
+              <Card aria-labelledby="removed-h">
+                <CardHead
+                  id="removed-h"
+                  title={
+                    <>
+                      ทีม Edity นำออกแล้ว <span className="tnum font-normal text-ink-2">{removed.length}</span>
+                    </>
+                  }
+                  sub="มีแค่คุณที่ยังเห็นประกาศเหล่านี้ จ้างจากประกาศไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม"
+                />
+                <ul className="-mb-3 mt-1.5 divide-y divide-line-2">
+                  {removed.map((j) => (
+                    <li key={j.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+                      <div className="min-w-0 flex-1 basis-60">
+                        <p className="font-medium">{j.title}</p>
+                        <p className="text-sm text-ink-2">
+                          ได้ <span className="tnum">{j.proposalCount}</span> ข้อเสนอ ลงเมื่อ {thDate(j.createdAt)}
+                        </p>
+                      </div>
+                      <ButtonLink href={`/jobs/${j.id}`} variant="line" size="sm">
+                        เปิดดูประกาศ
+                      </ButtonLink>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
 
             {closed.length > 0 && (
               <Card as="section" aria-label="ประกาศที่ปิดรับแล้ว" className="!py-2.5">

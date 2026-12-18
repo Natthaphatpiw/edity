@@ -33,7 +33,7 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
   const [busy, setBusy] = useState(false);
 
   const ready = members.filter((m) => m.status === "applied").length;
-  const unpaid = members.filter((m) => m.order?.status === "awaiting_payment" && !m.creator?.demo).length;
+  const unpaid = members.filter((m) => m.order?.status === "awaiting_payment" && !m.order.stuck && !m.creator?.demo).length;
   const toCheck = members.filter((m) => m.order?.status === "draft_submitted" || m.order?.status === "posted").length;
   const hired = members.filter((m) => m.order).length;
   const ended = c.status === "completed";
@@ -87,9 +87,11 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
               <Button variant="line" onClick={onEdit}>
                 แก้แคมเปญ
               </Button>
-              <Button variant={unpaid || !members.length ? "line" : "ink"} onClick={() => setOpen({ kind: "invite" })}>
-                ชวนครีเอเตอร์
-              </Button>
+              {!c.jobRemoved && (
+                <Button variant={unpaid || !members.length ? "line" : "ink"} onClick={() => setOpen({ kind: "invite" })}>
+                  ชวนครีเอเตอร์
+                </Button>
+              )}
             </>
           )
         }
@@ -98,6 +100,7 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 [&:not(:empty)]:mt-4" aria-live="polite">
         {done && <p className="rounded-2xl bg-good-tint px-4 py-3 font-medium">{done}</p>}
         {error && <Problem>{error}</Problem>}
+        {c.jobRemoved && <p className="rounded-2xl bg-bad-tint px-4 py-3 text-bad">ทีม Edity นำประกาศรับสมัครของแคมเปญนี้ออกแล้ว จึงชวนหรือจ้างคนเพิ่มไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม</p>}
       </div>
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-6 md:gap-5">
@@ -121,7 +124,7 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
               icon="users"
               title={ended ? "แคมเปญนี้จบแล้วโดยไม่ได้จ้างใคร" : "ยังไม่มีครีเอเตอร์ในแคมเปญ"}
               action={
-                ended ? undefined : (
+                ended || c.jobRemoved ? undefined : (
                   <>
                     <Button onClick={() => setOpen({ kind: "invite" })}>ชวนครีเอเตอร์</Button>
                     <ButtonLink href="/employer/find" variant="line">
@@ -131,7 +134,7 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
                 )
               }
             >
-              {ended ? undefined : accepting ? "ประกาศเปิดรับอยู่ คนที่สนใจจะขึ้นที่นี่เอง หรือจะชวนคนที่ชอบก่อนก็ได้" : "ชวนคนที่ชอบได้ทีละหลายคน หรือเปิดรับสมัครบนบอร์ดงาน"}
+              {ended || c.jobRemoved ? undefined : accepting ? "ประกาศเปิดรับอยู่ คนที่สนใจจะขึ้นที่นี่เอง หรือจะชวนคนที่ชอบก่อนก็ได้" : "ชวนคนที่ชอบได้ทีละหลายคน หรือเปิดรับสมัครบนบอร์ดงาน"}
             </Empty>
           </section>
         ) : (
@@ -144,9 +147,9 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
                 </>
               }
               sub={
-                !ended && (ready > 0 || toCheck > 0) ? (
+                !ended && ((ready > 0 && !c.jobRemoved) || toCheck > 0) ? (
                   <>
-                    {ready > 0 && (
+                    {ready > 0 && !c.jobRemoved && (
                       <>
                         <b className="tnum font-semibold text-ink">{ready}</b> คนพร้อมรับงาน กดจ้างคนที่ใช่ได้เลย{" "}
                       </>
@@ -169,11 +172,11 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
           <Card aria-labelledby="post-h" className="@max-4xl:order-first">
             <CardHead id="post-h" title="รับสมัครบนบอร์ดงาน" />
             <p className="mt-0.5 text-sm text-ink-2">
-              {accepting ? "เปิดรับอยู่ ครีเอเตอร์ที่ยื่นเข้ามาจะขึ้นในตารางนี้เอง" : ended ? "ปิดรับแล้ว" : "ปิดอยู่ มีเฉพาะคนที่คุณชวน"}
+              {c.jobRemoved ? "ทีม Edity นำประกาศออกแล้ว เปิดรับสมัครไม่ได้" : accepting ? "เปิดรับอยู่ ครีเอเตอร์ที่ยื่นเข้ามาจะขึ้นในตารางนี้เอง" : ended ? "ปิดรับแล้ว" : "ปิดอยู่ มีเฉพาะคนที่คุณชวน"}
             </p>
             {(c.jobId || !ended) && (
               <div className="mt-4 flex flex-wrap gap-2">
-                {!ended && (
+                {!ended && !c.jobRemoved && (
                   <Button variant="line" disabled={busy} onClick={() => void patch({ publish: !accepting }, accepting ? "ปิดรับสมัครแล้ว" : "เปิดรับสมัครบนบอร์ดงานแล้ว")}>
                     {accepting ? "ปิดรับสมัคร" : "เปิดรับสมัคร"}
                   </Button>

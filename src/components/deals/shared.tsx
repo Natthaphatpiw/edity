@@ -6,7 +6,7 @@ import { Check, Copy } from "lucide-react";
 import { api, needsPlan, outOfCredits } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import type { CreatorProfile, JobPost, Order, OrderAction, ScriptComplianceFlag } from "@/lib/api/types";
-import { AD_RIGHTS_DAYS } from "@/lib/api/types";
+import { AD_RIGHTS_DAYS, SOURCE_REMOVED } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { hasBrief, readBrief } from "@/lib/market/brief";
 import { cn } from "@/lib/util/format";
@@ -75,9 +75,10 @@ export const needsSpark = (o: Pick<Order, "sparkAdsDays" | "needsPost">) => !!o.
 /** a tip that sends people to the chat, left out when one side blocked the other and the chat is closed */
 export const chatTip = (o: Pick<Order, "chatClosed">, tip: string) => (o.chatClosed ? "" : ` ${tip}`);
 
-/** blocked before any money moved: what the lists say instead of "pay" or "wait for the money" */
-export const STUCK = "ไปต่อไม่ได้เพราะแชตปิดอยู่ ยกเลิกออเดอร์นี้ได้";
-export const isStuck = (o: Pick<Order, "chatClosed" | "status">) => !!o.chatClosed && o.status === "awaiting_payment";
+/** blocked, or its service or job post taken down, before any money moved: it can only be cancelled */
+export const isStuck = (o: Pick<Order, "chatClosed" | "sourceRemoved" | "status">) => (!!o.chatClosed || !!o.sourceRemoved) && o.status === "awaiting_payment";
+/** what the lists say about it instead of "pay" or "wait for the money" */
+export const stuckText = (o: Pick<Order, "sourceRemoved" | "serviceId">) => (o.sourceRemoved ? SOURCE_REMOVED[o.serviceId ? "service" : "job"] : "ไปต่อไม่ได้เพราะแชตปิดอยู่ ยกเลิกออเดอร์นี้ได้");
 
 /** ad rights in plain words */
 export const adRights = (days: number | undefined) => (!days ? "ไม่รวมสิทธิ์ยิงแอด" : days === 365 ? "ยิงแอดได้ 1 ปี" : `ยิงแอดได้ ${days} วัน`);

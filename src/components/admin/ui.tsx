@@ -290,6 +290,12 @@ export function describeAction(a: { action: string; detail: Record<string, unkno
     const what = REPORT_TARGETS[d.target as ReportTarget] ?? "เนื้อหา";
     return `ตอบรายงานเรื่อง${what} (${REPORT_REASONS[d.reason as ReportReason] ?? String(d.reason)}) ${REPORT_OUTCOMES[d.outcome as ReportOutcome] ?? String(d.outcome)}${tail(d.note)}`;
   }
+  if (a.action === "takedown" || a.action === "restore" || a.action === "report_chat") {
+    const what = REPORT_TARGETS[d.target as ReportTarget] ?? "เนื้อหา";
+    const why = `จากรายงานเรื่อง${REPORT_REASONS[d.reason as ReportReason] ?? String(d.reason)}`;
+    if (a.action === "report_chat") return `เปิดดูแชตรอบข้อความที่ถูกรายงาน ${why}${tail(d.title, d.order)}`;
+    return `${a.action === "takedown" ? `นำ${what}ออก` : `เอา${what}กลับมาแสดง`} ${why}${tail(d.id)}`;
+  }
   if (a.action === "royalty") return `แบ่งส่วนแบ่งเทมเพลตเดือน ${String(d.month)} ${money(d.poolThb)} ให้ ${Number(d.authors ?? 0)} คน`;
   return a.action;
 }

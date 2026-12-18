@@ -14,7 +14,7 @@ import { isStoredFile } from "@/lib/api/blob-upload";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { OrderDelivery, OrderEvent, OrderMessage, OrderParty, OrderStatus } from "@/lib/api/types";
-import { FEES } from "@/lib/api/types";
+import { FEES, REMOVED_NOTES } from "@/lib/api/types";
 import { ORDER_PATH, ORDER_STATUS } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -454,12 +454,13 @@ function Chat({ d, canCreator, onChange, onBlocked }: { d: RoomData; canCreator:
             </p>
           ) : (
             <div key={x.m.id} className={cn("flex flex-col", x.m.from === me ? "items-end" : "items-start")}>
-              <p className={cn("max-w-[82%] whitespace-pre-line break-words rounded-2xl px-4 py-2.5 text-base", x.m.from === me ? "rounded-br-md bg-ink text-white" : "rounded-bl-md bg-n-100 text-ink")}>{x.m.text}</p>
+              <p className={cn("max-w-[82%] whitespace-pre-line break-words rounded-2xl px-4 py-2.5 text-base", x.m.removedAt ? "bg-n-100 text-ink-2" : x.m.from === me ? "bg-ink text-white" : "bg-n-100 text-ink", x.m.from === me ? "rounded-br-md" : "rounded-bl-md")}>{x.m.text}</p>
+              {x.m.removedAt && <p className="mt-1 max-w-[82%] px-1 text-xs text-bad">{REMOVED_NOTES.message}</p>}
               <div className="mt-1 flex items-center gap-1 px-1 text-xs text-ink-2">
                 <span>
                   {x.m.from === "buyer" ? o.buyerName : o.creatorName} <span className="tnum ml-1">{thDate(x.m.at, true)}</span>
                 </span>
-                {x.m.from !== d.party && !d.actingAsDemoCreator && (
+                {x.m.from !== d.party && !d.actingAsDemoCreator && !x.m.removedAt && (
                   <ReportButton what={{ target: "message", id: x.m.id, orderId: o.id, name: x.m.text }} person={person} label="รายงานข้อความนี้" onBlocked={onBlocked} className="-my-1.5" />
                 )}
               </div>

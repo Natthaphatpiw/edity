@@ -23,7 +23,7 @@ import { Modal, Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/ui/PageHead";
 import { Face, listRow } from "@/components/market/Cover";
 import { DealForm, dealMessage, dealUrl } from "./DealForm";
-import { adRights, BriefFacts, Confirm, CopyButton, isStuck, needsSpark, STUCK, THREE_HOOKS_LABEL } from "./shared";
+import { adRights, BriefFacts, Confirm, CopyButton, isStuck, needsSpark, stuckText, THREE_HOOKS_LABEL } from "./shared";
 import { Facts } from "@/components/ui/Facts";
 
 export function HubDeals() {
@@ -350,7 +350,7 @@ function Answer({ i, accept, onClose, onDone }: { i: CampaignInvite; accept: boo
 
 /** what the creator does next; `mine` = the order is waiting for them */
 function creatorNext(o: Order): { mine?: boolean; text: string } {
-  if (isStuck(o)) return { text: STUCK };
+  if (isStuck(o)) return { text: stuckText(o) };
   switch (o.status) {
     case "awaiting_payment":
       return { text: "รอแบรนด์ชำระเงิน ยังไม่ต้องเริ่มทำ" };

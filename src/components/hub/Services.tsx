@@ -18,6 +18,7 @@ import { Mark } from "@/components/ui/Marks";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { Empty } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
+import { Removed, RemovedTag } from "@/components/safety/Removed";
 import { myFeePct } from "./finance/rates";
 
 const MAX = 12;
@@ -98,10 +99,13 @@ export function ServiceList() {
                 const st = SERVICE_STATUS[s.status];
                 const from = s.packages.length ? Math.min(...s.packages.map((p) => p.price)) : 0;
                 const working = busy === s.id;
-                const live = s.status === "published";
+                const removed = !!s.removedAt;
+                const live = s.status === "published" && !removed;
+                // what was taken down cannot be edited: its name opens the page as it was
+                const href = removed ? `/hire/services/${s.id}` : `/hub/services/${s.id}`;
                 return (
                   <li key={s.id} className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-4 gap-y-3 py-4 @2xl:grid-cols-[148px_minmax(0,1fr)] @2xl:gap-x-5">
-                    <Link href={`/hub/services/${s.id}`} className={cn("grid aspect-[4/3] w-full place-items-center self-start overflow-hidden rounded-2xl bg-n-100 @2xl:row-span-2", !live && "opacity-70")} tabIndex={-1} aria-hidden>
+                    <Link href={href} className={cn("grid aspect-[4/3] w-full place-items-center self-start overflow-hidden rounded-2xl bg-n-100 @2xl:row-span-2", !live && "opacity-70")} tabIndex={-1} aria-hidden>
                       {s.cover ? (
                         // eslint-disable-next-line @next/next/no-img-element -- a picture the creator uploaded, served from the API
                         <img src={s.cover} alt="" className="h-full w-full object-cover" />
@@ -111,14 +115,18 @@ export function ServiceList() {
                     </Link>
                     <div className="flex min-w-0 flex-col gap-x-6 gap-y-1.5 @lg:flex-row @lg:items-start @lg:justify-between">
                       <div className="min-w-0">
-                        <Link href={`/hub/services/${s.id}`} className="line-clamp-2 text-lg font-medium hover:text-sky-deep">
+                        <Link href={href} className="line-clamp-2 text-lg font-medium hover:text-sky-deep">
                           {s.title}
                         </Link>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
-                          <Tag tone={live ? "good" : "plain"}>
-                            <Mark kind={st.mark} className="!size-3.5" />
-                            {st.label}
-                          </Tag>
+                          {removed ? (
+                            <RemovedTag />
+                          ) : (
+                            <Tag tone={live ? "good" : "plain"}>
+                              <Mark kind={st.mark} className="!size-3.5" />
+                              {st.label}
+                            </Tag>
+                          )}
                           <Facts as="span" className="tnum">
                             {MARKET_CATEGORIES[s.category]}
                             {s.orders > 0 ? `ขายแล้ว ${s.orders} ครั้ง` : "ยังไม่มีออเดอร์"}
@@ -143,14 +151,17 @@ export function ServiceList() {
                         </>
                       ) : (
                         <>
-                          {!live && (
+                          {removed && <Removed what="service" />}
+                          {!live && !removed && (
                             <Button size="sm" disabled={working || !profileOpen} title={profileOpen ? undefined : "เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย"} onClick={() => void act(s, { publish: true })}>
                               เปิดขาย
                             </Button>
                           )}
-                          <ButtonLink size="sm" variant="line" href={`/hub/services/${s.id}`}>
-                            แก้ไข
-                          </ButtonLink>
+                          {!removed && (
+                            <ButtonLink size="sm" variant="line" href={href}>
+                              แก้ไข
+                            </ButtonLink>
+                          )}
                           {live && (
                             <Button size="sm" variant="line" disabled={working} onClick={() => void act(s, { status: "paused" })}>
                               ปิดการขายชั่วคราว
@@ -177,7 +188,7 @@ export function ServiceList() {
         )}
         {items && items.length >= MAX && <p className="mt-3 px-1 text-sm text-ink-2">ลงบริการได้สูงสุด {MAX} รายการ ลบหรือรวมรายการที่ไม่ใช้ก่อนเพิ่มใหม่</p>}
       </div>
-      {profileOpen && items?.some((s) => s.status === "published") && <Boost />}
+      {profileOpen && items?.some((s) => s.status === "published" && !s.removedAt) && <Boost />}
     </Page>
   );
 }

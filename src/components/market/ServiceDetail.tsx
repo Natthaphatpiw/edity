@@ -31,6 +31,7 @@ import { SaveBar } from "@/components/ui/SaveBar";
 import { Field, Switch, areaClass } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { AdRightsPicker } from "@/components/deals/shared";
+import { Removed } from "@/components/safety/Removed";
 import { ReportButton, SafetyMenu } from "@/components/safety/SafetyMenu";
 import { Face, Verified } from "./Cover";
 import { SampleCover } from "./SampleCover";
@@ -129,6 +130,8 @@ function View({ d }: { d: Data }) {
       <Crumb href="/hire" up="จ้างครีเอเตอร์">
         {MARKET_CATEGORIES[s.category]}
       </Crumb>
+
+      {s.removedAt && <Removed what="service" className="mt-2" />}
 
       <div className={cn(SPLIT, "!mt-2")}>
         <div className={LEAD}>
@@ -259,7 +262,7 @@ function View({ d }: { d: Data }) {
           {ownService ? (
             <>
               <p className="tnum text-3xl font-semibold">{baht(pkg.price)}</p>
-              <p className="mt-1 text-base text-n-700">นี่คือบริการของคุณ</p>
+              <p className="mt-1 text-base text-n-700">{s.removedAt ? "บริการนี้ไม่ได้ขายอยู่" : "นี่คือบริการของคุณ"}</p>
             </>
           ) : (
             <>
@@ -335,17 +338,19 @@ const SUB = { response: "ตอบไว", service: "บริการ", skill:
 
 /** what people who hired said; `scores` adds the average for each side of the work */
 export function ReviewList({ reviews, scores }: { reviews: Review[]; scores?: boolean }) {
+  // one that was taken down is here only for whoever wrote it, and counts in nothing
+  const counted = reviews.filter((r) => !r.removedAt);
   return (
     <Card aria-labelledby="rev-h">
       <CardHead id="rev-h" title="รีวิวล่าสุด" />
       {reviews.length === 0 && <p className="mt-1 text-sm text-ink-2">ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น</p>}
-      {scores && reviews.length > 0 && (
+      {scores && counted.length > 0 && (
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl bg-n-100 px-4 py-3.5 @xl:grid-cols-4">
           {(Object.keys(SUB) as (keyof typeof SUB)[]).map((k) => (
             <div key={k} className="flex flex-col text-sm">
               <dt className="text-ink-2">{SUB[k]}</dt>
               <dd className="order-first text-lg">
-                <Stars value={reviews.reduce((a, r) => a + r.scores[k], 0) / reviews.length} />
+                <Stars value={counted.reduce((a, r) => a + r.scores[k], 0) / counted.length} />
               </dd>
             </div>
           ))}
@@ -358,9 +363,10 @@ export function ReviewList({ reviews, scores }: { reviews: Review[]; scores?: bo
               <b className="text-base font-medium">{r.buyerName}</b>
               <Stars value={r.rating} size={13} />
               <span className="ml-auto text-ink-2">{thDate(r.at)}</span>
-              <ReportButton what={{ target: "review", id: r.id, name: r.text || `รีวิวของ ${r.buyerName}` }} label={`รายงานรีวิวของ ${r.buyerName}`} className="-my-2 -mr-2" />
+              {!r.removedAt && <ReportButton what={{ target: "review", id: r.id, name: r.text || `รีวิวของ ${r.buyerName}` }} label={`รายงานรีวิวของ ${r.buyerName}`} className="-my-2 -mr-2" />}
             </div>
-            <p className="mt-1 max-w-[68ch] text-base">{r.text}</p>
+            <p className={cn("mt-1 max-w-[68ch] text-base", r.removedAt && "text-ink-2")}>{r.text}</p>
+            {r.removedAt && <Removed what="review" className="mt-2" />}
           </li>
         ))}
       </ul>

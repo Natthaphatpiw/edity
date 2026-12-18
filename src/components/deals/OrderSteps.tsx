@@ -16,6 +16,7 @@ import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
 import { chipClass } from "@/components/ui/Pick";
 import { Field, areaClass, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
+import { Removed } from "@/components/safety/Removed";
 import { OpenProject, SparkForm, Terms, TrackingForm } from "./OrderPanels";
 import { adRights, chatTip, Confirm, CopyButton, isStuck, needsSpark, useOrderAction, type RoomData } from "./shared";
 
@@ -152,12 +153,13 @@ function PayStep({ d, onChange }: StepProps) {
   );
 }
 
-/** one side blocked the other before any money moved: the order can only be called off */
+/** one side blocked the other, or an admin took the service or the post down, before any money moved: the order can only be called off */
 function ClosedBeforePay({ d, onChange }: StepProps) {
   const [calling, setCalling] = useState(false);
+  const o = d.order;
   return (
     <>
-      <Head title="ออเดอร์นี้ไปต่อไม่ได้">{d.order.blockId ? "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" : "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย"}</Head>
+      <Head title="ออเดอร์นี้ไปต่อไม่ได้">{o.sourceRemoved ? `ทีม Edity นำ${o.serviceId ? "บริการ" : "ประกาศงาน"}ของออเดอร์นี้ออกก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย` : o.blockId ? "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" : "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย"}</Head>
       <div className={ACTIONS}>
         <Button variant="line" className={WIDE} onClick={() => setCalling(true)}>
           {ACTION_LABEL.cancel}
@@ -619,9 +621,12 @@ function AfterBuyer({ d, onChange }: StepProps) {
         </After>
       </ul>
       {o.review ? (
-        <p className="mt-3 rounded-2xl bg-n-100 px-4 py-3 text-base">
-          คุณให้ {o.review.rating.toFixed(1)} ดาว: “{o.review.text}”
-        </p>
+        <>
+          <p className={cn("mt-3 rounded-2xl bg-n-100 px-4 py-3 text-base", o.review.removedAt && "text-ink-2")}>
+            คุณให้ {o.review.rating.toFixed(1)} ดาว: “{o.review.text}”
+          </p>
+          {o.review.removedAt && <Removed what="review" className="mt-2" />}
+        </>
       ) : (
         <ReviewForm d={d} onChange={onChange} />
       )}
