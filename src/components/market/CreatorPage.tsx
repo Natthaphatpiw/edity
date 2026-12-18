@@ -27,6 +27,7 @@ import { Face, Verified } from "./Cover";
 import { topPlatform } from "./CreatorCard";
 import { ReviewList, Stars, WorkRecord } from "./ServiceDetail";
 import { Crumb, LEAD, NotHere, PHONE_BAR, REST, SIDE, SPLIT, SplitSkeleton } from "./Shape";
+import { ShareButton } from "@/components/ui/CopyButton";
 
 type Data = {
   creator: CreatorProfile;
@@ -140,15 +141,17 @@ function View({ d }: { d: Data }) {
                   {`เข้าร่วม ${thDate(c.joinedAt)}`}
                 </Facts>
               </div>
-              {!mine && (
-                <SafetyMenu
-                  className="-mr-2 self-start"
-                  report={{ target: "user", id: c.id, name: c.name }}
-                  reportLabel="รายงานโปรไฟล์นี้"
-                  person={c.demo ? undefined : { id: c.id, name: c.name }}
-                  onBlocked={() => router.push("/hire")}
-                />
-              )}
+              <div className="-mr-2 flex shrink-0 self-start max-sm:flex-col-reverse">
+                {!c.demo && c.status === "published" && <ShareButton icon path={`/hire/creators/${c.handle}`} title={c.name} />}
+                {!mine && (
+                  <SafetyMenu
+                    report={{ target: "user", id: c.id, name: c.name }}
+                    reportLabel="รายงานโปรไฟล์นี้"
+                    person={c.demo ? undefined : { id: c.id, name: c.name }}
+                    onBlocked={() => router.push("/hire")}
+                  />
+                )}
+              </div>
             </div>
             {c.tagline && <p className="mt-5 text-lg font-medium">{c.tagline}</p>}
             <p className={cn("max-w-[66ch] whitespace-pre-line text-base", c.tagline ? "mt-1" : "mt-5")}>{c.bio}</p>

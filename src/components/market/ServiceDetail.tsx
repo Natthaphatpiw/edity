@@ -41,6 +41,7 @@ import { SampleCover } from "./SampleCover";
 import { ServiceRows } from "./ServiceCard";
 import { Crumb, LEAD, NotHere, PHONE_BAR, REST, SIDE, SPLIT, SplitSkeleton } from "./Shape";
 import { useSubmit } from "@/lib/util/use-submit";
+import { ShareButton } from "@/components/ui/CopyButton";
 
 type Data = {
   service: Service;
@@ -141,15 +142,17 @@ function View({ d }: { d: Data }) {
               <h1 id="svc-h" className="min-w-0 text-2xl font-semibold md:text-3xl">
                 {s.title}
               </h1>
-              {!ownService && (
-                <SafetyMenu
-                  className="-mr-2 -mt-1"
-                  report={{ target: "service", id: s.id, name: s.title }}
-                  reportLabel="รายงานบริการนี้"
-                  person={c.demo ? undefined : { id: c.id, name: c.name }}
-                  onBlocked={() => router.push("/hire")}
-                />
-              )}
+              <div className="-mr-2 -mt-1 flex shrink-0">
+                {!c.demo && !s.removedAt && s.status === "published" && <ShareButton icon path={`/hire/services/${s.id}`} title={s.title} />}
+                {!ownService && (
+                  <SafetyMenu
+                    report={{ target: "service", id: s.id, name: s.title }}
+                    reportLabel="รายงานบริการนี้"
+                    person={c.demo ? undefined : { id: c.id, name: c.name }}
+                    onBlocked={() => router.push("/hire")}
+                  />
+                )}
+              </div>
             </div>
             <div className="mt-3 flex items-center gap-3">
               <Face name={c.name} image={c.avatar} size={48} />
