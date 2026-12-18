@@ -8,6 +8,7 @@ import { Field, Switch, areaClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { BLOCKED_HREF, BLOCK_MEANS } from "./BlockDialog";
 import type { Person } from "./SafetyMenu";
+import { because, useSubmit } from "@/lib/util/use-submit";
 
 export interface Reportable {
   target: ReportTarget;
@@ -24,31 +25,24 @@ const TITLE: Record<ReportTarget, string> = {
   job: "รายงานประกาศงาน",
   service: "รายงานบริการ",
   review: "รายงานรีวิว",
-};
   template: "รายงานเทมเพลต",
   style_pack: "รายงาน Style Pack",
+};
 
 export function ReportDialog({ what, person, onClose, onBlocked }: { what: Reportable; person?: Person; onClose: () => void; onBlocked?: () => void }) {
   const group = useId();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [block, setBlock] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, error: err, setError: setErr, run } = useSubmit();
   const [sent, setSent] = useState<ReportAnswer | null>(null);
-  const [err, setErr] = useState<string | null>(null);
 
   const send = async () => {
     if (!reason) return setErr("เลือกเหตุผลก่อนส่ง");
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       const body: ReportRequest = { target: what.target, id: what.id, orderId: what.orderId, reason, note: note.trim() || undefined, block: block || undefined };
-      setSent(await api<ReportAnswer>("/v1/safety/reports", { body }));
-    } catch (e) {
-      setErr(`ส่งรายงานไม่สำเร็จ ${(e as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
+      setSent(await api<ReportAnswer>("/v1/safety/reports", { body }).catch(because("ส่งรายงานไม่สำเร็จ")));
+    });
   };
   const leave = () => {
     onClose();
@@ -88,8 +82,8 @@ export function ReportDialog({ what, person, onClose, onBlocked }: { what: Repor
           <Button variant="quiet" onClick={onClose} disabled={busy}>
             ยังก่อน
           </Button>
-          <Button onClick={() => void send()} disabled={busy || !reason}>
-            {busy ? "กำลังส่ง…" : "ส่งรายงาน"}
+          <Button onClick={() => void send()} busy={busy} disabled={!reason}>
+            ส่งรายงาน
           </Button>
         </>
       }

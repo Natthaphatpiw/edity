@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Check } from "lucide-react";
-import { api, ApiError, signInHref } from "@/lib/api/client";
+import { api, signInHref } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import { REVIEW_TAGS, type CreatorVideo, type ReviewComment, type ReviewLink, type ReviewRoomData, type ReviewTag } from "@/lib/api/types";
 import { editClip } from "@/lib/clips/library";
@@ -20,10 +20,12 @@ import { Duo, type DuoName } from "@/components/ui/Duo";
 import { Logo } from "@/components/ui/Logo";
 import { PageHead } from "@/components/ui/PageHead";
 import { SkyTop } from "@/components/ui/SkyTop";
-import { CopyButton } from "@/components/clips/ReviewForm";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { JobStatus, useJob } from "@/components/clips/useJob";
 import { areaClass, Chips, Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useSubmit } from "@/lib/util/use-submit";
 
 const NAME_KEY = "edity:review-name";
 const passKey = (token: string) => `edity:review-pass:${token}`;
@@ -93,7 +95,7 @@ export function ReviewRoom() {
   if (!room)
     return (
       <Plain title="กำลังเปิดคลิป…">
-        <div className="h-40 animate-pulse rounded-2xl bg-n-100 motion-reduce:animate-none" aria-busy />
+        <Skeleton className="h-40" aria-busy />
       </Plain>
     );
   if (room.locked || !room.review) return <Locked room={room} token={token} onOpen={setRoom} />;
@@ -126,21 +128,14 @@ function Plain({ title, icon, children }: { title: string; icon?: DuoName; child
 
 function Locked({ room, token, onOpen }: { room: ReviewRoomData; token: string; onOpen: (r: ReviewRoomData) => void }) {
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { busy, error: err, run } = useSubmit();
   const unlock = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       const r = await api<{ room: ReviewRoomData; pass?: string }>(`/v1/reviews/${encodeURIComponent(token)}/unlock`, { body: { password } });
       if (r.pass) store("session", passKey(token), r.pass);
       onOpen(r.room);
-    } catch (x) {
-      setErr((x as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   if (room.locked === "expired")
     return (
@@ -169,8 +164,8 @@ function Locked({ room, token, onOpen }: { room: ReviewRoomData; token: string; 
         <Field label="รหัสผ่าน" hint="ขอจากคนที่ส่งลิงก์ให้คุณ" error={err}>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="off" className={inputClass} />
         </Field>
-        <Button type="submit" size="lg" disabled={busy || !password}>
-          {busy ? "กำลังเปิด…" : "เปิดดูคลิป"}
+        <Button type="submit" size="lg" busy={busy} disabled={!password}>
+          เปิดดูคลิป
         </Button>
       </form>
     </Plain>
@@ -209,7 +204,7 @@ function Room({ room, token, call, onRoom }: { room: OpenRoom; token: string; ca
           กลับไปหน้างาน
         </ButtonLink>
       )}
-      {owner && <CopyButton size="sm" text={typeof window === "undefined" ? "" : `${window.location.origin}/review/${token}`} />}
+      {owner && <CopyButton label="คัดลอกลิงก์" text={() => `${window.location.origin}/review/${token}`} />}
     </>
   );
 
@@ -299,23 +294,16 @@ function ViewerPanel({ room, token, current, call, onRoom }: { room: OpenRoom; t
   const [ask, setAsk] = useState<"approve" | "changes" | null>(null);
   const [name, setName] = useState(() => stored("local", NAME_KEY));
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { busy, error: err, setError: setErr, run } = useSubmit();
   const pins = current.filter((c) => c.authorRole === "client").length;
   const approved = !!review.approvedAt;
 
   const send = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       if (name.trim()) store("local", NAME_KEY, name.trim());
       onRoom(ask === "approve" ? await call<ReviewRoomData>("/approve", { body: { name: name.trim() } }) : await call<ReviewRoomData>("/changes", { body: { note: note.trim() } }));
       setAsk(null);
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   if (review.released && room.downloadUrl)
@@ -401,8 +389,8 @@ function ViewerPanel({ room, token, current, call, onRoom }: { room: OpenRoom; t
               <Button variant="quiet" onClick={() => setAsk(null)} disabled={busy}>
                 ยังก่อน
               </Button>
-              <Button onClick={() => void send()} disabled={busy || (ask === "approve" && !user && !name.trim()) || (ask === "changes" && !pins && note.trim().length < 5)}>
-                {busy ? "กำลังส่ง…" : ask === "approve" ? "อนุมัติ" : "ส่งให้แก้"}
+              <Button onClick={() => void send()} busy={busy} disabled={(ask === "approve" && !user && !name.trim()) || (ask === "changes" && !pins && note.trim().length < 5)}>
+                {ask === "approve" ? "อนุมัติ" : "ส่งให้แก้"}
               </Button>
             </>
           }
@@ -465,8 +453,7 @@ function OwnerPanel({ room, current, onRoom }: { room: OpenRoom; current: Review
   const router = useRouter();
   const { job, error, run, cancel } = useJob();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const open = useSubmit();
   const todo = current.filter((c) => c.authorRole === "client" && !c.resolved);
   const next = `/hub/videos?clip=${encodeURIComponent(review.videoId ?? "")}${order ? `&order=${encodeURIComponent(order.id)}` : ""}`;
 
@@ -481,17 +468,11 @@ function OwnerPanel({ room, current, onRoom }: { room: OpenRoom; current: Review
       router.push("/editor");
     });
   const release = async (released: boolean) => {
-    setBusy(true);
-    setErr(null);
-    try {
+    await open.run(async () => {
       const r = await api<{ review: ReviewLink }>(`/v1/reviews/${review.id}/release`, { body: { released } });
       onRoom({ ...room, review: { ...review, released: r.review.released } });
       setAsking(false);
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "ทำไม่สำเร็จ ลองอีกครั้ง");
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const state = review.released
@@ -524,11 +505,11 @@ function OwnerPanel({ room, current, onRoom }: { room: OpenRoom; current: Review
           </Button>
         )}
         {!order && (review.released ? (
-          <Button variant="line" onClick={() => void release(false)} disabled={busy}>
+          <Button variant="line" onClick={() => void release(false)} busy={open.busy}>
             หยุดปล่อยไฟล์จริง
           </Button>
         ) : (
-          <Button variant={review.approvedAt ? "ink" : "quiet"} onClick={() => (setErr(null), setAsking(true))}>
+          <Button variant={review.approvedAt ? "ink" : "quiet"} onClick={() => (open.setError(null), setAsking(true))}>
             ปล่อยไฟล์จริง
           </Button>
         ))}
@@ -546,25 +527,25 @@ function OwnerPanel({ room, current, onRoom }: { room: OpenRoom; current: Review
       <div className="mt-3 empty:hidden">
         <JobStatus job={job} error={error} cancel={cancel} />
       </div>
-      {!asking && <Problem className="mt-3">{err}</Problem>}
+      {!asking && <Problem className="mt-3">{open.error}</Problem>}
       {asking && (
         <Modal
           title="ปล่อยไฟล์จริงให้ลูกค้า"
-          busy={busy}
+          busy={open.busy}
           onClose={() => setAsking(false)}
           footer={
             <>
-              <Button variant="quiet" onClick={() => setAsking(false)} disabled={busy}>
+              <Button variant="quiet" onClick={() => setAsking(false)} disabled={open.busy}>
                 ยังก่อน
               </Button>
-              <Button onClick={() => void release(true)} disabled={busy}>
-                {busy ? "กำลังปล่อย…" : "ปล่อยไฟล์"}
+              <Button onClick={() => void release(true)} busy={open.busy}>
+                ปล่อยไฟล์
               </Button>
             </>
           }
         >
           <p className="text-base">ทุกคนที่เปิดลิงก์นี้ได้จะดาวน์โหลดคลิปแบบไม่มีลายน้ำได้ทันที ควรทำหลังได้รับเงินครบแล้ว</p>
-          <Problem className="mt-3">{err}</Problem>
+          <Problem className="mt-3">{open.error}</Problem>
         </Modal>
       )}
     </Card>
@@ -599,26 +580,19 @@ function Comments({
   const [tag, setTag] = useState<ReviewTag | "">("");
   const [time, setTime] = useState<number | null>(null);
   const [name, setName] = useState(() => stored("local", NAME_KEY));
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { button, error: err, setError: setErr, run } = useSubmit();
   const when = time ?? at;
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       if (name.trim()) store("local", NAME_KEY, name.trim());
       const r = await call<{ comment: ReviewComment }>("/comments", { body: { timeSec: when, authorName: name.trim(), tag, text: text.trim() } });
       onComment(r.comment);
       setText("");
       setTag("");
       setTime(null);
-    } catch (x) {
-      setErr((x as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   const tick = async (c: ReviewComment) => {
     onComment({ ...c, resolved: !c.resolved });
@@ -700,8 +674,8 @@ function Comments({
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="ชื่อของคุณ" aria-label="ชื่อของคุณ" autoComplete="name" className={cn(inputClass, "mt-2")} />
           )}
           <Problem className="mt-2">{err}</Problem>
-          <Button type="submit" variant="sky" className="mt-3" disabled={busy || !text.trim() || (!user && !name.trim())}>
-            {busy ? "กำลังส่ง…" : "ปักคอมเมนต์"}
+          <Button type="submit" variant="sky" className="mt-3" {...button} disabled={!text.trim() || (!user && !name.trim())}>
+            ปักคอมเมนต์
           </Button>
         </form>
       )}

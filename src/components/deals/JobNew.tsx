@@ -21,10 +21,13 @@ import { Card, Pair } from "@/components/ui/Card";
 import { Options } from "@/components/ui/Pick";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Select } from "@/components/market/HireBrowse";
-import { Chips, Empty, Field, Group, NumberInput, Switch, areaClass, focusFirstInvalid, inputClass } from "@/components/workspace/form";
+import { Chips, Empty, Field, Group, NumberInput, Switch, areaClass, focusFirstInvalid, inputClass, Stepper } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { AdRightsPicker, AiProblem, ComplianceHints, EVERGREEN_LABEL, EVERGREEN_SUB, RUSH_DAYS, THREE_HOOKS_LABEL, THREE_HOOKS_SUB } from "./shared";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { badSite, tooShort, useChecks } from "@/lib/util/checks";
+import { useSubmit } from "@/lib/util/use-submit";
 
 const GOALS = Object.entries(JOB_GOAL) as [CampaignGoal, (typeof JOB_GOAL)[CampaignGoal]][];
 const PLATFORM_OPTIONS = Object.entries(PLATFORMS) as [Platform, string][];
@@ -72,7 +75,7 @@ const blank = () => ({
   retainer: false,
   budgetMin: "",
   budgetMax: "",
-  creatorsWanted: "1",
+  creatorsWanted: 1,
   followerMin: "",
   due: dayFromNow(14),
   usageRights: "",
@@ -120,14 +123,8 @@ function JobForm() {
   const [before, setBefore] = useState<Form | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [aiErr, setAiErr] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [bad, setBad] = useState<Partial<Record<JobField, string>>>({});
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
-    setF((x) => ({ ...x, [k]: v }));
-    const field = (k === "budgetMin" || k === "budgetMax" ? "budget" : k) as JobField;
-    if (bad[field]) setBad((b) => ({ ...b, [field]: undefined }));
-  };
+  const send = useSubmit();
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
 
   // the kind of work already says how it is paid; only paid work can also be monthly
   const dealType: DealType = f.goal === "affiliate" ? "affiliate" : f.goal === "barter" ? "barter" : f.retainer ? "retainer" : "paid";
@@ -140,12 +137,28 @@ function JobForm() {
       // a clip made for ads is no use without the right to run it
       sparkAdsDays: goal === "ugc_ads" && x.sparkAdsDays === 0 ? 30 : x.sparkAdsDays,
     }));
-    setBad((b) => ({ ...b, budget: undefined }));
   };
+
+  const min = Number(f.budgetMin) || 0;
+  const max = Number(f.budgetMax) || 0;
+  const c = useChecks<JobField>({
+    brandName: !employer && f.brandName.trim().length < 2 && "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร",
+    product: f.product.trim().length < 2 && "ใส่ชื่อสินค้าหรือบริการ",
+    title: tooShort(f.title, 8),
+    body: tooShort(f.body, 20),
+    platforms: !f.platforms.length && "เลือกอย่างน้อย 1 ช่องทาง",
+    deliverables: !lines(f.deliverables, 8).length && "ใส่อย่างน้อย 1 ข้อ",
+    referenceUrl: badSite(f.referenceUrl) && "ลิงก์นี้ใช้ไม่ได้ วางลิงก์คลิปทั้งลิงก์ หรือเว้นว่างไว้",
+    budget:
+      max > 0 && min > max
+        ? "งบต่ำสุดมากกว่างบสูงสุด สลับตัวเลขให้ถูก"
+        : (dealType === "paid" || dealType === "retainer") && max <= 0 && min <= 0 && "ใส่งบที่จ่ายได้ต่อครีเอเตอร์ 1 คน",
+    due: !f.due ? "เลือกวันที่ต้องการให้ส่งงาน" : f.due < today && "วันส่งงานผ่านมาแล้ว เลือกวันใหม่",
+  });
 
   const writeDraft = async () => {
     if (f.product.trim().length < 2) {
-      setBad((b) => ({ ...b, product: "ใส่ชื่อสินค้าก่อน AI จะได้เขียนถูก" }));
+      c.show(["product"]);
       focusFirstInvalid(root.current);
       return;
     }
@@ -166,7 +179,6 @@ function JobForm() {
       });
       setBefore(f);
       setDraft(r.draft);
-      setBad({});
       setF((x) => ({
         ...x,
         title: r.draft.title.slice(0, 100),
@@ -183,28 +195,12 @@ function JobForm() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy) return;
-    const min = Number(f.budgetMin) || 0;
-    const max = Number(f.budgetMax) || 0;
     let referenceUrl = f.referenceUrl.trim();
     if (referenceUrl && !/^https?:\/\//i.test(referenceUrl)) referenceUrl = `https://${referenceUrl}`;
-    const b: typeof bad = {};
-    if (!employer && f.brandName.trim().length < 2) b.brandName = "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร";
-    if (f.product.trim().length < 2) b.product = "ใส่ชื่อสินค้าหรือบริการ";
-    if (f.title.trim().length < 8) b.title = "หัวข้อสั้นไป เขียนอย่างน้อย 8 ตัวอักษร ให้รู้ว่าหาครีเอเตอร์ทำอะไร";
-    if (f.body.trim().length < 20) b.body = "เล่าเพิ่มอีกนิด อย่างน้อย 20 ตัวอักษร";
-    if (!f.platforms.length) b.platforms = "เลือกอย่างน้อย 1 ช่องทาง";
-    if (!lines(f.deliverables, 8).length) b.deliverables = "ใส่อย่างน้อย 1 ข้อ";
-    if (referenceUrl && !/^https?:\/\/[^\s<>"']+\.[^\s<>"']+$/i.test(referenceUrl)) b.referenceUrl = "ลิงก์นี้ใช้ไม่ได้ วางลิงก์คลิปทั้งลิงก์ หรือเว้นว่างไว้";
-    if ((dealType === "paid" || dealType === "retainer") && max <= 0 && min <= 0) b.budget = "ใส่งบที่จ่ายได้ต่อครีเอเตอร์ 1 คน";
-    else if (max > 0 && min > max) b.budget = "งบต่ำสุดมากกว่างบสูงสุด สลับตัวเลขให้ถูก";
-    if (!f.due) b.due = "เลือกวันที่ต้องการให้ส่งงาน";
-    else if (f.due < today) b.due = "วันส่งงานผ่านมาแล้ว เลือกวันใหม่";
-    setBad(b);
-    if (Object.values(b).some(Boolean)) {
-      setErr("ยังลงประกาศไม่ได้ แก้ช่องที่มีข้อความสีแดงก่อน");
-      focusFirstInvalid(root.current);
-      return;
+    c.showAll();
+    if (!c.ok) {
+      send.setError("ยังลงประกาศไม่ได้ แก้ช่องที่มีข้อความสีแดงก่อน");
+      return focusFirstInvalid(root.current);
     }
     const smartBrief: StructuredBrief = {
       ...EMPTY_BRIEF,
@@ -214,9 +210,7 @@ function JobForm() {
       mustShow: f.mustShow.trim(),
       lengthSec: f.lengthSec,
     };
-    setBusy(true);
-    setErr(null);
-    try {
+    await send.run(async () => {
       const r = await api<{ job: JobPost }>("/v1/market/jobs", {
         body: {
           brandName: f.brandName.trim(),
@@ -231,7 +225,7 @@ function JobForm() {
           deliverables: lines(f.deliverables, 8, 120),
           dealType,
           ...(referenceUrl ? { referenceUrl } : {}),
-          creatorsWanted: Math.min(50, Math.max(1, Number(f.creatorsWanted) || 1)),
+          creatorsWanted: f.creatorsWanted,
           usageRights: f.usageRights.trim(),
           sendsProduct: f.sendsProduct,
           goal: f.goal,
@@ -244,10 +238,7 @@ function JobForm() {
         },
       });
       router.push(`/jobs/${r.job.id}`);
-    } catch (er) {
-      setErr((er as Error).message);
-      setBusy(false);
-    }
+    }, "leave");
   };
 
   const most = mostToPay(f, feePct);
@@ -262,7 +253,7 @@ function JobForm() {
 
           <Group title="สินค้า">
             {profile.loading && !profile.data ? (
-              <div className="h-12 animate-pulse rounded-xl bg-n-100" aria-busy="true" aria-label="กำลังโหลดชื่อนายจ้าง" />
+              <Skeleton className="h-12 rounded-xl" aria-busy="true" aria-label="กำลังโหลดชื่อนายจ้าง" />
             ) : employer ? (
               <p className="flex flex-wrap items-center gap-x-3 text-base">
                 <span>
@@ -273,13 +264,13 @@ function JobForm() {
                 </Link>
               </p>
             ) : (
-              <Field label="ชื่อร้านหรือแบรนด์" hint="ครีเอเตอร์เห็นชื่อนี้บนประกาศ ครั้งต่อไปจะใช้ชื่อเดียวกัน" error={bad.brandName}>
-                <input value={f.brandName} onChange={(e) => set("brandName", e.target.value)} maxLength={60} autoComplete="organization" aria-invalid={!!bad.brandName} className={inputClass} />
+              <Field label="ชื่อร้านหรือแบรนด์" hint="ครีเอเตอร์เห็นชื่อนี้บนประกาศ ครั้งต่อไปจะใช้ชื่อเดียวกัน" {...c.field("brandName")}>
+                <input {...c.input("brandName")} value={f.brandName} onChange={(e) => set("brandName", e.target.value)} maxLength={60} autoComplete="organization" className={inputClass} />
               </Field>
             )}
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <Field label="ชื่อสินค้าหรือบริการ" error={bad.product}>
-                <input value={f.product} onChange={(e) => set("product", e.target.value)} maxLength={120} aria-invalid={!!bad.product} placeholder="เช่น เซรั่มวิตามินซี 30 มล." className={inputClass} />
+              <Field label="ชื่อสินค้าหรือบริการ" {...c.field("product")}>
+                <input {...c.input("product")} value={f.product} onChange={(e) => set("product", e.target.value)} maxLength={120} placeholder="เช่น เซรั่มวิตามินซี 30 มล." className={inputClass} />
               </Field>
               <Field label="หมวดสินค้า">
                 <Select value={f.category} onChange={(v) => set("category", v as MarketCategory)} options={PRODUCT_OPTIONS} />
@@ -290,8 +281,8 @@ function JobForm() {
             </Field>
             <ComplianceHints text={`${f.product}\n${f.sellingPoints}`} />
             <div>
-              <Button variant="sky" onClick={() => void writeDraft()} disabled={drafting || busy}>
-                {drafting ? "กำลังเขียนประกาศ…" : "ให้ AI เขียนประกาศให้"}
+              <Button variant="sky" onClick={() => void writeDraft()} busy={drafting} disabled={send.busy}>
+                ให้ AI เขียนประกาศให้
               </Button>
               <p className="mt-1.5 text-sm text-ink-2">เขียนหัวข้อ รายละเอียด และสิ่งที่ต้องส่งจากข้อมูลด้านบน ใช้เครดิตตามจริง แก้ก่อนลงประกาศได้ทุกช่อง</p>
               <AiProblem error={aiErr} className="mt-2" />
@@ -324,17 +315,17 @@ function JobForm() {
           </Group>
 
           <Group title="ประกาศ">
-            <Field label="หัวข้องาน" error={bad.title} count={`${f.title.length}/100`}>
-              <input value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={100} aria-invalid={!!bad.title} placeholder="เช่น หาครีเอเตอร์รีวิวเซรั่มวิตามินซี สายผิวแพ้ง่าย" className={inputClass} />
+            <Field label="หัวข้องาน" {...c.field("title")} count={`${f.title.length}/100`}>
+              <input {...c.input("title")} value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={100} placeholder="เช่น หาครีเอเตอร์รีวิวเซรั่มวิตามินซี สายผิวแพ้ง่าย" className={inputClass} />
             </Field>
-            <Field label="รายละเอียด" error={bad.body} count={`${f.body.length}/1500`}>
-              <textarea value={f.body} onChange={(e) => set("body", e.target.value.slice(0, 1500))} rows={6} aria-invalid={!!bad.body} placeholder="อยากให้ใครดู อยากได้คลิปแนวไหน โทนแบบไหน" className={areaClass} />
+            <Field label="รายละเอียด" {...c.field("body")} count={`${f.body.length}/1500`}>
+              <textarea {...c.input("body")} value={f.body} onChange={(e) => set("body", e.target.value.slice(0, 1500))} rows={6} placeholder="อยากให้ใครดู อยากได้คลิปแนวไหน โทนแบบไหน" className={areaClass} />
             </Field>
             <ComplianceHints text={`${f.title}\n${f.body}`} />
-            <Field label="สิ่งที่ต้องส่ง" hint="บรรทัดละ 1 ข้อ ไม่เกิน 8 ข้อ ใช้เป็นข้อตกลงและรายการตรวจตอนส่งร่าง" error={bad.deliverables}>
-              <textarea value={f.deliverables} onChange={(e) => set("deliverables", e.target.value)} rows={3} aria-invalid={!!bad.deliverables} className={areaClass} />
+            <Field label="สิ่งที่ต้องส่ง" hint="บรรทัดละ 1 ข้อ ไม่เกิน 8 ข้อ ใช้เป็นข้อตกลงและรายการตรวจตอนส่งร่าง" {...c.field("deliverables")}>
+              <textarea {...c.input("deliverables")} value={f.deliverables} onChange={(e) => set("deliverables", e.target.value)} rows={3} className={areaClass} />
             </Field>
-            <div>
+            <div data-invalid={c.error("platforms") ? "" : undefined}>
               <p className="text-sm font-medium">{f.goal === "ugc_ads" ? "จะเอาคลิปไปใช้ที่ไหน" : "ให้ลงช่องทางไหน"}</p>
               <div className="mt-1.5">
                 <Chips
@@ -350,14 +341,14 @@ function JobForm() {
                   )}
                 />
               </div>
-              {bad.platforms && (
+              {c.error("platforms") && (
                 <p role="alert" className="mt-1 text-sm text-bad">
-                  {bad.platforms}
+                  {c.error("platforms")}
                 </p>
               )}
             </div>
-            <Field label="ลิงก์คลิปตัวอย่าง" optional hint="คลิปแนวที่อยากได้ ช่วยให้เข้าใจตรงกันเร็วขึ้น" error={bad.referenceUrl}>
-              <input value={f.referenceUrl} onChange={(e) => set("referenceUrl", e.target.value)} maxLength={300} inputMode="url" aria-invalid={!!bad.referenceUrl} placeholder="วางลิงก์จาก TikTok, Instagram หรือ YouTube" className={inputClass} />
+            <Field label="ลิงก์คลิปตัวอย่าง" optional hint="คลิปแนวที่อยากได้ ช่วยให้เข้าใจตรงกันเร็วขึ้น" {...c.field("referenceUrl")}>
+              <input {...c.input("referenceUrl")} value={f.referenceUrl} onChange={(e) => set("referenceUrl", e.target.value)} maxLength={300} inputMode="url" placeholder="วางลิงก์จาก TikTok, Instagram หรือ YouTube" className={inputClass} />
             </Field>
           </Group>
 
@@ -404,29 +395,29 @@ function JobForm() {
                 label="วิธีจ่าย"
               />
             )}
-            <div data-invalid={bad.budget ? "" : undefined}>
+            <div data-invalid={c.error("budget") ? "" : undefined}>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="งบต่ำสุด">
-                  <NumberInput value={f.budgetMin} onChange={(v) => set("budgetMin", v)} suffix="บาท" placeholder="0" aria-invalid={!!bad.budget} />
+                  <NumberInput {...c.input("budget")} value={f.budgetMin} onChange={(v) => set("budgetMin", v)} suffix="บาท" placeholder="0" />
                 </Field>
                 <Field label="งบสูงสุด">
-                  <NumberInput value={f.budgetMax} onChange={(v) => set("budgetMax", v)} suffix="บาท" placeholder="0" aria-invalid={!!bad.budget} />
+                  <NumberInput {...c.input("budget")} value={f.budgetMax} onChange={(v) => set("budgetMax", v)} suffix="บาท" placeholder="0" />
                 </Field>
               </div>
-              <p role={bad.budget ? "alert" : undefined} className={cn("mt-1.5 text-sm", bad.budget ? "text-bad" : "text-ink-2")}>
-                {bad.budget ?? BUDGET_HINT[dealType]}
+              <p id={c.field("budget").errorId} role={c.error("budget") ? "alert" : undefined} className={cn("mt-1.5 text-sm", c.error("budget") ? "text-bad" : "text-ink-2")}>
+                {c.error("budget") ?? BUDGET_HINT[dealType]}
               </p>
               <BudgetCoach f={f} draft={draft} feePct={feePct} onUse={(min, max) => setF((x) => ({ ...x, budgetMin: String(min), budgetMax: String(max) }))} />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field label="รับกี่คน">
-                <NumberInput value={f.creatorsWanted} onChange={(v) => set("creatorsWanted", String(Math.min(50, Number(v) || 0) || ""))} suffix="คน" placeholder="1" />
+              <Field group label="รับกี่คน">
+                <Stepper label="จำนวนคน" unit="คน" min={1} max={50} value={f.creatorsWanted} onChange={(v) => set("creatorsWanted", v)} />
               </Field>
               <Field label="ผู้ติดตามขั้นต่ำ" optional>
                 <NumberInput value={f.followerMin} onChange={(v) => set("followerMin", v)} placeholder="ไม่กำหนด" />
               </Field>
-              <Field label="ส่งงานภายใน" error={bad.due}>
-                <input type="date" value={f.due} min={today} onChange={(e) => set("due", e.target.value)} aria-invalid={!!bad.due} className={cn(inputClass, "tnum")} />
+              <Field label="ส่งงานภายใน" {...c.field("due")}>
+                <input {...c.input("due")} type="date" value={f.due} min={today} onChange={(e) => set("due", e.target.value)} className={cn(inputClass, "tnum")} />
               </Field>
             </div>
             <Switch
@@ -465,7 +456,7 @@ function JobForm() {
           <dl className="mt-3 divide-y divide-line">
             <Pair name="งานแบบ">{JOB_GOAL[f.goal].label}</Pair>
             <Pair name="งบต่อคน">{budgetText(f)}</Pair>
-            <Pair name="รับกี่คน">{Math.max(1, Number(f.creatorsWanted) || 1)} คน</Pair>
+            <Pair name="รับกี่คน">{f.creatorsWanted} คน</Pair>
             {f.due && <Pair name="ส่งงานภายใน">{thDate(f.due)}</Pair>}
             {most.total > 0 && (
               <Pair name="จ่ายสูงสุดรวม" strong>
@@ -474,9 +465,9 @@ function JobForm() {
             )}
           </dl>
           <p className="mt-2 text-sm text-n-700">ลงประกาศฟรี มีค่าบริการ {feePct}% ตอนคุณรับข้อเสนอและชำระเงินเท่านั้น</p>
-          <Problem className="mt-3">{err}</Problem>
-          <Button type="submit" size="lg" disabled={busy} className="mt-4 w-full">
-            {busy ? "กำลังลงประกาศ…" : "ลงประกาศ"}
+          <Problem className="mt-3">{send.error}</Problem>
+          <Button type="submit" size="lg" {...send.button} className="mt-4 w-full">
+            ลงประกาศ
           </Button>
           <ButtonLink href="/employer/jobs" variant="quiet" className="mt-1 w-full">
             ยกเลิก
@@ -497,7 +488,7 @@ const budgetText = (f: Form) => {
 /** the most this post can cost, fee included */
 function mostToPay(f: Form, feePct: number) {
   const max = Number(f.budgetMax) || Number(f.budgetMin) || 0;
-  const people = Math.max(1, Number(f.creatorsWanted) || 1);
+  const people = f.creatorsWanted;
   const each = max + (f.editableHandoff ? FEES.editableHandoffThb : 0);
   return { max, people, total: max > 0 ? people * (each + Math.round((each * feePct) / 100)) : 0 };
 }

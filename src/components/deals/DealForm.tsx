@@ -7,9 +7,12 @@ import type { DealInvite } from "@/lib/api/types";
 import { FEES } from "@/lib/api/types";
 import { baht, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Field, NumberInput, Switch, areaClass, focusFirstInvalid, inputClass } from "@/components/workspace/form";
+import { Field, NumberInput, Switch, areaClass, focusFirstInvalid, inputClass, Stepper } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
-import { AdRightsPicker, CopyButton } from "./shared";
+import { AdRightsPicker } from "./shared";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { tooShort, useChecks } from "@/lib/util/checks";
+import { useSubmit } from "@/lib/util/use-submit";
 
 /** the API's own limits */
 const PRICE = { min: 300, max: 1_000_000 };
@@ -31,8 +34,8 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
     clientName: "",
     title: "",
     price: "",
-    days: "7",
-    revisions: "2",
+    days: 7,
+    revisions: 2,
     deliverables: "คลิปแนวตั้ง 1 คลิป",
     note: "",
     termsText: "",
@@ -41,9 +44,7 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
     sendsProduct: false,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const send = useSubmit();
   const [needsProfile, setNeedsProfile] = useState(false);
   const [made, setMade] = useState<DealInvite | null>(null);
 
@@ -54,26 +55,24 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
     .split("\n")
     .map((x) => x.trim())
     .filter(Boolean);
-  const bad = {
-    title: f.title.trim().length < 4 ? "ใส่ชื่องานอย่างน้อย 4 ตัวอักษร" : null,
-    price: price < PRICE.min || price > PRICE.max ? `ราคาต้องอยู่ระหว่าง ${baht(PRICE.min)} ถึง ${baht(PRICE.max)}` : null,
-    deliverables: !items.length ? "ใส่อย่างน้อย 1 ข้อ" : items.length > 8 ? "ใส่ได้ไม่เกิน 8 ข้อ" : null,
-  };
+  const c = useChecks({
+    title: tooShort(f.title, 4),
+    price: (price < PRICE.min || price > PRICE.max) && `ราคาต้องอยู่ระหว่าง ${baht(PRICE.min)} ถึง ${baht(PRICE.max)}`,
+    deliverables: !items.length ? "ใส่อย่างน้อย 1 ข้อ" : items.length > 8 && "ใส่ได้ไม่เกิน 8 ข้อ",
+  });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setTried(true);
-    if (bad.title || bad.price || bad.deliverables) return focusFirstInvalid(root.current);
-    setBusy(true);
-    setErr(null);
-    try {
+    c.showAll();
+    if (!c.ok) return focusFirstInvalid(root.current);
+    await send.run(async () => {
       const r = await api<{ deal: DealInvite }>("/v1/market/deals", {
         body: {
           clientName: f.clientName.trim(),
           title: f.title.trim(),
           price,
-          days: Number(f.days) || 7,
-          revisions: Number(f.revisions) || 0,
+          days: f.days,
+          revisions: f.revisions,
           deliverables: items,
           note: f.note.trim(),
           termsText: f.termsText.trim(),
@@ -81,15 +80,13 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
           editableHandoff: f.editableHandoff,
           sendsProduct: f.sendsProduct,
         },
+      }).catch((er) => {
+        if (er instanceof ApiError && er.code === "profile") setNeedsProfile(true);
+        throw er;
       });
       onCreated(r.deal);
       setMade(r.deal);
-    } catch (er) {
-      if (er instanceof ApiError && er.code === "profile") setNeedsProfile(true);
-      setErr((er as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    }, "leave");
   };
 
   if (made)
@@ -110,14 +107,14 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
       title="สร้างลิงก์งานให้ลูกค้าของคุณ"
       sub="คุยงานกันที่อื่นแล้ว ให้ลูกค้าอ่านข้อตกลง กดรับ และจ่ายผ่าน Safe Pay ในลิงก์เดียว"
       onClose={onClose}
-      busy={busy}
+      busy={send.busy}
       footer={
         <>
-          <Button variant="quiet" onClick={onClose} disabled={busy}>
+          <Button variant="quiet" onClick={onClose} disabled={send.busy}>
             ยกเลิก
           </Button>
-          <Button type="submit" form="deal-form" disabled={busy}>
-            {busy ? "กำลังสร้าง…" : "สร้างลิงก์"}
+          <Button type="submit" form="deal-form" {...send.button}>
+            สร้างลิงก์
           </Button>
         </>
       }
@@ -127,19 +124,19 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
           <Field label="ชื่อแบรนด์หรือลูกค้า" optional>
             <input value={f.clientName} onChange={(e) => set("clientName", e.target.value)} maxLength={80} className={inputClass} />
           </Field>
-          <Field label="งานอะไร" error={tried ? bad.title : null}>
-            <input value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={100} placeholder="เช่น รีวิวครีมกันแดดลง TikTok" aria-invalid={tried && !!bad.title} className={inputClass} />
+          <Field label="งานอะไร" {...c.field("title")}>
+            <input {...c.input("title")} value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={100} placeholder="เช่น รีวิวครีมกันแดดลง TikTok" className={inputClass} />
           </Field>
         </div>
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-          <Field label="ราคา" error={tried ? bad.price : null}>
-            <NumberInput value={f.price} onChange={(v) => set("price", v)} suffix="บาท" placeholder="0" aria-invalid={tried && !!bad.price} />
+        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3">
+          <Field label="ราคา" className="max-sm:col-span-2" {...c.field("price")}>
+            <NumberInput {...c.input("price")} value={f.price} onChange={(v) => set("price", v)} suffix="บาท" placeholder="0" />
           </Field>
-          <Field label="ส่งร่างแรกใน">
-            <NumberInput value={f.days} onChange={(v) => set("days", v === "" ? "" : String(Math.min(90, Number(v))))} suffix="วัน" placeholder="7" />
+          <Field group label="ส่งร่างแรกใน">
+            <Stepper label="จำนวนวัน" unit="วัน" min={1} max={90} value={f.days} onChange={(v) => set("days", v)} />
           </Field>
-          <Field label="แก้ได้">
-            <NumberInput value={f.revisions} onChange={(v) => set("revisions", v === "" ? "" : String(Math.min(10, Number(v))))} suffix="ครั้ง" placeholder="0" />
+          <Field group label="แก้ได้">
+            <Stepper label="จำนวนครั้งที่แก้ได้" unit="ครั้ง" max={10} value={f.revisions} onChange={(v) => set("revisions", v)} />
           </Field>
         </div>
         {price >= PRICE.min && (
@@ -153,8 +150,8 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
             </p>
           </div>
         )}
-        <Field label="สิ่งที่จะส่ง" hint="บรรทัดละ 1 ข้อ ไม่เกิน 8 ข้อ" error={tried ? bad.deliverables : null}>
-          <textarea value={f.deliverables} onChange={(e) => set("deliverables", e.target.value)} rows={3} aria-invalid={tried && !!bad.deliverables} className={areaClass} />
+        <Field label="สิ่งที่จะส่ง" hint="บรรทัดละ 1 ข้อ ไม่เกิน 8 ข้อ" {...c.field("deliverables")}>
+          <textarea {...c.input("deliverables")} value={f.deliverables} onChange={(e) => set("deliverables", e.target.value)} rows={3} className={areaClass} />
         </Field>
         <AdRightsPicker value={f.sparkAdsDays} onChange={(v) => set("sparkAdsDays", v)} />
         <Switch checked={f.sendsProduct} onChange={(v) => set("sendsProduct", v)} label="ลูกค้าส่งสินค้าให้" sub="กำหนดส่งจะเริ่มนับตอนคุณกดว่าได้รับของ" />
@@ -170,7 +167,7 @@ export function DealForm({ onClose, onCreated }: { onClose: () => void; onCreate
         <Field label="ข้อตกลงเพิ่มเติม" optional hint="Edity ใส่ข้อตกลงมาตรฐาน 5 ข้อให้แล้ว ใส่เฉพาะที่ต่างออกไป" count={`${f.termsText.length}/2000`}>
           <textarea value={f.termsText} onChange={(e) => set("termsText", e.target.value.slice(0, 2000))} rows={2} className={areaClass} />
         </Field>
-        <Problem>{err}</Problem>
+        <Problem>{send.error}</Problem>
         {needsProfile && (
           <ButtonLink href="/hub/profile" variant="line" className="justify-self-start">
             ไปสร้างโปรไฟล์

@@ -8,9 +8,11 @@ import type { JobPost } from "@/lib/api/types";
 import { FEES } from "@/lib/api/types";
 import { baht } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Field, NumberInput, areaClass } from "@/components/workspace/form";
+import { Field, NumberInput, areaClass, Stepper, focusFirstInvalid } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { AiProblem } from "./shared";
+import { tooShort, useChecks } from "@/lib/util/checks";
+import { useSubmit } from "@/lib/util/use-submit";
 
 /** the API's own limits */
 const MIN_MESSAGE = 30;
@@ -42,22 +44,23 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
   const barter = job.dealType === "barter";
   const [message, setMessage] = useState("");
   const [price, setPrice] = useState(job.fixedPrice ? String(job.fixedPrice) : barter && job.budgetMax <= 0 ? "0" : String(job.budgetMin || job.budgetMax || ""));
-  const [days, setDays] = useState("5");
-  const [busy, setBusy] = useState(false);
+  const [days, setDays] = useState(5);
+  const send = useSubmit();
   const [coaching, setCoaching] = useState(false);
   const [coached, setCoached] = useState<Coached | null>(null);
   /** what was typed before the AI wrote over it */
   const [before, setBefore] = useState<string | null>(null);
   const [aiErr, setAiErr] = useState<unknown>(null);
-  const [err, setErr] = useState<string | null>(null);
   const [needsProfile, setNeedsProfile] = useState(false);
 
   const p = Number(price) || 0;
   const feePct = plan === "pro" ? FEES.creatorProPct : FEES.creatorPct;
   // paid on top of the offer by the brand, less what Edity keeps of it
   const net = p - Math.round((p * feePct) / 100) + (job.editableHandoff ? FEES.editableHandoffCreatorThb : 0);
-  const typed = message.trim().length;
-  const priceOk = p >= MIN_PRICE || (barter && p === 0);
+  const c = useChecks({
+    message: tooShort(message, MIN_MESSAGE),
+    price: p < MIN_PRICE && !(barter && p === 0) && `ราคาอย่างน้อย ${baht(MIN_PRICE)}`,
+  });
 
   const coach = async () => {
     setCoaching(true);
@@ -75,30 +78,31 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
       setCoaching(false);
     }
   };
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
-      await api(`/v1/market/jobs/${job.id}/proposals`, { body: { message: message.trim(), price: p, days: Math.min(90, Math.max(1, Number(days) || 1)) } });
+    c.showAll();
+    if (!c.ok) return focusFirstInvalid(e.currentTarget);
+    await send.run(async () => {
+      try {
+        await api(`/v1/market/jobs/${job.id}/proposals`, { body: { message: message.trim(), price: p, days } });
+      } catch (er) {
+        // the server asks for a published creator profile (the session here can be a step behind)
+        if (er instanceof ApiError && er.status === 403 && er.code === "profile") setNeedsProfile(true);
+        throw er;
+      }
       onSent();
-    } catch (er) {
-      // the server asks for a published creator profile (the session here can be a step behind)
-      if (er instanceof ApiError && er.status === 403 && er.code === "profile") setNeedsProfile(true);
-      else setErr((er as Error).message);
-      setBusy(false);
-    }
+    }, "leave");
   };
   if (needsProfile) return <NeedProfile />;
   return (
-    <form onSubmit={submit} className="grid grid-cols-1 gap-4">
+    <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-4">
       <h2 className="text-xl font-semibold">ยื่นข้อเสนอ</h2>
-      <Field label="จะทำงานนี้ยังไง" hint={typed > 0 && typed < MIN_MESSAGE ? `อีก ${MIN_MESSAGE - typed} ตัวอักษร` : "คนดูของคุณเป็นใคร และจะเปิดคลิปแบบไหน"}>
-        <textarea value={message} onChange={(e) => setMessage(e.target.value.slice(0, 2000))} rows={6} placeholder="เคยรีวิวสินค้าคล้ายกัน ช่องของฉันคนดูส่วนใหญ่เป็นใคร จะถ่ายแบบไหน" className={areaClass} />
+      <Field label="จะทำงานนี้ยังไง" hint="คนดูของคุณเป็นใคร และจะเปิดคลิปแบบไหน" {...c.field("message")}>
+        <textarea {...c.input("message")} value={message} onChange={(e) => setMessage(e.target.value.slice(0, 2000))} rows={6} placeholder="เคยรีวิวสินค้าคล้ายกัน ช่องของฉันคนดูส่วนใหญ่เป็นใคร จะถ่ายแบบไหน" className={areaClass} />
       </Field>
       <div>
-        <Button variant="line" size="sm" onClick={() => void coach()} disabled={coaching || busy}>
-          {coaching ? "กำลังเขียน…" : "ให้ AI ร่างให้"}
+        <Button variant="line" size="sm" onClick={() => void coach()} busy={coaching} disabled={send.busy}>
+          ให้ AI ร่างให้
         </Button>
         <p className="mt-1.5 text-sm text-ink-2">AI อ่านประกาศกับโปรไฟล์ของคุณ ใช้เครดิตตามจริง แล้วคุณแก้ก่อนส่งได้</p>
         <AiProblem error={aiErr} className="mt-2" />
@@ -130,19 +134,19 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
           )}
         </div>
       )}
-      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
+      <div className="grid grid-cols-2 gap-3">
         {job.fixedPrice ? (
           <div>
             <p className="text-sm font-medium">ค่าจ้าง</p>
             <p className="tnum mt-1.5 flex min-h-12 items-center text-2xl font-semibold">{baht(job.fixedPrice)}</p>
           </div>
         ) : (
-          <Field label="ราคาที่เสนอ">
-            <NumberInput value={price} onChange={setPrice} suffix="บาท" placeholder="0" />
+          <Field label="ราคาที่เสนอ" {...c.field("price")}>
+            <NumberInput {...c.input("price")} value={price} onChange={setPrice} suffix="บาท" placeholder="0" />
           </Field>
         )}
-        <Field label="ส่งร่างใน">
-          <NumberInput value={days} onChange={(v) => setDays(v === "" ? "" : String(Math.min(90, Number(v))))} suffix="วัน" />
+        <Field group label="ส่งร่างใน">
+          <Stepper label="จำนวนวัน" unit="วัน" min={1} max={90} value={days} onChange={setDays} />
         </Field>
       </div>
       {job.fixedPrice && <p className="text-sm text-ink-2">แบรนด์จ่ายล่วงหน้าไว้แล้ว ค่าจ้างเท่ากันทุกคน ถ้าแบรนด์รับข้อเสนอ งานเริ่มทันที</p>}
@@ -152,10 +156,9 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
           {job.editableHandoff && <> รวมค่าไฟล์โปรเจกต์ {baht(FEES.editableHandoffCreatorThb)}</>}
         </p>
       )}
-      {!priceOk && price !== "" && <p className="text-sm text-bad">ราคาอย่างน้อย {baht(MIN_PRICE)}</p>}
-      <Problem>{err}</Problem>
-      <Button type="submit" size="lg" disabled={busy || typed < MIN_MESSAGE || !priceOk}>
-        {busy ? "กำลังส่ง…" : "ส่งข้อเสนอ"}
+      <Problem>{send.error}</Problem>
+      <Button type="submit" size="lg" {...send.button}>
+        ส่งข้อเสนอ
       </Button>
     </form>
   );

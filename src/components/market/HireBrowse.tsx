@@ -16,7 +16,8 @@ import { PlatformIcon } from "@/components/ui/Platform";
 import { Page, PageHead } from "@/components/ui/PageHead";
 import { Empty, inputClass, Switch } from "@/components/workspace/form";
 import { Modal } from "@/components/workspace/Modal";
-import { ServiceTile, TilesSkeleton } from "./ServiceCard";
+import { ServiceTile } from "./ServiceCard";
+import { TilesSkeleton } from "@/components/ui/Skeleton";
 
 const SORTS = [
   ["recommended", "แนะนำ"],

@@ -3,7 +3,7 @@
 /** The one thing to do next in an order, for whoever is looking at it. */
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
-import { ExternalLink, Paperclip, Star } from "lucide-react";
+import { ExternalLink, Paperclip, Star, X } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { blobFileName, uploadToBlob, type UploadStatus } from "@/lib/api/blob-upload";
 import { useApi } from "@/lib/api/hooks";
@@ -13,12 +13,16 @@ import { readBrief } from "@/lib/market/brief";
 import { ACTION_LABEL, ORDER_STATUS } from "@/lib/market/labels";
 import { baht, cn, thDate, timeLeft } from "@/lib/util/format";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
+import { HoldButton } from "@/components/ui/HoldButton";
 import { chipClass } from "@/components/ui/Pick";
+import { useChecks } from "@/lib/util/checks";
 import { Field, areaClass, inputClass } from "@/components/workspace/form";
-import { Modal, Problem } from "@/components/workspace/Modal";
+import { Confirm, Modal, Problem } from "@/components/workspace/Modal";
 import { Removed } from "@/components/safety/Removed";
 import { OpenProject, SparkForm, Terms, TrackingForm } from "./OrderPanels";
-import { adRights, chatTip, Confirm, CopyButton, isStuck, needsSpark, roomPath, useOrderAction, type RoomData } from "./shared";
+import { adRights, chatTip, isStuck, needsSpark, roomPath, useOrderAction, type RoomData } from "./shared";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { useSubmit } from "@/lib/util/use-submit";
 
 interface StepProps {
   d: RoomData;
@@ -110,7 +114,6 @@ function PayStep({ d, onChange }: StepProps) {
   const o = d.order;
   const openCheckout = useCheckout((s) => s.openCheckout);
   const { busy, err, setErr, act } = useOrderAction(o.id, onChange);
-  const [calling, setCalling] = useState(false);
   const { data, reload } = useApi<{ payments: PaymentOrder[] }>(d.freePay ? null : "/v1/payments");
   const checking = data?.payments.find((p) => p.itemId === o.id && p.kind === "order" && p.status === "review");
 
@@ -141,48 +144,54 @@ function PayStep({ d, onChange }: StepProps) {
       {o.termsText && <Terms text={o.termsText} className="mt-4" />}
       <Problem className="mt-3">{err}</Problem>
       <div className={ACTIONS}>
-        <Button size="lg" className={WIDE} onClick={() => void pay()} disabled={!!busy}>
-          {busy && busy !== "cancel" ? "กำลังบันทึก…" : `${o.termsText && !o.buyerAgreedAt ? "ตกลงตามนี้ และ" : ""}${d.freePay ? "ซ้อมจ่าย" : "ชำระเงิน"}`}
+        <Button size="lg" className={WIDE} onClick={() => void pay()} busy={!!busy}>
+          {`${o.termsText && !o.buyerAgreedAt ? "ตกลงตามนี้ และ" : ""}${d.freePay ? "ซ้อมจ่าย" : "ชำระเงิน"}`}
         </Button>
-        <Button variant="quiet" className={WIDE} onClick={() => setCalling(true)} disabled={!!busy}>
-          {ACTION_LABEL.cancel}
-        </Button>
+        <CancelOrder d={d} onChange={onChange} disabled={!!busy} />
       </div>
-      {calling && <CancelOrder d={d} onChange={onChange} onClose={() => setCalling(false)} />}
     </>
   );
 }
 
 /** one side blocked the other, or an admin took the service or the post down, before any money moved: the order can only be called off */
 function ClosedBeforePay({ d, onChange }: StepProps) {
-  const [calling, setCalling] = useState(false);
   const o = d.order;
   return (
     <>
       <Head title="ออเดอร์นี้ไปต่อไม่ได้">{o.sourceRemoved ? `ทีม Edity นำ${o.serviceId ? "บริการ" : "ประกาศงาน"}ของออเดอร์นี้ออกก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย` : o.blockId ? "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" : "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย"}</Head>
       <div className={ACTIONS}>
-        <Button variant="line" className={WIDE} onClick={() => setCalling(true)}>
-          {ACTION_LABEL.cancel}
-        </Button>
+        <CancelOrder d={d} onChange={onChange} variant="line" />
       </div>
-      {calling && <CancelOrder d={d} onChange={onChange} onClose={() => setCalling(false)} />}
     </>
   );
 }
 
-function CancelOrder({ d, onChange, onClose }: StepProps & { onClose: () => void }) {
+/** only before any money moved. Held down, because it cannot be opened again */
+function CancelOrder({ d, onChange, variant = "quiet", label = ACTION_LABEL.cancel, disabled }: StepProps & { variant?: "quiet" | "line"; label?: string; disabled?: boolean }) {
   const { busy, err, act } = useOrderAction(d.order.id, onChange);
   return (
-    <Confirm title="ยกเลิกออเดอร์นี้" yes={ACTION_LABEL.cancel} danger busy={!!busy} error={err} onClose={onClose} onYes={() => void act("cancel").then((r) => r && onClose())}>
-      ยังไม่มีการชำระเงิน ยกเลิกแล้วเปิดกลับมาไม่ได้ ถ้าเปลี่ยนใจต้องสร้างออเดอร์ใหม่
-    </Confirm>
+    <>
+      <HoldButton
+        variant={variant}
+        size="md"
+        className={WIDE}
+        icon={<X size={12} strokeWidth={2.4} aria-hidden />}
+        busy={!!busy}
+        error={err}
+        disabled={disabled}
+        ask={{ title: "ยกเลิกออเดอร์นี้", text: "ยังไม่มีการชำระเงิน ยกเลิกแล้วเปิดกลับมาไม่ได้ ถ้าเปลี่ยนใจต้องสร้างออเดอร์ใหม่", yes: ACTION_LABEL.cancel }}
+        onConfirm={() => act("cancel")}
+      >
+        กดค้างเพื่อ{label}
+      </HoldButton>
+      <Problem className="w-full">{err}</Problem>
+    </>
   );
 }
 
 function WaitForPayment({ d, onChange }: StepProps) {
   const o = d.order;
   const { busy, err, act } = useOrderAction(o.id, onChange);
-  const [calling, setCalling] = useState(false);
   const agree = !!o.termsText && !o.creatorAgreedAt;
   return (
     <>
@@ -191,15 +200,12 @@ function WaitForPayment({ d, onChange }: StepProps) {
       <Problem className="mt-3">{err}</Problem>
       <div className={ACTIONS}>
         {agree && (
-          <Button size="lg" className={WIDE} onClick={() => void act("accept_terms")} disabled={!!busy}>
-            {busy ? "กำลังบันทึก…" : ACTION_LABEL.accept_terms}
+          <Button size="lg" className={WIDE} onClick={() => void act("accept_terms")} busy={!!busy}>
+            {ACTION_LABEL.accept_terms}
           </Button>
         )}
-        <Button variant="quiet" className={WIDE} onClick={() => setCalling(true)} disabled={!!busy}>
-          ไม่รับงานนี้
-        </Button>
+        <CancelOrder d={d} onChange={onChange} label="ไม่รับงานนี้" disabled={!!busy} />
       </div>
-      {calling && <CancelOrder d={d} onChange={onChange} onClose={() => setCalling(false)} />}
     </>
   );
 }
@@ -219,8 +225,8 @@ function MakeStep({ d, onChange }: StepProps) {
         <Head title="ตกลงเงื่อนไขก่อนเริ่มงาน">แบรนด์ชำระเงินเข้า Safe Pay แล้ว อ่านข้อตกลงให้ครบก่อนกด</Head>
         <Terms text={o.termsText} className="mt-4" />
         <Problem className="mt-3">{err}</Problem>
-        <Button size="lg" className={cn("mt-5", WIDE)} onClick={() => void act("accept_terms")} disabled={!!busy}>
-          {busy ? "กำลังบันทึก…" : ACTION_LABEL.accept_terms}
+        <Button size="lg" className={cn("mt-5", WIDE)} onClick={() => void act("accept_terms")} busy={!!busy}>
+          {ACTION_LABEL.accept_terms}
         </Button>
       </>
     );
@@ -240,8 +246,8 @@ function MakeStep({ d, onChange }: StepProps) {
         )}
         <Problem className="mt-3">{err}</Problem>
         <div className={ACTIONS}>
-          <Button size="lg" className={WIDE} variant={o.trackingNo ? "ink" : "line"} onClick={() => void act("confirm_received")} disabled={!!busy}>
-            {busy ? "กำลังบันทึก…" : "ได้รับของแล้ว"}
+          <Button size="lg" className={WIDE} variant={o.trackingNo ? "ink" : "line"} onClick={() => void act("confirm_received")} busy={!!busy}>
+            ได้รับของแล้ว
           </Button>
           <Button variant="quiet" className={WIDE} onClick={() => setSkip(true)} disabled={!!busy}>
             มีของอยู่แล้ว ส่งร่างเลย
@@ -274,6 +280,7 @@ function DraftStep({ d, onChange }: StepProps) {
   const ready = checks.every((c) => done.includes(c));
   const revising = o.status === "revision_requested";
   const url = /^https:\/\/\S+\.\S+$/i.test(link.trim());
+  const c = useChecks({ link: link.trim() && !url && "ลิงก์ต้องขึ้นต้นด้วย https://" });
   const id = encodeURIComponent(o.id);
 
   return (
@@ -327,8 +334,8 @@ function DraftStep({ d, onChange }: StepProps) {
             void act("submit_draft", { link: link.trim(), note: note.trim() || undefined });
           }}
         >
-          <Field label="ลิงก์ร่างคลิป" hint="เช่น Google Drive ที่เปิดดูได้ทุกคนที่มีลิงก์" error={link.trim() && !url ? "ลิงก์ต้องขึ้นต้นด้วย https://" : null}>
-            <input value={link} onChange={(e) => setLink(e.target.value)} maxLength={400} inputMode="url" placeholder="https://" className={inputClass} />
+          <Field label="ลิงก์ร่างคลิป" hint="เช่น Google Drive ที่เปิดดูได้ทุกคนที่มีลิงก์" {...c.field("link")}>
+            <input {...c.input("link")} value={link} onChange={(e) => setLink(e.target.value)} maxLength={400} inputMode="url" placeholder="https://" className={inputClass} />
           </Field>
           <AttachFile orderId={o.id} onUploaded={setLink} />
           <Field label="ข้อความถึงแบรนด์" optional>
@@ -336,8 +343,8 @@ function DraftStep({ d, onChange }: StepProps) {
           </Field>
           <Problem>{err}</Problem>
           <div>
-            <Button type="submit" variant="line" disabled={!!busy || !url || !ready}>
-              {busy ? "กำลังส่ง…" : ACTION_LABEL.submit_draft}
+            <Button type="submit" variant="line" busy={!!busy} disabled={!url || !ready}>
+              {ACTION_LABEL.submit_draft}
             </Button>
           </div>
         </form>
@@ -500,8 +507,8 @@ function Revise({ d, onChange, onClose, left }: StepProps & { onClose: () => voi
           <Button variant="quiet" onClick={onClose} disabled={!!busy}>
             ยังก่อน
           </Button>
-          <Button onClick={() => void act("request_revision", { note: note.trim() })} disabled={!!busy || note.trim().length < 5}>
-            {busy ? "กำลังส่ง…" : "ส่งให้ครีเอเตอร์"}
+          <Button onClick={() => void act("request_revision", { note: note.trim() })} busy={!!busy} disabled={note.trim().length < 5}>
+            ส่งให้ครีเอเตอร์
           </Button>
         </>
       }
@@ -530,6 +537,7 @@ function PostStep({ d, onChange }: StepProps) {
   const [link, setLink] = useState("");
   const { busy, err, act } = useOrderAction(d.order.id, onChange);
   const ok = /^https:\/\/\S+\.\S+$/i.test(link.trim());
+  const c = useChecks({ link: link.trim() && !ok && "ลิงก์ต้องขึ้นต้นด้วย https://" });
   return (
     <>
       <Head title="ร่างผ่านแล้ว ลงโพสต์จริงได้เลย">
@@ -542,13 +550,13 @@ function PostStep({ d, onChange }: StepProps) {
           void act("submit_post", { link: link.trim() });
         }}
       >
-        <Field label="ลิงก์โพสต์" error={link.trim() && !ok ? "ลิงก์ต้องขึ้นต้นด้วย https://" : null}>
-          <input value={link} onChange={(e) => setLink(e.target.value)} maxLength={400} inputMode="url" placeholder="https://" className={inputClass} />
+        <Field label="ลิงก์โพสต์" {...c.field("link")}>
+          <input {...c.input("link")} value={link} onChange={(e) => setLink(e.target.value)} maxLength={400} inputMode="url" placeholder="https://" className={inputClass} />
         </Field>
         <Problem>{err}</Problem>
         <div>
-          <Button type="submit" size="lg" className={WIDE} disabled={!!busy || !ok}>
-            {busy ? "กำลังส่ง…" : "ส่งลิงก์โพสต์"}
+          <Button type="submit" size="lg" className={WIDE} busy={!!busy} disabled={!ok}>
+            ส่งลิงก์โพสต์
           </Button>
         </div>
       </form>
@@ -673,20 +681,14 @@ function ReviewForm({ d, onChange }: StepProps) {
   // no stars are filled in for the buyer: a score they did not choose is not a review
   const [scores, setScores] = useState<Partial<Record<ScoreKey, number>>>({});
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { busy, error: err, run } = useSubmit();
   const keys = Object.keys(SCORE_LABEL) as ScoreKey[];
   const complete = keys.every((k) => scores[k]) && text.trim().length >= 5;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       onChange(await api<RoomData>(roomPath(d.order.id, "/review"), { body: { scores, text: text.trim() } }));
-    } catch (er) {
-      setErr((er as Error).message);
-      setBusy(false);
-    }
+    }, "leave");
   };
   return (
     <form onSubmit={submit} className="mt-3 border-t border-line-2 pt-4">
@@ -709,8 +711,8 @@ function ReviewForm({ d, onChange }: StepProps) {
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={600} className={areaClass} />
       </Field>
       <Problem className="mt-3">{err}</Problem>
-      <Button type="submit" className={cn("mt-4", WIDE)} disabled={busy || !complete}>
-        {busy ? "กำลังส่ง…" : "ส่งรีวิว"}
+      <Button type="submit" className={cn("mt-4", WIDE)} busy={busy} disabled={!complete}>
+        ส่งรีวิว
       </Button>
     </form>
   );
@@ -732,8 +734,8 @@ export function Dispute({ d, onChange, onClose }: StepProps & { onClose: () => v
           <Button variant="quiet" onClick={onClose} disabled={!!busy}>
             ยังก่อน
           </Button>
-          <Button variant="danger" onClick={() => void act("dispute", { note: note.trim() }).then((r) => r && onClose())} disabled={!!busy || note.trim().length < 10}>
-            {busy ? "กำลังส่ง…" : ACTION_LABEL.dispute}
+          <Button variant="danger" onClick={() => void act("dispute", { note: note.trim() }).then((r) => r && onClose())} busy={!!busy} disabled={note.trim().length < 10}>
+            {ACTION_LABEL.dispute}
           </Button>
         </>
       }

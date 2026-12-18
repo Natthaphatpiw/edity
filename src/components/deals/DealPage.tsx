@@ -3,7 +3,7 @@
 /** /deal/<token>: what a creator's own client sees. Read first, sign in only to accept. */
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
@@ -23,7 +23,9 @@ import { CreatorRating, topPlatform } from "@/components/market/CreatorCard";
 import { LEAD, NotHere, PHONE_BAR, REST, SIDE, SPLIT, SplitSkeleton } from "@/components/market/Shape";
 import { Problem } from "@/components/workspace/Modal";
 import { dealUrl } from "./DealForm";
-import { adRights, CopyButton, type RoomData } from "./shared";
+import { adRights, type RoomData } from "./shared";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { useSubmit } from "@/lib/util/use-submit";
 
 interface DealData {
   /** `orderId` is only there for the two people the order belongs to */
@@ -66,24 +68,18 @@ function Deal({ d, token, signedIn }: { d: DealData; token: string; signedIn: bo
   const c = deal.creator;
   const top = topPlatform(c);
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { busy, error: err, run } = useSubmit();
   const accept = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       const r = await api<RoomData>(`/v1/market/deals/${encodeURIComponent(token)}/accept`, { method: "POST" });
       router.push(`/orders/${r.order.id}`);
-    } catch (e) {
-      setErr((e as Error).message);
-      setBusy(false);
-    }
+    }, "leave");
   };
   /** the one button this page is for */
   const main = (className: string, short?: boolean) =>
     signedIn ? (
-      <Button size="lg" className={className} onClick={() => void accept()} disabled={busy}>
-        {busy ? "กำลังเปิดงาน…" : "รับข้อเสนอนี้ ไปชำระเงิน"}
+      <Button size="lg" className={className} onClick={() => void accept()} busy={busy}>
+        รับข้อเสนอนี้ ไปชำระเงิน
       </Button>
     ) : (
       <ButtonLink href={signInHref(`/deal/${token}`)} size="lg" className={className}>

@@ -13,9 +13,11 @@ import { LoadMore } from "@/components/ui/LoadMore";
 import { Mark } from "@/components/ui/Marks";
 import { Options } from "@/components/ui/Pick";
 import { Empty, Field, inputClass } from "@/components/workspace/form";
-import { Modal, Problem, Progress } from "@/components/workspace/Modal";
+import { Confirm, Modal, Problem, Progress } from "@/components/workspace/Modal";
 import { editorProject, openHandedProject, packProject, projectOfClip } from "./project-handoff";
-import { adRights, chatTip, Confirm, CopyButton, needsSpark, useOrderAction, type RoomData } from "./shared";
+import { adRights, chatTip, needsSpark, useOrderAction, type RoomData } from "./shared";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { CopyButton } from "@/components/ui/CopyButton";
 
 interface PanelProps {
   d: RoomData;
@@ -97,8 +99,8 @@ export function TrackingForm({ d, onChange, onDone }: { d: RoomData; onChange: (
       </div>
       <Problem>{err}</Problem>
       <div>
-        <Button type="submit" className="w-full @md:w-auto" disabled={!!busy || !no.trim()}>
-          {busy ? "กำลังบันทึก…" : ACTION_LABEL.set_tracking}
+        <Button type="submit" className="w-full @md:w-auto" busy={!!busy} disabled={!no.trim()}>
+          {ACTION_LABEL.set_tracking}
         </Button>
       </div>
     </form>
@@ -166,8 +168,8 @@ export function SparkForm({d, onChange, second }: {d: RoomData; onChange: (d: Ro
       </Field>
       <Problem>{err}</Problem>
       <div>
-        <Button type="submit" variant={o.sparkCode || second ? "line" : "ink"} className="w-full @md:w-auto" disabled={!!busy || !code.trim() || code.trim() === o.sparkCode}>
-          {busy ? "กำลังส่ง…" : o.sparkCode ? "เปลี่ยนรหัส" : ACTION_LABEL.submit_spark_code}
+        <Button type="submit" variant={o.sparkCode || second ? "line" : "ink"} className="w-full @md:w-auto" busy={!!busy} disabled={!code.trim() || code.trim() === o.sparkCode}>
+          {o.sparkCode ? "เปลี่ยนรหัส" : ACTION_LABEL.submit_spark_code}
         </Button>
       </div>
     </form>
@@ -333,8 +335,8 @@ function SendProject({ d, onChange, onClose }: { d: RoomData; onChange: (d: Room
           <Button variant="quiet" onClick={onClose} disabled={pct !== null}>
             ปิด
           </Button>
-          <Button onClick={() => void send()} disabled={!pick || pct !== null}>
-            {pct !== null ? "กำลังส่ง…" : "แนบโปรเจกต์นี้"}
+          <Button onClick={() => void send()} busy={pct !== null} disabled={!pick}>
+            แนบโปรเจกต์นี้
           </Button>
         </>
       }
@@ -349,7 +351,7 @@ function SendProject({ d, onChange, onClose }: { d: RoomData; onChange: (d: Room
         </div>
       )}
       {!data && !error ? (
-        <div className="h-24 animate-pulse rounded-2xl bg-n-100" aria-busy="true" aria-label="กำลังโหลดโปรเจกต์" />
+        <Skeleton className="h-24" aria-busy="true" aria-label="กำลังโหลดโปรเจกต์" />
       ) : choices.length === 0 ? (
         !error && (
           <Empty plain icon="folder" title="ยังไม่มีโปรเจกต์ให้แนบ" action={<ButtonLink href={`/studio?order=${encodeURIComponent(o.id)}`}>ตัดคลิปสำหรับงานนี้</ButtonLink>}>

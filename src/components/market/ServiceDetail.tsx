@@ -40,6 +40,7 @@ import { Face, Verified } from "./Cover";
 import { SampleCover } from "./SampleCover";
 import { ServiceRows } from "./ServiceCard";
 import { Crumb, LEAD, NotHere, PHONE_BAR, REST, SIDE, SPLIT, SplitSkeleton } from "./Shape";
+import { useSubmit } from "@/lib/util/use-submit";
 
 type Data = {
   service: Service;
@@ -88,8 +89,7 @@ function View({ d }: { d: Data }) {
   const user = useSession((st) => st.user);
   const [tier, setTier] = useState<PackageTier>(s.packages[0]?.tier ?? "basic");
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run } = useSubmit();
   const pkg = s.packages.find((p) => p.tier === tier) ?? s.packages[0];
   const [handoff, setHandoff] = useState(false);
   // null = whatever the chosen package includes
@@ -105,25 +105,20 @@ function View({ d }: { d: Data }) {
   const ownService = !!user?.creatorId && user.creatorId === c.id;
 
   const order = async () => {
-    setBusy(true);
-    setError(null);
-    try {
+    await run(async () => {
       const r = await api<Order | { order: Order }>("/v1/market/orders", {
         body: { serviceId: s.id, tier, note: note.trim() || undefined, editableHandoff: handoff, sparkAdsDays: days },
       });
       router.push(`/orders/${"order" in r ? r.order.id : r.id}`);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
+    }, "leave");
   };
 
   const total = work + fee;
   /** the one main action; a phone gets it in the bar at the bottom, wider screens in the card */
   const main = (className: string) =>
     user ? (
-      <Button className={className} size="lg" onClick={() => void order()} disabled={busy}>
-        {busy ? "กำลังสร้างออเดอร์…" : "จ้างแพ็กเกจนี้ ไปชำระเงิน"}
+      <Button className={className} size="lg" onClick={() => void order()} busy={busy}>
+        จ้างแพ็กเกจนี้ ไปชำระเงิน
       </Button>
     ) : (
       <ButtonLink href={signInHref(`/hire/services/${s.id}`)} className={className} size="lg">

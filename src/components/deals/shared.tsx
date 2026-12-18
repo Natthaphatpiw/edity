@@ -2,7 +2,6 @@
 
 /** Small pieces the order room, the job pages and the deal links share. */
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, Copy } from "lucide-react";
 import { api, needsPlan, outOfCredits } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import type { CreatorProfile, JobPost, Order, OrderAction, PageInfo, ScriptComplianceFlag } from "@/lib/api/types";
@@ -15,7 +14,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Tag } from "@/components/ui/Card";
 import { Dash } from "@/components/ui/Marks";
 import { Chips } from "@/components/workspace/form";
-import { Modal, Problem } from "@/components/workspace/Modal";
+import { Problem } from "@/components/workspace/Modal";
 
 /** the brief behind an order, from its job post or its campaign */
 export interface RoomBrief {
@@ -124,72 +123,7 @@ export function Rush({ job }: { job: Pick<JobPost, "due" | "createdAt" | "status
   return <Tag tone="warn">งานด่วน</Tag>;
 }
 
-/* ---------------- buttons and windows ---------------- */
-
-export function CopyButton({ text, label = "คัดลอก", variant = "line", className }: { text: string; label?: string; variant?: "line" | "ink"; className?: string }) {
-  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
-  useEffect(() => {
-    if (state === "idle") return;
-    const t = setTimeout(() => setState("idle"), 2200);
-    return () => clearTimeout(t);
-  }, [state]);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setState("done");
-    } catch {
-      setState("failed");
-    }
-  };
-  return (
-    <Button variant={variant} size="sm" className={className} onClick={() => void copy()}>
-      {state === "done" ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-      <span role="status">{state === "done" ? "คัดลอกแล้ว" : state === "failed" ? "คัดลอกไม่ได้ ลากเลือกแทน" : label}</span>
-    </Button>
-  );
-}
-
-/** asks before a step that cannot be taken back */
-export function Confirm({
-  title,
-  children,
-  yes,
-  danger,
-  busy,
-  error,
-  onYes,
-  onClose,
-}: {
-  title: string;
-  children: ReactNode;
-  yes: string;
-  danger?: boolean;
-  busy?: boolean;
-  error?: string | null;
-  onYes: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Modal
-      title={title}
-      onClose={onClose}
-      busy={busy}
-      footer={
-        <>
-          <Button variant="quiet" onClick={onClose} disabled={busy}>
-            ยังก่อน
-          </Button>
-          <Button variant={danger ? "delete" : "ink"} onClick={onYes} disabled={busy}>
-            {busy ? "กำลังบันทึก…" : yes}
-          </Button>
-        </>
-      }
-    >
-      <div className="text-base text-n-700">{children}</div>
-      <Problem className="mt-4">{error}</Problem>
-    </Modal>
-  );
-}
+/* ---------------- windows ---------------- */
 
 /** why an AI helper stopped, with the way out when it is about credits or the plan */
 export function AiProblem({ error, className }: { error: unknown; className?: string }) {

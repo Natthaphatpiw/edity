@@ -33,6 +33,7 @@ import { BLOCKED_HREF } from "@/components/safety/BlockDialog";
 import { ReportButton, SafetyMenu } from "@/components/safety/SafetyMenu";
 import { Face } from "./Cover";
 import { Crumb, NotHere, SplitSkeleton } from "./Shape";
+import { because, useSubmit } from "@/lib/util/use-submit";
 
 /** where an off-path status sits on the drawn path */
 const STAGE: Partial<Record<OrderStatus, OrderStatus>> = { revision_requested: "draft_submitted" };
@@ -396,8 +397,7 @@ function Chat({ d, canCreator, onChange, onBlocked }: { d: RoomData; canCreator:
   const o = d.order;
   const [text, setText] = useState("");
   const [asCreator, setAsCreator] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { busy, error: err, run } = useSubmit();
   const box = useRef<HTMLDivElement>(null);
   /** how far the reader was from the end when older messages were about to come in above */
   const hold = useRef<number | null>(null);
@@ -439,16 +439,10 @@ function Chat({ d, canCreator, onChange, onBlocked }: { d: RoomData; canCreator:
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      onChange(await api<RoomData>(roomPath(o.id, "/messages"), { body: { text: text.trim(), as: playing ? "creator" : undefined } }));
+    await run(async () => {
+      onChange(await api<RoomData>(roomPath(o.id, "/messages"), { body: { text: text.trim(), as: playing ? "creator" : undefined } }).catch(because("ส่งข้อความไม่สำเร็จ")));
       setText("");
-    } catch (er) {
-      setErr(`ส่งข้อความไม่สำเร็จ ${(er as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   const other = me === "buyer" ? o.creatorName : o.buyerName;
   // whoever really is on the other side, also while the buyer plays a sample creator's part
@@ -484,8 +478,8 @@ function Chat({ d, canCreator, onChange, onBlocked }: { d: RoomData; canCreator:
                 โหลดข้อความก่อนหน้าไม่ได้ {back.err}
               </p>
             )}
-            <Button variant="line" size="sm" aria-disabled={back.busy} onClick={() => void readBack()}>
-              {back.busy ? "กำลังโหลด" : back.err ? "ลองอีกครั้ง" : "ดูข้อความก่อนหน้า"}
+            <Button variant="line" size="sm" busy={back.busy} onClick={() => void readBack()}>
+              {back.err ? "ลองอีกครั้ง" : "ดูข้อความก่อนหน้า"}
             </Button>
             <p className="tnum text-xs text-ink-2">
               แสดงอยู่ {chat.messages.length.toLocaleString("th-TH")} จาก {chat.total.toLocaleString("th-TH")} ข้อความ
@@ -531,9 +525,9 @@ function Chat({ d, canCreator, onChange, onBlocked }: { d: RoomData; canCreator:
               className="h-11 min-w-0 flex-1 text-ellipsis bg-transparent text-base outline-none placeholder:text-muted"
               aria-label="ข้อความ"
             />
-            <button type="submit" disabled={busy || !text.trim()} aria-label="ส่งข้อความ" className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white transition-opacity disabled:bg-n-300">
+            <Button type="submit" busy={busy} disabled={!text.trim()} aria-label="ส่งข้อความ" className="!size-11 shrink-0 !px-0">
               <ArrowUp size={19} aria-hidden />
-            </button>
+            </Button>
           </form>
           {d.actingAsDemoCreator && canCreator && (
             <div className="mt-2 px-2 text-sm">
@@ -548,18 +542,12 @@ function Chat({ d, canCreator, onChange, onBlocked }: { d: RoomData; canCreator:
 
 /** one side blocked the other. Only the one who did is told so; the work of the order goes on */
 function ClosedChat({ o, other, onOpen }: { o: RoomData["order"]; other: string; onOpen: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { busy, error: err, run } = useSubmit();
   const unblock = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await api(`/v1/safety/blocks/${o.blockId}`, { method: "DELETE" });
+    await run(async () => {
+      await api(`/v1/safety/blocks/${o.blockId}`, { method: "DELETE" }).catch(because("เลิกบล็อกไม่สำเร็จ"));
       onOpen();
-    } catch (e) {
-      setErr(`เลิกบล็อกไม่สำเร็จ ${(e as Error).message}`);
-      setBusy(false);
-    }
+    }, "leave");
   };
   return (
     <div className="border-t border-line-2 px-4.5 py-4 sm:px-6">
@@ -570,8 +558,8 @@ function ClosedChat({ o, other, onOpen }: { o: RoomData["order"]; other: string;
       <Problem className="mt-3">{err}</Problem>
       {o.blockId && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="line" size="sm" onClick={() => void unblock()} disabled={busy}>
-            {busy ? "กำลังเลิกบล็อก…" : "เลิกบล็อก"}
+          <Button variant="line" size="sm" onClick={() => void unblock()} busy={busy}>
+            เลิกบล็อก
           </Button>
           <ButtonLink href={BLOCKED_HREF} variant="quiet" size="sm">
             ดูคนที่บล็อกไว้

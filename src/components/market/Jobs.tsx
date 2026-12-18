@@ -23,17 +23,18 @@ import { chipClass } from "@/components/ui/Pick";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { SaveBar } from "@/components/ui/SaveBar";
 import { Empty, inputClass } from "@/components/workspace/form";
-import { Problem } from "@/components/workspace/Modal";
+import { Confirm, Problem } from "@/components/workspace/Modal";
 import { FeatureJob, useFeatureAddon } from "@/components/deals/FeatureJob";
 import { NeedProfile, ProposalForm } from "@/components/deals/ProposalForm";
-import { adRights, BriefFacts, Confirm, Promoted, Rush, type RoomData } from "@/components/deals/shared";
+import { adRights, BriefFacts, Promoted, Rush, type RoomData } from "@/components/deals/shared";
 import { Removed } from "@/components/safety/Removed";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
 import { Face, listCard, listRow, Verified } from "./Cover";
 import { Select } from "./HireBrowse";
 import { Stars } from "./ServiceDetail";
-import { followers, RowsSkeleton } from "./ServiceCard";
+import { followers } from "./ServiceCard";
 import { Crumb, LEAD, NotHere, PHONE_BAR, REST, SIDE, SPLIT, SplitSkeleton } from "./Shape";
+import { RowsSkeleton } from "@/components/ui/Skeleton";
 
 export { JobNew } from "@/components/deals/JobNew";
 
@@ -369,8 +370,8 @@ export function JobDetail() {
                     <Mark kind="tick" className="size-3.5" /> รับข้อเสนอนี้แล้ว
                   </Tag>
                 ) : j.removedAt ? null : (
-                  <Button variant={proposals.length === 1 ? "ink" : "line"} onClick={() => void accept(p.id)} disabled={!!busy}>
-                    {busy === p.id ? "กำลังสร้างออเดอร์…" : p.price > 0 ? "รับข้อเสนอ ไปหน้าชำระเงิน" : "รับข้อเสนอ"}
+                  <Button variant={proposals.length === 1 ? "ink" : "line"} onClick={() => void accept(p.id)} busy={busy === p.id} disabled={!!busy}>
+                    {p.price > 0 ? "รับข้อเสนอ ไปหน้าชำระเงิน" : "รับข้อเสนอ"}
                   </Button>
                 )}
                 <span className="text-sm text-ink-2">{thDate(p.createdAt)}</span>

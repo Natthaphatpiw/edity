@@ -11,6 +11,7 @@ import { Card, CardHead, Row } from "@/components/ui/Card";
 import { Problem } from "@/components/workspace/Modal";
 import { Face } from "@/components/market/Cover";
 import { BLOCK_MEANS } from "./BlockDialog";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 /** the settings tab that lists who I blocked */
 export function BlockedPeople() {
@@ -54,7 +55,7 @@ export function BlockedPeople() {
           </Button>
         </div>
       ) : !data ? (
-        <div aria-busy="true" aria-label="กำลังโหลด" className="mt-3 h-14 animate-pulse rounded-2xl bg-ink/5" />
+        <Skeleton aria-busy="true" aria-label="กำลังโหลด" className="mt-3 h-14" />
       ) : data.items.length === 0 ? (
         <p className="mt-3 text-base text-ink-2">ยังไม่ได้บล็อกใคร บล็อกได้จากเมนูจุดสามจุดบนโปรไฟล์ แชต ประกาศงาน และบริการ</p>
       ) : (
@@ -66,8 +67,8 @@ export function BlockedPeople() {
               title={p.name}
               sub={`${p.handle ? `@${p.handle} ` : ""}บล็อกเมื่อ ${thDate(p.at)}`}
               right={
-                <Button variant="line" size="sm" onClick={() => void unblock(p)} disabled={!!busy} aria-label={`เลิกบล็อก ${p.name}`}>
-                  {busy === p.id ? "กำลังเลิก…" : "เลิกบล็อก"}
+                <Button variant="line" size="sm" onClick={() => void unblock(p)} busy={busy === p.id} disabled={!!busy} aria-label={`เลิกบล็อก ${p.name}`}>
+                  เลิกบล็อก
                 </Button>
               }
             />

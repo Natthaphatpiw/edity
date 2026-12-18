@@ -5,6 +5,7 @@ import { api } from "@/lib/api/client";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import type { Person } from "./SafetyMenu";
+import { because, useSubmit } from "@/lib/util/use-submit";
 
 /** what a block does, said the same way before it, in a report and in the settings */
 export const BLOCK_MEANS = "คุณสองคนจะไม่เห็นโปรไฟล์ บริการ ประกาศงาน และข้อเสนอของกัน และทักแชตหากันไม่ได้";
@@ -13,20 +14,13 @@ export const BLOCK_MEANS = "คุณสองคนจะไม่เห็น�
 export const BLOCKED_HREF = "/account/settings/blocked";
 
 export function BlockDialog({ person, onClose, onBlocked }: { person: Person; onClose: () => void; onBlocked?: () => void }) {
-  const [busy, setBusy] = useState(false);
+  const { busy, error: err, run } = useSubmit();
   const [done, setDone] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const block = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await api("/v1/safety/blocks", { body: { id: person.id } });
+    await run(async () => {
+      await api("/v1/safety/blocks", { body: { id: person.id } }).catch(because("บล็อกไม่สำเร็จ"));
       setDone(true);
-    } catch (e) {
-      setErr(`บล็อกไม่สำเร็จ ${(e as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   const leave = () => {
     onClose();
@@ -60,8 +54,8 @@ export function BlockDialog({ person, onClose, onBlocked }: { person: Person; on
           <Button variant="quiet" onClick={onClose} disabled={busy}>
             ยังก่อน
           </Button>
-          <Button variant="delete" onClick={() => void block()} disabled={busy}>
-            {busy ? "กำลังบล็อก…" : "บล็อก"}
+          <Button variant="delete" onClick={() => void block()} busy={busy}>
+            บล็อก
           </Button>
         </>
       }

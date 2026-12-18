@@ -4,6 +4,7 @@ import { cn } from "@/lib/util/format";
 import { Page } from "@/components/ui/PageHead";
 import { Empty } from "@/components/workspace/form";
 import type { DuoName } from "@/components/ui/Duo";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 /**
  * The shape of a page about one creator, service, job or order: what it is at the left, the card
@@ -30,18 +31,17 @@ export function Crumb({ href, up, children }: { href: string; up: string; childr
 }
 
 export function SplitSkeleton({ title }: { title?: boolean }) {
-  const block = "animate-pulse rounded-3xl bg-ink/5";
   return (
     <Page>
       <div aria-busy="true" aria-label="กำลังโหลด">
-        <div className="h-5 w-40 animate-pulse rounded-full bg-ink/5" />
-        {title && <div className="mt-4 h-11 w-2/3 max-w-96 animate-pulse rounded-2xl bg-ink/5" />}
+        <Skeleton className="h-5 w-40 rounded-full" />
+        {title && <Skeleton className="mt-4 h-11 w-2/3 max-w-96" />}
         <div className={SPLIT}>
           <div className={LEAD}>
-            <div className={cn(block, "h-64")} />
-            <div className={cn(block, "h-80 max-lg:hidden")} />
+            <Skeleton className="h-64 rounded-3xl" />
+            <Skeleton className="h-80 rounded-3xl max-lg:hidden" />
           </div>
-          <div className={cn(SIDE, block, "h-96 w-full")} />
+          <Skeleton className={cn(SIDE, "h-96 w-full rounded-3xl")} />
         </div>
       </div>
     </Page>

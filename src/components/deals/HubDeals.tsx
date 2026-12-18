@@ -5,7 +5,7 @@
  * then the orders in progress, then the links the creator made for clients of their own.
  */
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { usePages } from "@/lib/api/pages";
@@ -17,15 +17,18 @@ import { baht, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead } from "@/components/ui/Card";
 import { Mark, type MarkKind } from "@/components/ui/Marks";
-import { ListSkeleton } from "@/components/home/Sections";
-import { Empty, Field, NumberInput, areaClass } from "@/components/workspace/form";
-import { Modal, Problem } from "@/components/workspace/Modal";
+import { Empty, Field, NumberInput, areaClass, focusFirstInvalid } from "@/components/workspace/form";
+import { Confirm, Modal, Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/ui/PageHead";
 import { Face, listRow } from "@/components/market/Cover";
 import { DealForm, dealMessage, dealUrl } from "./DealForm";
-import { adRights, BriefFacts, Confirm, CopyButton, isStuck, needsSpark, stuckText, THREE_HOOKS_LABEL } from "./shared";
+import { adRights, BriefFacts, isStuck, needsSpark, stuckText, THREE_HOOKS_LABEL } from "./shared";
 import { Facts } from "@/components/ui/Facts";
 import { LoadMore } from "@/components/ui/LoadMore";
+import { ListSkeleton } from "@/components/ui/Skeleton";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { useChecks } from "@/lib/util/checks";
+import { useSubmit } from "@/lib/util/use-submit";
 
 export function HubDeals() {
   const userId = useSession((s) => s.user?.id);
@@ -304,41 +307,39 @@ function Answer({ i, accept, onClose, onDone }: { i: CampaignInvite; accept: boo
   const c = i.campaign;
   const [price, setPrice] = useState(String(i.price ?? (c.budgetPerCreator || "")));
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const answer = useSubmit();
   const p = Number(price) || 0;
   const pct = pro ? FEES.creatorProPct : FEES.creatorPct;
   const net = p - Math.round((p * pct) / 100) + (c.editableHandoff ? FEES.editableHandoffCreatorThb : 0);
   const barter = c.goal === "barter" && p === 0;
-  const send = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
+  const checks = useChecks({ price: accept && !barter && p < 100 && "ราคาอย่างน้อย ฿100" });
+  const body = useRef<HTMLDivElement>(null);
+  const send = () => {
+    checks.showAll();
+    if (!checks.ok) return focusFirstInvalid(body.current);
+    void answer.run(async () => {
       const r = await api<{ status: CampaignInvite["status"]; price?: number }>(`/v1/hub/invites/${i.id}`, { body: { accept, ...(accept && p > 0 ? { price: p } : {}), message: message.trim() } });
       onDone(r.status, r.price);
-    } catch (e) {
-      setErr((e as Error).message);
-      setBusy(false);
-    }
+    }, "leave");
   };
   return (
     <Modal
       title={accept ? "ตอบรับคำชวน" : "ตอบว่าไม่สะดวก"}
       sub={accept ? `${c.brandName}: ${c.title}` : "บอกเหตุผลสั้น ๆ ได้ แบรนด์จะได้ชวนใหม่คราวหน้า"}
       onClose={onClose}
-      busy={busy}
+      busy={answer.busy}
       footer={
         <>
-          <Button variant="quiet" onClick={onClose} disabled={busy}>
+          <Button variant="quiet" onClick={onClose} disabled={answer.busy}>
             ยังก่อน
           </Button>
-          <Button onClick={() => void send()} disabled={busy || (accept && !barter && p < 100)}>
-            {busy ? "กำลังส่ง…" : accept ? "ส่งให้แบรนด์" : "ตอบแบรนด์"}
+          <Button onClick={send} {...answer.button}>
+            {accept ? "ส่งให้แบรนด์" : "ตอบแบรนด์"}
           </Button>
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-4">
+      <div ref={body} className="grid grid-cols-1 gap-4">
         {accept && (
           <div>
             {i.fixedPrice ? (
@@ -346,8 +347,8 @@ function Answer({ i, accept, onClose, onDone }: { i: CampaignInvite; accept: boo
                 ค่าจ้าง <b className="tnum font-semibold">{baht(c.budgetPerCreator)}</b> แบรนด์จ่ายไว้ล่วงหน้าแล้ว
               </p>
             ) : (
-              <Field label="ราคาของคุณ" hint={c.budgetPerCreator > 0 ? `แบรนด์ตั้งงบไว้ ${baht(c.budgetPerCreator)} ต่อคน เสนอต่างจากนี้ได้` : undefined} error={!barter && price !== "" && p < 100 ? "ราคาอย่างน้อย ฿100" : null}>
-                <NumberInput value={price} onChange={setPrice} suffix="บาท" placeholder="0" />
+              <Field label="ราคาของคุณ" hint={c.budgetPerCreator > 0 ? `แบรนด์ตั้งงบไว้ ${baht(c.budgetPerCreator)} ต่อคน เสนอต่างจากนี้ได้` : undefined} {...checks.field("price")}>
+                <NumberInput {...checks.input("price")} value={price} onChange={setPrice} suffix="บาท" placeholder="0" />
               </Field>
             )}
             {p >= 100 && (
@@ -362,7 +363,7 @@ function Answer({ i, accept, onClose, onDone }: { i: CampaignInvite; accept: boo
           <textarea value={message} onChange={(e) => setMessage(e.target.value.slice(0, 1000))} rows={4} placeholder={accept ? "จะเปิดคลิปแบบไหน ถ่ายได้ช่วงไหน" : ""} className={areaClass} />
         </Field>
         {accept && <p className="text-sm text-ink-2">ยังไม่ใช่การเริ่มงาน แบรนด์ตกลงจ้างและเงินเข้า Safe Pay แล้วงานจะขึ้นใน “งานที่กำลังทำ”</p>}
-        <Problem>{err}</Problem>
+        <Problem>{answer.error}</Problem>
       </div>
     </Modal>
   );
@@ -429,8 +430,7 @@ function OrderRow({ o }: { o: Order }) {
 function DealRow({ d, onChange }: { d: DealInvite; onChange: (d: DealInvite) => void }) {
   const [now] = useState(() => Date.now());
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { busy, error: err, run } = useSubmit();
   const expired = d.status === "cancelled" && Date.parse(d.expiresAt) < now;
   const state: { kind: MarkKind; text: string } =
     d.status === "accepted"
@@ -439,17 +439,11 @@ function DealRow({ d, onChange }: { d: DealInvite; onChange: (d: DealInvite) => 
         ? { kind: "wait", text: `รอลูกค้ากดรับ ลิงก์ใช้ได้ถึง ${thDate(d.expiresAt)}` }
         : { kind: "strike", text: expired ? "ลิงก์หมดอายุแล้ว" : "ยกเลิกแล้ว" };
   const cancel = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
+    await run(async () => {
       const r = await api<{ deal: DealInvite }>(`/v1/market/deals/${d.id}/cancel`, { method: "POST" });
       setAsking(false);
       onChange(r.deal);
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   return (
     <li className="py-4 last:pb-0">
