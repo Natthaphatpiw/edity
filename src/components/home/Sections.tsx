@@ -46,7 +46,7 @@ const FALLBACK_TEMPLATES: Template[] = (
 
 /** the most used template of each kind, so the row shows six different clips rather than six cuts of one */
 export function TemplatesRack() {
-  const { data } = useApi<Paged<Template>>("/v1/templates?sort=popular");
+  const { data } = useApi<Paged<Template>>("/v1/templates?sort=popular&limit=60");
   const items = onePerKind(data?.items.length ? data.items : FALLBACK_TEMPLATES, 6);
   return (
     <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
@@ -99,7 +99,7 @@ const HIRE_KINDS: MarketCategory[] = ["beauty", "fashion", "food", "travel"];
 
 /** creators who take work, shown as the first lines of the hire card */
 export function HirePeople() {
-  const { data, error } = useApi<Paged<ServiceCard>>("/v1/market/services?sort=recommended");
+  const { data, error } = useApi<Paged<ServiceCard>>("/v1/market/services?sort=recommended&limit=3");
   return (
     <>
       <ul className="mt-4 flex flex-wrap gap-1.5">
@@ -148,7 +148,7 @@ export function HirePeople() {
 }
 
 export function JobsList() {
-  const { data, error } = useApi<Paged<JobPost>>("/v1/market/jobs");
+  const { data, error } = useApi<Paged<JobPost>>("/v1/market/jobs?limit=6");
   if (error) return <p className="mt-4 text-sm text-ink-2">ตอนนี้โหลดประกาศงานไม่ได้ ลองเปิดหน้านี้ใหม่อีกครั้ง</p>;
   if (!data) return <ListSkeleton rows={4} />;
   if (!data.items.length) return <p className="mt-4 text-sm text-ink-2">ยังไม่มีประกาศที่เปิดรับตอนนี้</p>;

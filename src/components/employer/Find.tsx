@@ -6,13 +6,14 @@
  */
 import { useEffect, useState } from "react";
 import { Search, X } from "lucide-react";
-import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import type { ContentStyle, CreatorCard, DealType, MarketCategory, Platform } from "@/lib/api/types";
 import { CONTENT_STYLES, DEAL_TYPES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { chipClass } from "@/components/ui/Pick";
 import { Dropdown, Empty, Field, inputClass, Switch } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
@@ -89,7 +90,7 @@ function Browse() {
   if (minFollowers) qs.set("minFollowers", minFollowers);
   if (maxPrice) qs.set("maxPrice", maxPrice);
   if (open) qs.set("open", "1");
-  const { data, error, loading, reload } = useApi<{ items: CreatorCard[]; total: number }>(`/v1/market/creators?${qs}`);
+  const { data, error, loading, reload, more } = usePages<CreatorCard>(`/v1/market/creators?${qs}`);
 
   const clearSearch = () => {
     setQ("");
@@ -174,7 +175,7 @@ function Browse() {
           <p className="text-lg font-semibold" aria-live="polite">
             {data && (
               <>
-                พบ <span className="tnum">{data.items.length}</span> คน
+                พบ <span className="tnum">{data.total.toLocaleString("th-TH")}</span> คน
               </>
             )}
           </p>
@@ -245,6 +246,7 @@ function Browse() {
                 </p>
               )}
               <CreatorRows items={data.items} busy={loading} className={cn("transition-opacity", loading && "opacity-60")} />
+              <LoadMore more={more} unit="คน" />
             </>
           )}
         </div>

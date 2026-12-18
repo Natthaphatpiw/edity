@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, Image as ImageIcon, Loader2, MessageSquareText, Pause, Play, Plus, Search, TriangleAlert } from "lucide-react";
 import { Duo } from "@/components/ui/Duo";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Segmented } from "@/components/ui/Pick";
 import { ASPECT_SIZES, type AspectRatio, type ImageClip, type MediaAsset, type VideoClip } from "@/lib/editor/types";
 import { useLookSamples } from "@/lib/editor/look-samples";
@@ -443,43 +444,51 @@ interface SoundRow {
   category: string;
   /** the line under the name */
   note: string;
-  /** lower-cased text the search box matches */
-  haystack: string;
 }
 
 const soundLength = (it: LibraryItem) => (it.kind === "music" ? fmtTime(it.duration) : `${it.duration.toFixed(1)} วิ`);
 
 function LibraryTab({ kind, builtIn }: { kind: SoundKind; builtIn: LibraryItem[] }) {
-  const { sounds, failed, retry } = useSounds(kind);
   const [category, setCategory] = useState("");
   const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const [asked, setAsked] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setAsked(needle), 280);
+    return () => clearTimeout(t);
+  }, [needle]);
+  const { data, error, loading, reload, more } = useSounds(kind, asked, category);
+  const sounds = error ? undefined : data?.items;
+  // rows of the search before are no answer to this one
+  const stale = loading || asked !== needle;
   const [playing, setPlaying] = useState<string | null>(null);
   useEffect(() => stopPreview, []);
 
   const labels = SOUND_CATEGORIES[kind];
-  const rows = useMemo<SoundRow[]>(() => {
-    const own = builtIn.map((item): SoundRow => {
-      const cat = BUILT_IN_CATEGORY[item.meta?.category ?? item.id] ?? "";
-      return { item, category: cat, note: item.use.replace(" · ", ", "), haystack: `${item.label} ${item.use} ${item.tags.join(" ")}`.toLowerCase() };
-    });
-    const online = (sounds ?? []).map((s): SoundRow => {
-      const credit = [s.author, s.sourceName].filter(Boolean).join(", ");
-      return {
+  const own = useMemo(
+    () =>
+      // `haystack`: lower-cased text the search box matches
+      builtIn.map((item): SoundRow & { haystack: string } => {
+        const cat = BUILT_IN_CATEGORY[item.meta?.category ?? item.id] ?? "";
+        return { item, category: cat, note: item.use.replace(" · ", ", "), haystack: `${item.label} ${item.use} ${item.tags.join(" ")}`.toLowerCase() };
+      }),
+    [builtIn],
+  );
+  const online = useMemo(
+    () =>
+      (sounds ?? []).map((s): SoundRow => ({
         item: soundToItem(s),
         category: s.category,
-        note: [labels[s.category], credit, s.licence].filter(Boolean).join(", "),
-        haystack: `${s.label} ${s.title} ${s.tags.join(" ")} ${labels[s.category] ?? ""} ${s.author}`.toLowerCase(),
-      };
-    });
-    // the online ones follow the order of the category chips
-    const order = Object.keys(labels);
-    online.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
-    return [...own, ...online];
-  }, [builtIn, sounds, labels]);
+        note: [labels[s.category], s.author, s.sourceName, s.licence].filter(Boolean).join(", "),
+      })),
+    [sounds, labels],
+  );
 
-  const used = useMemo(() => Object.keys(labels).filter((k) => rows.some((r) => r.category === k)), [labels, rows]);
-  const needle = q.trim().toLowerCase();
-  const shown = rows.filter((r) => (!category || r.category === category) && (!needle || r.haystack.includes(needle)));
+  const used = Object.keys(labels).filter((k) => own.some((r) => r.category === k) || data?.categories?.includes(k));
+  // the ones in the app are searched here, the library by the server
+  const ownShown = own.filter((r) => (!category || r.category === category) && (!needle || r.haystack.includes(needle)));
+  const shown: SoundRow[] = [...ownShown, ...online];
+  const total = ownShown.length + (data?.total ?? 0);
 
   const toggle = (it: LibraryItem) => setPlaying(previewSound(it.url, () => setPlaying((p) => (p === it.id ? null : p))) ? it.id : null);
 
@@ -510,7 +519,12 @@ function LibraryTab({ kind, builtIn }: { kind: SoundKind; builtIn: LibraryItem[]
           </div>
         )}
       </div>
-      <ul className="mt-2 px-2 pb-3">
+      {data && !stale && shown.length > 0 && (
+        <p role="status" className="tnum mt-3 px-4 text-xs text-ed-muted">
+          {total.toLocaleString("th-TH")} เสียง
+        </p>
+      )}
+      <ul className={cx("mt-2 px-2 pb-3 transition-opacity", stale && sounds && "opacity-60")}>
         {shown.map(({ item: it, note }) => (
           <li
             key={it.id}
@@ -549,16 +563,17 @@ function LibraryTab({ kind, builtIn }: { kind: SoundKind; builtIn: LibraryItem[]
         ))}
       </ul>
       <div className="px-4 pb-5 text-xs leading-relaxed text-ed-muted">
-        {shown.length === 0 && (sounds || failed) && <p>ไม่พบเสียงที่ตรงกับที่ค้นหา ลองคำอื่นหรือเลือกหมวดอื่น</p>}
-        {!sounds && !failed && (
+        {data && !stale && <LoadMore small more={{ ...more, shown: shown.length, total }} unit="เสียง" className="!mt-0 mb-3" />}
+        {shown.length === 0 && !stale && (sounds || error) && <p>ไม่พบเสียงที่ตรงกับที่ค้นหา ลองคำอื่นหรือเลือกหมวดอื่น</p>}
+        {!sounds && !error && (
           <p className="flex items-center gap-2">
             <Loader2 size={12} className="animate-spin" aria-hidden /> กำลังโหลดคลังเสียงเพิ่มเติม
           </p>
         )}
-        {failed && (
+        {error && (
           <p>
             โหลดคลังเสียงเพิ่มเติมไม่ได้ ตอนนี้แสดงเฉพาะเสียงที่มากับแอป{" "}
-            <button type="button" onClick={retry} className="font-medium text-ed-accent underline underline-offset-2">
+            <button type="button" onClick={reload} className="font-medium text-ed-accent underline underline-offset-2">
               ลองอีกครั้ง
             </button>
           </p>

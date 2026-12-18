@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { api } from "@/lib/api/client";
-import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
 import type { CampaignInvite, DealInvite, Order } from "@/lib/api/types";
 import { CAMPAIGN_MEMBER_STATUS, FEES, orderNet, PLATFORMS } from "@/lib/api/types";
@@ -25,21 +25,19 @@ import { Face, listRow } from "@/components/market/Cover";
 import { DealForm, dealMessage, dealUrl } from "./DealForm";
 import { adRights, BriefFacts, Confirm, CopyButton, isStuck, needsSpark, stuckText, THREE_HOOKS_LABEL } from "./shared";
 import { Facts } from "@/components/ui/Facts";
+import { LoadMore } from "@/components/ui/LoadMore";
 
 export function HubDeals() {
   const userId = useSession((s) => s.user?.id);
-  const invites = useApi<{ items: CampaignInvite[] }>("/v1/hub/invites", [userId]);
-  const orders = useApi<{ items: Order[] }>("/v1/market/orders", [userId]);
-  const deals = useApi<{ items: DealInvite[] }>("/v1/market/deals", [userId]);
+  const invites = usePages<CampaignInvite, { waiting: number }>("/v1/hub/invites?unhired=1", [userId], 10);
+  // the same account can also hire other creators; those orders live under /employer
+  const active = usePages<Order>("/v1/market/orders?side=creator&state=open", [userId], 20);
+  const finished = usePages<Order>("/v1/market/orders?side=creator&state=finished", [userId], 20);
+  const deals = usePages<DealInvite>("/v1/market/deals", [userId], 10);
   const [making, setMaking] = useState(false);
 
-  // the same account can also hire other creators; those orders live under /employer
-  const mine = orders.data?.items.filter((o) => o.buyerId !== userId) ?? null;
-  const active = mine?.filter((o) => !["completed", "cancelled", "refunded"].includes(o.status)) ?? null;
-  const finished = mine?.filter((o) => ["completed", "refunded"].includes(o.status)) ?? [];
-  const asks = invites.data?.items.filter((i) => !i.orderId) ?? null;
-
-  const waiting = asks?.filter((i) => i.status === "invited").length ?? 0;
+  const asks = invites.data?.items ?? null;
+  const waiting = invites.data?.waiting ?? 0;
 
   return (
     <Page>
@@ -59,16 +57,25 @@ export function HubDeals() {
           <section aria-labelledby="asks-h">
             <Slot slot={invites} head={<CardHead id="asks-h" title={<Counted n={waiting}>คำชวนจากแบรนด์</Counted>} />} rows={2}>
               {asks && asks.length > 0 ? (
-                <ul className="grid grid-cols-[minmax(0,1fr)] gap-4">
-                  {asks.map((i, n) => (
-                    <Invite
-                      key={i.id}
-                      i={i}
-                      head={n === 0 && <CardHead id="asks-h" title={<Counted n={waiting}>คำชวนจากแบรนด์</Counted>} className="mb-4" />}
-                      onAnswered={(status, price) => invites.data && invites.setData({ items: invites.data.items.map((x) => (x.id === i.id ? { ...x, status, price } : x)) })}
-                    />
-                  ))}
-                </ul>
+                <>
+                  <ul className="grid grid-cols-[minmax(0,1fr)] gap-4">
+                    {asks.map((i, n) => (
+                      <Invite
+                        key={i.id}
+                        i={i}
+                        head={n === 0 && <CardHead id="asks-h" title={<Counted n={waiting}>คำชวนจากแบรนด์</Counted>} className="mb-4" />}
+                        onAnswered={(status, price) =>
+                          invites.setData((d) => ({
+                            ...d,
+                            waiting: i.status === "invited" ? Math.max(0, d.waiting - 1) : d.waiting,
+                            items: d.items.map((x) => (x.id === i.id ? { ...x, status, price } : x)),
+                          }))
+                        }
+                      />
+                    ))}
+                  </ul>
+                  <LoadMore more={invites.more} unit="คำชวน" />
+                </>
               ) : (
                 <Card as="div">
                   <CardHead id="asks-h" title="คำชวนจากแบรนด์" />
@@ -90,26 +97,38 @@ export function HubDeals() {
           </section>
 
           <section aria-labelledby="active-h">
-            <Slot slot={orders} head={<CardHead id="active-h" title="งานที่กำลังทำ" />} rows={3}>
+            <Slot slot={active} head={<CardHead id="active-h" title="งานที่กำลังทำ" />} rows={3}>
               <Card as="div" className="!pb-2">
-                <CardHead id="active-h" title={<Counted n={active?.length}>งานที่กำลังทำ</Counted>} />
-                {active && active.length > 0 ? (
-                  <ul className="mt-1.5 divide-y divide-line-2">
-                    {active.map((o) => (
-                      <OrderRow key={o.id} o={o} />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1 pb-3 text-base text-ink-2">ตอนนี้ไม่มีงานค้าง</p>
-                )}
-                {finished.length > 0 && (
-                  <details className="border-t border-line-2">
-                    <summary className="flex min-h-14 cursor-pointer items-center text-base font-medium text-ink-2 hover:text-ink">งานที่จบแล้ว {finished.length}</summary>
-                    <ul className="divide-y divide-line-2 border-t border-line-2">
-                      {finished.map((o) => (
+                <CardHead id="active-h" title={<Counted n={active.data?.total}>งานที่กำลังทำ</Counted>} />
+                {active.data && active.data.items.length > 0 ? (
+                  <>
+                    <ul className="mt-1.5 divide-y divide-line-2">
+                      {active.data.items.map((o) => (
                         <OrderRow key={o.id} o={o} />
                       ))}
                     </ul>
+                    <LoadMore more={active.more} unit="งาน" className="mb-4 mt-3" />
+                  </>
+                ) : (
+                  <p className="mt-1 pb-3 text-base text-ink-2">ตอนนี้ไม่มีงานค้าง</p>
+                )}
+                {finished.error && (
+                  <p role="alert" className="flex flex-wrap items-center justify-between gap-x-4 border-t border-line-2 py-2 text-sm text-bad">
+                    โหลดงานที่จบแล้วไม่ได้ {finished.error}
+                    <Button variant="line" size="sm" onClick={finished.reload}>
+                      ลองอีกครั้ง
+                    </Button>
+                  </p>
+                )}
+                {finished.data && finished.data.items.length > 0 && (
+                  <details className="border-t border-line-2">
+                    <summary className="flex min-h-14 cursor-pointer items-center text-base font-medium text-ink-2 hover:text-ink">งานที่จบแล้ว {finished.data.total}</summary>
+                    <ul className="divide-y divide-line-2 border-t border-line-2">
+                      {finished.data.items.map((o) => (
+                        <OrderRow key={o.id} o={o} />
+                      ))}
+                    </ul>
+                    <LoadMore more={finished.more} unit="งาน" className="mb-4 mt-3" />
                   </details>
                 )}
               </Card>
@@ -120,16 +139,19 @@ export function HubDeals() {
         <section aria-labelledby="links-h" className="min-w-0">
           <Slot slot={deals} head={<CardHead id="links-h" title="ลิงก์งานของลูกค้าที่คุณหามาเอง" />} rows={2}>
             <Card as="div">
-              <CardHead id="links-h" title="ลิงก์งานของลูกค้าที่คุณหามาเอง" />
+              <CardHead id="links-h" title={<Counted n={deals.data?.total}>ลิงก์งานของลูกค้าที่คุณหามาเอง</Counted>} />
               <p className="mt-1 max-w-[62ch] text-sm text-ink-2">
                 ลูกค้าจ่ายเข้า Safe Pay ก่อนคุณเริ่มงาน หักค่าบริการ {FEES.byocPct}% ลูกค้าไม่เสียค่าบริการเพิ่ม ถ้าเคยจ้างกันบน Edity มาก่อน คิดค่าบริการตามปกติ
               </p>
               {deals.data && deals.data.items.length > 0 ? (
-                <ul className="mt-2 divide-y divide-line-2">
-                  {deals.data.items.map((d) => (
-                    <DealRow key={d.id} d={d} onChange={(x) => deals.data && deals.setData({ items: deals.data.items.map((y) => (y.id === x.id ? x : y)) })} />
-                  ))}
-                </ul>
+                <>
+                  <ul className="mt-2 divide-y divide-line-2">
+                    {deals.data.items.map((d) => (
+                      <DealRow key={d.id} d={d} onChange={(x) => deals.setItems((items) => items.map((y) => (y.id === x.id ? x : y)))} />
+                    ))}
+                  </ul>
+                  <LoadMore more={deals.more} unit="ลิงก์" />
+                </>
               ) : (
                 <Empty
                   plain
@@ -149,7 +171,7 @@ export function HubDeals() {
         </section>
       </div>
 
-      {making && <DealForm onClose={() => setMaking(false)} onCreated={(d) => deals.setData({ items: [d, ...(deals.data?.items ?? [])] })} />}
+      {making && <DealForm onClose={() => setMaking(false)} onCreated={(d) => (deals.data ? deals.setItems((items) => [d, ...items]) : deals.reload())} />}
     </Page>
   );
 }

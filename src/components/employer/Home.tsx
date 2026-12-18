@@ -8,8 +8,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
-import { useSession } from "@/lib/api/session";
-import type { Campaign, EmployerKind, EmployerOverview, EmployerProfile, MarketCategory, Order } from "@/lib/api/types";
+import type { Campaign, EmployerKind, EmployerOverview, EmployerProfile, MarketCategory, Order, OrdersPage, Paged } from "@/lib/api/types";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHead, MoreLink, Row, Tag } from "@/components/ui/Card";
 import type { DuoName } from "@/components/ui/Duo";
@@ -154,9 +153,8 @@ const ORDERS_SHOWN = 4;
 const ORDER_ICON: Partial<Record<Order["status"], DuoName>> = { awaiting_payment: "wallet", draft_submitted: "play", posted: "screen" };
 
 /** everything the work is waiting on the employer for, most pressing first */
-function waitingOf(o: EmployerOverview, orders: Order[] | null, campaigns: Campaign[]): Waiting[] {
-  const mine = orders?.filter((x) => nextOf(x).mine) ?? null;
-  const left = mine ? mine.length - ORDERS_SHOWN : 0;
+function waitingOf(o: EmployerOverview, mine: Order[] | null, total: number, campaigns: Campaign[]): Waiting[] {
+  const left = mine ? total - ORDERS_SHOWN : 0;
   return [
     ...(mine ?? []).slice(0, ORDERS_SHOWN).map((x) => ({ key: x.id, icon: ORDER_ICON[x.status] ?? "box", title: x.title, who: x.creatorName, text: nextOf(x).text, href: `/orders/${x.id}` })),
     ...(left > 0 ? [{ key: "more", icon: "receipt" as const, title: "ออเดอร์อื่นที่รอคุณ", text: "รอชำระ ตรวจร่าง หรือยืนยันโพสต์", href: "/employer/orders", n: left }] : []),
@@ -165,25 +163,25 @@ function waitingOf(o: EmployerOverview, orders: Order[] | null, campaigns: Campa
     ...(o.proposalsNew > 0 ? [{ key: "offers", icon: "chat" as const, title: "ข้อเสนอใหม่", text: "ครีเอเตอร์บอกราคาและวันส่งงานมาแล้ว เลือกคนที่ชอบได้เลย", href: "/employer/jobs", n: o.proposalsNew }] : []),
     // a campaign with people on its list but nobody hired yet
     ...campaigns
-      .filter((c) => c.status !== "completed" && (c.memberCount ?? 0) > 0 && !c.hiredCount)
+      .filter((c) => (c.memberCount ?? 0) > 0 && !c.hiredCount)
       .map((c) => ({ key: c.id, icon: "users" as const, title: `“${c.title}” ยังไม่ได้จ้างใคร`, text: `มีครีเอเตอร์ในรายชื่อ ${c.memberCount} คน เปิดดูว่าใครพร้อมรับงานแล้ว`, href: `/employer/campaigns?id=${c.id}` })),
   ];
 }
 
 function Desk({ employer }: { employer: EmployerProfile }) {
-  const userId = useSession((s) => s.user?.id);
   const { data: o, error, reload } = useApi<EmployerOverview>("/v1/employer/overview");
-  const camps = useApi<{ items: Campaign[] }>("/v1/employer/campaigns");
-  const list = useApi<Order[] | { items: Order[] }>("/v1/market/orders");
-  const orders = (Array.isArray(list.data) ? list.data : (list.data?.items ?? null))?.filter((x) => x.buyerId === userId) ?? null;
-  const running = camps.data?.items.filter((c) => c.status !== "completed") ?? [];
+  const camps = useApi<Paged<Campaign>>("/v1/employer/campaigns?open=1&limit=24");
+  // what waits for the employer; the rest of the orders are on their own page
+  const list = useApi<OrdersPage>(`/v1/market/orders?side=buyer&state=waiting&limit=${ORDERS_SHOWN}`);
+  const orders = list.data?.items ?? null;
+  const running = camps.data?.items ?? [];
   // wait for the order list too, so a line about "3 orders" is not swapped for three lines a moment later
   const ready = !!o && (!!orders || !!list.error);
-  const waiting = ready ? waitingOf(o, orders, running) : [];
+  const waiting = ready ? waitingOf(o, orders, list.data?.total ?? 0, running) : [];
   const lines: { n: number; text: string; unit: string; href: string }[] = o
     ? [
         { n: o.ordersActive, text: "ออเดอร์ที่กำลังเดินอยู่", unit: "รายการ", href: "/employer/orders" },
-        { n: running.length, text: "แคมเปญที่เปิดอยู่", unit: "แคมเปญ", href: "/employer/campaigns" },
+        { n: camps.data?.total ?? 0, text: "แคมเปญที่เปิดอยู่", unit: "แคมเปญ", href: "/employer/campaigns" },
         { n: o.jobsOpen, text: "ประกาศที่เปิดรับข้อเสนอ", unit: "ประกาศ", href: "/employer/jobs" },
         { n: o.saved, text: "ครีเอเตอร์ที่เก็บไว้", unit: "คน", href: "/employer/saved" },
       ].filter((l) => l.n > 0)
@@ -212,7 +210,7 @@ function Desk({ employer }: { employer: EmployerProfile }) {
           ) : (
             waiting.length > 0 && (
               <Card aria-labelledby="todo-h">
-                <CardHead id="todo-h" title="รอคุณอยู่" action={orders && orders.length > 0 ? <MoreLink href="/employer/orders">ออเดอร์ทั้งหมด</MoreLink> : undefined} />
+                <CardHead id="todo-h" title="รอคุณอยู่" action={list.data && list.data.counts.buying > 0 ? <MoreLink href="/employer/orders">ออเดอร์ทั้งหมด</MoreLink> : undefined} />
                 <ul className="-mb-2 mt-1.5 divide-y divide-line-2">
                   {waiting.map((w) => (
                     <li key={w.key} className="py-0.5">

@@ -18,7 +18,7 @@ import { Field, areaClass, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { Removed } from "@/components/safety/Removed";
 import { OpenProject, SparkForm, Terms, TrackingForm } from "./OrderPanels";
-import { adRights, chatTip, Confirm, CopyButton, isStuck, needsSpark, useOrderAction, type RoomData } from "./shared";
+import { adRights, chatTip, Confirm, CopyButton, isStuck, needsSpark, roomPath, useOrderAction, type RoomData } from "./shared";
 
 interface StepProps {
   d: RoomData;
@@ -116,7 +116,7 @@ function PayStep({ d, onChange }: StepProps) {
 
   const refresh = () => {
     reload();
-    api<RoomData>(`/v1/market/orders/${o.id}`).then(onChange, (e: Error) => setErr(`ชำระแล้วแต่โหลดหน้านี้ใหม่ไม่สำเร็จ ${e.message}`));
+    api<RoomData>(roomPath(o.id)).then(onChange, (e: Error) => setErr(`ชำระแล้วแต่โหลดหน้านี้ใหม่ไม่สำเร็จ ${e.message}`));
   };
   const pay = async () => {
     if (o.termsText && !o.buyerAgreedAt && !(await act("accept_terms"))) return;
@@ -682,7 +682,7 @@ function ReviewForm({ d, onChange }: StepProps) {
     setBusy(true);
     setErr(null);
     try {
-      onChange(await api<RoomData>(`/v1/market/orders/${d.order.id}/review`, { body: { scores, text: text.trim() } }));
+      onChange(await api<RoomData>(roomPath(d.order.id, "/review"), { body: { scores, text: text.trim() } }));
     } catch (er) {
       setErr((er as Error).message);
       setBusy(false);

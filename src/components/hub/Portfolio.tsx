@@ -26,17 +26,16 @@ const emptyDraft = (): Draft => ({ title: "", platform: "tiktok", url: "", views
 export function Portfolio() {
   const user = useSession((s) => s.user);
   const { data: profile, setData: setProfile, error } = useApi<HubProfile>("/v1/hub/profile");
-  const { data: vids } = useApi<{ items: CreatorVideo[] }>("/v1/hub/videos");
   const wanted = useSearchParams().get("video");
+  const { data: clip } = useApi<{ video: CreatorVideo }>(wanted ? `/v1/hub/videos/${encodeURIComponent(wanted)}` : null);
 
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [err, setErr] = useState<string | null>(null);
   const [typed, setDraft] = useState<Draft | null | undefined>(undefined);
 
   const items = profile?.creator?.portfolio ?? [];
-  const videos = vids?.items ?? [];
   // "โชว์ในโปรไฟล์" in the library opens this page with the clip already in the form
-  const given = videos.find((v) => v.id === wanted);
+  const given = clip?.video;
   const draft = typed !== undefined ? typed : given && items.length < MAX_ITEMS && !items.some((x) => x.videoUrl === given.url) ? { ...emptyDraft(), title: given.title.slice(0, 80), thumb: given.thumb ?? "", videoUrl: given.url } : null;
 
   /** the whole list goes back each time: it is short, and the order is part of it */

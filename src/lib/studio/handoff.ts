@@ -49,7 +49,7 @@ type OrderBrief = { title: string; body: string; goal: string; details: Record<s
 
 /** the brief of a job as instructions for the studio; null when the order has none */
 export async function orderDesk(orderId: string): Promise<DeskBrief | null> {
-  const { order, brief } = await api<{ order: Order; brief?: OrderBrief | null }>(`/v1/market/orders/${encodeURIComponent(orderId)}`);
+  const { order, brief } = await api<{ order: Order; brief?: OrderBrief | null }>(`/v1/market/orders/${encodeURIComponent(orderId)}?messages=1`);
   const text = brief ? briefForAI(readBrief(brief.details), { goal: brief.goal, body: brief.body }) : order.deliverables.join("\n");
   return { text: text || order.title, from: `บรีฟงาน "${order.title}"`, orderId: order.id };
 }

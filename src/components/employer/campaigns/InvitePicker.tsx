@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { api, needsPlan } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import type { Campaign, CampaignMember, CreatorCard, MarketCategory } from "@/lib/api/types";
 import { baht, cn, count } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { SampleTag } from "@/components/ui/Marks";
 import { Segmented } from "@/components/ui/Pick";
 import { Verified } from "@/components/market/Cover";
@@ -41,7 +43,7 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
   }, [q]);
 
   const query = new URLSearchParams({ open: "1", ...(term ? { q: term } : {}), ...(category ? { category } : {}) });
-  const found = useApi<{ items: CreatorCard[] }>(source === "search" ? `/v1/market/creators?${query}` : null);
+  const found = usePages<CreatorCard>(source === "search" ? `/v1/market/creators?${query}` : null);
   const saved = useApi<{ items: CreatorCard[] }>(source === "saved" ? "/v1/employer/saved" : null);
   const list = source === "match" ? { data: { items: last?.res.results.map((r) => r.creator) ?? [] }, error: null, reload: () => undefined } : source === "saved" ? saved : found;
 
@@ -145,6 +147,7 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
             })}
           </ul>
         )}
+        {source === "search" && found.data && !found.error && <LoadMore small more={found.more} unit="คน" className="!mt-0" />}
 
         <Field label="ข้อความถึงครีเอเตอร์" hint="ส่งไปพร้อมบรีฟและค่าจ้างของแคมเปญ" optional>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="เช่น ชอบคลิปรีวิวครัวของคุณมาก" className={inputClass} />

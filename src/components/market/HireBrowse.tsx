@@ -3,13 +3,14 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
-import { useApi } from "@/lib/api/hooks";
-import type { MarketCategory, Paged, Platform, ServiceCard } from "@/lib/api/types";
+import { usePages } from "@/lib/api/pages";
+import type { MarketCategory, Platform, ServiceCard } from "@/lib/api/types";
 import { FEES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
 import { cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { chipClass } from "@/components/ui/Pick";
 import { PlatformIcon } from "@/components/ui/Platform";
 import { Page, PageHead } from "@/components/ui/PageHead";
@@ -70,7 +71,7 @@ export function HireBrowse({ startWith = "" }: { startWith?: MarketCategory | ""
   if (minFollowers) qs.set("minFollowers", String(minFollowers));
   if (maxPrice) qs.set("maxPrice", String(maxPrice));
   if (verified) qs.set("verified", "1");
-  const { data, error, loading } = useApi<Paged<ServiceCard>>(`/v1/market/services?${qs}`);
+  const { data, error, loading, more } = usePages<ServiceCard>(`/v1/market/services?${qs}`);
   const activeCount = [category, platform, minFollowers, maxPrice, verified].filter(Boolean).length;
   const clear = () => {
     setCategory("");
@@ -190,11 +191,14 @@ export function HireBrowse({ startWith = "" }: { startWith?: MarketCategory | ""
               </Empty>
             </div>
           ) : (
-            <ul className={cn(GRID, "transition-opacity", loading && "opacity-60")}>
-              {data.items.map((s) => (
-                <ServiceTile key={s.id} s={s} />
-              ))}
-            </ul>
+            <>
+              <ul className={cn(GRID, "transition-opacity", loading && "opacity-60")}>
+                {data.items.map((s) => (
+                  <ServiceTile key={s.id} s={s} />
+                ))}
+              </ul>
+              <LoadMore more={more} unit="บริการ" />
+            </>
           )}
           <SafePayNote />
         </div>

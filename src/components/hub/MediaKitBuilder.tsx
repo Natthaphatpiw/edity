@@ -22,7 +22,7 @@ export function MediaKitBuilder() {
   const services = useApi<{ items: Service[] }>(cr ? "/v1/hub/services" : null);
   const radar = useApi<BrandViewRadar>(cr ? "/v1/mediakit/hub/radar" : null);
   const [tab, setTab] = useState<"design" | "brands">("design");
-  const fresh = radar.data?.inquiries.filter((q) => q.status === "new").length ?? 0;
+  const fresh = radar.data?.inquiriesNew ?? 0;
 
   const failed = profile.error ?? (tab === "design" ? (kit.error ?? services.error) : radar.error);
   const retry = () => [profile, kit, services, radar].forEach((x) => x.error && x.reload());

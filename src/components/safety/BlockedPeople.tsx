@@ -27,7 +27,7 @@ export function BlockedPeople() {
       await api(`/v1/safety/blocks/${p.id}`, { method: "DELETE" });
       setData((d) => {
         const items = (d?.items ?? []).filter((x) => x.id !== p.id);
-        return { items, total: items.length };
+        return { items, nextCursor: null, total: items.length };
       });
       setTold(`เลิกบล็อก ${p.name} แล้ว`);
     } catch (e) {

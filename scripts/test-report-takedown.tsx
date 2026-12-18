@@ -105,7 +105,9 @@ check("an unpaid order from something taken down asks nobody to pay, on either s
 
 check("a review that was taken down stays for its writer, marked, and counts in no average", () => {
   const review = (id: string, score: number, removedAt?: string): Review => ({ id, buyerName: "ร้านมิ้น", rating: score, scores: { response: score, service: score, skill: score, value: score }, text: `รีวิว ${id}`, at, ...(removedAt ? { removedAt } : {}) }) as Review;
-  const html = draw(h(ReviewList, { reviews: [review("rv1", 5), review("rv2", 1, at)], scores: true }));
+  // the server works out the average and leaves the removed one out (its own tests check that); the page shows it as it came
+  const five = { response: 5, service: 5, skill: 5, value: 5 };
+  const html = draw(h(ReviewList, { creatorId: "cr1", first: [review("rv1", 5), review("rv2", 1, at)], page: { nextCursor: null, total: 2 }, scores: five }));
   assert(html.includes("รีวิว rv2") && html.includes(REMOVED_NOTES.review));
   assert(words(html).includes("5.0") && !words(html).includes("3.0"));
 });

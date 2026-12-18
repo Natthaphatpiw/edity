@@ -35,7 +35,7 @@ export function CampaignForm({
 }: {
   campaign?: Campaign;
   /** a paid pack this campaign runs on: it fixes the price, the rights and the number of clips */
-  pack?: { order?: UgcPackOrder; def: UgcPackDef };
+  pack?: { order?: Pick<UgcPackOrder, "id" | "clipsTotal">; def: UgcPackDef };
   plan: EmployerPlanState;
   category?: MarketCategory;
   /** `askedAgain`: creators whose yes was for the old terms */

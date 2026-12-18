@@ -3,15 +3,16 @@
 /** /employer/orders: work the employer is paying for, sorted by whose move it is. */
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
-import type { Order, OrderStatus } from "@/lib/api/types";
+import type { Order, OrderCounts, OrderStatus } from "@/lib/api/types";
 import { orderTotal } from "@/lib/api/types";
 import { ORDER_STATUS } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, Tag } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Mark } from "@/components/ui/Marks";
 import { isStuck, stuckText } from "@/components/deals/shared";
 import { RowsSkeleton } from "@/components/market/ServiceCard";
@@ -48,10 +49,11 @@ export const orderTone = (o: Order) => (o.status === "completed" ? "good" : o.st
 
 export function EmployerOrders() {
   const userId = useSession((s) => s.user?.id);
-  const { data, error, reload } = useApi<Order[] | { items: Order[] }>("/v1/market/orders");
-  const all = Array.isArray(data) ? data : (data?.items ?? null);
-  // the same account can also be the creator of other orders; those live in Creator Hub
-  const orders = all?.filter((o) => o.buyerId === userId) ?? null;
+  // the same account can also be the creator of other orders; those live in Creator Hub.
+  // sorted by whose move it is, so the three groups stay whole while the list grows
+  const { data, error, reload, more } = usePages<Order, { counts: OrderCounts }>("/v1/market/orders?side=buyer&sort=turn", [userId]);
+  const orders = data?.items ?? null;
+  const n = data?.counts;
   const mine = orders?.filter((o) => nextOf(o).mine) ?? [];
   const moving = orders?.filter((o) => !nextOf(o).mine && !nextOf(o).done) ?? [];
   const done = orders?.filter((o) => nextOf(o).done) ?? [];
@@ -72,7 +74,7 @@ export function EmployerOrders() {
           >
             {error}
           </Empty>
-        ) : !orders ? (
+        ) : !orders || !n ? (
           <RowsSkeleton rows={4} />
         ) : orders.length === 0 ? (
           <Empty icon="receipt" title="ยังไม่มีออเดอร์" action={<ButtonLink href="/employer/find">หาครีเอเตอร์</ButtonLink>}>
@@ -80,9 +82,10 @@ export function EmployerOrders() {
           </Empty>
         ) : (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
-            <Group id="o-mine" title="รอคุณอยู่" orders={mine} act empty="ไม่มีออเดอร์ที่รอคุณ" />
-            {moving.length > 0 && <Group id="o-moving" title="กำลังเดินงาน" orders={moving} />}
-            {done.length > 0 && <Group id="o-done" title="จบแล้ว" orders={done} />}
+            <Group id="o-mine" title="รอคุณอยู่" orders={mine} total={n.waiting} act empty="ไม่มีออเดอร์ที่รอคุณ" />
+            {moving.length > 0 && <Group id="o-moving" title="กำลังเดินงาน" orders={moving} total={n.moving} />}
+            {done.length > 0 && <Group id="o-done" title="จบแล้ว" orders={done} total={n.done} />}
+            <LoadMore more={more} unit="ออเดอร์" className="mt-1" />
           </div>
         )}
       </div>
@@ -90,8 +93,8 @@ export function EmployerOrders() {
   );
 }
 
-/** one card per "whose move is it"; `act` marks the group that waits for the reader */
-function Group({ id, title, orders, act, empty }: { id: string; title: string; orders: Order[]; act?: boolean; empty?: string }) {
+/** one card per "whose move is it"; `act` marks the group that waits for the reader, `total` counts the rows not loaded yet too */
+function Group({ id, title, orders, total, act, empty }: { id: string; title: string; orders: Order[]; total: number; act?: boolean; empty?: string }) {
   return (
     <Card aria-labelledby={id}>
       <CardHead
@@ -99,12 +102,12 @@ function Group({ id, title, orders, act, empty }: { id: string; title: string; o
         title={
           <>
             {title}{" "}
-            {act && orders.length > 0 ? (
+            {act && total > 0 ? (
               <Tag tone="alert" className="tnum ml-1 min-w-7 justify-center align-[0.15em] !text-sm">
-                {orders.length}
+                {total}
               </Tag>
             ) : (
-              <span className="tnum font-normal text-ink-2">{orders.length}</span>
+              <span className="tnum font-normal text-ink-2">{total}</span>
             )}
           </>
         }

@@ -1,10 +1,12 @@
 "use client";
 
+import { useRest } from "@/lib/api/pages";
 import type { FinanceSummary, Payout } from "@/lib/api/types";
 import { baht, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHead, Tag } from "@/components/ui/Card";
-import { be, monthName, payoutYear } from "./money";
+import { LoadMore } from "@/components/ui/LoadMore";
+import { be, monthName } from "./money";
 
 const th = "pb-2 pl-4 text-right font-normal text-ink-2 first:pl-0 first:text-left";
 const td = "tnum py-2.5 pl-4 text-right first:pl-0 first:text-left";
@@ -117,11 +119,18 @@ const STATUS: Record<Payout["status"], string> = { pending: "รอ Edity โอ
 
 /** what Edity itself owes or paid: work hired on Edity, style packs, template royalties */
 export function Payouts({ f, hasAccount }: { f: FinanceSummary; hasAccount: boolean }) {
-  const rows = f.payouts.filter((p) => p.status === "pending" || payoutYear(p) === f.year);
+  const { items: rows, more } = useRest<Payout>(`/v1/hub/finance/payouts?year=${f.year}`, { items: f.payouts, page: f.payoutsPage }, 50);
   if (!rows.length) return null;
   return (
     <Card aria-labelledby="edity-h">
-      <CardHead id="edity-h" title="เงินจาก Edity" />
+      <CardHead
+        id="edity-h"
+        title={
+          <>
+            เงินจาก Edity <span className="tnum font-normal text-ink-2">{more.total.toLocaleString("th-TH")}</span>
+          </>
+        }
+      />
       <p className="mt-0.5 max-w-[66ch] text-sm text-ink-2">งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี {be(f.year)} รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน</p>
       {!hasAccount && rows.some((p) => p.status === "pending") && (
         <p className="mt-3 rounded-2xl bg-warn-tint px-4 py-3 text-sm">
@@ -151,6 +160,7 @@ export function Payouts({ f, hasAccount }: { f: FinanceSummary; hasAccount: bool
           </li>
         ))}
       </ul>
+      <LoadMore more={more} />
     </Card>
   );
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import type { CreditEntry, CreditSummary, User } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { cn, thDate } from "@/lib/util/format";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card, CardHead, Pair } from "@/components/ui/Card";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { ListSkeleton } from "@/components/home/Sections";
 import { Problem } from "@/components/workspace/Modal";
 
@@ -25,18 +26,15 @@ const WHAT: Record<string, string> = {
   other: "งาน AI",
 };
 
-/** how much of the history shows before it is asked for, so the rest of the page stays near */
-const FIRST = 8;
-
 /** a LINE or mail link for questions about an account */
 const SUPPORT_URL = process.env.NEXT_PUBLIC_SUPPORT_URL;
 
 export function CreditsSection({ user }: { user: User }) {
   const { data: sum, reload: reloadSum } = useApi<CreditSummary>("/v1/credits");
   const openCheckout = useCheckout((s) => s.openCheckout);
-  const { data: hist, loading, error, reload: reloadHist } = useApi<{ entries: CreditEntry[] }>("/v1/credits/history");
-  const rows = hist?.entries;
-  const [all, setAll] = useState(false);
+  // a short first page, so the rest of the account page stays near
+  const { data: hist, loading, error, reload: reloadHist, more } = usePages<CreditEntry>("/v1/credits/history", [], 8);
+  const rows = hist?.items;
   const credits = sum?.credits ?? user.credits;
   const status = sum?.status ?? user.status;
   const t = sum?.typical;
@@ -130,31 +128,39 @@ export function CreditsSection({ user }: { user: User }) {
       </Card>
 
       <Card as="div">
-        <CardHead as="h3" title="ประวัติการใช้" />
+        <CardHead
+          as="h3"
+          title={
+            <>
+              ประวัติการใช้ {!!hist?.total && <span className="tnum font-normal text-ink-2">{hist.total.toLocaleString("th-TH")}</span>}
+            </>
+          }
+        />
         {loading && !rows ? (
           <ListSkeleton rows={2} />
         ) : error ? (
-          <Problem className="mt-3">{error}</Problem>
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+            <Problem className="min-w-0 flex-1 basis-60">โหลดประวัติไม่ได้ {error}</Problem>
+            <Button variant="line" size="sm" onClick={reloadHist}>
+              ลองอีกครั้ง
+            </Button>
+          </div>
         ) : rows?.length ? (
           <>
-          <ol className="mt-2 divide-y divide-line-2">
-            {(all ? rows : rows.slice(0, FIRST)).map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-4 py-2.5">
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{r.what === "grant" ? (r.note ?? WHAT.grant) : (WHAT[r.what] ?? WHAT.other)}</span>
-                  <span className="tnum block text-sm text-ink-2">{thDate(r.at)}</span>
-                </span>
-                <span className={cn("tnum shrink-0 text-sm font-medium", r.credits > 0 ? "text-good" : r.free && "text-ink-2")}>
-                  {r.free ? `ฟรี (ปกติ ${Math.abs(r.credits)})` : r.credits > 0 ? `+${r.credits}` : r.credits === 0 ? "น้อยกว่า 1" : r.credits}
-                </span>
-              </li>
-            ))}
-          </ol>
-          {rows.length > FIRST && !all && (
-            <Button variant="line" size="sm" className="mt-3 w-full" onClick={() => setAll(true)}>
-              ดูทั้งหมด {rows.length} รายการ
-            </Button>
-          )}
+            <ol className="mt-2 divide-y divide-line-2">
+              {rows.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-4 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{r.what === "grant" ? (r.note ?? WHAT.grant) : (WHAT[r.what] ?? WHAT.other)}</span>
+                    <span className="tnum block text-sm text-ink-2">{thDate(r.at)}</span>
+                  </span>
+                  <span className={cn("tnum shrink-0 text-sm font-medium", r.credits > 0 ? "text-good" : r.free && "text-ink-2")}>
+                    {r.free ? `ฟรี (ปกติ ${Math.abs(r.credits)})` : r.credits > 0 ? `+${r.credits}` : r.credits === 0 ? "น้อยกว่า 1" : r.credits}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <LoadMore more={more} className="mt-3" />
           </>
         ) : (
           <p className="mt-2 text-sm text-ink-2">ยังไม่มีรายการ ให้ AI ตัดคลิปแรกแล้วจะเห็นว่าใช้ไปกี่เครดิต</p>

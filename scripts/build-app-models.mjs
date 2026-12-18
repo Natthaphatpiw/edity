@@ -2,6 +2,8 @@
 //
 //   npx tsx scripts/build-app-models.mjs
 //
+// The two app repos sit next to this one; IOS_DIR and ANDROID_DIR point somewhere else, such as a worktree.
+//
 // Types come from the TypeScript checker, so `extends`, `Pick` and `&` arrive flattened. Everything decodes
 // forgivingly: a missing or odd value becomes the default, an unknown enum value stays as text.
 import fs from "node:fs";

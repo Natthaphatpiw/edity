@@ -3,12 +3,13 @@
 /** The quiet sections of an order: contract, parcel, ad code, project file. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import type { CreatorVideo } from "@/lib/api/types";
 import type { Project } from "@/lib/editor/types";
 import { ACTION_LABEL } from "@/lib/market/labels";
 import { cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Mark } from "@/components/ui/Marks";
 import { Options } from "@/components/ui/Pick";
 import { Empty, Field, inputClass } from "@/components/workspace/form";
@@ -282,7 +283,7 @@ export function OpenProject({ raw }: { raw: Record<string, unknown> }) {
 /** picks the project to hand over, uploads its footage and attaches it */
 function SendProject({ d, onChange, onClose }: { d: RoomData; onChange: (d: RoomData) => void; onClose: () => void }) {
   const o = d.order;
-  const { data, error } = useApi<{ items: CreatorVideo[] }>("/v1/hub/videos");
+  const { data, error, reload, more } = usePages<CreatorVideo>("/v1/hub/videos?project=1");
   const [here, setHere] = useState<Project | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [pct, setPct] = useState<number | null>(null);
@@ -300,7 +301,7 @@ function SendProject({ d, onChange, onClose }: { d: RoomData; onChange: (d: Room
       stop.current?.abort();
     };
   }, []);
-  const clips = data?.items.filter((v) => v.hasProject) ?? [];
+  const clips = data?.items ?? [];
   const choices: { id: string; title: string; sub: string }[] = [
     ...(here ? [{ id: "editor", title: here.name || "โปรเจกต์ใน Editor", sub: "เปิดค้างอยู่ใน Editor ของเครื่องนี้" }] : []),
     ...clips.map((v) => ({ id: v.id, title: v.title, sub: `คลังวิดีโอ บันทึกเมื่อ ${thDate(v.createdAt)}` })),
@@ -338,21 +339,34 @@ function SendProject({ d, onChange, onClose }: { d: RoomData; onChange: (d: Room
         </>
       }
     >
-      <Problem className="mb-3">{err ?? actErr ?? error}</Problem>
+      <Problem className="mb-3">{err ?? actErr}</Problem>
+      {error && (
+        <div className="mb-3 flex flex-wrap items-center gap-2.5">
+          <Problem className="min-w-0 flex-1 basis-60">โหลดคลังวิดีโอไม่ได้ {error}</Problem>
+          <Button variant="line" size="sm" onClick={reload}>
+            ลองอีกครั้ง
+          </Button>
+        </div>
+      )}
       {!data && !error ? (
         <div className="h-24 animate-pulse rounded-2xl bg-n-100" aria-busy="true" aria-label="กำลังโหลดโปรเจกต์" />
       ) : choices.length === 0 ? (
-        <Empty plain icon="folder" title="ยังไม่มีโปรเจกต์ให้แนบ" action={<ButtonLink href={`/studio?order=${encodeURIComponent(o.id)}`}>ตัดคลิปสำหรับงานนี้</ButtonLink>}>
-          โปรเจกต์มาจากคลิปที่ตัดใน Edity แล้วบันทึกเข้าคลังวิดีโอ
-        </Empty>
+        !error && (
+          <Empty plain icon="folder" title="ยังไม่มีโปรเจกต์ให้แนบ" action={<ButtonLink href={`/studio?order=${encodeURIComponent(o.id)}`}>ตัดคลิปสำหรับงานนี้</ButtonLink>}>
+            โปรเจกต์มาจากคลิปที่ตัดใน Edity แล้วบันทึกเข้าคลังวิดีโอ
+          </Empty>
+        )
       ) : (
-        <Options
-          label="โปรเจกต์"
-          className="!grid-cols-[minmax(0,1fr)]"
-          value={pick}
-          onChange={setPick}
-          options={choices.map((c) => ({ key: c.id, title: <span className="block truncate">{c.title}</span>, text: c.sub, disabled: pct !== null }))}
-        />
+        <>
+          <Options
+            label="โปรเจกต์"
+            className="!grid-cols-[minmax(0,1fr)]"
+            value={pick}
+            onChange={setPick}
+            options={choices.map((c) => ({ key: c.id, title: <span className="block truncate">{c.title}</span>, text: c.sub, disabled: pct !== null }))}
+          />
+          {pct === null && <LoadMore small more={more} unit="โปรเจกต์" />}
+        </>
       )}
       {pct !== null && (
         <div className="mt-4">
