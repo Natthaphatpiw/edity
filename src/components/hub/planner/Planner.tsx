@@ -103,6 +103,8 @@ export function Planner() {
     const el = opener.current;
     setSheet(null);
     requestAnimationFrame(() => {
+      // after a deletion by keyboard "เลิกทำ" has it already
+      if (document.activeElement?.closest("[role=status]")) return;
       const shown = (x: HTMLElement | null | undefined) => !!x && x.isConnected && x.offsetParent !== null;
       if (shown(el)) return el!.focus();
       // the opener is gone (its item moved or was deleted): the item's new row, else the view switch

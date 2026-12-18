@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { cn } from "@/lib/util/format";
@@ -16,12 +16,12 @@ import { press } from "./Button";
 const UNDO_MS = 5000;
 const SAY_MS = 7000;
 
-type Line = { key: number; text: string; bad?: boolean; undo?: boolean; byKeys?: boolean; into: HTMLElement | null };
+/** `clock`: how much of its time is left, kept here because a line that moves to another window is drawn anew */
+type Line = { key: number; text: string; bad?: boolean; undo?: boolean; byKeys?: boolean; clock: { left: number } };
 const useLine = create<{ line: Line | null }>(() => ({ line: null }));
 
 let count = 0;
-const show = (line: Omit<Line, "key" | "into">) =>
-  useLine.setState({ line: { ...line, key: ++count, into: [...document.querySelectorAll<HTMLElement>("dialog:modal")].at(-1) ?? null } });
+const show = (line: Omit<Line, "key" | "clock">) => useLine.setState({ line: { ...line, key: ++count, clock: { left: line.undo ? UNDO_MS : SAY_MS } } });
 
 /** a refusal nobody is looking at a form for */
 export const sayProblem = (text: string) => show({ text, bad: true });
@@ -80,40 +80,51 @@ export function useUndo() {
 /** where the line is drawn. Once, in the root layout */
 export function ToastHost() {
   const line = useLine((s) => s.line);
+  const [into, setInto] = useState<Element | null>(null);
+  // the window on top now; one may open or close while the line is there
+  useLayoutEffect(() => {
+    if (!line) return;
+    const top = () => setInto([...document.querySelectorAll("dialog:modal")].at(-1) ?? null);
+    top();
+    const seen = new MutationObserver(top);
+    seen.observe(document.body, { subtree: true, childList: true, attributeFilter: ["open"] });
+    return () => seen.disconnect();
+  }, [line]);
   useEffect(() => {
     const now = () => settle();
     window.addEventListener("pagehide", now);
     return () => window.removeEventListener("pagehide", now);
   }, []);
-  const shown = line && <Shown key={line.key} line={line} />;
+  const shown = line && <Shown key={line.key} line={line} inside={!!into} />;
   return (
     <>
-      <div role="status">{line && !line.into && shown}</div>
-      {line?.into && createPortal(<div role="status">{shown}</div>, line.into)}
+      <div role="status">{!into && shown}</div>
+      {into && shown && createPortal(<div role="status">{shown}</div>, into)}
     </>
   );
 }
 
-function Shown({ line }: { line: Line }) {
+function Shown({ line, inside }: { line: Line; inside: boolean }) {
   const [held, setHeld] = useState(false);
-  const left = useRef(line.undo ? UNDO_MS : SAY_MS);
+  const { clock } = line;
+  const [gone] = useState(() => clock.left - UNDO_MS);
   const button = useRef<HTMLButtonElement>(null);
   // the clock waits while the line is under the pointer or holds the focus
   useEffect(() => {
     if (held) return;
     const from = performance.now();
-    const t = setTimeout(() => (line.undo ? settle() : useLine.setState({ line: null })), left.current);
+    const t = setTimeout(() => (line.undo ? settle() : useLine.setState({ line: null })), clock.left);
     return () => {
       clearTimeout(t);
-      left.current = Math.max(0, left.current - (performance.now() - from));
+      clock.left = Math.max(0, clock.left - (performance.now() - from));
     };
-  }, [held, line.undo]);
+  }, [held, line.undo, clock]);
   useEffect(() => {
     if (line.byKeys) button.current?.focus({ preventScroll: true });
   }, [line.byKeys]);
 
   return (
-    <div className={cn("pointer-events-none inset-x-3 z-50 flex justify-center", line.into ? "absolute bottom-3" : "fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))]")}>
+    <div className={cn("pointer-events-none inset-x-3 z-50 flex justify-center", inside ? "absolute bottom-3" : "fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))]")}>
       <div
         data-held={held || undefined}
         onPointerEnter={() => setHeld(true)}
@@ -128,7 +139,7 @@ function Shown({ line }: { line: Line }) {
             <button ref={button} type="button" onClick={takeBack} className={cn("h-11 shrink-0 rounded-xl px-4 font-medium text-white hover:bg-white/10 focus-visible:!outline-white focus-visible:!outline-offset-[-3px]", press)}>
               เลิกทำ
             </button>
-            <span aria-hidden className="run-out absolute inset-x-0 bottom-0 h-0.5 bg-white/55" />
+            <span aria-hidden className="run-out absolute inset-x-0 bottom-0 h-0.5 bg-white/55" style={{ animationDelay: `${gone}ms` }} />
           </>
         )}
       </div>

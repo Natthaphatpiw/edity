@@ -222,7 +222,7 @@ export function Chips<T extends string>({
 }
 
 /** an on/off switch at the right of its label; the whole row is the hit area. `note` stands just before the knob */
-export function Switch({ checked, onChange, label, sub, disabled, lead, note, className }: { checked: boolean; onChange: (v: boolean) => void; label: string; sub?: ReactNode; disabled?: boolean; lead?: ReactNode; note?: ReactNode; className?: string }) {
+export function Switch({ checked, onChange, label, sub, disabled, lead, note, className }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; sub?: ReactNode; disabled?: boolean; lead?: ReactNode; note?: ReactNode; className?: string }) {
   const id = useId();
   return (
     <div className={cn("flex min-h-12 items-center gap-3.5", className)}>
@@ -254,8 +254,9 @@ export function Switch({ checked, onChange, label, sub, disabled, lead, note, cl
 /**
  * A switch that saves by itself: it moves at once, says "บันทึกแล้ว" for 1.5 s, and goes back with the
  * reason when the server refuses. `onSave` throws when it fails. Not in a form that has a save button.
+ * `inline`: in a row with other buttons, where the words take the label's place and nothing moves.
  */
-export function LiveSwitch({ checked, onSave, sub, ...rest }: { checked: boolean; onSave: (v: boolean) => Promise<unknown>; label: string; sub?: ReactNode; disabled?: boolean; lead?: ReactNode; className?: string }) {
+export function LiveSwitch({ checked, onSave, label, inline, ...rest }: { checked: boolean; onSave: (v: boolean) => Promise<unknown>; label: string; inline?: boolean; sub?: ReactNode; disabled?: boolean; lead?: ReactNode }) {
   // what was asked for, until the page has the server's answer
   const [asked, setAsked] = useState<boolean | null>(null);
   const [saved, setSaved] = useState(false);
@@ -282,11 +283,12 @@ export function LiveSwitch({ checked, onSave, sub, ...rest }: { checked: boolean
     <div>
       <Switch
         {...rest}
-        sub={sub}
+        label={inline ? <span className={cn("inline-block min-w-16", saved && "opacity-0")}>{label}</span> : label}
         checked={asked ?? checked}
         onChange={(v) => void change(v)}
+        className={inline ? "relative" : undefined}
         note={
-          <span role="status" className="shrink-0 text-sm text-ink-2">
+          <span role="status" className={cn("shrink-0 text-sm text-ink-2", inline && "pointer-events-none absolute left-0")}>
             {saved && <span className="pop-in inline-block">บันทึกแล้ว</span>}
           </span>
         }

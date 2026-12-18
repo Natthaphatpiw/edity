@@ -141,16 +141,16 @@ export function ServiceList() {
                         <span className="tnum text-lg font-semibold">{baht(from)}</span>
                       </p>
                     </div>
-                    <div className="col-span-2 flex flex-wrap items-center gap-2 @2xl:col-span-1 @2xl:col-start-2">
+                    <div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 @2xl:col-span-1 @2xl:col-start-2">
                       {removed && <Removed what="service" />}
                       {!removed && (
                         <LiveSwitch
+                          inline
                           label="เปิดขาย"
                           sub={!profileOpen && !live ? "เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย" : undefined}
                           checked={live}
                           disabled={!live && !profileOpen}
                           onSave={(on) => sell(s, on)}
-                          className="mr-3"
                         />
                       )}
                       {!removed && (
