@@ -23,9 +23,9 @@ const linkClass = "-my-2 inline-flex min-h-11 items-center font-medium text-sky-
 const quietFirst = "@max-2xl:first:-ml-4";
 
 /** the colour of the state: sky waits for the employer, green is done, red has a problem */
-function toneOf(m: CampaignMember) {
+function toneOf(m: CampaignMember, hiring: boolean) {
   const st = m.order?.status;
-  if (!st) return m.status === "applied" ? "sky" : "plain";
+  if (!st) return m.status === "applied" && hiring ? "sky" : "plain";
   if (st === "completed") return "good";
   if (st === "disputed") return "bad";
   if (m.order?.stuck) return "plain";
@@ -84,7 +84,7 @@ function Row({ campaign, m, onAction }: { campaign: Campaign; m: CampaignMember;
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-5 gap-y-2.5 @2xl:order-last @2xl:col-span-full @2xl:grid-cols-3 @5xl:order-none @5xl:contents">
         <Cell label="สถานะ">
-          <Tag tone={toneOf(m)}>{st?.label ?? CAMPAIGN_MEMBER_STATUS[m.status]}</Tag>
+          <Tag tone={toneOf(m, !campaign.jobRemoved)}>{st?.label ?? CAMPAIGN_MEMBER_STATUS[m.status]}</Tag>
           {o?.dueAt && (o.status === "in_progress" || o.status === "revision_requested") && <p className="mt-1 text-sm text-ink-2">ส่งร่างภายใน {thDate(o.dueAt)}</p>}
           {!o && m.message && <p className="mt-1 line-clamp-3 text-sm text-ink-2">“{m.message}”</p>}
         </Cell>

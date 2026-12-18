@@ -182,7 +182,7 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
                   </Button>
                 )}
                 {c.jobId && (
-                  <ButtonLink href={`/jobs/${c.jobId}`} variant="quiet">
+                  <ButtonLink href={`/jobs/${c.jobId}`} variant="quiet" className={ended || c.jobRemoved ? "-ml-5.5" : undefined}>
                     ดูประกาศ
                   </ButtonLink>
                 )}

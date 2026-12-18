@@ -18,7 +18,7 @@ export function ChatLines({ messages, reported, className }: { messages: OrderMe
             {m.id === reported && <b className="font-medium text-bad">ข้อความที่ถูกรายงาน</b>}
             {m.removedAt && <Tag tone="bad">นำออกแล้ว</Tag>}
           </span>
-          <span className="block whitespace-pre-line break-words">{m.text}</span>
+          <span className="block whitespace-pre-line break-words">{m.from === "system" ? m.text.replaceAll(" · ", ", ") : m.text}</span>
         </li>
       ))}
     </ul>

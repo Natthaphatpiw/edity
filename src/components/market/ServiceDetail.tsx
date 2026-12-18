@@ -131,7 +131,7 @@ function View({ d }: { d: Data }) {
         {MARKET_CATEGORIES[s.category]}
       </Crumb>
 
-      {s.removedAt && <Removed what="service" className="mt-2" />}
+      {s.removedAt && <Removed what="service" className="mb-4 mt-2" />}
 
       <div className={cn(SPLIT, "!mt-2")}>
         <div className={LEAD}>

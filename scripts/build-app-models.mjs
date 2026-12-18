@@ -10,8 +10,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const IOS = path.join(root, "../edity_ios/Edity/Core/Generated");
-const ANDROID = path.join(root, "../edity_android/app/src/main/java/com/edity/app/core/generated");
+// the apps sit next to this repo; IOS_DIR and ANDROID_DIR point at another copy, such as a worktree
+const IOS = path.join(process.env.IOS_DIR || path.join(root, "../edity_ios"), "Edity/Core/Generated");
+const ANDROID = path.join(process.env.ANDROID_DIR || path.join(root, "../edity_android"), "app/src/main/java/com/edity/app/core/generated");
 const NOTE = "Generated from the web repo by scripts/build-app-models.mjs. Do not edit by hand.";
 
 /* ------------------------------------------------------------------ types */
