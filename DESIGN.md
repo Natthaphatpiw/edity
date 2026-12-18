@@ -173,7 +173,7 @@ A form checks a field when it is left, then while it is typed in (`useChecks`). 
 
 Two drawings of one figure. The 3D star picture (`Star`) stands behind a card in the studio and the template feed, on 404 and error pages, and in an empty state that is about Edity itself. The vector figure (`components/mascot`) blinks, walks and tells the story while a clip is being cut, and helps in the editor.
 
-On the home page of a signed-in person the vector figure walks on the top edge of the "งานถัดไป" card (`home/Walker`). The legs really step: the foot on the ground stays where it was put, and the body moves by what the leg pushed (`walkCycle`). It walks a stretch, stands, looks about, and turns before the edge. A press makes it stand still for good, another lets it walk again. It stops under reduced motion, and while nobody sees it. Both apps draw the same figure from the same joints.
+On the home page of a signed-in person the vector figure walks on the top edge of the "งานถัดไป" card (`home/Walker`). The legs really step: the foot on the ground stays where it was put, and the body moves by what the leg pushed (`walkCycle`). It walks a stretch, stands, looks about, and turns before the edge. A press makes it stand still for good, another lets it walk again. It stops under reduced motion, and while nobody sees it. Only the website has the walk: on the home screen of both apps the star picture stands still behind the two tiles (behind the next-task card in a wide window).
 
 The mascot never blocks a control and never repeats on one screen.
 
