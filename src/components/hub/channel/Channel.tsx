@@ -10,7 +10,7 @@ import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import type { ChannelClip, ChannelConnect, ChannelDay, ChannelStats } from "@/lib/api/types";
 import { useSubmit } from "@/lib/util/use-submit";
-import { count, thDate } from "@/lib/util/format";
+import { count, thaiDay, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHead } from "@/components/ui/Card";
 import { Segmented } from "@/components/ui/Pick";
@@ -29,7 +29,6 @@ const METRICS: readonly (readonly [Metric, string, string])[] = [
   ["likes", "ถูกใจทั้งหมด", "ครั้ง"],
   ["videos", "จำนวนคลิป", "คลิป"],
 ];
-const thaiToday = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const seriesOf = (days: ChannelDay[], k: Metric): Point[] => days.flatMap((d) => (d[k] === undefined ? [] : [{ day: d.day, value: d[k] }]));
 /** the newest number and the oldest one of the 30 days before it */
@@ -45,6 +44,7 @@ export function Channel() {
   const { data, error, reload, setData } = useApi<ChannelStats>("/v1/hub/channel");
   const [open, show] = useState<"numbers" | "clip" | "forget" | { clip: ChannelClip } | null>(null);
   const [gone, setGone] = useState<string[]>([]);
+  const [today] = useState(() => thaiDay(Date.now()));
   const { offer, sendNow } = useUndo();
   const link = useSubmit();
   const read = useSubmit();
@@ -139,7 +139,7 @@ export function Channel() {
             {days.length > 0 && <p className="mt-3 text-sm text-ink-2">{data.source === "tiktok" && data.syncedAt ? `อ่านจาก TikTok เมื่อ ${thDate(data.syncedAt, true)}` : `ตัวเลขของวันที่ ${thDate(days[days.length - 1].day)}`}</p>}
             <div className="mt-4 grid gap-2">
               {typed ? (
-                <Button onClick={() => setOpen("numbers")}>{days[days.length - 1]?.day === thaiToday() ? "แก้ตัวเลขวันนี้" : "ใส่ตัวเลขวันนี้"}</Button>
+                <Button onClick={() => setOpen("numbers")}>{days[days.length - 1]?.day === today ? "แก้ตัวเลขวันนี้" : "ใส่ตัวเลขวันนี้"}</Button>
               ) : data.expired ? (
                 <Button busy={link.busy} onClick={() => void link.run(connect, "leave")}>
                   เชื่อม TikTok ใหม่

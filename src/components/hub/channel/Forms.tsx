@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "@/lib/api/client";
 import type { ChannelClip, ChannelClipInput, ChannelInput, ChannelStats } from "@/lib/api/types";
 import { useChecks } from "@/lib/util/checks";
+import { thaiDay } from "@/lib/util/format";
 import { useSubmit } from "@/lib/util/use-submit";
 import { Button } from "@/components/ui/Button";
 import { Field, focusFirstInvalid, inputClass, NumberInput } from "@/components/workspace/form";
@@ -65,7 +66,8 @@ const COUNTS = [
 export function ClipForm({ clip, onSaved, onClose, onDelete }: { clip?: ChannelClip; onSaved: Saved; onClose: () => void; onDelete?: () => void }) {
   const [url, setUrl] = useState(clip?.url ?? "");
   const [title, setTitle] = useState(clip?.title ?? "");
-  const [postedAt, setPostedAt] = useState(clip?.postedAt?.slice(0, 10) ?? "");
+  const [postedAt, setPostedAt] = useState(clip?.postedAt ? thaiDay(clip.postedAt) : "");
+  const [today] = useState(() => thaiDay(Date.now()));
   const [n, setN] = useState({ views: text(clip?.views), likes: text(clip?.likes), comments: text(clip?.comments), shares: text(clip?.shares) });
   const save = useSubmit();
   const c = useChecks({
@@ -120,7 +122,7 @@ export function ClipForm({ clip, onSaved, onClose, onDelete }: { clip?: ChannelC
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={150} className={inputClass} />
         </Field>
         <Field label="วันที่โพสต์" optional>
-          <input type="date" value={postedAt} onChange={(e) => setPostedAt(e.target.value)} max={new Date().toISOString().slice(0, 10)} className={inputClass} />
+          <input type="date" value={postedAt} onChange={(e) => setPostedAt(e.target.value)} max={today} className={inputClass} />
         </Field>
         <Problem>{save.error}</Problem>
       </form>

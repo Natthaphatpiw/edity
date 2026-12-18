@@ -12,8 +12,8 @@ import { Dropdown } from "@/components/workspace/form";
 import { Button } from "@/components/ui/Button";
 import { areaClass, Chips, Field, inputClass, Switch } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
-import { cn } from "@/lib/util/format";
-import { addDays, dayOf, DOC, defaultDocNo, longDate, thaiDay, whtOf, type DocKind } from "./money";
+import { cn, thaiDay } from "@/lib/util/format";
+import { addDays, dayOf, DOC, defaultDocNo, longDate, whtOf, type DocKind } from "./money";
 import { Paper, PrintOnly, type PaperData } from "./Paper";
 import { useSubmit } from "@/lib/util/use-submit";
 

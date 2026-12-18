@@ -1,10 +1,9 @@
 /** Words, numbers and the spreadsheet of the finance pages. No React in here. */
 import type { CreatorTaxInfo, FinanceSummary, Payout, PlannerItem } from "@/lib/api/types";
+import { thaiDay } from "@/lib/util/format";
 
 export const DAY = 86_400_000;
 export const money = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-/** YYYY-MM-DD in Thailand */
-export const thaiDay = (iso: string | number) => new Date(new Date(iso).getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
 export const be = (year: number) => year + 543;
 
 const MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];

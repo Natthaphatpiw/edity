@@ -22,6 +22,9 @@ export function thDate(iso: string, withTime = false) {
   return s;
 }
 
+/** YYYY-MM-DD in Thailand */
+export const thaiDay = (iso: string | number) => new Date(new Date(iso).getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+
 /** when a post went up, the way a feed says it: "12 นาทีที่แล้ว", "4 ชม. ที่แล้ว", "เมื่อวาน", "9 ธ.ค." */
 export function ago(iso: string, now = Date.now()) {
   const min = Math.floor((now - Date.parse(iso)) / 60_000);

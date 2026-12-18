@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { CRM_STAGES, type CrmStage, type OrderStatus, type PlannerItem, type PlannerOrder } from "@/lib/api/types";
 import { ORDER_STATUS } from "@/lib/market/labels";
-import { baht, cn } from "@/lib/util/format";
+import { baht, cn, thaiDay } from "@/lib/util/format";
 import { Lane, laneCard, Lanes, laneTitle } from "./BoardView";
 import { byDate, dayLabel, isTemp, lateWork, MiniSelect, monthKey, press, useDrag } from "./shared";
 
@@ -37,7 +37,7 @@ export function DealBoard({ items, orders, month, today, onOpen, onStage }: { it
   });
   // open deals of any month; finished ones only for the month being looked at
   const keep = (stage: CrmStage, date: string | undefined) => stage !== "done" || !date || monthKey(date) === month;
-  const deals = items.filter((i) => i.kind === "job" && keep(stageOf(i), i.paidAt?.slice(0, 10) ?? i.date)).sort(byDate);
+  const deals = items.filter((i) => i.kind === "job" && keep(stageOf(i), i.paidAt ? thaiDay(i.paidAt) : i.date)).sort(byDate);
   const jobs = orders.filter((o) => ORDER_STAGE[o.status] && keep(ORDER_STAGE[o.status]!, o.date));
 
   return (

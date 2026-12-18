@@ -7,13 +7,13 @@ import { uploadDocument } from "@/lib/api/media";
 import { useSession } from "@/lib/api/session";
 import type { PlannerItem } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
-import { baht, cn } from "@/lib/util/format";
+import { baht, cn, thaiDay } from "@/lib/util/format";
 import { Dropdown } from "@/components/workspace/form";
 import { Button } from "@/components/ui/Button";
 import { Duo } from "@/components/ui/Duo";
 import { Chips, Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
-import { be, dayOf, thaiDay, whtOf } from "./money";
+import { be, dayOf, whtOf } from "./money";
 import { HoldButton } from "@/components/ui/HoldButton";
 
 const RATES = [0, 1, 2, 3, 5];
