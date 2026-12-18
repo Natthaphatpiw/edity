@@ -23,11 +23,12 @@ const AFTER_BLUR_MS = 150;
 /**
  * When a form says what is wrong: not before the reader has left a field they typed in, and from then on
  * while they type. Pressing send shows everything (`showAll`), or one step of a long form (`show`).
+ * `atOnce`: wrong beyond doubt before the field is left, like a name the server says is taken.
  *
  *   const c = useChecks({ email: badEmail(f.email) });
  *   <Field label="อีเมล" {...c.field("email")}><input {...c.input("email")} … /></Field>
  */
-export function useChecks<K extends string>(problems: Partial<Record<K, Problem>>) {
+export function useChecks<K extends string>(problems: Partial<Record<K, Problem>>, atOnce: K[] = []) {
   const id = useId();
   const [left, setLeft] = useState<Partial<Record<K, boolean>>>({});
   const [all, setAll] = useState(false);
@@ -36,7 +37,7 @@ export function useChecks<K extends string>(problems: Partial<Record<K, Problem>
     const waiting = timers.current;
     return () => waiting.forEach(clearTimeout);
   }, []);
-  const error = (k: K): string | null => ((all || left[k]) && (problems[k] as string)) || null;
+  const error = (k: K): string | null => ((all || left[k] || atOnce.includes(k)) && (problems[k] as string)) || null;
   return {
     ok: !Object.values(problems).some(Boolean),
     /** what is said about a field now */

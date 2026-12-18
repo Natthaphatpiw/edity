@@ -130,7 +130,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
     phone: badPhone(f.phone),
     email: badEmail(f.email),
     ...Object.fromEntries(f.platforms.map((r) => [`url-${r.platform}`, badLink(r.url)])),
-  });
+  }, name?.message ? ["handle"] : []);
   const dirty = JSON.stringify(f) !== saved;
   // leaving with unsaved changes asks first
   useEffect(() => {
@@ -226,7 +226,6 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
               </Field>
               <Field label="ชื่อลิงก์โปรไฟล์" hint={<>ลิงก์ของคุณ: edity/hire/creators/<b className="font-medium text-ink">{f.handle || "ชื่อลิงก์"}</b></>}
                 {...c.field("handle")}
-                error={c.error("handle") ?? (name?.message || null)}
                 note={
                   <p role="status" className="mt-1 text-sm text-good empty:hidden">
                     {name?.ok && "ใช้ชื่อนี้ได้"}
