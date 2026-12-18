@@ -20,6 +20,7 @@ import { InvitePicker } from "./InvitePicker";
 import { HireDialog, RemoveDialog, TrackingDialog } from "./MemberDialogs";
 import { RIGHTS_LABEL, type CampaignDetail } from "./model";
 import { Tracker, type MemberAction } from "./Tracker";
+import { useSubmit } from "@/lib/util/use-submit";
 
 type Open = { kind: MemberAction; m: CampaignMember } | { kind: "invite" | "finish" } | null;
 
@@ -29,8 +30,7 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
   const accepting = !!c.jobOpen;
   const [open, setOpen] = useState<Open>(null);
   const [done, setDone] = useState<string | null>(notice);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, error, run } = useSubmit();
 
   const ready = members.filter((m) => m.status === "applied").length;
   const unpaid = members.filter((m) => m.order?.status === "awaiting_payment" && !m.order.stuck && !m.creator?.demo).length;
@@ -45,17 +45,11 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
   };
   const patch = async (body: object, text: string) => {
     if (busy) return;
-    setBusy(true);
-    setError(null);
     setDone(null);
-    try {
+    await run(async () => {
       await api(`/v1/employer/campaigns/${c.id}`, { method: "PATCH", body });
       finish(text);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   const payAll = () =>
     openCheckout({
@@ -177,7 +171,7 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
             {(c.jobId || !ended) && (
               <div className="mt-4 flex flex-wrap gap-2">
                 {!ended && !c.jobRemoved && (
-                  <Button variant="line" disabled={busy} onClick={() => void patch({ publish: !accepting }, accepting ? "ปิดรับสมัครแล้ว" : "เปิดรับสมัครบนบอร์ดงานแล้ว")}>
+                  <Button variant="line" busy={busy} onClick={() => void patch({ publish: !accepting }, accepting ? "ปิดรับสมัครแล้ว" : "เปิดรับสมัครบนบอร์ดงานแล้ว")}>
                     {accepting ? "ปิดรับสมัคร" : "เปิดรับสมัคร"}
                   </Button>
                 )}
@@ -190,7 +184,7 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
             )}
             <div className="-mb-2 mt-5 border-t border-line-2 pt-2">
               {ended ? (
-                <Button variant="line" disabled={busy} onClick={() => void patch({ status: "active" }, "เปิดแคมเปญอีกครั้งแล้ว")}>
+                <Button variant="line" busy={busy} onClick={() => void patch({ status: "active" }, "เปิดแคมเปญอีกครั้งแล้ว")}>
                   เปิดแคมเปญอีกครั้ง
                 </Button>
               ) : (
@@ -218,8 +212,8 @@ export function CampaignView({ detail, plan, reload, onEdit, notice = null }: { 
               <Button variant="quiet" onClick={() => setOpen(null)} disabled={busy}>
                 ยังไม่จบ
               </Button>
-              <Button disabled={busy} onClick={() => void patch({ status: "completed" }, "จบแคมเปญแล้ว")}>
-                {busy ? "กำลังบันทึก" : "จบแคมเปญ"}
+              <Button busy={busy} onClick={() => void patch({ status: "completed" }, "จบแคมเปญแล้ว")}>
+                จบแคมเปญ
               </Button>
             </>
           }

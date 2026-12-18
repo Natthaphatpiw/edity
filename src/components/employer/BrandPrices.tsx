@@ -6,6 +6,7 @@ import { baht } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Empty } from "@/components/workspace/form";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 /** today's prices for someone who has not signed in; they come from the server, never from this file */
 export function BrandPrices() {
@@ -22,7 +23,7 @@ export function BrandPrices() {
         }
       />
     ) : (
-      <div className="h-96 animate-pulse rounded-3xl bg-ink/5" aria-busy />
+      <Skeleton className="h-96 rounded-3xl" aria-busy />
     );
   const free = data.employerPlans.find((p) => p.id === "free");
   const rows = [

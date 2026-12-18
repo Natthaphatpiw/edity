@@ -12,6 +12,7 @@ import { LoadMore } from "@/components/ui/LoadMore";
 import { Chips, Dropdown } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { PlanLimit } from "./plan-state";
+import { Said, useSubmit } from "@/lib/util/use-submit";
 
 /** invites several of the matched creators to a running campaign in one go */
 export function InviteBar({ creators }: { creators: CreatorCard[] }) {
@@ -19,8 +20,7 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
   const { data, error: loadError, reload, more } = usePages<Campaign>(userId ? "/v1/employer/campaigns?open=1" : null, [userId], 50);
   const [campaignId, setCampaignId] = useState("");
   const [picked, setPicked] = useState<string[]>(() => creators.map((c) => c.id));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const submit = useSubmit();
   const [limit, setLimit] = useState<string | null>(null);
   const [done, setDone] = useState<{ id: string; n: number; missed: number } | null>(null);
 
@@ -28,20 +28,19 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
   const target = campaignId || open[0]?.id || "";
 
   const send = async () => {
-    if (busy || !target || !picked.length) return;
-    setBusy(true);
-    setError(null);
+    if (!target || !picked.length) return;
     setLimit(null);
     setDone(null);
-    try {
-      const r = await api<{ invited: number }>(`/v1/employer/campaigns/${target}/invite`, { body: { creatorIds: picked } });
-      setDone({ id: target, n: r.invited, missed: picked.length - r.invited });
-    } catch (e) {
-      if (needsPlan(e)) setLimit((e as Error).message);
-      else setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    await submit.run(async () => {
+      try {
+        const r = await api<{ invited: number }>(`/v1/employer/campaigns/${target}/invite`, { body: { creatorIds: picked } });
+        setDone({ id: target, n: r.invited, missed: picked.length - r.invited });
+      } catch (e) {
+        if (!needsPlan(e)) throw e;
+        setLimit((e as Error).message);
+        throw new Said();
+      }
+    });
   };
 
   if (!data && !loadError) return null;
@@ -69,12 +68,12 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
           <Chips options={creators.map((c) => [c.id, c.name] as const)} value={picked} onChange={setPicked} label="คนที่จะชวน" />
           <div className="flex flex-wrap items-center gap-2">
             <Dropdown value={target} onChange={setCampaignId} options={open.map((c) => [c.id, c.title] as const)} label="แคมเปญ" className="sm:!w-auto sm:max-w-[340px]" />
-            <Button onClick={() => void send()} disabled={busy || !picked.length}>
-              {busy ? "กำลังชวน" : `ชวน ${picked.length} คน`}
+            <Button onClick={() => void send()} {...submit.button} disabled={!picked.length}>
+              ชวน {picked.length} คน
             </Button>
           </div>
           <LoadMore small more={more} unit="แคมเปญ" className="!mt-0 !items-start" />
-          {error && <Problem>{error}</Problem>}
+          <Problem>{submit.error}</Problem>
           {limit && <PlanLimit message={limit} onUpgraded={() => setLimit(null)} />}
           {done && (
             <p role="status" className="rounded-2xl bg-good-tint px-4 py-3 text-sm">

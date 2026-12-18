@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { api, needsPlan } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
@@ -278,9 +278,8 @@ export function BriefBox({ compact }: { compact?: boolean }) {
               </p>
             )}
           </div>
-          <Button type="submit" disabled={busy} className="max-sm:w-full">
-            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-            {busy ? "กำลังหา" : "หาครีเอเตอร์จากบรีฟนี้"}
+          <Button type="submit" busy={busy} className="max-sm:w-full">
+            หาครีเอเตอร์จากบรีฟนี้
           </Button>
         </div>
       </div>

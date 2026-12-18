@@ -18,9 +18,9 @@ import { chipClass } from "@/components/ui/Pick";
 import { Dropdown, Empty, Field, inputClass, Switch } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { CreatorRows } from "@/components/market/CreatorCard";
-import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { BriefBox, MatchResults } from "./Brief";
 import { CATEGORY_OPTIONS, DEAL_OPTIONS, FOLLOWER_STEPS, PLATFORM_OPTIONS } from "./controls";
+import { RowsSkeleton } from "@/components/ui/Skeleton";
 
 const STYLE_OPTIONS = Object.entries(CONTENT_STYLES) as [ContentStyle, string][];
 const PRICE_STEPS = [

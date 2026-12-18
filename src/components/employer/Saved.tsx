@@ -7,7 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { CreatorRows } from "@/components/market/CreatorCard";
-import { RowsSkeleton } from "@/components/market/ServiceCard";
+import { RowsSkeleton } from "@/components/ui/Skeleton";
 
 export function EmployerSaved() {
   const { data, error, reload } = useApi<{ items: CreatorCard[]; total: number }>("/v1/employer/saved");

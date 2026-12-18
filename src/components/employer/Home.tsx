@@ -12,13 +12,16 @@ import type { Campaign, EmployerKind, EmployerOverview, EmployerProfile, MarketC
 import { Button } from "@/components/ui/Button";
 import { Card, CardHead, MoreLink, Row, Tag } from "@/components/ui/Card";
 import type { DuoName } from "@/components/ui/Duo";
-import { Chips, Empty, Field, inputClass } from "@/components/workspace/form";
+import { Chips, Empty, Field, inputClass, focusFirstInvalid } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { BriefBox } from "./Brief";
 import { CampaignLine } from "./CampaignLine";
 import { PRODUCT_OPTIONS, KIND_OPTIONS } from "./controls";
 import { nextOf } from "./Orders";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useChecks } from "@/lib/util/checks";
+import { useSubmit } from "@/lib/util/use-submit";
 
 type Mine = { employer?: EmployerProfile };
 
@@ -48,10 +51,10 @@ export function EmployerHome() {
     return (
       <Page narrow>
         <div aria-busy="true" aria-label="กำลังโหลด">
-          <div className="h-11 w-56 animate-pulse rounded-2xl bg-ink/5" />
+          <Skeleton className="h-11 w-56" />
           <div className="card mt-6 grid gap-2.5">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-13 animate-pulse rounded-2xl bg-ink/5" />
+              <Skeleton key={i} className="h-13" />
             ))}
           </div>
         </div>
@@ -66,45 +69,22 @@ function Start({ onDone }: { onDone: (e: EmployerProfile) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<EmployerKind>("shop");
   const [categories, setCategories] = useState<MarketCategory[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const save = useSubmit();
+  const c = useChecks({ name: name.trim().length < 2 && "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร" });
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (busy) return;
-    if (name.trim().length < 2) {
-      setNameError("ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await api<{ employer: EmployerProfile }>("/v1/employer/profile", { method: "PUT", body: { name: name.trim(), kind, categories } });
-      onDone(r.employer);
-    } catch (er) {
-      setError((er as Error).message);
-      setBusy(false);
-    }
+    c.showAll();
+    if (!c.ok) return focusFirstInvalid(e.currentTarget);
+    void save.run(async () => onDone((await api<{ employer: EmployerProfile }>("/v1/employer/profile", { method: "PUT", body: { name: name.trim(), kind, categories } })).employer), "leave");
   };
 
   return (
     <Page narrow>
       <PageHead title="เริ่มจากบอกว่าใครเป็นคนจ้าง" sub="ครีเอเตอร์จะเห็นชื่อนี้บนประกาศงานของคุณ ใช้เวลาไม่ถึงนาที ข้อมูลที่เหลือกลับมาเติมทีหลังได้ในหน้าข้อมูลนายจ้าง" />
       <form onSubmit={submit} noValidate className="card mt-5 grid gap-6 md:mt-6">
-        <Field label="ชื่อร้านหรือแบรนด์" error={nameError}>
-          <input
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (nameError) setNameError(null);
-            }}
-            maxLength={60}
-            autoComplete="organization"
-            aria-invalid={!!nameError}
-            placeholder="เช่น สบู่บ้านสวน"
-            className={inputClass}
-          />
+        <Field label="ชื่อร้านหรือแบรนด์" {...c.field("name")}>
+          <input {...c.input("name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="organization" placeholder="เช่น สบู่บ้านสวน" className={inputClass} />
         </Field>
         <div>
           <p className="text-sm font-medium">ประเภท</p>
@@ -121,10 +101,10 @@ function Start({ onDone }: { onDone: (e: EmployerProfile) => void }) {
             <Chips options={PRODUCT_OPTIONS} value={categories} onChange={setCategories} max={4} label="หมวดสินค้า" />
           </div>
         </div>
-        <Problem>{error}</Problem>
+        <Problem>{save.error}</Problem>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line-2 pt-5">
-          <Button type="submit" disabled={busy}>
-            {busy ? "กำลังบันทึก" : "เริ่มใช้งาน"}
+          <Button type="submit" {...save.button}>
+            เริ่มใช้งาน
           </Button>
           <Link href="/employer/find" className="inline-flex min-h-11 items-center text-sky-deep hover:text-ink hover:underline">
             ข้ามไปหาครีเอเตอร์ก่อน
@@ -204,7 +184,7 @@ function Desk({ employer }: { employer: EmployerProfile }) {
           {!ready && !error ? (
             <div className="card grid gap-2.5" aria-busy="true" aria-label="กำลังโหลด">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-13 animate-pulse rounded-2xl bg-ink/5" />
+                <Skeleton key={i} className="h-13" />
               ))}
             </div>
           ) : (

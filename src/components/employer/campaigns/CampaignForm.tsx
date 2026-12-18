@@ -13,13 +13,15 @@ import { Card, Pair } from "@/components/ui/Card";
 import { Dash } from "@/components/ui/Marks";
 import { chipClass, Options } from "@/components/ui/Pick";
 import { SaveBar } from "@/components/ui/SaveBar";
-import { areaClass, Chips, Dropdown, Field, focusFirstInvalid, Group, inputClass, NumberInput, Switch } from "@/components/workspace/form";
+import { areaClass, Chips, Dropdown, Field, focusFirstInvalid, Group, inputClass, NumberInput, Switch, Stepper } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { PRODUCT_OPTIONS, PLATFORM_OPTIONS } from "../controls";
 import { PlanLimit, type EmployerPlanState } from "../plan-state";
 import { bodyOf, checkDraft, costOf, draftOf, GOAL_HELP, RIGHTS_LABEL, STEP_OF, type CampaignDraft, type DraftErrors } from "./model";
 import { SmartBrief } from "./SmartBrief";
+import { Said, useSubmit } from "@/lib/util/use-submit";
+import { useChecks } from "@/lib/util/checks";
 
 const STEPS = ["สินค้าและรูปแบบงาน", "บรีฟ", "ค่าจ้างและเวลา"] as const;
 const GOALS = Object.entries(CAMPAIGN_GOALS) as [CampaignGoal, string][];
@@ -51,9 +53,9 @@ export function CampaignForm({
     }),
   );
   const [step, setStep] = useState(0);
-  const [errors, setErrors] = useState<DraftErrors>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const found = checkDraft(d, max, pack?.def);
+  const c = useChecks<keyof DraftErrors>(found);
+  const save = useSubmit();
   const [limit, setLimit] = useState<string | null>(null);
   const [ai, setAi] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -63,14 +65,10 @@ export function CampaignForm({
 
   // a phone keeps the button in a floating bar, so bring the reason it stopped into view above that bar
   useEffect(() => {
-    if (error || limit) why.current?.scrollIntoView({ block: window.matchMedia("(min-width: 896px)").matches ? "nearest" : "center" });
-  }, [error, limit]);
+    if (save.error || limit) why.current?.scrollIntoView({ block: window.matchMedia("(min-width: 896px)").matches ? "nearest" : "center" });
+  }, [save.error, limit]);
 
-  const put = (p: Partial<CampaignDraft>) => {
-    setD((x) => ({ ...x, ...p }));
-    const touched = Object.keys(p);
-    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !touched.includes(k))));
-  };
+  const put = (p: Partial<CampaignDraft>) => setD((x) => ({ ...x, ...p }));
   const go = (n: number) => {
     setStep(n);
     window.scrollTo({ top: 0 });
@@ -80,32 +78,30 @@ export function CampaignForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy) return;
-    const all = checkDraft(d, max, pack?.def);
     const last = step === STEPS.length - 1 || !!campaign;
     // on the way forward only this step has to be right; the last button checks everything
-    const found = Object.fromEntries(Object.entries(all).filter(([k]) => last || STEP_OF[k as keyof DraftErrors] === step)) as DraftErrors;
-    setErrors(found);
-    const first = (Object.keys(found) as (keyof DraftErrors)[]).map((k) => STEP_OF[k]).sort()[0];
+    const wrong = (Object.keys(found) as (keyof DraftErrors)[]).filter((k) => last || STEP_OF[k] === step);
+    c.show(wrong);
+    const first = wrong.map((k) => STEP_OF[k]).sort()[0];
     if (first !== undefined) {
       if (first !== step) go(first);
       focusFirstInvalid(form.current);
       return;
     }
     if (!last) return go(step + 1);
-    setBusy(true);
-    setError(null);
     setLimit(null);
-    try {
-      const r = campaign
-        ? await api<{ campaign: Campaign; askedAgain?: number }>(`/v1/employer/campaigns/${campaign.id}`, { method: "PATCH", body: bodyOf(d) })
-        : await api<{ campaign: Campaign; askedAgain?: number }>("/v1/employer/campaigns", { body: { ...bodyOf(d), publish: d.publish, ...(pack?.order ? { packOrderId: pack.order.id } : {}) } });
-      onDone(r.campaign, r.askedAgain ?? 0);
-    } catch (er) {
-      if (needsPlan(er)) setLimit((er as Error).message);
-      else setError((er as Error).message);
-      setBusy(false);
-    }
+    await save.run(async () => {
+      try {
+        const r = campaign
+          ? await api<{ campaign: Campaign; askedAgain?: number }>(`/v1/employer/campaigns/${campaign.id}`, { method: "PATCH", body: bodyOf(d) })
+          : await api<{ campaign: Campaign; askedAgain?: number }>("/v1/employer/campaigns", { body: { ...bodyOf(d), publish: d.publish, ...(pack?.order ? { packOrderId: pack.order.id } : {}) } });
+        onDone(r.campaign, r.askedAgain ?? 0);
+      } catch (er) {
+        if (!needsPlan(er)) throw er;
+        setLimit((er as Error).message);
+        throw new Said();
+      }
+    }, "leave");
   };
 
   const price = Number(d.budget) || 0;
@@ -113,18 +109,18 @@ export function CampaignForm({
   const cost = costOf(price, d.editableHandoff, info.buyerFeePct);
 
   const back = (
-    <Button variant="quiet" onClick={step === 0 || campaign ? onCancel : () => go(step - 1)} disabled={busy}>
+    <Button variant="quiet" onClick={step === 0 || campaign ? onCancel : () => go(step - 1)} disabled={save.busy}>
       {step === 0 || campaign ? "ยกเลิก" : "ย้อนกลับ"}
     </Button>
   );
   const ahead = campaign && step < STEPS.length - 1 && (
-    <Button variant="line" onClick={() => go(step + 1)} disabled={busy}>
+    <Button variant="line" onClick={() => go(step + 1)} disabled={save.busy}>
       ขั้นต่อไป
     </Button>
   );
   const send = (
-    <Button type="submit" disabled={busy}>
-      {busy ? "กำลังบันทึก" : campaign ? "บันทึกการแก้ไข" : step < STEPS.length - 1 ? "ต่อไป" : "สร้างแคมเปญ"}
+    <Button type="submit" {...save.button}>
+      {campaign ? "บันทึกการแก้ไข" : step < STEPS.length - 1 ? "ต่อไป" : "สร้างแคมเปญ"}
     </Button>
   );
 
@@ -165,11 +161,11 @@ export function CampaignForm({
         <div className="min-w-0">
           {step === 0 && (
             <Group title="อยากได้งานแบบไหน">
-              <Field label="ชื่อสินค้า" error={errors.product}>
-                <input value={d.product} onChange={(e) => put({ product: e.target.value })} maxLength={120} aria-invalid={!!errors.product} placeholder="เช่น สบู่สมุนไพรบ้านสวน" className={inputClass} />
+              <Field label="ชื่อสินค้า" {...c.field("product")}>
+                <input {...c.input("product")} value={d.product} onChange={(e) => put({ product: e.target.value })} maxLength={120} placeholder="เช่น สบู่สมุนไพรบ้านสวน" className={inputClass} />
               </Field>
-              <Field label="ชื่อแคมเปญ" hint="ครีเอเตอร์เห็นชื่อนี้ในคำชวนและบนบอร์ดงาน" error={errors.title}>
-                <input value={d.title} onChange={(e) => put({ title: e.target.value })} maxLength={120} aria-invalid={!!errors.title} placeholder="เช่น รีวิวสบู่สมุนไพร ใช้จริง 7 วัน" className={inputClass} />
+              <Field label="ชื่อแคมเปญ" hint="ครีเอเตอร์เห็นชื่อนี้ในคำชวนและบนบอร์ดงาน" {...c.field("title")}>
+                <input {...c.input("title")} value={d.title} onChange={(e) => put({ title: e.target.value })} maxLength={120} placeholder="เช่น รีวิวสบู่สมุนไพร ใช้จริง 7 วัน" className={inputClass} />
               </Field>
               {plan.plan === "agency" && (
                 <Field label="แบรนด์ของลูกค้า" hint="ขึ้นแทนชื่อคุณในแคมเปญนี้ เว้นว่างไว้จะใช้ชื่อในข้อมูลนายจ้าง" optional>
@@ -185,14 +181,14 @@ export function CampaignForm({
               <Field label="หมวดสินค้า">
                 <Dropdown value={d.category} onChange={(v) => put({ category: v })} options={PRODUCT_OPTIONS} />
               </Field>
-              <div data-invalid={errors.platforms ? "" : undefined}>
+              <div data-invalid={c.error("platforms") ? "" : undefined}>
                 <p className="text-sm font-medium">ช่องทาง</p>
                 <div className="mt-1.5">
                   <Chips<Platform> options={PLATFORM_OPTIONS} value={d.platforms} onChange={(platforms) => put({ platforms })} max={4} label="ช่องทาง" />
                 </div>
-                {errors.platforms && (
+                {c.error("platforms") && (
                   <p role="alert" className="mt-1 text-sm text-bad">
-                    {errors.platforms}
+                    {c.error("platforms")}
                   </p>
                 )}
               </div>
@@ -220,8 +216,8 @@ export function CampaignForm({
                   </ul>
                 </div>
               )}
-              <Field label="จุดขายที่ต้องพูด" hint="บรรทัดละข้อ เรียงจากสำคัญที่สุด" error={errors.points}>
-                <textarea value={d.points} onChange={(e) => put({ points: e.target.value })} rows={4} maxLength={2000} aria-invalid={!!errors.points} placeholder={"ไม่มีน้ำหอม\nก้อนหนึ่งใช้ได้ราวหนึ่งเดือน"} className={areaClass} />
+              <Field label="จุดขายที่ต้องพูด" hint="บรรทัดละข้อ เรียงจากสำคัญที่สุด" {...c.field("points")}>
+                <textarea {...c.input("points")} value={d.points} onChange={(e) => put({ points: e.target.value })} rows={4} maxLength={2000} placeholder={"ไม่มีน้ำหอม\nก้อนหนึ่งใช้ได้ราวหนึ่งเดือน"} className={areaClass} />
               </Field>
               <Field label="คำหรือคำอ้างที่ห้ามใช้" hint="บรรทัดละข้อ โดยเฉพาะสินค้าที่ อย. ดูแล" optional>
                 <textarea value={d.banned} onChange={(e) => put({ banned: e.target.value })} rows={3} maxLength={2000} placeholder={"รักษาสิว\nขาวใน 7 วัน"} className={areaClass} />
@@ -245,11 +241,11 @@ export function CampaignForm({
               {!pack && (
                 <>
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    <Field label={d.goal === "barter" ? "เงินเพิ่มต่อคน" : "ค่าจ้างต่อคน"} hint="ครีเอเตอร์เสนอราคาอื่นได้ คุณเลือกว่าจะจ้างใคร" error={errors.budget} optional={d.goal === "barter"}>
-                      <NumberInput value={d.budget} onChange={(budget) => put({ budget })} suffix="บาท" placeholder="เช่น 1,500" aria-invalid={!!errors.budget} />
+                    <Field label={d.goal === "barter" ? "เงินเพิ่มต่อคน" : "ค่าจ้างต่อคน"} hint="ครีเอเตอร์เสนอราคาอื่นได้ คุณเลือกว่าจะจ้างใคร" optional={d.goal === "barter"} {...c.field("budget")}>
+                      <NumberInput {...c.input("budget")} value={d.budget} onChange={(budget) => put({ budget })} suffix="บาท" placeholder="เช่น 1,500" />
                     </Field>
-                    <Field label="อยากได้กี่คน" error={errors.wanted} hint={`แพ็กเกจ${info.name}ได้ไม่เกิน ${info.maxCreatorsPerCampaign} คน`}>
-                      <NumberInput value={d.wanted} onChange={(v) => put({ wanted: v })} suffix="คน" aria-invalid={!!errors.wanted} />
+                    <Field group label="อยากได้กี่คน" hint={`แพ็กเกจ${info.name}ได้ไม่เกิน ${info.maxCreatorsPerCampaign} คน`} {...c.field("wanted")}>
+                      <Stepper label="จำนวนครีเอเตอร์" unit="คน" min={1} max={max} value={Number(d.wanted) || 1} onChange={(v) => put({ wanted: String(v) })} />
                     </Field>
                   </div>
                   <div>
@@ -262,8 +258,8 @@ export function CampaignForm({
                   <Switch checked={d.editableHandoff} onChange={(editableHandoff) => put({ editableHandoff })} label={`ขอไฟล์โปรเจกต์ไปแก้ต่อ (${baht(FEES.editableHandoffThb)} ต่อคน)`} sub="เปิดใน Edity แล้วเปลี่ยนข้อความหรือตัดใหม่เองได้" />
                 </>
               )}
-              <Field label="ส่งร่างแรกภายใน" error={errors.days} hint={d.sendsProduct ? "นับจากวันที่ครีเอเตอร์ได้รับสินค้า" : "นับจากวันที่เริ่มงาน"} className="max-w-[220px]">
-                <NumberInput value={d.days} onChange={(days) => put({ days })} suffix="วัน" aria-invalid={!!errors.days} />
+              <Field label="ส่งร่างแรกภายใน" group hint={d.sendsProduct ? "นับจากวันที่ครีเอเตอร์ได้รับสินค้า" : "นับจากวันที่เริ่มงาน"} className="max-w-[220px]" {...c.field("days")}>
+                <Stepper label="จำนวนวัน" unit="วัน" min={1} max={60} value={Number(d.days) || 1} onChange={(v) => put({ days: String(v) })} />
               </Field>
               <Switch checked={d.sendsProduct} onChange={(sendsProduct) => put({ sendsProduct })} label="ส่งสินค้าให้ครีเอเตอร์" sub="ใส่เลขพัสดุของแต่ละคนได้ในหน้าแคมเปญหลังจ้าง" />
               <Field label="ข้อตกลงเพิ่มเติม" hint="รอบแก้ การจ่ายเงิน และสิทธิ์ยิงแอดมีในข้อตกลงมาตรฐานแล้ว" optional>
@@ -315,7 +311,7 @@ export function CampaignForm({
           </Card>
           <div ref={why} className="scroll-mb-32 scroll-mt-28 empty:hidden">
             {limit && <PlanLimit message={limit} onUpgraded={() => setLimit(null)} />}
-            <Problem>{error}</Problem>
+            <Problem>{save.error}</Problem>
           </div>
         </div>
 

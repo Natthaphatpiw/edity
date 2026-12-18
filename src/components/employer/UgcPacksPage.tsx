@@ -13,9 +13,9 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead } from "@/components/ui/Card";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { Dash } from "@/components/ui/Marks";
-import { ListSkeleton } from "@/components/home/Sections";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+import { ListSkeleton } from "@/components/ui/Skeleton";
 
 export function UgcPacksPage() {
   const userId = useSession((s) => s.user?.id);

@@ -18,6 +18,8 @@ import { Modal, Problem } from "@/components/workspace/Modal";
 import { useLastMatch } from "../Brief";
 import { CATEGORY_OPTIONS } from "../controls";
 import { PlanLimit } from "../plan-state";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Said, useSubmit } from "@/lib/util/use-submit";
 
 type Source = "search" | "saved" | "match";
 /** the server takes this many in one go */
@@ -32,8 +34,7 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
   const [category, setCategory] = useState<MarketCategory | "">(campaign.category);
   const [picked, setPicked] = useState<Map<string, CreatorCard>>(new Map());
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const submit = useSubmit();
   const [limit, setLimit] = useState<string | null>(null);
 
   // the list follows the typing, a moment behind it
@@ -56,19 +57,19 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
     });
 
   const send = async () => {
-    if (busy || !picked.size) return;
-    setBusy(true);
-    setError(null);
+    if (!picked.size) return;
     setLimit(null);
-    try {
-      const r = await api<{ invited: number }>(`/v1/employer/campaigns/${campaign.id}/invite`, { body: { creatorIds: [...picked.keys()], note: note.trim() } });
-      const missed = picked.size - r.invited;
-      onInvited(`ชวนแล้ว ${r.invited} คน${missed > 0 ? ` อีก ${missed} คนชวนไม่ได้ เพราะอยู่ในแคมเปญแล้วหรือปิดโปรไฟล์ไป` : ""}`);
-    } catch (e) {
-      if (needsPlan(e)) setLimit((e as Error).message);
-      else setError((e as Error).message);
-      setBusy(false);
-    }
+    await submit.run(async () => {
+      try {
+        const r = await api<{ invited: number }>(`/v1/employer/campaigns/${campaign.id}/invite`, { body: { creatorIds: [...picked.keys()], note: note.trim() } });
+        const missed = picked.size - r.invited;
+        onInvited(`ชวนแล้ว ${r.invited} คน${missed > 0 ? ` อีก ${missed} คนชวนไม่ได้ เพราะอยู่ในแคมเปญแล้วหรือปิดโปรไฟล์ไป` : ""}`);
+      } catch (e) {
+        if (!needsPlan(e)) throw e;
+        setLimit((e as Error).message);
+        throw new Said();
+      }
+    }, "leave");
   };
 
   const sources: [Source, string][] = [["search", "ค้นหา"], ["saved", "ที่เก็บไว้"], ...(last?.res.results.length ? ([["match", "ผล AI Match ล่าสุด"]] as [Source, string][]) : [])];
@@ -79,14 +80,14 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
       title="ชวนครีเอเตอร์"
       sub="เลือกได้หลายคนแล้วชวนพร้อมกัน ยังไม่เสียเงินจนกว่าจะกดจ้าง"
       onClose={onClose}
-      busy={busy}
+      busy={submit.busy}
       footer={
         <>
           <span className="mr-auto text-sm text-ink-2" role="status">
             เลือกแล้ว <span className="tnum font-semibold text-ink">{picked.size}</span> คน
           </span>
-          <Button onClick={() => void send()} disabled={busy || !picked.size}>
-            {busy ? "กำลังชวน" : picked.size ? `ชวน ${picked.size} คน` : "ชวน"}
+          <Button onClick={() => void send()} {...submit.button} disabled={!picked.size}>
+            {picked.size ? `ชวน ${picked.size} คน` : "ชวน"}
           </Button>
         </>
       }
@@ -110,7 +111,7 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
         ) : !list.data ? (
           <div className="grid gap-2.5" aria-busy="true" aria-label="กำลังโหลดรายการ">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-14 animate-pulse rounded-2xl bg-ink/5" />
+              <Skeleton key={i} className="h-14" />
             ))}
           </div>
         ) : list.data.items.length === 0 ? (
@@ -154,7 +155,7 @@ export function InvitePicker({ campaign, members, onInvited, onClose }: { campai
         </Field>
         {[...picked.values()].some((c) => c.demo) && <p className="text-sm text-ink-2">ครีเอเตอร์ตัวอย่างตอบรับทันที มีไว้ให้ซ้อมใช้ระบบ ไม่มีเงินจริง</p>}
         {limit && <PlanLimit message={limit} onUpgraded={() => setLimit(null)} />}
-        {error && <Problem>{error}</Problem>}
+        <Problem>{submit.error}</Problem>
       </div>
     </Modal>
   );

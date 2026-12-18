@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { api, outOfCredits } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import type { SmartBriefDraft } from "@/lib/api/types";
@@ -91,9 +90,8 @@ export function SmartBrief({ draft, fixedPrice, onUse, onClose }: { draft: Campa
             <Button onClick={use}>ใช้ร่างนี้</Button>
           </>
         ) : (
-          <Button onClick={() => void write()} disabled={busy}>
-            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />}
-            {busy ? "กำลังเขียน" : "เขียนบรีฟ"}
+          <Button onClick={() => void write()} busy={busy}>
+            เขียนบรีฟ
           </Button>
         )
       }

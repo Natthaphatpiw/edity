@@ -15,9 +15,9 @@ import { Facts } from "@/components/ui/Facts";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { Mark } from "@/components/ui/Marks";
 import { isStuck, stuckText } from "@/components/deals/shared";
-import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
+import { RowsSkeleton } from "@/components/ui/Skeleton";
 
 /** what the employer does next at each step; `mine` = the order is waiting for the employer */
 const NEXT: Record<OrderStatus, { mine?: boolean; done?: boolean; text: string }> = {

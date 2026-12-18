@@ -13,11 +13,13 @@ import { baht, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, Tag } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
-import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { FeatureJob, useFeatureAddon } from "@/components/deals/FeatureJob";
-import { Confirm, Promoted, Rush } from "@/components/deals/shared";
+import { Promoted, Rush } from "@/components/deals/shared";
+import { RowsSkeleton } from "@/components/ui/Skeleton";
+import { Confirm } from "@/components/workspace/Modal";
+import { useSubmit } from "@/lib/util/use-submit";
 
 const budget = (j: Pick<JobPost, "budgetMin" | "budgetMax">) =>
   j.budgetMax <= 0 ? "ไม่ได้ระบุงบ" : j.budgetMin === j.budgetMax || j.budgetMin <= 0 ? baht(j.budgetMax) : `${baht(j.budgetMin)} – ${baht(j.budgetMax)}`;
@@ -153,19 +155,13 @@ export function EmployerJobs() {
 
 function OpenRow({ j, addon, onClosed, onFeatured }: { j: JobPost; addon: ReturnType<typeof useFeatureAddon>; onClosed: (j: JobPost) => void; onFeatured: () => void }) {
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run } = useSubmit();
 
   const close = async () => {
-    setBusy(true);
-    setError(null);
-    try {
+    await run(async () => {
       const r = await api<{ job: JobPost } | JobPost>(`/v1/market/jobs/${j.id}/close`, { method: "POST" });
       onClosed("job" in r ? r.job : r);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
+    }, "leave");
   };
 
   return (

@@ -13,7 +13,6 @@ import type { Campaign, EmployerProfile, UgcPackDef, UgcPackOrder } from "@/lib/
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead } from "@/components/ui/Card";
 import { LoadMore } from "@/components/ui/LoadMore";
-import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { CampaignForm } from "./campaigns/CampaignForm";
@@ -21,6 +20,7 @@ import { CampaignView } from "./campaigns/CampaignView";
 import type { CampaignDetail } from "./campaigns/model";
 import { CampaignLine } from "./CampaignLine";
 import { useEmployerPlan } from "./plan-state";
+import { RowsSkeleton } from "@/components/ui/Skeleton";
 
 type Packs = { packs: UgcPackDef[]; orders: UgcPackOrder[] };
 const HOME = "/employer/campaigns";

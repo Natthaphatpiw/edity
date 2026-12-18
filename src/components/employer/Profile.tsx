@@ -15,11 +15,13 @@ import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SaveBar } from "@/components/ui/SaveBar";
-import { ListSkeleton } from "@/components/home/Sections";
 import { Initial } from "@/components/shell/AccountButton";
-import { Chips, Empty, Field, Group, PicturePicker, SaveNote, areaClass, inputClass } from "@/components/workspace/form";
+import { Chips, Empty, Field, Group, PicturePicker, SaveNote, areaClass, inputClass, focusFirstInvalid } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { PRODUCT_OPTIONS, KIND_OPTIONS } from "./controls";
+import { ListSkeleton } from "@/components/ui/Skeleton";
+import { badPhone, badSite, useChecks } from "@/lib/util/checks";
+import { useSubmit } from "@/lib/util/use-submit";
 
 const ABOUT_MAX = 600;
 type Mine = { employer?: EmployerProfile };
@@ -69,62 +71,54 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
     contactLine: initial?.contactLine ?? "",
     contactPhone: initial?.contactPhone ?? "",
   });
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [fieldError, setFieldError] = useState<Partial<Record<"name" | "shopUrl" | "website", string>>>({});
+  const submit = useSubmit();
+  // a link the server would not keep
+  const [lost, setLost] = useState<{ shopUrl?: string; website?: string }>({});
+  const c = useChecks({
+    name: f.name.trim().length < 2 && "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร",
+    shopUrl: lost.shopUrl || badSite(f.shopUrl),
+    website: lost.website || badSite(f.website),
+    contactPhone: badPhone(f.contactPhone),
+  });
   // the save row floats only while there is something to save
   const [dirty, setDirty] = useState(!initial);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((s) => ({ ...s, [k]: v }));
     setDirty(true);
-    if (state !== "idle" && state !== "saving") setState("idle");
-    if (k in fieldError) setFieldError((e) => ({ ...e, [k]: undefined }));
+    if (k in lost) setLost((e) => ({ ...e, [k]: undefined }));
   };
 
-  const save = async (e: React.FormEvent) => {
+  const save = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (state === "saving") return;
-    if (f.name.trim().length < 2) {
-      setFieldError({ name: "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร" });
-      setState("error");
-      setError("ยังบันทึกไม่ได้ ใส่ชื่อร้านหรือแบรนด์ก่อน");
-      return;
+    c.showAll();
+    if (!c.ok) {
+      submit.setError("ยังบันทึกไม่ได้ ดูช่องที่มีข้อความสีแดง");
+      return focusFirstInvalid(e.currentTarget);
     }
-    setState("saving");
-    setError(null);
-    setFieldError({});
-    try {
+    void submit.run(async () => {
       const sent = { ...f, name: f.name.trim(), shopUrl: f.shopUrl.trim(), website: f.website.trim() };
       const { employer: out } = await api<{ employer: EmployerProfile }>("/v1/employer/profile", { method: "PUT", body: sent });
       // the server keeps a link only when it is a real address; say so instead of dropping it quietly
-      const lost: typeof fieldError = {};
-      if (sent.shopUrl && !out.shopUrl) lost.shopUrl = "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น shopee.co.th/ชื่อร้าน";
-      if (sent.website && !out.website) lost.website = "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น www.ชื่อร้าน.com";
+      const gone: typeof lost = {};
+      if (sent.shopUrl && !out.shopUrl) gone.shopUrl = "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น shopee.co.th/ชื่อร้าน";
+      if (sent.website && !out.website) gone.website = "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น www.ชื่อร้าน.com";
       setSaved(out);
-      setF((s) => ({ ...s, name: out.name, shopUrl: lost.shopUrl ? s.shopUrl : out.shopUrl, website: lost.website ? s.website : out.website, logo: out.logo ?? "" }));
-      setFieldError(lost);
-      if (lost.shopUrl || lost.website) {
-        setState("error");
-        setError("บันทึกส่วนอื่นแล้ว แต่มีลิงก์ที่ใช้ไม่ได้ ดูที่ช่องด้านบน");
-      } else {
-        setState("saved");
-        setDirty(false);
-      }
-    } catch (er) {
-      setState("error");
-      setError((er as Error).message);
-    }
+      setF((s) => ({ ...s, name: out.name, shopUrl: gone.shopUrl ? s.shopUrl : out.shopUrl, website: gone.website ? s.website : out.website, logo: out.logo ?? "" }));
+      setLost(gone);
+      if (gone.shopUrl || gone.website) throw new Error("บันทึกส่วนอื่นแล้ว แต่มีลิงก์ที่ใช้ไม่ได้ ดูที่ช่องด้านบน");
+      setDirty(false);
+    });
   };
 
   const seen = [EMPLOYER_KINDS[f.kind], f.city.trim()].filter(Boolean).join(", ");
 
   const actions = (
     <>
-      <Button type="submit" disabled={state === "saving"}>
+      <Button type="submit" {...submit.button}>
         {saved ? "บันทึกข้อมูล" : "บันทึกและเริ่มใช้งาน"}
       </Button>
-      <SaveNote state={state} error={error} />
-      {state === "saved" && (
+      <SaveNote beside state={submit.note} error={submit.error} />
+      {saved && saved !== initial && !dirty && (
         <Link href="/employer/jobs/new" className="inline-flex min-h-11 items-center text-sm text-sky-deep hover:text-ink hover:underline">
           ลงประกาศงาน
         </Link>
@@ -142,8 +136,8 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
             </p>
             <PicturePicker value={f.logo} onChange={(url) => set("logo", url)} userId={userId} shape="round" label="เลือกรูป" className="mt-2" />
           </div>
-          <Field label="ชื่อร้านหรือแบรนด์" error={fieldError.name}>
-            <input value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={60} autoComplete="organization" aria-invalid={!!fieldError.name} className={inputClass} />
+          <Field label="ชื่อร้านหรือแบรนด์" {...c.field("name")}>
+            <input {...c.input("name")} value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={60} autoComplete="organization" className={inputClass} />
           </Field>
           <div>
             <p className="text-sm font-medium">ประเภท</p>
@@ -169,11 +163,11 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
         </Group>
 
         <Group title="ช่องทางขาย" sub="ให้ครีเอเตอร์เปิดดูสินค้าจริงก่อนตัดสินใจรับงาน">
-          <Field label="ลิงก์ร้าน" optional hint="ร้านใน TikTok Shop, Shopee, Lazada หรือ LINE OA" error={fieldError.shopUrl}>
-            <input value={f.shopUrl} onChange={(e) => set("shopUrl", e.target.value)} maxLength={200} inputMode="url" autoComplete="url" placeholder="shopee.co.th/ชื่อร้าน" aria-invalid={!!fieldError.shopUrl} className={inputClass} />
+          <Field label="ลิงก์ร้าน" optional hint="ร้านใน TikTok Shop, Shopee, Lazada หรือ LINE OA" {...c.field("shopUrl")}>
+            <input {...c.input("shopUrl")} value={f.shopUrl} onChange={(e) => set("shopUrl", e.target.value)} maxLength={200} inputMode="url" autoComplete="url" placeholder="shopee.co.th/ชื่อร้าน" className={inputClass} />
           </Field>
-          <Field label="เว็บไซต์" optional error={fieldError.website}>
-            <input value={f.website} onChange={(e) => set("website", e.target.value)} maxLength={200} inputMode="url" autoComplete="url" placeholder="www.ชื่อร้าน.com" aria-invalid={!!fieldError.website} className={inputClass} />
+          <Field label="เว็บไซต์" optional {...c.field("website")}>
+            <input {...c.input("website")} value={f.website} onChange={(e) => set("website", e.target.value)} maxLength={200} inputMode="url" autoComplete="url" placeholder="www.ชื่อร้าน.com" className={inputClass} />
           </Field>
         </Group>
 
@@ -185,8 +179,8 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
             <Field label="LINE ID" optional>
               <input value={f.contactLine} onChange={(e) => set("contactLine", e.target.value)} maxLength={60} autoCapitalize="none" className={inputClass} />
             </Field>
-            <Field label="เบอร์โทร" optional>
-              <input value={f.contactPhone} onChange={(e) => set("contactPhone", e.target.value.replace(/[^\d+\- ]/g, ""))} maxLength={20} inputMode="tel" autoComplete="tel" className={cn(inputClass, "tnum")} />
+            <Field label="เบอร์โทร" optional {...c.field("contactPhone")}>
+              <input {...c.input("contactPhone")} value={f.contactPhone} onChange={(e) => set("contactPhone", e.target.value.replace(/[^\d+\- ]/g, ""))} maxLength={20} inputMode="tel" autoComplete="tel" className={cn(inputClass, "tnum")} />
             </Field>
           </div>
         </Group>

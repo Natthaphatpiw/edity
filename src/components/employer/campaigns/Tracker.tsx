@@ -5,8 +5,7 @@
  * stacks its name, its labelled facts and its button. The same markup for both; its page draws the card.
  */
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { Check, Copy } from "lucide-react";
+import { type ReactNode } from "react";
 import { CAMPAIGN_MEMBER_STATUS, type Campaign, type CampaignMember } from "@/lib/api/types";
 import { ORDER_STATUS } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
@@ -15,6 +14,7 @@ import { Tag } from "@/components/ui/Card";
 import { SampleTag } from "@/components/ui/Marks";
 import { Initial } from "@/components/shell/AccountButton";
 import { Verified } from "@/components/market/Cover";
+import { CopyText } from "@/components/ui/CopyButton";
 
 export type MemberAction = "hire" | "remove" | "tracking";
 const GRID = "@5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1.1fr)_9.5rem]";
@@ -160,24 +160,5 @@ function Cell({ label, empty, children }: { label: string; empty?: boolean; chil
       <p className="text-sm text-ink-2 @max-2xl:pt-0.5 @2xl:mb-1 @5xl:hidden">{label}</p>
       <div className="min-w-0">{empty ? <span className="text-sm text-ink-2">-</span> : children}</div>
     </div>
-  );
-}
-
-function CopyText({ text, what }: { text: string; what: string }) {
-  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setState("done");
-    } catch {
-      setState("failed");
-    }
-    setTimeout(() => setState("idle"), 2000);
-  };
-  return (
-    <button type="button" onClick={() => void copy()} aria-label={`คัดลอก${what} ${text}`} className="-my-2 inline-flex min-h-11 max-w-full items-center gap-1.5 text-left font-medium hover:text-sky-deep @5xl:my-0 @5xl:min-h-7">
-      <span className="tnum min-w-0 break-all">{state === "failed" ? "คัดลอกไม่ได้ กดค้างที่ข้อความแทน" : text}</span>
-      {state === "done" ? <Check size={14} className="shrink-0 text-good" aria-label="คัดลอกแล้ว" /> : <Copy size={14} className="shrink-0 text-ink-2" aria-hidden />}
-    </button>
   );
 }

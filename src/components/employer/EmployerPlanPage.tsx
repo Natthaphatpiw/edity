@@ -9,10 +9,10 @@ import { baht, cn, thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Card, Tag } from "@/components/ui/Card";
 import { Dash } from "@/components/ui/Marks";
-import { ListSkeleton } from "@/components/home/Sections";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { PLAN_KIND, useEmployerPlan, type EmployerPlanState } from "./plan-state";
+import { ListSkeleton } from "@/components/ui/Skeleton";
 
 const ORDER: EmployerPlanId[] = ["free", "pro", "agency"];
 

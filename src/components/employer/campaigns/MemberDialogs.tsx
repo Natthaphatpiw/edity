@@ -9,25 +9,15 @@ import { Pair } from "@/components/ui/Card";
 import { Field, inputClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { costOf, type CampaignDetail } from "./model";
+import { useSubmit } from "@/lib/util/use-submit";
 
 type Common = { campaign: Campaign; m: CampaignMember; onDone: (text: string) => void; onClose: () => void };
 const nameOf = (m: CampaignMember) => m.creator?.name ?? "ครีเอเตอร์คนนี้";
 
 function useSend(onDone: (text: string) => void) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const send = async (call: () => Promise<unknown>, done: string) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await call();
-      onDone(done);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  };
+  const { busy, error, setError, run } = useSubmit();
+  // the page that gets the news closes the dialog
+  const send = (call: () => Promise<unknown>, done: string) => run(() => call().then(() => onDone(done)), "leave");
   return { busy, error, setError, send };
 }
 
@@ -53,8 +43,8 @@ export function HireDialog({ campaign, m, pack, feePct, onDone, onClose }: Commo
           <Button variant="quiet" onClick={onClose} disabled={busy}>
             ยังไม่จ้าง
           </Button>
-          <Button disabled={busy} onClick={() => void send(() => api(`/v1/employer/campaigns/${campaign.id}/members/${m.id}/hire`, { method: "POST" }), `จ้าง ${nameOf(m)} แล้ว`)}>
-            {busy ? "กำลังจ้าง" : "ยืนยันจ้าง"}
+          <Button busy={busy} onClick={() => void send(() => api(`/v1/employer/campaigns/${campaign.id}/members/${m.id}/hire`, { method: "POST" }), `จ้าง ${nameOf(m)} แล้ว`)}>
+            ยืนยันจ้าง
           </Button>
         </>
       }
@@ -87,8 +77,8 @@ export function RemoveDialog({ campaign, m, onDone, onClose }: Common) {
           <Button variant="quiet" onClick={onClose} disabled={busy}>
             เก็บไว้
           </Button>
-          <Button variant="delete" disabled={busy} onClick={() => void send(() => api(`/v1/employer/campaigns/${campaign.id}/members/${m.id}`, { method: "DELETE" }), `เอา ${nameOf(m)} ออกแล้ว`)}>
-            {busy ? "กำลังเอาออก" : "เอาออก"}
+          <Button variant="delete" busy={busy} onClick={() => void send(() => api(`/v1/employer/campaigns/${campaign.id}/members/${m.id}`, { method: "DELETE" }), `เอา ${nameOf(m)} ออกแล้ว`)}>
+            เอาออก
           </Button>
         </>
       }
@@ -114,8 +104,8 @@ export function TrackingDialog({ m, onDone, onClose }: Omit<Common, "campaign">)
       onClose={onClose}
       busy={busy}
       footer={
-        <Button onClick={save} disabled={busy}>
-          {busy ? "กำลังบันทึก" : "บันทึก"}
+        <Button onClick={save} busy={busy}>
+          บันทึก
         </Button>
       }
     >
