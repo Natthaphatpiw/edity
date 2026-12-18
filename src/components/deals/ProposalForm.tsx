@@ -1,21 +1,26 @@
 "use client";
 
-/** A creator's offer for a job post, with an AI first draft they edit before sending. */
+/**
+ * A creator's offer for a job post. Their profile goes with it, so a price and a date are enough; words
+ * are welcome, with an AI first draft they edit before sending.
+ */
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import type { JobPost } from "@/lib/api/types";
 import { FEES } from "@/lib/api/types";
-import { baht } from "@/lib/util/format";
+import { baht, count } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Field, NumberInput, areaClass, Stepper, focusFirstInvalid } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
+import { Face, Verified } from "@/components/market/Cover";
+import { followers } from "@/components/market/ServiceCard";
+import { Facts } from "@/components/ui/Facts";
 import { AiProblem } from "./shared";
-import { tooShort, useChecks } from "@/lib/util/checks";
+import { useChecks } from "@/lib/util/checks";
 import { useSubmit } from "@/lib/util/use-submit";
 
-/** the API's own limits */
-const MIN_MESSAGE = 30;
+/** the API's own limit */
 const MIN_PRICE = 100;
 
 interface Coached {
@@ -38,7 +43,30 @@ export function NeedProfile() {
   );
 }
 
-export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void }) {
+/** what the employer opens beside the price: the creator's own profile */
+function Attached() {
+  const me = useSession((s) => s.creator);
+  if (!me) return null;
+  const reach = followers(me);
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-n-100 px-4 py-3">
+      <Face name={me.name} image={me.avatar} size={44} />
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 font-medium">
+          <span className="truncate">{me.name}</span>
+          {me.verified && <Verified />}
+        </p>
+        <Facts className="text-sm text-ink-2">
+          {reach > 0 && `ผู้ติดตาม ${count(reach)}`}
+          {me.completedOrders > 0 && `ส่งงานแล้ว ${me.completedOrders}`}
+          {"แนบโปรไฟล์ให้แล้ว"}
+        </Facts>
+      </div>
+    </div>
+  );
+}
+
+export function ProposalForm({ job, bare, onSent }: { job: JobPost; /** the window around it carries the title */ bare?: boolean; onSent: () => void }) {
   const plan = useSession((s) => s.user?.plan);
   const refreshCredits = useSession((s) => s.refreshCredits);
   const barter = job.dealType === "barter";
@@ -58,7 +86,6 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
   // paid on top of the offer by the brand, less what Edity keeps of it
   const net = p - Math.round((p * feePct) / 100) + (job.editableHandoff ? FEES.editableHandoffCreatorThb : 0);
   const c = useChecks({
-    message: tooShort(message, MIN_MESSAGE),
     price: p < MIN_PRICE && !(barter && p === 0) && `ราคาอย่างน้อย ${baht(MIN_PRICE)}`,
   });
 
@@ -96,9 +123,25 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
   if (needsProfile) return <NeedProfile />;
   return (
     <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-4">
-      <h2 className="text-xl font-semibold">ยื่นข้อเสนอ</h2>
-      <Field label="จะทำงานนี้ยังไง" hint="คนดูของคุณเป็นใคร และจะเปิดคลิปแบบไหน" {...c.field("message")}>
-        <textarea {...c.input("message")} value={message} onChange={(e) => setMessage(e.target.value.slice(0, 2000))} rows={6} placeholder="เคยรีวิวสินค้าคล้ายกัน ช่องของฉันคนดูส่วนใหญ่เป็นใคร จะถ่ายแบบไหน" className={areaClass} />
+      {!bare && <h2 className="text-xl font-semibold">ยื่นข้อเสนอ</h2>}
+      <Attached />
+      <div className="grid grid-cols-2 gap-3">
+        {job.fixedPrice ? (
+          <div>
+            <p className="text-sm font-medium">ค่าจ้าง</p>
+            <p className="tnum mt-1.5 flex min-h-12 items-center text-2xl font-semibold">{baht(job.fixedPrice)}</p>
+          </div>
+        ) : (
+          <Field label="ราคาที่เสนอ" {...c.field("price")}>
+            <NumberInput {...c.input("price")} value={price} onChange={setPrice} suffix="บาท" placeholder="0" />
+          </Field>
+        )}
+        <Field group label="ส่งร่างใน">
+          <Stepper label="จำนวนวัน" unit="วัน" min={1} max={90} value={days} onChange={setDays} />
+        </Field>
+      </div>
+      <Field label="ข้อความถึงแบรนด์" optional hint="คนดูของคุณเป็นใคร และจะเปิดคลิปแบบไหน">
+        <textarea value={message} onChange={(e) => setMessage(e.target.value.slice(0, 2000))} rows={4} placeholder="เคยรีวิวสินค้าคล้ายกัน ช่องของฉันคนดูส่วนใหญ่เป็นใคร จะถ่ายแบบไหน" className={areaClass} />
       </Field>
       <div>
         <Button variant="line" size="sm" onClick={() => void coach()} busy={coaching} disabled={send.busy}>
@@ -134,21 +177,6 @@ export function ProposalForm({ job, onSent }: { job: JobPost; onSent: () => void
           )}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        {job.fixedPrice ? (
-          <div>
-            <p className="text-sm font-medium">ค่าจ้าง</p>
-            <p className="tnum mt-1.5 flex min-h-12 items-center text-2xl font-semibold">{baht(job.fixedPrice)}</p>
-          </div>
-        ) : (
-          <Field label="ราคาที่เสนอ" {...c.field("price")}>
-            <NumberInput {...c.input("price")} value={price} onChange={setPrice} suffix="บาท" placeholder="0" />
-          </Field>
-        )}
-        <Field group label="ส่งร่างใน">
-          <Stepper label="จำนวนวัน" unit="วัน" min={1} max={90} value={days} onChange={setDays} />
-        </Field>
-      </div>
       {job.fixedPrice && <p className="text-sm text-ink-2">แบรนด์จ่ายล่วงหน้าไว้แล้ว ค่าจ้างเท่ากันทุกคน ถ้าแบรนด์รับข้อเสนอ งานเริ่มทันที</p>}
       {p > 0 && (
         <p className="text-sm text-ink-2">

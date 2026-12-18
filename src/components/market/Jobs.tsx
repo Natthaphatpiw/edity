@@ -20,7 +20,6 @@ import { LoadMore } from "@/components/ui/LoadMore";
 import { Dash, Mark } from "@/components/ui/Marks";
 import { Page, PageHead } from "@/components/ui/PageHead";
 import { chipClass } from "@/components/ui/Pick";
-import { PlatformIcon } from "@/components/ui/Platform";
 import { SaveBar } from "@/components/ui/SaveBar";
 import { Empty, inputClass } from "@/components/workspace/form";
 import { Confirm, Problem } from "@/components/workspace/Modal";
@@ -29,19 +28,15 @@ import { NeedProfile, ProposalForm } from "@/components/deals/ProposalForm";
 import { adRights, BriefFacts, Promoted, Rush, type RoomData } from "@/components/deals/shared";
 import { Removed } from "@/components/safety/Removed";
 import { SafetyMenu } from "@/components/safety/SafetyMenu";
-import { Face, listCard, listRow, Verified } from "./Cover";
+import { Face, Verified } from "./Cover";
+import { budget, JobPostCard } from "./JobPostCard";
 import { Select } from "./HireBrowse";
 import { Stars } from "./ServiceDetail";
 import { followers } from "./ServiceCard";
 import { Crumb, LEAD, NotHere, PHONE_BAR, REST, SIDE, SPLIT, SplitSkeleton } from "./Shape";
-import { RowsSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export { JobNew } from "@/components/deals/JobNew";
-
-/** a product swap or commission-only post has no fee to show */
-const NO_FEE = "ไม่มีค่าจ้างเป็นเงิน";
-const budget = (j: Pick<JobPost, "budgetMin" | "budgetMax">) =>
-  j.budgetMax <= 0 ? NO_FEE : j.budgetMin === j.budgetMax || j.budgetMin <= 0 ? baht(j.budgetMax) : `${baht(j.budgetMin)} – ${baht(j.budgetMax)}`;
 
 /* ---------------- board ---------------- */
 export function JobsBoard() {
@@ -66,7 +61,7 @@ export function JobsBoard() {
   };
 
   return (
-    <Page>
+    <Page narrow>
       <PageHead
         title="งานจากแบรนด์"
         sub="แบรนด์ลงประกาศ ครีเอเตอร์ยื่นข้อเสนอพร้อมราคา เฉพาะเจ้าของประกาศที่เห็นราคาที่คุณเสนอ"
@@ -109,7 +104,7 @@ export function JobsBoard() {
             {error}
           </Empty>
         ) : !data ? (
-          <RowsSkeleton rows={4} />
+          <PostsSkeleton />
         ) : data.items.length === 0 ? (
           <Empty
             icon="megaphone"
@@ -129,9 +124,11 @@ export function JobsBoard() {
             <p role="status" className="tnum mb-2 text-sm text-n-700">
               {data.total.toLocaleString("th-TH")} ประกาศ
             </p>
-            <ul className={cn(listCard, "transition-opacity", loading && "opacity-60")}>
+            <ul className={cn("grid grid-cols-[minmax(0,1fr)] gap-4 transition-opacity", loading && "opacity-60")}>
               {data.items.map((j) => (
-                <JobRow key={j.id} j={j} />
+                <li key={j.id}>
+                  <JobPostCard job={j} onBlocked={reload} />
+                </li>
               ))}
             </ul>
             <LoadMore more={more} unit="ประกาศ" />
@@ -142,45 +139,26 @@ export function JobsBoard() {
   );
 }
 
-/** one post: who it is for at the left, what it pays at the right, where a creator looks first */
-function JobRow({ j }: { j: JobPost }) {
+/** posts on their way, in the shape they come in */
+function PostsSkeleton() {
   return (
-    <li className={cn(listRow, "grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 py-5 @2xl:grid-cols-[auto_minmax(0,1fr)_auto] @2xl:gap-x-5")}>
-      <Face name={j.brandName} size={48} />
-      <div className="min-w-0">
-        <h2 className="text-lg font-medium">
-          <Link href={`/jobs/${j.id}`} className="after:absolute after:inset-0 after:rounded-2xl">
-            {j.title}
-          </Link>
-        </h2>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-2">
-          <span className="text-ink">{j.brandName}</span>
-          <span>{MARKET_CATEGORIES[j.category]}</span>
-          {j.goal && j.goal !== "organic" && <span>{JOB_GOAL[j.goal].label}</span>}
-          {j.featured && <Promoted />}
-          <Rush job={j} />
-        </p>
-      </div>
-      <div className="col-span-2 min-w-0 @2xl:col-span-1 @2xl:col-start-2">
-        <p className="line-clamp-2 max-w-[68ch] text-base text-n-700">{j.body}</p>
-        <p className="tnum mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">
-          <span className="flex items-center gap-1.5">
-            {j.platforms.map((p) => (
-              <PlatformIcon key={p} p={p} size={16} />
-            ))}
-          </span>
-          {j.followerMin > 0 && <span>ผู้ติดตาม {count(j.followerMin)} ขึ้นไป</span>}
-          {j.creatorsWanted > 1 && <span>รับ {j.creatorsWanted} คน</span>}
-          {j.sendsProduct && <span>ส่งสินค้าให้</span>}
-          {!!j.sparkAdsDays && <span>{adRights(j.sparkAdsDays)}</span>}
-        </p>
-      </div>
-      <div className="tnum col-span-2 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 @2xl:col-span-1 @2xl:col-start-3 @2xl:row-span-2 @2xl:row-start-1 @2xl:block @2xl:text-right">
-        <p className={cn("font-semibold @max-2xl:w-full", j.budgetMax > 0 ? "text-2xl" : "text-base")}>{budget(j)}</p>
-        <p className="text-sm text-ink-2 @2xl:mt-1">ส่งงาน {thDate(j.due)}</p>
-        <p className="text-sm text-ink-2">{j.status === "closed" ? <span className="font-medium text-ink">ปิดรับแล้ว</span> : j.proposalCount > 0 ? `${j.proposalCount} ข้อเสนอ` : "ยังไม่มีคนยื่น"}</p>
-      </div>
-    </li>
+    <ul className="grid gap-4" aria-busy="true" aria-label="กำลังโหลดประกาศ">
+      {[0, 1, 2].map((i) => (
+        <li key={i} className="card">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-11 rounded-full" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-2/5 rounded-full" />
+              <Skeleton className="h-3 w-1/4 rounded-full" />
+            </div>
+          </div>
+          <Skeleton className="mt-5 h-5 w-4/5 rounded-full" />
+          <Skeleton className="mt-3 h-4 rounded-full" />
+          <Skeleton className="mt-2 h-4 w-3/5 rounded-full" />
+          <Skeleton className="mt-5 h-20" />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -345,7 +323,7 @@ export function JobDetail() {
             <li key={p.id} className="py-5 last:pb-0">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <Link href={`/hire/creators/${p.creatorId}`} className="group flex items-center gap-3.5">
-                  <Face name={p.creator?.name ?? "?"} size={48} />
+                  <Face name={p.creator?.name ?? "?"} image={p.creator?.avatar} size={48} />
                   <span>
                     <span className="flex items-center gap-1.5 text-base font-medium group-hover:underline">
                       {p.creator?.name}
@@ -363,7 +341,7 @@ export function JobDetail() {
                   <span className="text-sm text-ink-2">ส่งใน {p.days} วัน</span>
                 </p>
               </div>
-              <p className="mt-3 max-w-[68ch] whitespace-pre-line text-base">{p.message}</p>
+              {p.message && <p className="mt-3 max-w-[68ch] whitespace-pre-line text-base">{p.message}</p>}
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                 {p.status === "accepted" ? (
                   <Tag tone="good">
