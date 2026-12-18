@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Paperclip, Star, X } from "lucide-react";
 import { api } from "@/lib/api/client";
-import { blobFileName, uploadToBlob, type UploadStatus } from "@/lib/api/blob-upload";
+import { uploadFile } from "@/lib/api/upload";
 import { useApi } from "@/lib/api/hooks";
-import type { PaymentOrder } from "@/lib/api/types";
+import type { PaymentOrder, UploadStatus } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { readBrief } from "@/lib/market/brief";
 import { ACTION_LABEL, ORDER_STATUS } from "@/lib/market/labels";
@@ -378,7 +378,7 @@ function AttachFile({ orderId, onUploaded }: { orderId: string; onUploaded: (url
     if (f.size > data.maxBytes) return setErr(`ไฟล์ใหญ่เกิน ${mb} MB ส่งเป็นลิงก์แทนได้`);
     setPct(0);
     try {
-      onUploaded(await uploadToBlob(`${data.prefix}/orders/${orderId}/${blobFileName(f.name, "draft")}`, f, { status: data, clientPayload: { orderId }, onProgress: setPct }));
+      onUploaded(await uploadFile(f, { as: { orderId }, name: f.name, contentType: f.type || "video/mp4", onProgress: setPct }));
       setDone(f.name);
     } catch {
       setErr("อัปโหลดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่ หรือส่งเป็นลิงก์แทน");

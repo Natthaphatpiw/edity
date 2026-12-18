@@ -14,7 +14,6 @@
     "@better-auth-ui/react": "^1.7.35",
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.108.7",
-    "@vercel/blob": "^2.9.0",
     "better-auth": "^1.7.30",
     "bowser": "^2.15.1",
     "class-variance-authority": "^0.7.1",

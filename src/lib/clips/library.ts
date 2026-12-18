@@ -6,9 +6,9 @@
  * on, so on another device (or after clearing the browser) the finished clip opens instead.
  */
 import { api } from "@/lib/api/client";
-import { blobFileName, uploadStatus, uploadToBlob } from "@/lib/api/blob-upload";
 import { uploadVideo } from "@/lib/api/media";
 import type { CreatorVideo } from "@/lib/api/types";
+import { uploadFile, uploadStatus } from "@/lib/api/upload";
 import { clearChat, wantHeld } from "@/lib/ai/chat-store";
 import { keep as keepRun, projectOf, type RunView } from "@/lib/ai/held-runs";
 import { resetAIMemory } from "@/lib/ai/pipeline-client";
@@ -38,7 +38,6 @@ export interface SaveClip {
   /** file name, with its extension */
   name: string;
   title: string;
-  userId: string;
   project?: Project;
   aspectRatio?: string;
   source?: CreatorVideo["source"];
@@ -51,7 +50,7 @@ export interface SaveClip {
 export async function saveClip(o: SaveClip): Promise<CreatorVideo> {
   const projectJson = o.project && snapshotProject(o.project);
   if (o.project && !projectJson) throw new Error("โปรเจกต์ใหญ่เกิน 3.5 MB ลดจำนวนคลิปหรือแยกเป็นสองโปรเจกต์ก่อนบันทึก");
-  const up = await uploadVideo(o.blob, o.name, o.userId, o.onProgress, o.signal);
+  const up = await uploadVideo(o.blob, o.name, o.onProgress, o.signal);
   const r = await api<{ video: CreatorVideo; projectSaved?: boolean }>("/v1/hub/videos", {
     body: {
       ...up,
@@ -76,7 +75,7 @@ export async function clipFile(v: Pick<CreatorVideo, "url" | "title">, signal?: 
   if (!r?.ok) throw new Error("โหลดไฟล์คลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
   const blob = await r.blob();
   const ext = blob.type === "video/webm" ? "webm" : blob.type === "video/quicktime" ? "mov" : "mp4";
-  return new File([blob], blobFileName(`${v.title}.${ext}`, "clip"), { type: blob.type || "video/mp4" });
+  return new File([blob], `${v.title}.${ext}`, { type: blob.type || "video/mp4" });
 }
 
 /** the clip's project with every file it uses, or null when some of them are not on this device */
@@ -145,13 +144,13 @@ export async function editClip(v: CreatorVideo, onMissing?: () => void): Promise
 }
 
 /** renders the copy a client sees (watermark in the picture) and uploads it; resolves to its address */
-export async function uploadReviewCopy(file: File, o: { title: string; userId: string; mark: string; onProgress?: (pct: number, step: "render" | "upload") => void; signal?: AbortSignal }): Promise<string> {
+export async function uploadReviewCopy(file: File, o: { title: string; mark: string; onProgress?: (pct: number, step: "render" | "upload") => void; signal?: AbortSignal }): Promise<string> {
   const status = await uploadStatus();
   if (!status?.ready) throw new Error("ที่เก็บไฟล์ยังไม่พร้อม ลองใหม่อีกครั้งในอีกสักครู่");
   const r = await watermarked(file, o.mark, { onProgress: (p) => o.onProgress?.(p, "render"), signal: o.signal });
-  return uploadToBlob(`${status.prefix}/previews/${o.userId}/${blobFileName(`${o.title}.${r.ext}`, "draft")}`, r.blob, {
-    status,
-    clientPayload: { kind: "preview" },
+  return uploadFile(r.blob, {
+    as: { kind: "preview" },
+    name: `${o.title}.${r.ext}`,
     contentType: r.ext === "mp4" ? "video/mp4" : "video/webm",
     onProgress: (p) => o.onProgress?.(p, "upload"),
     signal: o.signal,

@@ -87,7 +87,7 @@ export function VideoLibraryPage() {
         if (file.size > max) throw new Error(`ไฟล์นี้ ${fileSize(file.size)} แพ็กเกจของคุณเก็บได้ไฟล์ละไม่เกิน ${fileSize(max)}`);
         if (info.storage.usedBytes + file.size > info.storage.limitBytes) throw new Error(`พื้นที่เหลือ ${fileSize(Math.max(0, info.storage.limitBytes - info.storage.usedBytes))} ไม่พอสำหรับไฟล์นี้ ลบคลิปที่ไม่ใช้ก่อน`);
       }
-      add(await saveClip({ blob: file, name: file.name, title: file.name.replace(/\.\w+$/, ""), userId: user.id, source: "upload", signal, onProgress: (pct) => step(`กำลังอัปโหลด ${file.name}`, pct) }));
+      add(await saveClip({ blob: file, name: file.name, title: file.name.replace(/\.\w+$/, ""), source: "upload", signal, onProgress: (pct) => step(`กำลังอัปโหลด ${file.name}`, pct) }));
     });
   };
 

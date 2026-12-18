@@ -158,7 +158,7 @@ export function Portfolio() {
           <p className="text-sm font-medium">
             ภาพปก <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
           </p>
-          <PicturePicker className="mt-1.5" value={draft.thumb} onChange={(v) => setDraft({ ...draft, thumb: v })} userId={user.id} shape="tall" label="ใส่ภาพปก" />
+          <PicturePicker className="mt-1.5" value={draft.thumb} onChange={(v) => setDraft({ ...draft, thumb: v })} shape="tall" label="ใส่ภาพปก" />
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">

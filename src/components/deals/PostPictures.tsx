@@ -22,12 +22,11 @@ export interface PostPicture {
 /** how the pictures stand, in a word for the send button */
 export const sending = (p: PostPicture[]) => p.some((x) => !x.url && !x.error);
 
-export function usePictureSend(userId: string | undefined, set: Dispatch<SetStateAction<PostPicture[]>>) {
+export function usePictureSend(set: Dispatch<SetStateAction<PostPicture[]>>) {
   const put = (key: string, change: Partial<PostPicture>) => set((all) => all.map((x) => (x.key === key ? { ...x, ...change } : x)));
   const send = (p: PostPicture) => {
-    if (!userId) return;
     put(p.key, { error: undefined });
-    uploadPicture(p.file, userId, 1600).then(
+    uploadPicture(p.file).then(
       (url) => put(p.key, { url }),
       (e: Error) => put(p.key, { error: e.message }),
     );

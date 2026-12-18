@@ -218,7 +218,7 @@ function Editor({ first, user }: { first: HubProfile; user: User }) {
           }}
         >
           <Group title="ตัวตน" sub="ชื่อ รูป และคำแนะนำตัวสั้น ๆ ที่ขึ้นบนสุดของโปรไฟล์">
-            <PicturePicker value={f.avatar} onChange={(v) => set("avatar", v)} userId={user.id} shape="round" label="ใส่รูปโปรไฟล์" />
+            <PicturePicker value={f.avatar} onChange={(v) => set("avatar", v)} shape="round" label="ใส่รูปโปรไฟล์" />
             {/* the two inputs stay on one line while what is said under them comes and goes */}
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-y-0 sm:[&>*]:row-span-2 sm:[&>*]:grid sm:[&>*]:grid-rows-subgrid sm:[&>*>label]:self-end">
               <Field label="ชื่อที่ใช้ในวงการ" hint="ชื่อช่องหรือชื่อที่คนดูรู้จัก">

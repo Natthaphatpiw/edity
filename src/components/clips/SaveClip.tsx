@@ -56,7 +56,7 @@ export function SaveClip({
     setErr(null);
     setPct(0);
     try {
-      setSaved(await saveClip({ blob, name, title, userId: me.id, project: project(), onProgress: setPct }));
+      setSaved(await saveClip({ blob, name, title, project: project(), onProgress: setPct }));
     } catch (e) {
       setErr({ text: (e as Error).message || "เก็บไม่สำเร็จ ลองอีกครั้ง", plan: needsPlan(e) });
     } finally {

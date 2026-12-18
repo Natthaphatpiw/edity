@@ -14,15 +14,15 @@ flowchart LR
     Sweep["/v1/cron/sweep, once a day"]
   end
   DB[("Postgres (Supabase)")]
-  Blob["Vercel Blob"]
+  Files["Cloudflare R2"]
   AI["Gemini and OpenAI"]
   Slip["EasySlip v2 (optional)"]
   Pages -->|Bearer session token| Routes
   Pages --> Render
-  Render -->|upload token| Blob
+  Render -->|signed links| Files
   Auth --> DB
   Routes --> DB
-  Routes --> Blob
+  Routes --> Files
   Routes --> AI
   Routes --> Slip
   Sweep --> DB
@@ -91,7 +91,7 @@ Extended: `users`, `creator_videos`, `creators`, `planner_items`, `employers`, `
 
 ## Files
 
-| Folder in Blob | What | Who can open it |
+| Folder in R2 | What | Who can open it |
 | --- | --- | --- |
 | `videos/<user>` | Library clips | Public address with a random suffix; sent only to the owner, the portfolio, and whoever it was released to |
 | `previews/<user>` | Watermarked review copies | Signed, expiring link |

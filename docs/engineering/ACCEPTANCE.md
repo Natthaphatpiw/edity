@@ -53,7 +53,6 @@ What each part has to do, and how it was checked. Three kinds of check:
 ```bash
 # backend: needs an empty database named by DATABASE_URL, never the live one
 npm run typecheck && npm run build:vercel
-npm run fake-blob          # in another terminal
 npm run test:api
 
 # web

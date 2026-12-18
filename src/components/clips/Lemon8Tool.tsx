@@ -56,7 +56,7 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
       const editable = video.hasProject ? await clipProject(video.id).catch(() => null) : null;
       const name = `${video.title} Lemon8`;
       const r = await renderProject(lemon8Project(editable ? { project: editable } : { clip }, name), { fps: 30, signal, onProgress: (pct) => step("กำลังจัดคลิปเป็น 3:4", 8 + pct * 0.7) });
-      const v = await saveClip({ blob: r.blob, name: `${name}.${r.ext}`, title: name, userId: user.id, aspectRatio: "3:4", parentVideoId: video.id, variantLabel: "Lemon8 3:4", signal, onProgress: (pct) => step("กำลังเก็บเข้าคลัง", 78 + pct * 0.2) });
+      const v = await saveClip({ blob: r.blob, name: `${name}.${r.ext}`, title: name, aspectRatio: "3:4", parentVideoId: video.id, variantLabel: "Lemon8 3:4", signal, onProgress: (pct) => step("กำลังเก็บเข้าคลัง", 78 + pct * 0.2) });
       onAdded(v);
       setMade(v);
       await draw(words.coverTitle, at);

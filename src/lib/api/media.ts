@@ -2,11 +2,9 @@
 
 /**
  * Pictures and videos a creator or employer publishes: profile pictures, covers, portfolio
- * thumbnails, and clips for the video library. Files go straight from the browser to Vercel Blob
- * (see blob-upload.ts); the API only hands out a short-lived token and checks who may upload what.
+ * thumbnails, and clips for the video library (see upload.ts for how files travel).
  */
-import { ApiError } from "./client";
-import { blobFileName, uploadStatus, uploadToBlob } from "./blob-upload";
+import { uploadFile, uploadStatus } from "./upload";
 
 const NOT_READY = "ที่เก็บไฟล์ยังไม่พร้อม ลองใหม่อีกครั้งในอีกสักครู่";
 
@@ -24,13 +22,13 @@ async function shrink(file: File, max: number): Promise<Blob> {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("ย่อรูปไม่สำเร็จ"))), "image/jpeg", 0.86));
 }
 
-/** uploads a picture under the account's own folder; resolves to the URL to save in a profile */
-export async function uploadPicture(file: File, userId: string, max = 1600): Promise<string> {
+/** uploads a picture; resolves to the address to save in a profile */
+export async function uploadPicture(file: File, max = 1600): Promise<string> {
   const status = await uploadStatus();
   if (!status?.ready) throw new Error(NOT_READY);
   const body = await shrink(file, max);
-  const name = blobFileName(body === file ? file.name : file.name.replace(/\.\w+$/, ".jpg"), "picture.jpg");
-  return uploadToBlob(`${status.prefix}/images/${userId}/${name}`, body, { status, clientPayload: { kind: "image" }, contentType: body.type || "image/jpeg" });
+  const name = body === file ? file.name : file.name.replace(/(\.\w+)?$/, ".jpg");
+  return uploadFile(body, { as: { kind: "image" }, name, contentType: body.type || "image/jpeg" });
 }
 
 export type VideoFacts = { duration: number; width: number; height: number; poster: Blob | null };
@@ -78,55 +76,30 @@ export function readVideo(file: Blob): Promise<VideoFacts> {
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 
 /**
- * Uploads a clip to the account's video library folder (the API refuses when the plan's space is
- * used up) and its poster. Resolves to what POST /v1/hub/videos needs.
+ * Uploads a clip to the account's video library (the API refuses when the plan's space is used up)
+ * and its poster. Resolves to what POST /v1/hub/videos needs.
  */
 export async function uploadVideo(
   file: Blob,
   name: string,
-  userId: string,
   onProgress?: (pct: number) => void,
   signal?: AbortSignal,
 ): Promise<{ url: string; thumb?: string; duration: number; width: number; height: number }> {
   const status = await uploadStatus();
   if (!status?.ready) throw new Error(NOT_READY);
   const facts = await readVideo(file);
-  let url: string;
-  try {
-    url = await uploadToBlob(`${status.prefix}/videos/${userId}/${blobFileName(name, "clip.mp4")}`, file, {
-      status,
-      clientPayload: { kind: "video" },
-      contentType: file.type || "video/mp4",
-      onProgress,
-      signal,
-    });
-  } catch (e) {
-    if ((e as Error).name === "AbortError" || e instanceof ApiError) throw e;
-    // the Blob SDK wraps the API's refusal (not Pro, storage full, file too large) in its own error
-    const m = (e as Error).message || "";
-    throw new Error(/Pro|พื้นที่/.test(m) ? m.replace(/^.*?:\s*/, "") : "อัปโหลดคลิปไม่สำเร็จ ตรวจว่าไฟล์เป็น MP4 MOV หรือ WebM และไม่ใหญ่เกินแพ็กเกจ");
-  }
-  let thumb: string | undefined;
-  if (facts.poster) {
-    thumb = await uploadToBlob(`${status.prefix}/images/${userId}/${blobFileName(name.replace(/\.\w+$/, ""), "poster")}.jpg`, facts.poster, {
-      status,
-      clientPayload: { kind: "image" },
-      contentType: "image/jpeg",
-    }).catch(() => undefined);
-  }
+  const url = await uploadFile(file, { as: { kind: "video" }, name, contentType: file.type || "video/mp4", onProgress, signal });
+  const thumb = facts.poster
+    ? await uploadFile(facts.poster, { as: { kind: "image" }, name: name.replace(/(\.\w+)?$/, ".jpg"), contentType: "image/jpeg" }).catch(() => undefined)
+    : undefined;
   return { url, thumb, duration: facts.duration, width: facts.width, height: facts.height };
 }
 
 /** uploads a transfer slip or a tax paper (PDF or picture) to the account's private folder */
-export async function uploadDocument(file: File, userId: string): Promise<string> {
+export async function uploadDocument(file: File): Promise<string> {
   const status = await uploadStatus();
   if (!status?.ready) throw new Error(NOT_READY);
   if (!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(file.type)) throw new Error("ใช้ได้เฉพาะไฟล์ PDF, JPG, PNG หรือ WebP");
   if (file.size > 10 * 1024 * 1024) throw new Error("ไฟล์ต้องไม่เกิน 10 MB");
-  try {
-    return await uploadToBlob(`${status.prefix}/docs/${userId}/${blobFileName(file.name, "document")}`, file, { status, clientPayload: { kind: "doc" }, contentType: file.type });
-  } catch (e) {
-    if (e instanceof ApiError) throw e;
-    throw new Error("อัปโหลดไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง");
-  }
+  return uploadFile(file, { as: { kind: "doc" }, name: file.name, contentType: file.type });
 }

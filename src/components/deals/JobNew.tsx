@@ -140,7 +140,7 @@ function JobForm() {
   /** what the AI left for the person to fill in after reading an old post */
   const [read, setRead] = useState(false);
   const [pictures, setPictures] = useState<PostPicture[]>([]);
-  const picture = usePictureSend(userId, setPictures);
+  const picture = usePictureSend(setPictures);
   const [part, setPart] = useState<Part | null>("product");
   const [more, setMore] = useState(false);
   const panel = useId();

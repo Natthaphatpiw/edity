@@ -5,7 +5,7 @@
  * so every file the project uses goes up to the order's folder first and the project then points
  * at those files. On the brand's side the files come down again before the editor opens.
  */
-import { blobFileName, uploadStatus, uploadToBlob } from "@/lib/api/blob-upload";
+import { uploadFile, uploadStatus } from "@/lib/api/upload";
 import { clipProject, openProject } from "@/lib/clips/library";
 import { blobCache, blobForAsset, loadProject, putBlob, reviveProject } from "@/lib/editor/persist";
 import type { MediaAsset, Project } from "@/lib/editor/types";
@@ -48,9 +48,9 @@ export async function packProject(p: Project, orderId: string, o: { onProgress: 
       continue;
     }
     const name = /\.[a-z0-9]{2,5}$/i.test(a.name) ? a.name : `${a.name}.${EXT[a.kind]}`;
-    const url = await uploadToBlob(`${status.prefix}/orders/${orderId}/${blobFileName(name, a.kind)}`, blob, {
-      status,
-      clientPayload: { orderId },
+    const url = await uploadFile(blob, {
+      as: { orderId },
+      name,
       contentType: blob.type || MIME[a.kind],
       signal: o.signal,
       onProgress: (pct) => o.onProgress(((sent + (blob.size * pct) / 100) / total) * 100),

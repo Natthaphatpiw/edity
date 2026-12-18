@@ -10,7 +10,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, ExternalLink } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
-import { isStoredFile } from "@/lib/api/blob-upload";
+import { isStoredFile } from "@/lib/api/upload";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
 import type { OrderDelivery, OrderEvent, OrderMessage, OrderParty, OrderStatus, Paged } from "@/lib/api/types";

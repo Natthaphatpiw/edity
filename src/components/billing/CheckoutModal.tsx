@@ -148,7 +148,7 @@ function Checkout({ target, close }: { target: CheckoutTarget; close: () => void
     setBusy("slip");
     setErr(null);
     try {
-      const slipUrl = await uploadDocument(file, user.id);
+      const slipUrl = await uploadDocument(file);
       await send("slip", { slipUrl });
     } catch (e) {
       setErr((e as Error).message);

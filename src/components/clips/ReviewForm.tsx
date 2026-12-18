@@ -78,7 +78,6 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
         const file = await clipFile(video, signal);
         previewUrl = await uploadReviewCopy(file, {
           title: video.title,
-          userId: user.id,
           // Pro leaves our name off everything a client sees
           mark: user.plan === "pro" ? "ตัวอย่างตรวจงาน" : "ตัวอย่างตรวจงาน Edity",
           signal,

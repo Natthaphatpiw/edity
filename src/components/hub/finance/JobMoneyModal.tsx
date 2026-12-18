@@ -46,7 +46,7 @@ export function JobMoneyModal({ item, isPro, onSaved, onClose }: { item: Planner
     setBusy("file");
     setErr(null);
     try {
-      const saved = await patch({ taxDocUrl: await uploadDocument(f, user.id) });
+      const saved = await patch({ taxDocUrl: await uploadDocument(f) });
       setDoc(saved.taxDocUrl);
       onSaved(saved);
     } catch (e) {

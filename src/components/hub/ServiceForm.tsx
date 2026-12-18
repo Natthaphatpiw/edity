@@ -246,7 +246,7 @@ function ServiceForm({ service, profile }: { service?: Service; profile: HubProf
               รูปปก <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
             </p>
             <p className="mt-0.5 text-sm text-ink-2">ภาพจากคลิปที่เคยทำ ช่วยให้นายจ้างเห็นงานก่อนกดเข้ามา</p>
-            <PicturePicker className="mt-2" value={f.cover} onChange={(v) => set("cover", v)} userId={user.id} label="ใส่รูปปก" />
+            <PicturePicker className="mt-2" value={f.cover} onChange={(v) => set("cover", v)} label="ใส่รูปปก" />
           </div>
         </Group>
 

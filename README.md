@@ -29,11 +29,11 @@
 
 ต้องรัน 2 ตัวคู่กัน คือ backend ([edity_backend](https://github.com/Natthaphatpiw/edity_backend)) และเว็บนี้
 
-ฐานข้อมูลอยู่ที่ Supabase และไฟล์ (ปกเทมเพลต คลิปร่างในออเดอร์) อยู่ที่ Vercel Blob ทั้งสองต่อผ่าน backend เท่านั้น
+ฐานข้อมูลอยู่ที่ Supabase และไฟล์ (ปกเทมเพลต คลิปร่างในออเดอร์) อยู่ที่ Cloudflare R2 ทั้งสองต่อผ่าน backend เท่านั้น
 ก่อนรันครั้งแรกให้ทำตาม [`supabase/README.md`](https://github.com/Natthaphatpiw/edity_backend/blob/main/supabase/README.md) ของ backend: วาง `schema.sql` และ `seed.sql` ใน SQL Editor แล้วใส่ `DATABASE_URL` กับ `BLOB_READ_WRITE_TOKEN` ใน `.env` ของ backend
 
 ```bash
-# terminal 1 — backend (DATABASE_URL, คีย์ Gemini และ Blob token อยู่ที่ .env ของ backend)
+# terminal 1 — backend (DATABASE_URL, คีย์ Gemini และคีย์ของที่เก็บไฟล์ R2 อยู่ที่ .env ของ backend)
 cd ../edity_backend
 npm install
 cp .env.example .env

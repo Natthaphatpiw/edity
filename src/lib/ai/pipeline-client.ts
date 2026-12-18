@@ -43,7 +43,7 @@ import { applyPatches, timelineContext } from "./revise";
 import { styleToPreferences, type StyleDNA } from "./reference";
 import { ApiError, aiBlocked, api, getToken, needsSignIn, outOfCredits } from "../api/client";
 import { aiStatus, earlierResult, hasResult, resultExpired, runAI, waitsForConnection, type AIStatus, type Journal } from "../api/ai";
-import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
+import { uploadFile, uploadStatus } from "../api/upload";
 import { rememberEdit, rememberRequest } from "../api/session";
 import { handedPictures, readPictures } from "./pictures";
 import { handedOverlays, readOverlays } from "./overlays";
@@ -217,21 +217,11 @@ async function uploadBlob(key: string, file: () => Promise<Blob>, name: string, 
   let j: Uploaded;
   if (staging?.ready) {
     if (blob.size > staging.maxBytes) throw new Error(`คลิปใหญ่เกิน ${Math.round(staging.maxBytes / 1048576)} MB ลองตัดให้สั้นลง`);
-    let blobUrl: string;
-    try {
-      blobUrl = await uploadToBlob(`${staging.prefix}/ai/${blobFileName(name, "clip")}`, blob, { status: staging, clientPayload: { kind: "ai" }, contentType: mimeType, signal });
-    } catch (e) {
-      if (signal?.aborted) throw aborted();
-      console.warn("[ai] blob upload failed", e);
-      // the Blob SDK hides the server's status; a session that ended is the one cause the
-      // creator can fix, so ask (api() forgets a rejected token)
-      if (await api("/v1/auth/me").then(() => false, needsSignIn)) throw new ApiError(401, "เข้าสู่ระบบอีกครั้งก่อนให้ Edity ตัดคลิป", "signin");
-      throw new Error("อัปโหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
-    }
-    // the hand-off Blob → Gemini runs as a queued job when the queue is on
+    const blobUrl = await uploadFile(blob, { as: { kind: "ai" }, name, contentType: mimeType, signal });
+    // the hand-off store → Gemini runs as a queued job when the queue is on
     j = await runAI<Uploaded>("upload", { blobUrl, name, mimeType }, signal, step, log);
   } else {
-    // small clip, or a backend without Blob (local dev runs on Node, which has no body limit)
+    // small clip, or a backend without a file store (local dev runs on Node, which has no body limit)
     const form = new FormData();
     form.append("file", blob, name);
     form.append("mimeType", mimeType);

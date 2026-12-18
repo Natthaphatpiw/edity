@@ -9,9 +9,9 @@
  * The screen follows the same rule towards the list on this device: see `keep`.
  */
 import { api, ApiError, getToken } from "../api/client";
-import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { useSession } from "../api/session";
 import type { CloudProject, CloudProjectDetail, CloudProjects, DeletedProject, PlanState, ProjectFile, SavedProject, SaveProjectRequest } from "../api/types";
+import { uploadFile, uploadStatus } from "../api/upload";
 import { clearChat, useAIChat } from "../ai/chat-store";
 import { resetAIMemory } from "../ai/pipeline-client";
 import { missingPictures, probeFile } from "./media";
@@ -233,9 +233,10 @@ async function upload(scope: DraftScope, id: string, missing: string[]) {
         stay = "storage";
         continue;
       }
-      const url = await uploadToBlob(`${status.prefix}/projects/${ownerOf(scope)}/${blobFileName(a.name, a.kind)}`, blob, {
-        status,
-        clientPayload: { kind: "project" },
+      const url = await uploadFile(blob, {
+        as: { kind: "project" },
+        account: ownerOf(scope),
+        name: a.name,
         contentType: /^(video|image|audio)\//.test(blob.type) ? blob.type : MIME[a.kind],
         onProgress: (pct) => setBusy(id, "account", ((sent + (blob.size * pct) / 100) / all) * 100),
       });

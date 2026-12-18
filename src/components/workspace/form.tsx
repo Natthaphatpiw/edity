@@ -309,14 +309,12 @@ export function LiveSwitch({ checked, onSave, label, inline, ...rest }: { checke
 export function PicturePicker({
   value,
   onChange,
-  userId,
   shape = "wide",
   label,
   className,
 }: {
   value: string;
   onChange: (url: string) => void;
-  userId: string;
   shape?: "round" | "wide" | "tall";
   label: string;
   className?: string;
@@ -334,7 +332,7 @@ export function PicturePicker({
     const preview = URL.createObjectURL(file);
     setLocal(preview);
     try {
-      onChange(await uploadPicture(file, userId, shape === "round" ? 640 : 1600));
+      onChange(await uploadPicture(file, shape === "round" ? 640 : 1600));
     } catch (e) {
       setErr((e as Error).message);
       setLocal(null);

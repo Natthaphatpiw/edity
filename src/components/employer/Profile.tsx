@@ -49,14 +49,14 @@ export function EmployerProfileForm() {
         ) : !data || !userId ? (
           <ListSkeleton rows={4} />
         ) : (
-          <Form key={data.employer?.id ?? "new"} initial={data.employer} userId={userId} />
+          <Form key={data.employer?.id ?? "new"} initial={data.employer} />
         )}
       </div>
     </Page>
   );
 }
 
-function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }) {
+function Form({ initial }: { initial?: EmployerProfile }) {
   const [saved, setSaved] = useState(initial);
   const [f, setF] = useState({
     name: initial?.name ?? "",
@@ -134,7 +134,7 @@ function Form({ initial, userId }: { initial?: EmployerProfile; userId: string }
             <p className="text-sm font-medium">
               โลโก้หรือรูปร้าน <span className="ml-1 text-xs font-normal text-muted">ไม่บังคับ</span>
             </p>
-            <PicturePicker value={f.logo} onChange={(url) => set("logo", url)} userId={userId} shape="round" label="เลือกรูป" className="mt-2" />
+            <PicturePicker value={f.logo} onChange={(url) => set("logo", url)} shape="round" label="เลือกรูป" className="mt-2" />
           </div>
           <Field label="ชื่อร้านหรือแบรนด์" {...c.field("name")}>
             <input {...c.input("name")} value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={60} autoComplete="organization" className={inputClass} />
