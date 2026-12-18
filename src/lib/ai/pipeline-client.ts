@@ -42,7 +42,7 @@ import { applyProductFixes, assembleCut, checkDraft, ensureOnMain, mainSources, 
 import { applyPatches, timelineContext } from "./revise";
 import { styleToPreferences, type StyleDNA } from "./reference";
 import { ApiError, aiBlocked, api, getToken, needsSignIn, outOfCredits } from "../api/client";
-import { aiStatus, runAI, type AIStatus } from "../api/ai";
+import { aiStatus, earlierResult, hasResult, resultExpired, runAI, waitsForConnection, type AIStatus } from "../api/ai";
 import { blobFileName, uploadStatus, uploadToBlob } from "../api/blob-upload";
 import { rememberEdit, rememberRequest } from "../api/session";
 import { handedPictures, readPictures } from "./pictures";
@@ -129,18 +129,21 @@ export { aiStatus, type AIStatus };
 
 /**
  * Errors that end the whole run instead of falling back to the local planner: cancelled,
- * signed out (the AI needs an account), out of credits, or the account is paused. A fallback cut would hide
- * the real reason behind a worse clip.
+ * signed out (the AI needs an account), out of credits, the account is paused, or what was paid for has
+ * expired. A fallback cut would hide the real reason behind a worse clip.
  */
-const stopsRun = (e: unknown) => (e as Error).name === "AbortError" || needsSignIn(e) || outOfCredits(e) || aiBlocked(e);
+const stopsRun = (e: unknown) => (e as Error).name === "AbortError" || needsSignIn(e) || outOfCredits(e) || aiBlocked(e) || resultExpired(e) || waitsForConnection(e);
 
 /**
  * One AI stage on the backend: a queued job when the backend has the queue on, else a direct
  * POST /v1/ai/<stage>. The session token goes along, so the creator's memory reaches the prompts.
  */
-function post<T>(stage: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
-  return runAI<T>(stage, body, signal);
+function post<T>(stage: string, body: Record<string, unknown>, signal?: AbortSignal, step?: string): Promise<T> {
+  return runAI<T>(stage, body, signal, step);
 }
+
+/** the step of one part of one clip */
+const partStep = (assetId: string, start: number) => `analyze:${assetId}:${Math.round(start * 100) / 100}`;
 
 /* ---------------- Gemini file cache (files live 48h on Gemini) ---------------- */
 type GemFile = {
@@ -150,6 +153,7 @@ type GemFile = {
   uploadedAt: number;
 };
 const FILES_KEY = "edity:gemini-files";
+const FILE_MS = 46 * 3600 * 1000;
 function readFiles(): Record<string, GemFile> {
   try {
     return JSON.parse(localStorage.getItem(FILES_KEY) || "{}");
@@ -159,7 +163,7 @@ function readFiles(): Record<string, GemFile> {
 }
 function cachedFile(key: string): GemFile | null {
   const f = readFiles()[key];
-  return f && Date.now() - f.uploadedAt < 46 * 3600 * 1000 ? f : null;
+  return f && Date.now() - f.uploadedAt < FILE_MS ? f : null;
 }
 function rememberFile(assetId: string, f: GemFile) {
   const all = readFiles();
@@ -194,9 +198,19 @@ async function untilActive(file: Uploaded, signal?: AbortSignal): Promise<Upload
   return f;
 }
 
-async function uploadBlob(key: string, blob: Blob, name: string, signal?: AbortSignal): Promise<GemFile> {
+/** `file` is only read when the clip has to be sent; `step` names the hand-off within the edit */
+async function uploadBlob(key: string, file: () => Promise<Blob>, name: string, step: string, signal?: AbortSignal): Promise<GemFile> {
   const cached = cachedFile(key);
   if (cached) return cached;
+  // handed over just before the page was closed
+  const earlier = await earlierResult<Uploaded>(step, { gone: "redo", maxAgeMs: FILE_MS, signal });
+  if (earlier) {
+    const ready = await untilActive(earlier.result, signal);
+    const f = { uri: ready.uri, mimeType: ready.mimeType, name: ready.name, uploadedAt: earlier.at };
+    rememberFile(key, f);
+    return f;
+  }
+  const blob = await file();
   const inferredMime = /\.mov$/i.test(name) ? "video/quicktime" : /\.webm$/i.test(name) ? "video/webm" : "video/mp4";
   const mimeType = blob.type && blob.type !== "application/octet-stream" ? blob.type : inferredMime;
   const staging = blob.size > DIRECT_MAX ? await uploadStatus() : null;
@@ -215,7 +229,7 @@ async function uploadBlob(key: string, blob: Blob, name: string, signal?: AbortS
       throw new Error("อัปโหลดคลิปไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
     }
     // the hand-off Blob → Gemini runs as a queued job when the queue is on
-    j = await runAI<Uploaded>("upload", { blobUrl, name, mimeType }, signal);
+    j = await runAI<Uploaded>("upload", { blobUrl, name, mimeType }, signal, step);
   } else {
     // small clip, or a backend without Blob (local dev runs on Node, which has no body limit)
     const form = new FormData();
@@ -231,8 +245,7 @@ async function uploadBlob(key: string, blob: Blob, name: string, signal?: AbortS
 }
 
 async function uploadAsset(asset: MediaAsset, signal?: AbortSignal): Promise<GemFile> {
-  if (cachedFile(asset.id)) return cachedFile(asset.id)!;
-  return uploadBlob(asset.id, await blobForAsset(asset.id, asset.url), asset.name, signal);
+  return uploadBlob(asset.id, () => blobForAsset(asset.id, asset.url), asset.name, `upload:${asset.id}`, signal);
 }
 
 /**
@@ -241,7 +254,7 @@ async function uploadAsset(asset: MediaAsset, signal?: AbortSignal): Promise<Gem
  */
 export async function readStyleReference(file: File, duration: number, opts: { note?: string; tier?: AITier; signal?: AbortSignal } = {}): Promise<StyleDNA> {
   const key = `ref:${file.name}:${file.size}:${file.lastModified}`;
-  const f = await uploadBlob(key, file, file.name, opts.signal);
+  const f = hasResult("style-reference") ? { uri: "", mimeType: "" } : await uploadBlob(key, async () => file, file.name, "upload:reference", opts.signal);
   const r = await post<{ dna: StyleDNA }>(
     "style-reference",
     { file: { uri: f.uri, mimeType: f.mimeType }, name: file.name, duration, note: opts.note, tier: opts.tier ?? DEFAULT_AI_TIER },
@@ -338,6 +351,10 @@ export function resetAIMemory() {
   memory = null;
   localStorage.removeItem(MEMORY_KEY);
 }
+/** what the last cut left behind. An interrupted edit has to go on from the one it started with */
+export type AIMemory = Memory;
+export const aiMemory = (): AIMemory | null => loadMemory();
+export const putAIMemory = (m: AIMemory | null) => (m ? saveMemory(m) : resetAIMemory());
 
 /* ---------------- main entry ---------------- */
 export async function runAIEdit(
@@ -533,7 +550,9 @@ export async function runAIEdit(
       });
       const files = new Map<string, GemFile>();
       try {
-        await Promise.all(assets.map(async (a) => files.set(a.id, await uploadAsset(a, signal))));
+        // a clip whose every part was read before the page was closed need not travel again
+        const toSend = assets.filter((a) => jobs.some((j) => j.a === a && !hasResult(partStep(a.id, j.win.start))));
+        await Promise.all(toSend.map(async (a) => files.set(a.id, await uploadAsset(a, signal))));
       } catch (e) {
         degrade("analyze", e, "อัปโหลดคลิปให้ Gemini ไม่สำเร็จ");
       }
@@ -550,8 +569,8 @@ export async function runAIEdit(
               "analyze",
               {
                 file: {
-                  uri: files.get(a.id)!.uri,
-                  mimeType: files.get(a.id)!.mimeType,
+                  uri: files.get(a.id)?.uri ?? "",
+                  mimeType: files.get(a.id)?.mimeType ?? "",
                 },
                 assetName: a.name,
                 start: win.start,
@@ -563,6 +582,7 @@ export async function runAIEdit(
                 tier,
               },
               signal,
+              partStep(a.id, win.start),
             );
             return { a, win, analysis: r.analysis };
           } catch (e) {
@@ -827,6 +847,7 @@ export async function runAIEdit(
               tier,
             },
             signal,
+            "review:repair",
           )
         ).script;
         const v2 = validateScript(fixed, ensureOnMain(project, assets));
@@ -926,6 +947,8 @@ export async function runAIRequest(
     tier?: AITier;
     reference?: StyleReference;
     onStyle?: (dna: StyleDNA) => void;
+    /** this request was begun before the page was closed */
+    resumed?: boolean;
   },
 ): Promise<AIRunResult> {
   const { onStep, signal } = opts;
@@ -937,7 +960,7 @@ export async function runAIRequest(
   if (opts.full || opts.reference || !hasEdit || !status.configured) return { kind: "edit", ...(await runAIEdit(prompt, { ...opts, tier })) };
 
   step("revise", "running");
-  rememberRequest(prompt);
+  if (!opts.resumed) rememberRequest(prompt);
   const timeline = timelineContext(p, {
     selection: opts.selection ?? [],
     playhead: opts.playhead ?? 0,

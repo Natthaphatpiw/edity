@@ -102,6 +102,27 @@ async function draftRecord(scope: typeof active, key: string, value?: string | n
   }
 }
 
+/** what else is kept per account next to its drafts: "run" = an AI edit under way, "run-files" = the files it was given */
+type RowKind = "run" | "run-files";
+export type DraftScope = typeof active;
+async function rows<T>(scope: DraftScope, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await openDb(scope);
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(STORE, mode);
+      const req = work(tx.objectStore(STORE));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+export const putRow = (scope: DraftScope, kind: RowKind, id: string, value: unknown) => rows(scope, "readwrite", (s) => s.put(value, [kind, id]));
+export const getRow = <T,>(scope: DraftScope, kind: RowKind, id: string) => rows<T | undefined>(scope, "readonly", (s) => s.get([kind, id]));
+export const dropRow = (scope: DraftScope, kind: RowKind, id: string) => rows(scope, "readwrite", (s) => s.delete([kind, id]));
+export const allRows = <T,>(scope: DraftScope, kind: RowKind) => rows<T[]>(scope, "readonly", (s) => s.getAll(IDBKeyRange.bound([kind], [kind, []])));
+
 function discard(scope: typeof active, key: string | null) {
   if (key?.startsWith(pointer)) void draftRecord(scope, key, null).catch(() => {});
 }
@@ -174,6 +195,19 @@ export async function loadProject(scope = active): Promise<Project | null> {
   if (!raw || scope !== active) return null;
   try {
     return (await reviveProject(JSON.parse(raw) as Project)).project;
+  } catch {
+    return null;
+  }
+}
+
+/** changes whenever the draft is saved: tells whether the creator worked on it since */
+export function draftMark(): string | null {
+  try {
+    const raw = localStorage.getItem(active.project);
+    if (!raw || raw.startsWith(pointer)) return raw;
+    let h = 0;
+    for (let i = 0; i < raw.length; i++) h = (Math.imul(h, 31) + raw.charCodeAt(i)) | 0;
+    return `${raw.length}:${h}`;
   } catch {
     return null;
   }

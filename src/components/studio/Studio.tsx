@@ -3,6 +3,9 @@
 /**
  * /studio: desk → Edity reads the reference (notes stick as traits arrive) → optional
  * questions → edit + render → result with download, editor hand-off and fix requests.
+ *
+ * A cut that was under way when the page was closed goes on when the page opens again (held-runs.ts).
+ * It is let go of once its video exists, so closing the page while the video is being made loses nothing.
  */
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,13 +14,14 @@ import { X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { createProject } from "@/lib/editor/ops";
 import { ASPECT_SIZES } from "@/lib/editor/types";
-import { saveProject } from "@/lib/editor/persist";
-import { clearChat, sendToAI, skipClarifyWithDefaults, stopAI, submitClarify, useAIChat } from "@/lib/ai/chat-store";
+import { draftMark, saveProject } from "@/lib/editor/persist";
+import { clearChat, goOn, lastRun, sendToAI, skipClarifyWithDefaults, startOver, stopAI, submitClarify, useAIChat } from "@/lib/ai/chat-store";
+import { filesOf, forget, inThai, intakeOf, projectOf, useHeldRuns, type Desk, type RunView } from "@/lib/ai/held-runs";
 import { resetAIMemory, type AIRunResult, type StepId, type StepState, type StyleReference } from "@/lib/ai/pipeline-client";
 import { DEFAULT_AI_TIER, STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { styleHighlights, type StyleDNA } from "@/lib/ai/reference";
 import { ensureSignedIn, loadMemory, useSession } from "@/lib/api/session";
-import { aiBlocked, api, needsPlan, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
+import { aiBlocked, api, getToken, needsPlan, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { areaClass, Switch } from "@/components/workspace/form";
 import { clearParked, saveParked, takeParked } from "@/lib/studio/park";
@@ -28,6 +32,7 @@ import { creditLine } from "@/lib/ai/images";
 import type { ImageCredit } from "@/lib/editor/types";
 import { cn } from "@/lib/util/format";
 import { ClarifyCards } from "@/components/ai/ClarifyCards";
+import { HELD_WORDS, HeldRuns } from "@/components/ai/HeldRuns";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card, CardHead, IconTile } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
@@ -42,6 +47,7 @@ import { WaitBar, WaitingStory, WaitingTips, useEasedProgress } from "@/componen
 import { previewFootage, renderProject } from "@/lib/clips/render";
 import { orderDesk, takeDesk, type DeskBrief } from "@/lib/studio/handoff";
 import { countExport } from "@/lib/templates/open";
+import { openHeld } from "@/lib/clips/library";
 import { OutOfCredits } from "./OutOfCredits";
 import { Stage } from "./Stage";
 import { StyleDesk } from "./StyleDesk";
@@ -102,7 +108,9 @@ export function Studio() {
 
   /** keeps the chosen clips (in memory, and on disk for a Google sign-in that reloads the site), then goes to sign in */
   const goSignIn = async () => {
-    if (intake && !video) {
+    // a cut that had already begun is kept by itself and goes on after signing in
+    const begun = useHeldRuns.getState().views.some((v) => v.run.id === lastRun());
+    if (intake && !video && !begun) {
       setLeaving(true);
       useIntake.getState().park(intake);
       await saveParked(intake);
@@ -114,6 +122,9 @@ export function Studio() {
 
   const msgs = useAIChat((s) => s.msgs);
   const pendingClarify = useAIChat((s) => s.pendingClarify);
+  /** the page may be closed: this cut goes on later */
+  const kept = useAIChat((s) => s.held);
+  const [resumed, setResumed] = useState(false);
   const lastAssistant = [...msgs].reverse().find((m) => m.role === "assistant");
   const steps: StepState[] = lastAssistant && lastAssistant.role === "assistant" ? lastAssistant.steps : [];
   // null until the account's memory has loaded; false = the creator paused it, so this cut starts from a blank slate
@@ -151,7 +162,26 @@ export function Studio() {
       // the copy on disk was only for a sign-in that reloads the site
       clearParked();
       void start(i);
-    } else void takeParked().then((p) => p && start(p));
+    } else
+      void takeParked().then(async (p) => {
+        if (p) return start(p);
+        // a cut that was under way when the page was closed. Someone who came with a new clip or a brief starts that instead
+        if (!getToken() || !(await ensureSignedIn())) return;
+        const asked = new URLSearchParams(window.location.search);
+        const views = await useHeldRuns.getState().refresh();
+        const wanted = asked.get("run");
+        if (wanted) window.history.replaceState(null, "", "/studio");
+        // this page is kept while other pages are open: leave what it shows alone
+        if (starting.current || useAIChat.getState().busy || (!wanted && phase !== "compose" && phase !== "signin")) return;
+        const cameForNew = fromHome?.footage.length || stagedPictures.length || asked.get("order");
+        const next = wanted
+          ? views.find((v) => v.run.id === wanted)
+          : cameForNew
+            ? undefined
+            : // the finished clip becomes the draft. If the draft was worked on since, the creator decides (the card on the desk)
+              views.find((v) => v.run.where === "studio" && (v.state === "going" || v.state === "ready") && v.run.draft === draftMark());
+        if (next) void carryOn(next);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -174,7 +204,10 @@ export function Studio() {
     const busy = phase === "working" || phase === "rendering" || phase === "revising";
     if (!busy) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
-    const onLeave = (e: BeforeUnloadEvent) => e.preventDefault();
+    // nothing is lost when the cut is kept, so there is nothing to warn about
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (phase !== "rendering" && !useAIChat.getState().held) e.preventDefault();
+    };
     window.addEventListener("beforeunload", onLeave);
     return () => {
       clearInterval(t);
@@ -217,12 +250,16 @@ export function Studio() {
       if (!(await saveProject(p))) setError("ส่งออกวิดีโอแล้ว แต่เก็บร่างในเครื่องไม่ได้ โปรดเพิ่มพื้นที่ว่างก่อนปิดหน้านี้");
       countExport(p);
     }
+    const id = lastRun();
+    if (id) void forget(id);
     setPhase("done");
   };
 
   const fail = (e: unknown) => {
     const err = e as Error;
     if (err?.name === "AbortError") {
+      const id = lastRun();
+      if (id) void forget(id);
       setPhase(video ? "done" : "compose");
       return;
     }
@@ -240,7 +277,7 @@ export function Studio() {
       window.scrollTo({ top: 0 });
       return;
     }
-    setError(err?.message || String(e));
+    setError(inThai(e, "ตัดคลิปไม่สำเร็จ"));
     setPhase("error");
   };
 
@@ -256,7 +293,55 @@ export function Studio() {
     }
   }
 
+  /** goes on with a cut that was cut short, or that failed: what was paid for is not paid for again */
+  async function carryOn(view: RunView) {
+    if (starting.current) return;
+    starting.current = true;
+    const { run } = view;
+    try {
+      const files = await filesOf(run);
+      setIntake(await intakeOf(run, files));
+      setError(null);
+      setResult(null);
+      setLastReply(null);
+      setStyle(run.reference?.kind === "saved" ? run.reference.dna : null);
+      setVideo(null);
+      setRefUrl(files.reference ? URL.createObjectURL(files.reference) : null);
+      setResumed(view.state !== "expired");
+      setStartedAt(Date.now());
+      setNow(Date.now());
+      setPhase("working");
+      window.scrollTo({ top: 0 });
+      const project = await projectOf(run);
+      if (!project) throw new Error(HELD_WORDS.lost.line);
+      const ed = useEditor.getState();
+      ed.setPlaying(false);
+      ed.replaceProject(project);
+      clearChat();
+      const res = await (view.state === "expired" ? startOver : goOn)(view, { onStyle: setStyle });
+      if (!res) return setPhase("compose");
+      if (res.kind === "edit") {
+        setResult(res);
+        if (res.style) setStyle(res.style);
+      } else setLastReply(res.reply);
+      await renderVideo(run.freePreview);
+    } catch (e) {
+      fail(e);
+    } finally {
+      starting.current = false;
+    }
+  }
+  /** asks again how the cut that just stopped stands */
+  const stopped = async () => (await useHeldRuns.getState().refresh()).find((v) => v.run.id === lastRun());
+  /** tries a cut again: from where it stopped when that is kept, else from the start */
+  const again = async (otherwise: () => void) => {
+    const view = await stopped();
+    if (view && view.state !== "lost") void carryOn(view);
+    else otherwise();
+  };
+
   async function begin(i: Intake, preview = false) {
+    setResumed(false);
     setIntake(i);
     setLeaving(false);
     // the AI needs an account: ask before the slow part, the chosen files stay in this page
@@ -311,7 +396,7 @@ export function Studio() {
       const display = i.brief || (reference ? "ตัดตามคลิปต้นแบบของฉัน" : vibeLabel ? `ตัดแนว${vibeLabel}` : "ตัดต่อคลิปนี้ให้พร้อมโพสต์");
       // reference with no brief: no questions, straight to editing in that style (length still counts)
       const prompt = reference ? (i.brief ? briefPrompt(i.brief, i) : i.length ? `ความยาวเป้าหมาย: ประมาณ ${i.length} วินาที` : "") : briefPrompt(i.brief, i);
-      const res = await sendToAI(display, { prompt, reference, tier: preview ? "balanced" : (i.tier ?? DEFAULT_AI_TIER), onStyle: setStyle, freePreview: preview, skipClarify: preview || undefined });
+      const res = await sendToAI(display, { prompt, reference, tier: preview ? "balanced" : (i.tier ?? DEFAULT_AI_TIER), onStyle: setStyle, freePreview: preview, skipClarify: preview || undefined, studio: { desk: deskOf(i), footage: preview ? i.footage : undefined } });
       if (!res) {
         setPhase("compose");
         return;
@@ -326,6 +411,7 @@ export function Studio() {
 
   const revise = async (request: string, full = false) => {
     if (!request.trim()) return;
+    setResumed(false);
     setFix("");
     setStartedAt(Date.now());
     setNow(Date.now());
@@ -334,7 +420,8 @@ export function Studio() {
     window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     try {
       const tier = intake?.tier ?? DEFAULT_AI_TIER;
-      const res = await sendToAI(request, full ? { prompt: briefPrompt(intake?.brief || "ตัดต่อคลิปนี้ให้พร้อมโพสต์"), full: true, tier } : { tier });
+      const studio = intake ? { desk: deskOf(intake) } : undefined;
+      const res = await sendToAI(request, full ? { prompt: briefPrompt(intake?.brief || "ตัดต่อคลิปนี้ให้พร้อมโพสต์"), full: true, tier, studio } : { tier, studio });
       if (!res) {
         setPhase("done");
         return;
@@ -392,6 +479,7 @@ export function Studio() {
       <>
         <SkyTop tall />
         <Page>
+          <HeldRuns className="mb-4 md:mb-5" onGo={(v) => (v.run.where === "studio" ? void carryOn(v) : void openHeld(v, router).catch(() => undefined))} />
           <StyleDesk
             key={desk ? desk.text : stagedPictures.length ? `staged-${stagedPictures.length}` : "blank"}
             initialMode={desk || stagedPictures.length ? "brief" : fromHome?.mode}
@@ -488,7 +576,7 @@ export function Studio() {
         message={error}
         typical={typical}
         canPreview={!!intake && !video}
-        onPaid={() => (intake && !video ? void start(intake) : setPhase(video ? "done" : "compose"))}
+        onPaid={() => void again(() => (intake && !video ? void start(intake) : setPhase(video ? "done" : "compose")))}
         onPreview={() => intake && void start(intake, true)}
         onManual={intake && !video ? () => openEditorWith(intake, router) : undefined}
         onBack={() => (video ? setPhase("done") : reset())}
@@ -499,12 +587,13 @@ export function Studio() {
   /* ---------------- error ---------------- */
   if (phase === "error")
     return (
-      <Stage star title="ตัดคลิปไม่สำเร็จ">
+      <Stage star title={<StopTitle />}>
         <p role="alert" className="mx-auto mt-3 w-fit max-w-full break-words rounded-2xl bg-bad-tint px-4 py-3 text-sm text-bad">
           {error}
         </p>
+        <HeldNote />
         <div className="mt-6 flex flex-wrap justify-center gap-2.5 max-sm:[&>*]:w-full">
-          <Button size="lg" onClick={() => void (video ? revise("ลองอีกครั้ง") : intake ? start(intake) : reset())}>
+          <Button size="lg" onClick={() => void again(() => void (video ? revise("ลองอีกครั้ง") : intake ? start(intake) : reset()))}>
             ลองอีกครั้ง
           </Button>
           <Button size="lg" variant="line" onClick={reset}>
@@ -540,7 +629,17 @@ export function Studio() {
   // a black box on purpose: one heading, a story to watch, one bar. What the work consists of is not shown.
   if (!video)
     return (
-      <Stage title="Edity กำลังตัดคลิปให้คุณ" sub="ใช้เวลาราว 1 ถึง 3 นาที เปิดหน้านี้ค้างไว้ก่อนนะ" className="!max-w-[640px]">
+      <Stage
+        title={resumed ? "Edity กำลังทำคลิปของคุณต่อ" : "Edity กำลังตัดคลิปให้คุณ"}
+        sub={
+          resumed
+            ? "ทำต่อจากที่ค้างไว้ ขั้นที่เสร็จแล้วไม่คิดเครดิตซ้ำ"
+            : kept || phase === "rendering"
+              ? "ใช้เวลาราว 1 ถึง 3 นาที ถ้าต้องปิดหน้านี้ไปก่อน กลับมาแล้ว Edity ทำต่อให้"
+              : "ใช้เวลาราว 1 ถึง 3 นาที เปิดหน้านี้ค้างไว้ก่อนนะ"
+        }
+        className="!max-w-[640px]"
+      >
         <WaitingStory run={startedAt} className="mt-2 short:mx-auto short:max-w-[300px]" />
         <WaitBar value={shownProgress} elapsed={clock(elapsed)} className="mt-1 text-left" />
         <WaitingTips run={startedAt} className="mt-6 rounded-2xl bg-n-100 py-3.5 pl-4 pr-3 text-left" />
@@ -708,6 +807,34 @@ export function Studio() {
       </div>
     </>
   );
+}
+
+/** the desk as it was filled in, without the files: those are kept with the project */
+const deskOf = (i: Intake): Desk => ({
+  mode: i.mode,
+  platform: i.platform,
+  length: i.length,
+  tier: i.tier,
+  vibe: i.vibe,
+  aiImages: i.aiImages,
+  imageProvider: i.imageProvider,
+  savedStyleId: i.savedStyleId,
+  picturePrompts: i.picturePrompts,
+  overlayPrompts: i.overlayPrompts,
+  brief: i.brief,
+});
+
+/** what is kept of the cut that just stopped */
+const useStopped = () => useHeldRuns((s) => s.views.find((v) => v.run.id === lastRun()));
+/** a lost connection is a pause, not a failure */
+function StopTitle() {
+  return useStopped()?.state === "offline" ? "พักไว้กลางทาง" : "ตัดคลิปไม่สำเร็จ";
+}
+/** under an error: what trying again costs */
+function HeldNote() {
+  const view = useStopped();
+  if (!view || view.state === "lost") return null;
+  return <p className="mx-auto mt-3 max-w-[48ch] text-sm text-ink-2">{view.state === "failed" ? "ขั้นที่เสร็จแล้วเก็บไว้ให้ ลองอีกครั้งไม่คิดเครดิตซ้ำ" : HELD_WORDS[view.state].line}</p>;
 }
 
 /** where the illustrations came from: free pictures need their credit under the post */

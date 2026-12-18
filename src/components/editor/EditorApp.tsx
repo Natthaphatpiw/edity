@@ -4,7 +4,7 @@ import { track } from "@/lib/site/track";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
-import { useAIChat } from "@/lib/ai/chat-store";
+import { goOnHere, useAIChat } from "@/lib/ai/chat-store";
 import { useAssistant } from "@/lib/editor/assistant-store";
 import { useSession } from "@/lib/api/session";
 import { currentDraft, loadProject, saveProject } from "@/lib/editor/persist";
@@ -104,6 +104,18 @@ function AccountEditor() {
       alive = false;
     };
   }, [scope]);
+
+  // what น้อง Edity was doing when this page was closed goes on, in its chat
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    void goOnHere().then((found) => {
+      if (found && alive) useAssistant.getState().setOpen(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ready]);
 
   // debounced autosave
   const project = useEditor((s) => s.project);

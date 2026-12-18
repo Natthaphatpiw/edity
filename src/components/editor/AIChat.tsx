@@ -11,7 +11,9 @@ import { ArrowUp, Lightbulb, MousePointerClick, Palette, Square, SquarePen, Tria
 import { useEditor } from "@/lib/editor/store";
 import { useAssistant } from "@/lib/editor/assistant-store";
 import { resetAIMemory, type AIRunResult, type StepId, type StepState } from "@/lib/ai/pipeline-client";
-import { clearChat, sendToAI, skipClarifyWithDefaults, stopAI, submitClarify, useAIChat, type ChatMsg } from "@/lib/ai/chat-store";
+import { clearChat, goOn, sendToAI, skipClarifyWithDefaults, startOver, stopAI, submitClarify, useAIChat, type ChatMsg } from "@/lib/ai/chat-store";
+import { look, type RunView } from "@/lib/ai/held-runs";
+import { HELD_WORDS } from "@/components/ai/HeldRuns";
 import { ClarifyCards } from "@/components/ai/ClarifyCards";
 import { DEFAULT_AI_TIER, STYLE_PRESETS, type AITier, type StylePreset } from "@/lib/ai/contracts";
 import type { Clip } from "@/lib/editor/types";
@@ -303,6 +305,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
 function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assistant" }>; waiting: boolean }) {
   const undo = useEditor((s) => s.undo);
   const busy = useAIChat((s) => s.busy);
+  const kept = useAIChat((s) => s.held);
   const r: AIRunResult | undefined = m.result;
   // one line and one bar while it works; held still while a question is waiting for an answer
   const shown = useEasedProgress(progressOf(m.steps), !m.done && !waiting, m.id);
@@ -315,7 +318,7 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
           <Mascot size={44} action={waiting ? "idle" : "think"} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-medium">{waiting ? "ขอถามก่อนสักนิด ตอบด้านล่างได้เลย" : "กำลังทำตามที่ขอ"}</span>
+              <span className="font-medium">{waiting ? "ขอถามก่อนสักนิด ตอบด้านล่างได้เลย" : m.resumed ? "กำลังทำต่อจากที่ค้างไว้" : "กำลังทำตามที่ขอ"}</span>
               {!waiting && <span className="tnum text-xs text-ink-2">{pct}%</span>}
             </div>
             {!waiting && (
@@ -323,6 +326,7 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
                 <div className="h-full origin-left rounded-full bg-sky-deep transition-transform duration-300 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0.03, shown)})` }} />
               </div>
             )}
+            {!waiting && kept && <p className="mt-1.5 text-xs text-ink-2">ปิดหน้านี้ไปก่อนได้ กลับมาแล้วทำต่อให้</p>}
           </div>
         </div>
       )}
@@ -333,6 +337,7 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
           <span className="min-w-0 break-words">{m.error}</span>
         </p>
       )}
+      {m.held && <GoOn view={m.held} busy={busy} />}
 
       {r?.kind === "patch" && (
         <div className="space-y-2">
@@ -378,6 +383,32 @@ function AssistantMessage({ m, waiting }: { m: Extract<ChatMsg, { role: "assista
         <p className="tnum mt-2.5 border-t border-line pt-2 text-xs text-ink-2">
           {m.credits.free ? `บัญชีทดลองใช้: ไม่หักเครดิต (ปกติราว ${m.credits.spent})` : `ใช้ไป ${m.credits.spent} เครดิต เหลือ ${m.credits.left.toLocaleString("th-TH")}`}
         </p>
+      )}
+    </div>
+  );
+}
+
+/** under a request that stopped: what trying again means, and the button */
+function GoOn({ view, busy }: { view: RunView; busy: boolean }) {
+  const [asking, setAsking] = useState(false);
+  const [now, setNow] = useState(view);
+  const words = HELD_WORDS[now.state];
+  const go = async () => {
+    setAsking(true);
+    // it may have expired, or the connection may be back, since this was written
+    const v = await look(view.run);
+    setAsking(false);
+    setNow(v);
+    if (v.state === "lost" || v.state === "offline" || (v.state === "expired" && now.state !== "expired")) return;
+    await (v.state === "expired" ? startOver : goOn)(v).catch(() => undefined);
+  };
+  return (
+    <div className="mt-2">
+      <p className="text-sm text-ink-2">{words.line}</p>
+      {words.action && (
+        <button type="button" disabled={busy || asking} onClick={() => void go()} className={cn(mini, "mt-2")}>
+          {words.action}
+        </button>
       )}
     </div>
   );
