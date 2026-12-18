@@ -11,10 +11,11 @@ import { useEditor } from "@/lib/editor/store";
 import { currentDraft, getBlob } from "@/lib/editor/persist";
 import { refreshCards, useProjects, type ProjectCard } from "@/lib/editor/projects";
 import { deleteProject, openHeldProject, setKeepFiles, startProject, syncProjects } from "@/lib/editor/cloud";
-import { Confirm, Modal, Problem, Progress } from "@/components/workspace/Modal";
+import { Modal, Problem, Progress } from "@/components/workspace/Modal";
 import { Field, inputClass, Switch } from "@/components/workspace/form";
 import { Button } from "@/components/ui/Button";
 import { Duo } from "@/components/ui/Duo";
+import { HoldButton } from "@/components/ui/HoldButton";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { IconButton } from "./ui";
 
@@ -119,17 +120,26 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
         )}
       </Modal>
       {dropping && (
-        <Confirm
+        <Modal
           title="ลบโปรเจกต์นี้"
-          yes="ลบโปรเจกต์"
-          danger
           busy={drop.busy}
-          error={drop.error}
           onClose={() => setDropping(null)}
-          onYes={() => void drop.run(() => deleteProject(dropping.id)).then((ok) => ok && setDropping(null))}
+          footer={
+            <>
+              <Button variant="quiet" onClick={() => setDropping(null)} disabled={drop.busy}>
+                เก็บไว้
+              </Button>
+              <HoldButton size="md" busy={drop.busy} onConfirm={() => drop.run(() => deleteProject(dropping.id)).then((ok) => ok && setDropping(null))}>
+                กดค้างเพื่อลบโปรเจกต์
+              </HoldButton>
+            </>
+          }
         >
-          “{dropping.name}” และไฟล์ที่ใช้ในโปรเจกต์นี้อย่างเดียวจะถูกลบ{dropping.kept ? "จากบัญชีและทุกเครื่อง" : "จากเครื่องนี้"} เอากลับมาไม่ได้
-        </Confirm>
+          <p className="text-base text-n-700">
+            “{dropping.name || "ยังไม่ตั้งชื่อ"}” และไฟล์ที่ใช้ในโปรเจกต์นี้อย่างเดียวจะถูกลบ{dropping.kept ? "จากบัญชีและทุกเครื่อง" : "จากเครื่องนี้"} เอากลับมาไม่ได้
+          </p>
+          <Problem className="mt-4">{drop.error}</Problem>
+        </Modal>
       )}
     </>
   );

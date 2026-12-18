@@ -14,7 +14,8 @@ const spoken = (e: PointerEvent) => (e.width === 0 && e.height === 0) || (e.poin
 /**
  * Takes away work that cannot be brought back: it happens once the ring is full, and letting go early
  * changes nothing. Say "กดค้างเพื่อ…" in the label. The keyboard and a screen reader cannot hold, so for
- * them a press opens the dialog in `ask`. `onConfirm` answers something true once it is done.
+ * them a press opens the dialog in `ask`; leave `ask` out where the button already stands in a dialog that
+ * says what is lost. `onConfirm` answers something true once it is done.
  */
 export function HoldButton({
   children,
@@ -29,7 +30,7 @@ export function HoldButton({
   className,
 }: {
   children: ReactNode;
-  ask: { title: string; text: ReactNode; yes: string };
+  ask?: { title: string; text: ReactNode; yes: string };
   onConfirm: () => Promise<unknown>;
   busy?: boolean;
   /** shown in the dialog; after a hold, the page says it itself */
@@ -66,7 +67,10 @@ export function HoldButton({
   };
   const click = (e: MouseEvent) => {
     // detail 0 is a key or a screen reader; the click that ends a hold is neither
-    if (!byHand.current || e.detail === 0) setAsking(true);
+    if (!byHand.current || e.detail === 0) {
+      if (ask) setAsking(true);
+      else void onConfirm();
+    }
     byHand.current = false;
   };
 
@@ -95,7 +99,7 @@ export function HoldButton({
         </span>
         {children}
       </Button>
-      {asking && (
+      {ask && asking && (
         <Confirm title={ask.title} yes={ask.yes} danger busy={busy} error={error} onClose={() => setAsking(false)} onYes={() => void onConfirm().then((ok) => ok && setAsking(false))}>
           {ask.text}
         </Confirm>

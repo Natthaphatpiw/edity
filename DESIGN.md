@@ -157,7 +157,7 @@ States: a `Skeleton` in the shape of the content while loading, `Empty` with not
 | The action | The answer |
 |---|---|
 | Easy to take back | Do it at once, then five seconds of "เลิกทำ". No question first |
-| Takes a file or work away for good | Hold to confirm. Where a row has room for an icon only, or other devices lose it too, a dialog that names the thing |
+| Takes a file or work away for good | Hold to confirm. Where a row has room for an icon only, the icon opens a dialog that names the thing, and the hold is in there |
 | Moves money, or somebody else sees it | Wait for the server, with the button busy. Never show it as done before it is |
 | Deletes the account | Typing the words |
 | A switch that saves by itself | Turns at once, says "บันทึกแล้ว" for 1.5 s, turns back with the reason when it could not be saved. Not inside a form with a save button |
