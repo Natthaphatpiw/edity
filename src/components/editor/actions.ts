@@ -242,7 +242,7 @@ const LOOK_PLACEMENT: Record<string, { frame: ImageFrame; float: boolean; width:
 };
 
 /** puts a picture over the clip at the playhead, lower right (clear of a talking face, above the captions), popping in */
-export function addPicture(asset: MediaAsset, look = "photo-cutout") {
+export function addPicture(asset: MediaAsset, look = "photo-cutout", at?: number) {
   const s = st();
   const id = uid("clp");
   const place = LOOK_PLACEMENT[look] ?? LOOK_PLACEMENT["photo-cutout"];
@@ -256,7 +256,7 @@ export function addPicture(asset: MediaAsset, look = "photo-cutout") {
     type: "image",
     assetId: asset.id,
     name: asset.name,
-    start: s.currentTime,
+    start: at ?? s.currentTime,
     duration: 3,
     transform: { ...DEFAULT_TRANSFORM, x: 0.72, y: 0.56, scale: place.width / Math.max(0.05, containW) },
     fit: "contain",

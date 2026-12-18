@@ -6,6 +6,7 @@
  * The auto-edit no longer fetches pictures on its own: the creator brings them (uploads, or the
  * image studio) and says per file what each is for.
  */
+import { askDirect, type Journal } from "../api/ai";
 import { api } from "../api/client";
 import { putBlob, blobCache } from "../editor/persist";
 import { uid } from "../editor/ops";
@@ -103,8 +104,11 @@ export async function fileToStudioFile(file: Blob, name: string): Promise<{ file
   return { file: new File([ready.blob], `${safeName}.webp`, { type: "image/webp" }), width: ready.width, height: ready.height };
 }
 
-/** one picture from the image tool: drawn by an AI provider, or found in the free libraries */
-export async function requestPicture(o: {
+/** what the server is asked, as it is written down with the request (held-tools.ts) */
+export type PictureBody = { mode: "search" | "generate" } & Record<string, unknown>;
+
+/** one picture from the image tool: to be drawn by an AI provider, or found in the free libraries */
+export async function pictureBody(o: {
   source: "library" | ImageProvider;
   text: string;
   look: ImageLook;
@@ -113,24 +117,26 @@ export async function requestPicture(o: {
   enhance?: boolean;
   /** a picture to change instead of drawing a new one (AI providers only) */
   edit?: Blob;
-  signal?: AbortSignal;
-}): Promise<Picture> {
-  const body =
-    o.source === "library"
-      ? { mode: "search", query: o.text, look: o.look }
-      : {
-          mode: "generate",
-          provider: o.source,
-          prompt: o.text,
-          look: o.look,
-          ...(o.style ? { style: o.style } : {}),
-          aspect: o.aspect ?? "1:1",
-          // the art director rewrites the prompt only when asked: the editor tab sends the creator's words as typed
-          enhance: o.enhance ?? false,
-          ...(o.edit ? { source: await sourceImage(o.edit) } : {}),
-        };
-  const r = await api<ImageResponse>("/v1/ai/image", { body, signal: o.signal });
-  return { ...r.image, generated: o.source !== "library" };
+}): Promise<PictureBody> {
+  if (o.source === "library") return { mode: "search", query: o.text, look: o.look };
+  return {
+    mode: "generate",
+    provider: o.source,
+    prompt: o.text,
+    look: o.look,
+    ...(o.style ? { style: o.style } : {}),
+    aspect: o.aspect ?? "1:1",
+    // the art director rewrites the prompt only when asked: the editor tab sends the creator's words as typed
+    enhance: o.enhance ?? false,
+    ...(o.edit ? { source: await sourceImage(o.edit) } : {}),
+  };
+}
+
+/** asks for it. A drawing is done and charged once within its request (`log`), also after the page was closed */
+export async function requestPicture(body: PictureBody, o: { signal?: AbortSignal; log?: Journal } = {}): Promise<Picture> {
+  const generated = body.mode === "generate";
+  const r = generated ? await askDirect<ImageResponse>("/v1/ai/image", body, "image", o.log ?? null, o.signal) : await api<ImageResponse>("/v1/ai/image", { body, signal: o.signal });
+  return { ...r.image, generated };
 }
 
 /** converts a generated/searched Picture into a ready-to-download or attachable File (with white-cutout cleanup if needed) */
@@ -143,14 +149,13 @@ export async function pictureToFile(pic: Picture, name: string): Promise<{ file:
 }
 
 /** keeps a picture like an uploaded file (IndexedDB) and makes its image asset */
-export async function pictureAsset(pic: Picture, name: string): Promise<MediaAsset> {
+export async function pictureAsset(pic: Picture, name: string, id = uid("ast")): Promise<MediaAsset> {
   const raw = b64ToBlob(pic.data, pic.mimeType);
   const ready = await prepare(raw, { cutout: !!pic.whiteBackground, max: 1024 });
-  const id = uid("ast");
   const label = (name || pic.credit.title || "ภาพประกอบ").slice(0, 40);
   const file = new File([ready.blob], `${label.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "image"}.webp`, { type: "image/webp" });
   blobCache.set(id, file);
-  void putBlob(id, file);
+  await putBlob(id, file);
   return {
     id,
     kind: "image",

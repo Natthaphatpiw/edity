@@ -70,7 +70,8 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   const headers: Record<string, string> = { ...opts.headers };
   if (token) headers.authorization = `Bearer ${token}`;
   if (opts.body !== undefined) headers["content-type"] = "application/json";
-  if (run && path.startsWith("/v1/ai/")) headers["x-edity-run"] = run;
+  // a request that is its own (a picture drawn while an edit runs) brings its own id
+  if (run && path.startsWith("/v1/ai/")) headers["x-edity-run"] ??= run;
   let r: Response;
   try {
     r = await fetch(API_URL + path, {

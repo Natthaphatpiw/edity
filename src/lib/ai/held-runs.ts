@@ -25,7 +25,7 @@ import type { AITier } from "./contracts";
 import type { AIMemory, ClarifyResponse, StyleReference } from "./pipeline-client";
 
 /** as on the server (JOB_KEEP_DAYS); its own answer is used once it has been asked */
-const KEEP_MS = 7 * 86_400_000;
+export const KEEP_MS = 7 * 86_400_000;
 
 /** the Studio's desk without the files: those are in the project, or kept beside the run */
 export type Desk = Omit<Intake, "reference" | "footage" | "pictures" | "overlays" | "manual">;
@@ -150,7 +150,7 @@ export async function discard(v: RunView) {
 /* ---------------- how it stands ---------------- */
 
 /** another tab that works on a run holds this lock; closing the tab lets go of it */
-const lockName = (id: string) => `edity:run:${id}`;
+export const lockName = (id: string) => `edity:run:${id}`;
 export async function alone<T>(id: string, work: () => Promise<T>): Promise<T | "elsewhere"> {
   if (typeof navigator === "undefined" || !navigator.locks) return work();
   return navigator.locks.request(lockName(id), { ifAvailable: true }, (lock) => (lock ? work() : Promise.resolve("elsewhere" as const))) as Promise<T | "elsewhere">;
@@ -204,6 +204,7 @@ export function journalOf(run: HeldRun, known: AIJob[], changed: () => void): Jo
   const ids = new Map(live.map((j) => [j.step!, j.id]));
   const done = new Set(live.filter((j) => j.status === "done").map((j) => j.step!));
   return {
+    runId: run.id,
     projectId: run.project.id,
     job: (step) => ids.get(step) ?? (run.jobs[step] || undefined),
     done: (step) => done.has(step),

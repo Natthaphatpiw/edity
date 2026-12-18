@@ -8,18 +8,21 @@
  *   4. make it → it lands over the clip at the playhead, selected, ready to move
  * A selected picture can be swapped for a new one in place. Pictures made here stay in the
  * project's media, listed under the button, so any of them can be placed again.
+ * One that was being drawn when the page was closed is placed the next time its project is open.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Loader2, RefreshCw, X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { aiStatus } from "@/lib/api/ai";
 import { LIBRARY_LOOKS, LOOK_NAMES, lookSample, type ImageLook, type ImageSource } from "@/lib/ai/contracts";
-import { creditLine, needsCredit, pictureAsset, requestPicture } from "@/lib/ai/images";
+import { heldTool, NotHere } from "@/lib/ai/held-tools";
+import { creditLine, needsCredit, pictureAsset, pictureBody, requestPicture, type PictureBody } from "@/lib/ai/images";
+import { saveProject } from "@/lib/editor/persist";
+import { MayClose, ToolStopped } from "@/components/ai/HeldTool";
 import type { MediaAsset } from "@/lib/editor/types";
 import { addPicture, swapPicture } from "./actions";
 import { CreditsNotice, SignInNotice } from "./SignInNotice";
-import { useSession, useSignedIn } from "@/lib/api/session";
-import { needsSignIn } from "@/lib/api/client";
+import { useSignedIn } from "@/lib/api/session";
 import { cx, fmtTime } from "./ui";
 
 const ALL_LOOKS: ImageLook[] = ["photo-cutout", "cartoon", "3d", "flat-icon", "realistic", "painting"];
@@ -47,6 +50,39 @@ const savedSource = (): ImageSource | null => {
   }
 };
 
+/** one picture as it was asked for, and where it goes */
+interface Placing {
+  project: string;
+  words: string;
+  look: ImageLook;
+  at: number;
+  /** the picture clip it takes the place of */
+  swap?: string;
+  body: PictureBody;
+}
+/** makes the picture and puts it on the timeline, whether or not this tab is open */
+export const placedPictures = heldTool<Placing>(
+  "editor-picture",
+  async (p, t) => {
+    const here = () => useEditor.getState().project;
+    if (here().id !== p.project) throw new NotHere();
+    const pic = await requestPicture(p.body, t);
+    const id = `ast_${t.id}`;
+    // placed and saved just before the page was closed
+    if (here().assets.some((a) => a.id === id)) return;
+    const asset = await pictureAsset({ ...pic, credit: { ...pic.credit, look: p.look } }, p.words, id);
+    // another project was opened meanwhile: it waits until this one is back
+    if (here().id !== p.project) throw new NotHere();
+    if (p.swap && here().clips.some((c) => c.id === p.swap)) swapPicture(p.swap, asset);
+    else addPicture(asset, p.look, p.at);
+    await saveProject(here());
+  },
+  (p) => p.body,
+);
+
+/** the state of a picture from last time is below the choices: go to it once */
+const bringUp = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
 const short = (t: string, n = 28) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
 export function AIImageTab() {
@@ -54,16 +90,17 @@ export function AIImageTab() {
   const clips = useEditor((s) => s.project.clips);
   const assets = useEditor((s) => s.project.assets);
   const selection = useEditor((s) => s.selection);
+  const projectId = useEditor((s) => s.project.id);
 
   const [ready, setReady] = useState<{ gemini: boolean; openai: boolean } | null>(null);
   const [source, setSource] = useState<ImageSource>("library");
   const [look, setLook] = useState<ImageLook>("photo-cutout");
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState<null | { started: number; swap: boolean }>(null);
+  const busy = placedPictures.useGoing(projectId);
+  const stopped = placedPictures.useStopped(projectId);
   const [now, setNow] = useState(0);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
-  const abort = useRef<AbortController | null>(null);
   const signedIn = useSignedIn();
 
   // remembered choice: the source picked last time here, if the server can still draw with it
@@ -137,26 +174,10 @@ export function AIImageTab() {
       setError("พิมพ์ก่อนว่าอยากได้ภาพอะไร");
       return;
     }
-    abort.current?.abort();
-    const ctl = new AbortController();
-    abort.current = ctl;
     setError("");
     setNow(Date.now());
-    setBusy({ started: Date.now(), swap });
-    try {
-      const pic = await requestPicture({ source, text: prompt, look: activeLook, signal: ctl.signal });
-      const asset = await pictureAsset({ ...pic, credit: { ...pic.credit, look: activeLook } }, prompt);
-      if (swap && picked) swapPicture(picked.clip.id, asset);
-      else addPicture(asset, activeLook);
-      // an AI picture took credits: show the new balance in the header
-      void useSession.getState().refreshCredits();
-    } catch (e) {
-      // signed out: the notice above the button says what to do
-      if ((e as Error).name !== "AbortError" && !needsSignIn(e)) setError((e as Error).message || "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง");
-    } finally {
-      if (abort.current === ctl) abort.current = null;
-      setBusy(null);
-    }
+    const body = await pictureBody({ source, text: prompt, look: activeLook });
+    void placedPictures.begin({ project: projectId, words: prompt, look: activeLook, at: time, ...(swap && picked ? { swap: picked.clip.id } : {}), body }, projectId);
   };
 
   const copyCredits = async () => {
@@ -169,7 +190,7 @@ export function AIImageTab() {
     }
   };
 
-  const seconds = busy ? Math.max(0, Math.round((now - busy.started) / 1000)) : 0;
+  const seconds = busy ? Math.max(0, Math.round((now - busy.since) / 1000)) : 0;
   const isAI = source !== "library";
 
   return (
@@ -283,14 +304,16 @@ export function AIImageTab() {
           {!signedIn ? (
             <SignInNotice what="การทำภาพประกอบ" />
           ) : busy ? (
-            <div className="flex items-center gap-2 rounded-lg bg-ed-panel-2 px-3 py-2.5 text-xs">
-              <Loader2 size={15} className="animate-spin text-ed-accent" />
-              <span className="flex-1">
-                {isAI ? "กำลังวาด" : "กำลังหาภาพ"}… <span className="tabular-nums text-ed-muted">{seconds} วิ</span>
+            <div ref={busy.resumed ? bringUp : undefined} className="flex items-center gap-2 rounded-lg bg-ed-panel-2 px-3 py-2.5 text-xs" role="status">
+              <Loader2 size={15} className="shrink-0 animate-spin text-ed-accent motion-reduce:animate-none" />
+              <span className="min-w-0 flex-1">
+                {busy.resumed ? "กำลังทำภาพที่ค้างไว้ต่อ" : busy.ask.body.mode === "generate" ? "กำลังวาด" : "กำลังหาภาพ"}… <span className="tabular-nums text-ed-muted">{seconds} วิ</span>
+                {busy.resumed && <span className="block truncate text-ed-muted">{busy.ask.words}</span>}
+                {busy.kept && busy.ask.body.mode === "generate" && <MayClose what="ภาพ" className="!text-xs" />}
               </span>
               <button
                 type="button"
-                onClick={() => abort.current?.abort()}
+                onClick={() => placedPictures.giveUp(projectId)}
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ed-muted hover:bg-n-100 hover:text-ed-text"
               >
                 <X size={12} /> ยกเลิก
@@ -318,6 +341,12 @@ export function AIImageTab() {
             </>
           )}
           {error && <p role="alert" className="text-xs leading-relaxed text-bad">{error}</p>}
+          {/* signed out: the notice above the button says what to do */}
+          {stopped && signedIn && !busy && (
+            <div ref={stopped.resumed ? bringUp : undefined}>
+              <ToolStopped small stopped={stopped} asked={stopped.ask.words} onAgain={() => void placedPictures.again(projectId)} onLeave={() => placedPictures.giveUp(projectId)} />
+            </div>
+          )}
           {signedIn && isAI && <CreditsNotice />}
         </div>
       </div>

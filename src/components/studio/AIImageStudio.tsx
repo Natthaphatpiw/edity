@@ -3,7 +3,8 @@
 /**
  * The image studio: draw a picture for a clip with Gemini or OpenAI, change a picture already made
  * (or the creator's own photo, such as a product shot), then download it or put it in the clip.
- * Pictures are kept on this device per account, so a refresh does not lose what was paid for.
+ * Pictures are kept on this device per account, so a refresh does not lose what was paid for. One that was
+ * still being drawn when the page was closed is finished the next time the studio opens (held-tools.ts).
  *
  * Two places use it:
  * - `mode="page"`  (/images): pick pictures and send them to the studio
@@ -11,7 +12,6 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Check, Loader2 } from "lucide-react";
 import {
   IMAGE_STUDIO_ASPECTS,
@@ -20,13 +20,14 @@ import {
   type ImageStudioAspect,
   type ImageStudioStyle,
 } from "@/lib/ai/contracts";
-import { fileToStudioFile, pictureToFile, requestPicture } from "@/lib/ai/images";
+import { heldTool } from "@/lib/ai/held-tools";
+import { fileToStudioFile, pictureBody, pictureToFile, requestPicture, type PictureBody } from "@/lib/ai/images";
 import { aiStatus } from "@/lib/api/ai";
-import { needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { handOver, useIntake } from "@/lib/studio/intake";
 import { dropShelf, loadShelf, putShelf, type ShelfImage } from "@/lib/studio/image-shelf";
+import { MayClose, ToolStopped } from "@/components/ai/HeldTool";
 import { Button } from "@/components/ui/Button";
 import { Duo } from "@/components/ui/Duo";
 import { Page, PageHead } from "@/components/ui/PageHead";
@@ -86,6 +87,39 @@ export const IMAGE_STUDIO_SUB = "วาดภาพประกอบ ภาพ�
 
 const PROVIDER_NAME: Record<ShelfImage["provider"], string> = { gemini: "Gemini", openai: "OpenAI", upload: "รูปของคุณ" };
 
+/** one picture as it was asked for */
+interface Drawing {
+  owner: string;
+  words: string;
+  name: string;
+  style: ImageStudioStyle;
+  aspect: ImageStudioAspect;
+  provider: ImageProvider;
+  editedFrom?: string;
+  body: PictureBody;
+}
+/** draws it and puts it on the shelf, whether or not the studio is open */
+const drawings = heldTool<Drawing, { row: ShelfImage; kept: boolean }>("picture", async (d, t) => {
+  const pic = await requestPicture(d.body, t);
+  const built = await pictureToFile(pic, d.name);
+  const row: ShelfImage = {
+    id: `img_${t.id}`,
+    owner: d.owner,
+    file: built.file,
+    prompt: d.words,
+    enhancedPrompt: pic.enhancedPrompt,
+    style: d.style,
+    aspect: d.aspect,
+    provider: d.provider,
+    transparent: !!pic.transparent || !!pic.whiteBackground || (!d.editedFrom && IMAGE_STUDIO_STYLES[d.style].transparent),
+    width: built.width,
+    height: built.height,
+    createdAt: Date.now(),
+    ...(d.editedFrom ? { editedFrom: d.editedFrom } : {}),
+  };
+  return { row, kept: !d.owner || (await putShelf(row)) };
+});
+
 const newId = () => `img_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
 export function AIImageStudio({
@@ -113,17 +147,19 @@ export function AIImageStudio({
   const [ready, setReady] = useState<{ gemini: boolean; openai: boolean } | null>(null);
   const [imageCreditHint, setImageCreditHint] = useState<number | null>(null);
 
-  const [busy, setBusy] = useState<null | { started: number }>(null);
+  const going = drawings.useGoing();
+  const stopped = drawings.useStopped();
+  /** the picture to change is being made ready to send */
+  const [preparing, setPreparing] = useState(false);
+  const busy = !!going || preparing;
   const [now, setNow] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [authNeeded, setAuthNeeded] = useState(false);
   const [gallery, setGallery] = useState<StudioImage[]>([]);
   const [kept, setKept] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [attachedIds, setAttachedIds] = useState<Set<string>>(new Set());
   const [pickedForStudio, setPickedForStudio] = useState<Set<string>>(new Set());
 
-  const abortRef = useRef<AbortController | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const shelfRef = useRef<HTMLElement>(null);
   /** every preview URL made here, released when the picture leaves or the studio closes */
@@ -140,7 +176,6 @@ export function AIImageStudio({
   useEffect(() => {
     const map = urls.current;
     return () => {
-      abortRef.current?.abort();
       for (const u of map.values()) URL.revokeObjectURL(u);
       map.clear();
     };
@@ -160,6 +195,11 @@ export function AIImageStudio({
     return () => {
       live = false;
     };
+  }, [owner]);
+
+  // a picture that was being drawn when the page was closed
+  useEffect(() => {
+    if (owner) void drawings.open();
   }, [owner]);
 
   useEffect(() => {
@@ -185,32 +225,28 @@ export function AIImageStudio({
   }, [busy]);
 
   const activeImage = gallery.find((g) => g.id === selectedId) ?? gallery[0] ?? null;
-  const elapsedSec = busy ? Math.max(0, Math.round((now - busy.started) / 1000)) : 0;
+  const elapsedSec = going ? Math.max(0, Math.round((now - going.since) / 1000)) : 0;
   const noProvider = ready !== null && !ready.gemini && !ready.openai;
   const editing = task === "edit" && !!activeImage;
 
-  const keep = (row: ShelfImage) => {
+  const show = (row: ShelfImage) => {
     const entry = withUrl(row);
-    setGallery((cur) => [entry, ...cur]);
+    setGallery((cur) => [entry, ...cur.filter((g) => g.id !== entry.id)]);
     setSelectedId(entry.id);
     if (mode === "page") setPickedForStudio((cur) => new Set(cur).add(entry.id));
-    if (row.owner) void putShelf(row).then((ok) => setKept(ok));
   };
 
-  const fail = (e: unknown) => {
-    if ((e as Error).name === "AbortError") return;
-    if (needsSignIn(e)) {
-      setAuthNeeded(true);
-      setError("เข้าสู่ระบบก่อนสร้างภาพด้วย AI");
-      return;
+  // a picture is finished: it is on the shelf already, so show it
+  drawings.useResult(({ row, kept }) => {
+    show(row);
+    setKept(kept);
+    if (row.editedFrom) setEditText("");
+    // in one column the picture lands below the form: go and show it
+    if (mode === "page" && window.matchMedia("(width < 56rem)").matches) {
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      requestAnimationFrame(() => shelfRef.current?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" }));
     }
-    if (outOfCredits(e)) {
-      setError("เครดิตไม่พอสำหรับสร้างภาพ เติมเครดิตแล้วสร้างต่อได้ทันที");
-      openCheckout({ kind: "credits", sub: "เติมเครดิตเพื่อสร้างภาพด้วย AI" });
-      return;
-    }
-    setError((e as Error).message || "สร้างภาพไม่สำเร็จ ลองปรับคำอธิบายแล้วลองใหม่");
-  };
+  });
 
   const run = async () => {
     const words = (editing ? editText : prompt).trim();
@@ -218,18 +254,15 @@ export function AIImageStudio({
       setError(editing ? "บอกก่อนว่าอยากแก้ภาพตรงไหน เช่น เปลี่ยนพื้นหลังเป็นสีขาว" : "พิมพ์อธิบายภาพที่อยากได้ก่อน เช่น หยดเซรั่มบนกระจกใส");
       return;
     }
-    abortRef.current?.abort();
-    const ctl = new AbortController();
-    abortRef.current = ctl;
     setError(null);
-    setAuthNeeded(false);
     setNow(Date.now());
-    setBusy({ started: Date.now() });
+    const src = editing ? activeImage : null;
+    const useStyle = src && src.provider !== "upload" ? src.style : style;
+    const useAspect = src ? src.aspect : aspect;
+    let body: PictureBody;
+    setPreparing(true);
     try {
-      const src = editing ? activeImage : null;
-      const useStyle = src && src.provider !== "upload" ? src.style : style;
-      const useAspect = src ? src.aspect : aspect;
-      const pic = await requestPicture({
+      body = await pictureBody({
         source: provider,
         text: words,
         look: IMAGE_STUDIO_STYLES[useStyle].look,
@@ -238,37 +271,24 @@ export function AIImageStudio({
         // a new picture gets the art director's prompt; a change is sent as the creator wrote it
         enhance: !src,
         edit: src?.file,
-        signal: ctl.signal,
       });
-      const built = await pictureToFile(pic, (src ? `${src.prompt} แก้` : words).slice(0, 40));
-      keep({
-        id: newId(),
-        owner,
-        file: built.file,
-        prompt: words,
-        enhancedPrompt: pic.enhancedPrompt,
-        style: useStyle,
-        aspect: useAspect,
-        provider,
-        transparent: !!pic.transparent || !!pic.whiteBackground || (!src && IMAGE_STUDIO_STYLES[useStyle].transparent),
-        width: built.width,
-        height: built.height,
-        createdAt: Date.now(),
-        ...(src ? { editedFrom: src.id } : {}),
-      });
-      if (src) setEditText("");
-      // in one column the picture lands below the form: go and show it
-      if (mode === "page" && window.matchMedia("(width < 56rem)").matches) {
-        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        requestAnimationFrame(() => shelfRef.current?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" }));
-      }
-      void useSession.getState().refreshCredits();
-    } catch (e) {
-      fail(e);
+    } catch {
+      setError("เปิดรูปนี้ไม่ได้ ลองรูปอื่น");
+      return;
     } finally {
-      if (abortRef.current === ctl) abortRef.current = null;
-      setBusy(null);
+      setPreparing(false);
     }
+    const trouble = await drawings.begin({
+      owner,
+      words,
+      name: (src ? `${src.prompt} แก้` : words).slice(0, 40),
+      style: useStyle,
+      aspect: useAspect,
+      provider,
+      ...(src ? { editedFrom: src.id } : {}),
+      body,
+    });
+    if (trouble === "credits") openCheckout({ kind: "credits", sub: "เติมเครดิตเพื่อสร้างภาพด้วย AI", onSuccess: () => void drawings.again() });
   };
 
   const bringPhoto = async (file: File | undefined) => {
@@ -287,7 +307,7 @@ export function AIImageStudio({
           return { a, d: Math.abs(w / h - ratio) };
         })
         .sort((x, y) => x.d - y.d)[0].a;
-      keep({
+      const row: ShelfImage = {
         id: newId(),
         owner,
         file: built.file,
@@ -299,7 +319,9 @@ export function AIImageStudio({
         width: built.width,
         height: built.height,
         createdAt: Date.now(),
-      });
+      };
+      show(row);
+      if (owner) setKept(await putShelf(row));
       setTask("edit");
     } catch {
       setError("เปิดรูปนี้ไม่ได้ ลองรูปอื่น");
@@ -536,25 +558,25 @@ export function AIImageStudio({
   const go = (
     <SaveBar className="mt-4 sm:!rounded-3xl sm:!pl-3">
       {error && (
-        <div role="alert" className="w-full rounded-2xl bg-bad-tint px-4 py-3 text-sm text-bad">
-          <p>{error}</p>
-          {authNeeded && (
-            <Link href={signInHref(mode === "page" ? "/images" : "/studio")} className="inline-flex min-h-11 items-center font-medium underline">
-              ไปหน้าเข้าสู่ระบบ
-            </Link>
-          )}
-        </div>
+        <p role="alert" className="w-full rounded-2xl bg-bad-tint px-4 py-3 text-sm text-bad">
+          {error}
+        </p>
       )}
+      {stopped && !busy && <ToolStopped stopped={stopped} asked={stopped.ask.words} onAgain={() => void drawings.again()} onLeave={() => drawings.giveUp()} />}
       {busy ? (
         <div className="flex min-h-12 w-full items-center gap-3 pl-2" role="status">
           <Loader2 size={20} className="shrink-0 animate-spin text-ink motion-reduce:animate-none" aria-hidden />
           <div className="min-w-0 flex-1">
-            <p className="font-medium">{editing ? "กำลังแก้ภาพ" : "กำลังวาดภาพ"}</p>
+            <p className="font-medium">{going?.resumed ? "กำลังทำภาพที่ค้างไว้ต่อ" : (going ? going.ask.editedFrom : editing) ? "กำลังแก้ภาพ" : "กำลังวาดภาพ"}</p>
+            {going?.resumed && <p className="truncate text-sm text-ink-2">{going.ask.words}</p>}
             <p className="tnum text-sm text-ink-2">ผ่านไป {elapsedSec} วินาที</p>
+            {going?.kept && <MayClose what="ภาพ" />}
           </div>
-          <Button size="sm" variant="line" onClick={() => abortRef.current?.abort()}>
-            ยกเลิก
-          </Button>
+          {going && (
+            <Button size="sm" variant="line" onClick={() => drawings.giveUp()}>
+              ยกเลิก
+            </Button>
+          )}
         </div>
       ) : (
         <>

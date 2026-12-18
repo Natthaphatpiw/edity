@@ -63,7 +63,8 @@ type Job = { id: string; status: "queued" | "running" | "done" | "failed"; creat
 
 /** what the edit in progress has asked for so far. Set by chat-store for as long as one request runs */
 export interface Journal {
-  projectId: string;
+  runId: string;
+  projectId?: string;
   /** the job of a step that was started before, if its id is known */
   job(step: string): string | undefined;
   /** a step whose answer is waiting on the server */
@@ -148,8 +149,12 @@ async function untilDone<T>(id: string, signal?: AbortSignal): Promise<T> {
  * the step has to be done again; a failed step cost nothing. `gone` says what a job the server no
  * longer knows means: "expired" throws, "redo" is for steps that cost nothing.
  */
-export async function earlierResult<T>(step: string, o: { gone: "expired" | "redo"; maxAgeMs?: number; signal?: AbortSignal }): Promise<{ result: T; at: number } | null> {
-  const id = journal?.job(step);
+export async function earlierResult<T>(
+  step: string,
+  o: { gone: "expired" | "redo"; maxAgeMs?: number; signal?: AbortSignal; log?: Journal | null },
+): Promise<{ result: T; at: number } | null> {
+  const log = o.log === undefined ? journal : o.log;
+  const id = log?.job(step);
   if (!id) return null;
   let job: Job;
   try {
@@ -169,22 +174,54 @@ export async function earlierResult<T>(step: string, o: { gone: "expired" | "red
   }
 }
 
+/** names a call within its request, for the server to find it again */
+const placeHeaders = (log: Journal, step: string) => ({ "x-edity-run": log.runId, "x-edity-step": step, ...(log.projectId ? { "x-edity-project": log.projectId } : {}) });
+
+/**
+ * One AI call that keeps its request open until the answer is there (a stage without the queue, a picture,
+ * the openings of a clip). Inside a request that is kept it is done and charged once: when it is under way
+ * already, this waits for that one.
+ */
+export async function askDirect<T>(path: string, body: Record<string, unknown>, step: string, log: Journal | null, signal?: AbortSignal): Promise<T> {
+  // an API without `resume` does not know the headers, and the browser would refuse the call
+  if (!log || !(await aiStatus()).resume) return api<T>(path, { body, signal, ...(log ? { headers: { "x-edity-run": log.runId } } : {}) });
+  log.started(step);
+  for (let again = false; ; again = true) {
+    try {
+      return await api<T>(path, { body, signal, headers: placeHeaders(log, step) });
+    } catch (e) {
+      // asked for before the page was closed, and still being worked on
+      const id = e instanceof ApiError && e.code === "running" ? e.id : undefined;
+      if (!id || again) throw e;
+      log.started(step, id);
+      const earlier = await earlierResult<T>(step, { gone: "redo", signal, log });
+      if (earlier) return earlier.result;
+    }
+  }
+}
+
 /**
  * Runs `kind` (a stage such as "plan", or "upload" for a clip staged in Blob) and returns its
- * response body. `step` is the name of this call within the edit (default: the stage's own name).
+ * response body. `step` is the name of this call within the edit (default: the stage's own name);
+ * `of` is the request it belongs to (default: the edit in progress).
  */
-export async function runAI<T>(kind: string, body: Record<string, unknown>, signal?: AbortSignal, step = kind): Promise<T> {
+export async function runAI<T>(kind: string, body: Record<string, unknown>, signal?: AbortSignal, step = kind, of: Journal | null = journal): Promise<T> {
   const status = await aiStatus();
-  // an API without `resume` does not know the headers below, and the browser would refuse the call
-  const log = status.resume ? journal : null;
+  const log = status.resume ? of : null;
   if (log) {
-    const earlier = await earlierResult<T>(step, { gone: kind === "upload" ? "redo" : "expired", signal });
+    const earlier = await earlierResult<T>(step, { gone: kind === "upload" ? "redo" : "expired", signal, log });
     if (earlier) return earlier.result;
   }
   if (status.queue && Date.now() > queuePausedUntil && new Blob([JSON.stringify(body)]).size < (status.queueMaxBytes ?? 600_000) - 1024) {
     let id: string | null = null;
     try {
-      id = (await api<{ id: string }>("/v1/ai/jobs", { body: { kind, body, ...(log ? { step, projectId: log.projectId } : {}) }, signal })).id;
+      id = (
+        await api<{ id: string }>("/v1/ai/jobs", {
+          body: { kind, body, ...(log ? { step, projectId: log.projectId } : {}) },
+          signal,
+          ...(of ? { headers: { "x-edity-run": of.runId } } : {}),
+        })
+      ).id;
       log?.started(step, id);
     } catch (e) {
       // 503: the queue is off or QStash refused the job; 413: too big for it. Both run directly.
@@ -201,19 +238,5 @@ export async function runAI<T>(kind: string, body: Record<string, unknown>, sign
       }
     }
   }
-  if (!log) return api<T>(`/v1/ai/${kind}`, { body, signal });
-  log.started(step);
-  const headers = { "x-edity-step": step, "x-edity-project": log.projectId };
-  for (let again = false; ; again = true) {
-    try {
-      return await api<T>(`/v1/ai/${kind}`, { body, signal, headers });
-    } catch (e) {
-      // asked for before the page was closed, and still being worked on
-      const id = e instanceof ApiError && e.code === "running" ? e.id : undefined;
-      if (!id || again) throw e;
-      log.started(step, id);
-      const earlier = await earlierResult<T>(step, { gone: "redo", signal });
-      if (earlier) return earlier.result;
-    }
-  }
+  return askDirect<T>(`/v1/ai/${kind}`, body, step, of, signal);
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Plus, RotateCcw } from "lucide-react";
-import { api, needsSignIn, outOfCredits, signInHref } from "@/lib/api/client";
+import { api, signInHref } from "@/lib/api/client";
 import { runAI } from "@/lib/api/ai";
+import { dropMade, getMade, heldTool, putMade } from "@/lib/ai/held-tools";
 import { useSession } from "@/lib/api/session";
 import type { Template } from "@/lib/api/types";
 import { TEMPLATE_CATEGORIES, type TemplateSpec } from "@/lib/ai/template-spec";
@@ -14,6 +15,7 @@ import { FILTER_PRESETS } from "@/lib/editor/presets";
 import { drawCover, drawPlaceholder } from "@/lib/templates/compile";
 import { openTemplateInEditor } from "@/lib/templates/open";
 import { cn } from "@/lib/util/format";
+import { MayClose, ToolStopped } from "@/components/ai/HeldTool";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
@@ -50,6 +52,34 @@ const SAMPLE = [
 /** any price above zero makes a template premium; what it costs in credits is set by the server */
 const PREMIUM = 1;
 
+interface Ask {
+  prompt: string;
+  aspectRatio: "9:16" | "3:4";
+  seconds: number;
+  /** the template to change */
+  base?: TemplateSpec;
+  /** the idea the first one was made from, for the field */
+  idea: string;
+}
+/** the template that came out. Kept on this device until it is published, saved or cleared */
+interface MadeTemplate {
+  spec: TemplateSpec;
+  title: string;
+  desc: string;
+  premium: boolean;
+  idea: string;
+  aspectRatio: "9:16" | "3:4";
+  seconds: number;
+}
+const MADE = "template";
+const templates = heldTool<Ask, MadeTemplate>("template", async ({ idea, ...ask }, t) => {
+  const { spec } = await runAI<{ spec: TemplateSpec }>("template", { ...ask }, t.signal, "template", t.log ?? null);
+  const before = ask.base && (await getMade<MadeTemplate>(MADE));
+  const made: MadeTemplate = { spec, title: spec.title, desc: spec.description, premium: before ? before.premium : false, idea, aspectRatio: ask.aspectRatio, seconds: ask.seconds };
+  await putMade(MADE, made);
+  return made;
+});
+
 export function TemplateMaker() {
   const router = useRouter();
   const params = useSearchParams();
@@ -57,53 +87,67 @@ export function TemplateMaker() {
   const [idea, setIdea] = useState(params.get("idea") ?? "");
   const [aspect, setAspect] = useState<"9:16" | "3:4">("9:16");
   const [seconds, setSeconds] = useState(20);
-  const [spec, setSpec] = useState<TemplateSpec | null>(null);
+  const [made, setMade] = useState<MadeTemplate | null>(null);
   const [tweak, setTweak] = useState("");
-  const [state, setState] = useState<"idle" | "making" | "opening" | "publishing">("idle");
+  const going = templates.useGoing();
+  const stopped = templates.useStopped();
+  const [own, setOwn] = useState<"idle" | "opening" | "publishing">("idle");
+  const state = going ? "making" : own;
   const [error, setError] = useState<string | null>(null);
-  /** the AI needs an account: the error gets a link to sign in and come back here */
-  const [signIn, setSignIn] = useState(false);
-  const [noCredits, setNoCredits] = useState(false);
-  const here = usePathname();
-  const [premium, setPremium] = useState(false);
-  const [title, setTitle] = useState("");
-  const [desc, setDesc] = useState("");
   const ideaId = useId();
+  const { spec, title, desc, premium } = made ?? { spec: null, title: "", desc: "", premium: false };
+  const change = (patch: Partial<MadeTemplate>) => {
+    if (!made) return;
+    const next = { ...made, ...patch };
+    setMade(next);
+    void putMade(MADE, next);
+  };
+
+  // the template made last, and one that was under way when the page was closed
+  const userId = user?.id;
+  useEffect(() => {
+    let live = true;
+    void getMade<MadeTemplate>(MADE).then((m) => {
+      if (!live || !m) return;
+      setMade((cur) => cur ?? m);
+      setIdea((cur) => cur || m.idea);
+      setAspect(m.aspectRatio);
+      setSeconds(m.seconds);
+    });
+    void templates.open();
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  templates.useResult((m) => {
+    setMade(m);
+    setIdea((cur) => cur || m.idea);
+    setTweak("");
+  });
 
   const make = async (base?: TemplateSpec) => {
     const prompt = base ? tweak.trim() : idea.trim();
     if (!prompt) return setError(base ? "พิมพ์ว่าอยากปรับตรงไหน" : "พิมพ์ไอเดียเทมเพลตก่อน");
     setError(null);
-    setSignIn(false);
-    setNoCredits(false);
-    setState("making");
-    try {
-      const r = await runAI<{ spec: TemplateSpec }>("template", { prompt, aspectRatio: aspect, seconds, base });
-      setSpec(r.spec);
-      setTitle(r.spec.title);
-      setDesc(r.spec.description);
-      setTweak("");
-    } catch (e) {
-      setError((e as Error).message);
-      setSignIn(needsSignIn(e));
-      setNoCredits(outOfCredits(e));
-    } finally {
-      setState("idle");
-    }
+    await templates.begin({ prompt, aspectRatio: aspect, seconds, base, idea: idea.trim() });
+  };
+  const clear = () => {
+    setMade(null);
+    void dropMade(MADE);
   };
 
   const named = (s: TemplateSpec): TemplateSpec => ({ ...s, title: title.trim() || s.title, description: desc.trim() || s.description });
 
   const tryInEditor = async () => {
     if (!spec) return;
-    setState("opening");
+    setOwn("opening");
     await openTemplateInEditor(named(spec), title || spec.title);
     router.push("/editor");
   };
 
   const publish = async (publishIt: boolean) => {
     if (!spec) return;
-    setState("publishing");
+    setOwn("publishing");
     setError(null);
     try {
       const s = named(spec);
@@ -111,10 +155,11 @@ export function TemplateMaker() {
         body: { spec: s, title: s.title, description: s.description, price: premium ? PREMIUM : 0, cover: drawCover(s), publish: publishIt, fromAI: true },
       });
       const id = "template" in t ? t.template.id : t.id;
+      await dropMade(MADE);
       router.push(publishIt ? `/templates/${id}` : "/account#templates");
     } catch (e) {
       setError((e as Error).message);
-      setState("idle");
+      setOwn("idle");
     }
   };
 
@@ -187,27 +232,20 @@ export function TemplateMaker() {
           <Button size="lg" variant={spec ? "line" : "ink"} className="mt-5 w-full" onClick={() => void make()} disabled={state !== "idle"}>
             {state === "making" && !spec ? "AI กำลังวางเทมเพลต…" : spec ? "วางใหม่จากไอเดียนี้" : "ให้ AI วางเทมเพลต"}
           </Button>
-          {error && (
-            <Problem className="mt-3">
-              {error}
-              {signIn && (
-                <>
-                  {" "}
-                  <Link href={signInHref(here)} className="font-medium text-ink underline underline-offset-4">
-                    เข้าสู่ระบบ
-                  </Link>
-                </>
-              )}
-              {noCredits && (
-                <>
-                  {" "}
-                  <Link href="/account#credits" className="font-medium text-ink underline underline-offset-4">
-                    ดูเครดิต
-                  </Link>
-                </>
-              )}
-            </Problem>
+          {error && <Problem className="mt-3">{error}</Problem>}
+          {going && (
+            <div className="mt-3 flex items-start justify-between gap-3">
+              <div className="min-w-0" role="status">
+                {going.resumed && <p className="text-sm font-medium">กำลังทำเทมเพลตที่ค้างไว้ต่อ</p>}
+                {going.resumed && <p className="line-clamp-2 text-sm text-ink-2">{going.ask.prompt}</p>}
+                {going.kept && <MayClose what="เทมเพลต" />}
+              </div>
+              <Button size="sm" variant="line" onClick={() => templates.giveUp()}>
+                ยกเลิก
+              </Button>
+            </div>
           )}
+          {stopped && !going && <ToolStopped className="mt-3" stopped={stopped} asked={stopped.ask.prompt} onAgain={() => void templates.again()} onLeave={() => templates.giveUp()} />}
         </Card>
 
         {/* ---------- the result ---------- */}
@@ -244,6 +282,11 @@ export function TemplateMaker() {
                     {song?.label ?? "ไม่ใส่เพลง"}
                     {`โทน${FILTER_PRESETS[spec.filterPreset]?.label ?? "ปกติ"}`}
                   </Facts>
+                }
+                action={
+                  <Button size="sm" variant="quiet" onClick={clear} disabled={state !== "idle"}>
+                    ล้าง
+                  </Button>
                 }
               />
               <ol className="no-scrollbar -mx-4.5 mt-4 flex gap-3 overflow-x-auto px-4.5 pb-1 sm:-mx-6 sm:px-6">
@@ -289,13 +332,13 @@ export function TemplateMaker() {
               <CardHead title="ใช้เองหรือเผยแพร่" />
               <div className="mt-4 grid gap-5 sm:grid-cols-2">
                 <Field label="ชื่อเทมเพลต">
-                  <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} className={inputClass} />
+                  <input value={title} onChange={(e) => change({ title: e.target.value })} maxLength={40} className={inputClass} />
                 </Field>
                 <Choice label="ใครใช้ได้">
                   <Segmented
                     label="ใครใช้ได้"
                     value={premium ? "premium" : "free"}
-                    onChange={(v) => setPremium(v === "premium")}
+                    onChange={(v) => change({ premium: v === "premium" })}
                     options={[
                       ["free", "ทุกคน ฟรี"],
                       ["premium", "พรีเมียม"],
@@ -304,7 +347,7 @@ export function TemplateMaker() {
                   />
                 </Choice>
                 <Field label="เหมาะกับคลิปแบบไหน" className="sm:col-span-2">
-                  <input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={160} className={inputClass} />
+                  <input value={desc} onChange={(e) => change({ desc: e.target.value })} maxLength={160} className={inputClass} />
                 </Field>
               </div>
               {premium && (

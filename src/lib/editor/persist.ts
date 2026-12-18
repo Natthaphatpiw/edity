@@ -102,8 +102,8 @@ async function draftRecord(scope: typeof active, key: string, value?: string | n
   }
 }
 
-/** what else is kept per account next to its drafts: "run" = an AI edit under way, "run-files" = the files it was given */
-type RowKind = "run" | "run-files";
+/** what else is kept per account next to its drafts: "run" = an AI edit under way, "run-files" = the files it was given, "tool" = a request to one of the smaller AI tools, "made" = what those tools answered (lib/ai/held-tools.ts) */
+type RowKind = "run" | "run-files" | "tool" | "made";
 export type DraftScope = typeof active;
 async function rows<T>(scope: DraftScope, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDb(scope);
