@@ -151,16 +151,19 @@ async function untilDone<T>(id: string, signal?: AbortSignal): Promise<T> {
 export async function earlierResult<T>(step: string, o: { gone: "expired" | "redo"; maxAgeMs?: number; signal?: AbortSignal }): Promise<{ result: T; at: number } | null> {
   const id = journal?.job(step);
   if (!id) return null;
+  let job: Job;
   try {
-    const job = await api<Job>(`/v1/ai/jobs/${encodeURIComponent(id)}`, { signal: o.signal });
+    job = await api<Job>(`/v1/ai/jobs/${encodeURIComponent(id)}`, { signal: o.signal });
+  } catch (e) {
+    if (!(e instanceof ApiError) || (e.status !== 404 && e.status < 500)) throw e;
+    if (e.status === 404 && o.gone === "expired") throw expired();
+    return null;
+  }
+  try {
     const at = job.createdAt ? Date.parse(job.createdAt) : Date.now();
     if (job.status === "failed" || (o.maxAgeMs && Date.now() - at > o.maxAgeMs)) return null;
     return { result: job.status === "done" ? (job.result as T) : await untilDone<T>(id, o.signal), at };
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404) {
-      if (o.gone === "expired") throw expired();
-      return null;
-    }
     if (e instanceof NotPickedUp || (e instanceof ApiError && e.status >= 500)) return null;
     throw e;
   }

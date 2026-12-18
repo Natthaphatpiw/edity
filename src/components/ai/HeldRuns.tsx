@@ -15,7 +15,7 @@ type Tone = "sky" | "good" | "bad" | "warn" | "plain";
 /** one wording for every place that shows a held clip */
 export const HELD_WORDS: Record<RunState, { tag: string; tone: Tone; line: string; action?: string }> = {
   going: { tag: "ค้างไว้กลางทาง", tone: "sky", line: "ทำต่อจากเดิมได้ ขั้นที่เสร็จแล้วไม่คิดเครดิตซ้ำ", action: "ทำต่อ" },
-  ready: { tag: "AI ทำเสร็จแล้ว", tone: "good", line: "เหลือแค่ประกอบคลิป ไม่ใช้เครดิตเพิ่ม", action: "ดูผลงาน" },
+  ready: { tag: "AI ทำเสร็จแล้ว", tone: "good", line: "เหลือแค่ประกอบคลิป เปิดดูได้เลย", action: "ดูผลงาน" },
   failed: { tag: "ทำไม่สำเร็จ", tone: "bad", line: "ลองอีกครั้งได้ ขั้นที่เสร็จแล้วไม่คิดเครดิตซ้ำ", action: "ลองอีกครั้ง" },
   credits: { tag: "เครดิตหมดกลางทาง", tone: "warn", line: "เติมเครดิตแล้วทำต่อจากเดิมได้ ขั้นที่เสร็จแล้วไม่คิดซ้ำ", action: "ทำต่อ" },
   expired: { tag: "หมดอายุแล้ว", tone: "plain", line: "ผลจาก AI เก็บไว้ 7 วัน เริ่มใหม่ได้ แต่ใช้เครดิตเหมือนคลิปใหม่", action: "เริ่มใหม่" },
