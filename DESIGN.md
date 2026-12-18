@@ -169,6 +169,8 @@ A form checks a field when it is left, then while it is typed in (`useChecks`). 
 
 150 to 250ms, only to show a change of state: a colour, a 2px lift on a linked picture, `pop-in` for menus and sheets, `bob` for the mascot where it waits, `bump` for a count that grew, `tilt` for the bell once. Never `transition-all`, never width, height, top or left. Everything that moves has a still version under reduced motion: globals.css stops the loops by name, and what moves by script asks `useReducedMotion`. No fade-in on scroll.
 
+The one show is the headline of the home page (`home/Headline`): "วันนี้อะไรดี" is typed, scissors cut it, and "ตัดคลิป" is typed into the gap, five seconds in all. It plays once each time the site is opened, not when a reader comes back to the page, and is never repeated on another page. It is CSS only, so the line is whole without scripts and under reduced motion, and nothing under it moves or waits for it.
+
 ## น้อง Edity
 
 Two drawings of one figure. The 3D star picture (`Star`) stands behind a card in the studio and the template feed, on 404 and error pages, and in an empty state that is about Edity itself. The vector figure (`components/mascot`) blinks, walks and tells the story while a clip is being cut, and helps in the editor.

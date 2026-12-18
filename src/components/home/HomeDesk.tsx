@@ -14,6 +14,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { CardHead, MoreLink } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Headline } from "./Headline";
 import { Walker } from "./Walker";
 
 const MAX_CLIPS = 6;
@@ -24,7 +25,7 @@ export function HomeDesk() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,1fr)_290px] md:gap-5 xl:grid-cols-[minmax(0,1fr)_356px]">
       <div className="flex flex-col">
         <div className="px-1 pb-5 sm:px-2 sm:pb-6">
-          <h1 className="text-3xl font-semibold sm:text-5xl short:text-3xl">วันนี้ตัดคลิปอะไรดี</h1>
+          <Headline className="text-3xl font-semibold sm:text-5xl short:text-3xl" />
           <p className="mt-1 text-base text-n-700">ใส่คลิปแล้วกดตัด หรือเลือกเครื่องมือด้านล่าง</p>
         </div>
         <DropCard />
