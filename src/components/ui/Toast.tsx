@@ -56,6 +56,7 @@ function takeBack() {
  * Deleting what is easy to bring back. Hide it at once, then call `offer`: the deletion is sent after
  * 5 s, or the moment the page is left, unless "เลิกทำ" is pressed. A second deletion sends the first.
  * `drop` forgets the pending one without sending it, for when another save already covers it.
+ * `sendNow` sends it at once, for when the same thing may be about to be written again.
  */
 export function useUndo() {
   const [owner] = useState(() => ({}));
@@ -74,7 +75,8 @@ export function useUndo() {
     pending = null;
     useLine.setState({ line: null });
   }, [owner]);
-  return { offer, drop };
+  const sendNow = useCallback(() => settle(owner), [owner]);
+  return { offer, drop, sendNow };
 }
 
 /** where the line is drawn. Once, in the root layout */

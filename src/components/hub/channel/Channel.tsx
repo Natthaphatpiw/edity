@@ -43,9 +43,9 @@ const connect = async () => location.assign((await api<ChannelConnect>("/v1/hub/
 
 export function Channel() {
   const { data, error, reload, setData } = useApi<ChannelStats>("/v1/hub/channel");
-  const [open, setOpen] = useState<"numbers" | "clip" | "forget" | { clip: ChannelClip } | null>(null);
+  const [open, show] = useState<"numbers" | "clip" | "forget" | { clip: ChannelClip } | null>(null);
   const [gone, setGone] = useState<string[]>([]);
-  const { offer } = useUndo();
+  const { offer, sendNow } = useUndo();
   const link = useSubmit();
   const read = useSubmit();
   const forget = useSubmit();
@@ -54,10 +54,21 @@ export function Channel() {
   const clips = (data?.clips ?? []).filter((c) => !gone.includes(c.id));
   const typed = data?.source === "manual";
   const take = (key: string, text: string, path: string) => {
-    offer(text, { commit: async () => setData(await api<ChannelStats>(path, { method: "DELETE", keepalive: true })), back: () => setGone((l) => l.filter((k) => k !== key)) });
+    const unhide = () => setGone((l) => l.filter((k) => k !== key));
+    const commit = async () => {
+      setData(await api<ChannelStats>(path, { method: "DELETE", keepalive: true }));
+      // the same day or link may be put in again
+      unhide();
+    };
+    offer(text, { commit, back: unhide });
     setGone((l) => [...l, key]);
   };
-  const close = () => setOpen(null);
+  /** a deletion that waits goes out first: it must not take away what this form is about to save under the same day or link */
+  const setOpen = (o: typeof open) => {
+    sendNow();
+    show(o);
+  };
+  const close = () => show(null);
 
   return (
     <Page>
@@ -159,7 +170,6 @@ export function Channel() {
             submit="บันทึก"
             onSaved={(s) => {
               setData(s);
-              setGone((l) => l.filter((k) => k !== thaiToday()));
               close();
             }}
           />
