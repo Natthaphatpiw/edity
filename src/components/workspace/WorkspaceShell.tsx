@@ -35,6 +35,7 @@ export const AREAS = {
         items: [
           { href: "/hub/videos", label: "คลังวิดีโอ", short: "คลังวิดีโอ" },
           { href: "/hub/portfolio", label: "ผลงานที่โชว์", short: "ผลงาน" },
+          { href: "/hub/channel", label: "สถิติช่อง TikTok", short: "สถิติช่อง" },
         ],
       },
       {
