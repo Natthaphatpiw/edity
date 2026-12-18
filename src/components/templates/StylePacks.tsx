@@ -194,7 +194,7 @@ function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
       </div>
       <div className="mt-2 flex items-center gap-1">
         <p className="min-w-0 flex-1 truncate text-[0.9375rem] font-medium">{p.title}</p>
-        {!p.removedAt && p.authorId !== user?.id && <SafetyMenu className="-my-2.5 -mr-2 shrink-0" report={{ target: "style_pack", id: p.id, name: p.title }} reportLabel="รายงานสไตล์นี้" />}
+        {!p.removedAt && p.authorId !== user?.id && <SafetyMenu className="-my-2.5 -mr-2 shrink-0" report={{ target: "style_pack", id: p.id, name: p.title }} reportLabel="รายงาน Style Pack นี้" />}
       </div>
       <p className="flex items-baseline justify-between gap-2 text-sm text-ink-2">
         {p.authorHandle ? (
