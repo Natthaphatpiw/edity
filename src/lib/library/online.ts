@@ -5,14 +5,13 @@
  * domain files, see /v1/sounds), on top of the small set built into the app.
  * The AI planner and templates only ever use the built-in set; this one is for people editing.
  */
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api/client";
-import type { Paged, Sound, SoundKind } from "@/lib/api/types";
+import { useEffect } from "react";
+import { usePages } from "@/lib/api/pages";
+import type { Sound, SoundKind } from "@/lib/api/types";
 import { findLibraryItem, type LibraryItem } from "./catalog";
 
 /** everything fetched so far, so a row dragged onto the timeline can be found by id */
 const known = new Map<string, LibraryItem>();
-const requests = new Map<SoundKind, Promise<Sound[]>>();
 
 export const soundToItem = (s: Sound): LibraryItem => ({
   id: s.id,
@@ -24,36 +23,15 @@ export const soundToItem = (s: Sound): LibraryItem => ({
   tags: s.tags,
 });
 
-function load(kind: SoundKind): Promise<Sound[]> {
-  let p = requests.get(kind);
-  if (!p) {
-    p = api<Paged<Sound>>(`/v1/sounds?kind=${kind}`).then((r) => {
-      for (const s of r.items) known.set(s.id, soundToItem(s));
-      return r.items;
-    });
-    requests.set(kind, p);
-    // a failed request is not remembered, so opening the tab again retries
-    p.catch(() => requests.delete(kind));
-  }
-  return p;
-}
-
-/** `sounds` is null while the first request is in flight */
-export function useSounds(kind: SoundKind) {
-  const [state, setState] = useState<{ kind: SoundKind; sounds: Sound[] | null; failed: boolean }>({ kind, sounds: null, failed: false });
-  const [attempt, setAttempt] = useState(0);
+/** one page after the other of what matches; the search is the server's, since a page is not the library */
+export function useSounds(kind: SoundKind, q: string, category: string) {
+  const ask = new URLSearchParams({ kind, ...(q ? { q } : {}), ...(category ? { category } : {}) });
+  const list = usePages<Sound, { categories?: string[] }>(`/v1/sounds?${ask}`, [], 40);
+  const items = list.data?.items;
   useEffect(() => {
-    let live = true;
-    load(kind).then(
-      (sounds) => live && setState({ kind, sounds, failed: false }),
-      () => live && setState({ kind, sounds: null, failed: true }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [kind, attempt]);
-  const current = state.kind === kind ? state : { sounds: null, failed: false };
-  return { sounds: current.sounds, failed: current.failed, retry: () => setAttempt((n) => n + 1) };
+    for (const s of items ?? []) known.set(s.id, soundToItem(s));
+  }, [items]);
+  return list;
 }
 
 /** a built-in sound or one from the online library */

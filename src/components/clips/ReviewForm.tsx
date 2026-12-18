@@ -9,11 +9,13 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
 import type { CreatorVideo, Order, ReviewAccessMode, ReviewLink } from "@/lib/api/types";
 import { clipFile, uploadReviewCopy } from "@/lib/clips/library";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Duo } from "@/components/ui/Duo";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { areaClass, Chips, Dropdown, Field, inputClass, Switch } from "@/components/workspace/form";
 import { JobStatus, useJob } from "./useJob";
 
@@ -55,11 +57,16 @@ export function CopyButton({ text, label = "คัดลอกลิงก์", 
 
 export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorVideo; orderId?: string; onBusy: (b: boolean) => void; onMade: () => void }) {
   const user = useSession((s) => s.user);
-  const orders = useApi<{ items: Order[] }>("/v1/market/orders");
-  const links = useApi<{ items: ReviewLink[] }>("/v1/reviews/mine");
   // only jobs this account works on, at the step where a draft is expected
-  const jobs = (orders.data?.items ?? []).filter((o) => o.buyerId !== user?.id && (o.status === "in_progress" || o.status === "revision_requested"));
-  const open = (links.data?.items ?? []).filter((r) => !r.orderId && !r.released);
+  const orders = usePages<Order>("/v1/market/orders?side=creator&state=drafting", [user?.id], 50);
+  const listed = orders.data?.items ?? [];
+  // the job this was opened for can be further down the list than what is loaded
+  const far = !!orderId && orders.more.left && !listed.some((o) => o.id === orderId);
+  const one = useApi<{ order: Order }>(far ? `/v1/market/orders/${encodeURIComponent(orderId)}?messages=1` : null).data?.order;
+  const jobs = one && one.buyerId !== user?.id && ["in_progress", "revision_requested"].includes(one.status) ? [one, ...listed.filter((o) => o.id !== one.id)] : listed;
+  // links a new round can go to
+  const links = usePages<ReviewLink>("/v1/reviews/mine?open=1", [user?.id], 50);
+  const open = links.data?.items ?? [];
 
   const [order, setOrder] = useState(orderId ?? "");
   const [replace, setReplace] = useState("");
@@ -151,11 +158,12 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
               options={[
                 ["", "ไม่ผูกกับออเดอร์ ส่งลิงก์เอง"],
                 ...jobs.map((o) => [o.id, `${o.title} (${o.buyerName})`] as const),
-                ...(orderId && !job$ ? [[orderId, orders.loading ? "กำลังโหลดงาน…" : "งานนี้ยังไม่ถึงขั้นส่งร่าง"] as const] : []),
+                ...(orderId && !job$ ? [[orderId, orders.loading || (far && !one) ? "กำลังโหลดงาน…" : "งานนี้ยังไม่ถึงขั้นส่งร่าง"] as const] : []),
               ]}
             />
           </Field>
         )}
+        <LoadMore small more={orders.more} unit="งาน" className="!mt-0" />
         {order ? (
           <Field label="ข้อความถึงผู้จ้าง" optional>
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder="เช่น แก้ราคาและซับตามที่ขอแล้ว" className={areaClass} />
@@ -167,6 +175,7 @@ export function ReviewForm({ video, orderId, onBusy, onMade }: { video: CreatorV
                 <Dropdown value={replace} onChange={setReplace} options={[["", "สร้างลิงก์ใหม่"], ...open.map((r) => [r.id, `อัปเดตลิงก์เดิม: ${r.title} (รอบที่ ${r.round + 1})`] as const)]} />
               </Field>
             )}
+            <LoadMore small more={links.more} unit="ลิงก์" className="!mt-0" />
             {!replace && (
               <>
                 <Field label="ชื่อที่ลูกค้าเห็น">

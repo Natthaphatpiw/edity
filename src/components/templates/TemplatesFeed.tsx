@@ -4,13 +4,14 @@ import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
-import { useApi } from "@/lib/api/hooks";
-import type { Paged, Template, TemplateSort } from "@/lib/api/types";
+import { PAGE, usePages } from "@/lib/api/pages";
+import type { Template, TemplateSort } from "@/lib/api/types";
 import { TEMPLATE_CATEGORIES, type TemplateCategory } from "@/lib/ai/template-spec";
 import { useIntake } from "@/lib/studio/intake";
 import { mixCovers } from "@/lib/templates/mix";
 import { cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Page, PageHead } from "@/components/ui/PageHead";
 import { chipClass, Segmented } from "@/components/ui/Pick";
 import { Star } from "@/components/ui/Star";
@@ -26,6 +27,8 @@ const SORTS: { v: TemplateSort; label: string }[] = [
   { v: "free", label: "ฟรี" },
   { v: "paid", label: "พรีเมียม" },
 ];
+
+const pagesOf = (all: Template[]) => Array.from({ length: Math.ceil(all.length / PAGE) }, (_, i) => all.slice(i * PAGE, (i + 1) * PAGE));
 
 /** the offer card takes two places of the rack, after this many covers; `dense` closes the gap it can leave */
 const OFFER_AFTER = 3;
@@ -43,8 +46,9 @@ export function TemplatesFeed() {
   }, [q]);
 
   const qs = new URLSearchParams({ sort, ...(category !== "all" ? { category } : {}), ...(debounced ? { q: debounced } : {}) });
-  const { data, loading, error, reload } = useApi<Paged<Template>>(styles ? null : `/v1/templates?${qs}`);
-  const items = data ? (sort === "recommended" ? mixCovers(data.items) : data.items) : [];
+  const { data, loading, error, reload, more } = usePages<Template>(styles ? null : `/v1/templates?${qs}`);
+  // mixed page by page, so nothing that is on screen moves when more comes
+  const items = data ? (sort === "recommended" ? pagesOf(data.items).flatMap(mixCovers) : data.items) : [];
 
   return (
     <Page>
@@ -67,7 +71,7 @@ export function TemplatesFeed() {
         />
         {!styles && (
           <div className="flex min-w-0 items-center gap-3 max-sm:w-full sm:ml-auto">
-            {data && !error && <p className="tnum mr-1 shrink-0 text-sm text-n-700 max-nav:hidden">{data.total} เทมเพลต</p>}
+            {data && !error && <p className="tnum mr-1 shrink-0 text-sm text-n-700 max-nav:hidden">{data.total.toLocaleString("th-TH")} เทมเพลต</p>}
             <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none lg:w-80">
               <span className="sr-only">ค้นหาเทมเพลต</span>
               <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-2" aria-hidden />
@@ -116,7 +120,7 @@ export function TemplatesFeed() {
               </Empty>
             ) : (
               <>
-                <p className="tnum mb-3 text-sm text-ink-2 nav:hidden">{data.total} เทมเพลต</p>
+                <p className="tnum mb-3 text-sm text-ink-2 nav:hidden">{data.total.toLocaleString("th-TH")} เทมเพลต</p>
                 <div className={cn(RACK, loading && "opacity-60")}>
                   {items.map((t, i) => (
                     <Fragment key={t.id}>
@@ -125,6 +129,7 @@ export function TemplatesFeed() {
                     </Fragment>
                   ))}
                 </div>
+                <LoadMore more={more} unit="เทมเพลต" />
               </>
             )}
           </div>

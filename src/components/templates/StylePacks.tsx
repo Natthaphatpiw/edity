@@ -10,20 +10,22 @@ import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
-import { FEES, STYLE_PACK_PRICE, type CreatorMemory, type CreatorVideo, type Paged, type StylePack } from "@/lib/api/types";
+import { FEES, STYLE_PACK_PRICE, type CreatorMemory, type CreatorVideo, type StylePack } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { baht, cn, count } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, IconTile, Row, Tag } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { areaClass, Chips, Empty, Field, inputClass, NumberInput, Switch } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { RACK } from "./TemplateTile";
 
 export function StylePacks() {
   const user = useSession((s) => s.user);
-  const { data, error, reload } = useApi<Paged<StylePack>>("/v1/style-packs", [user?.id]);
+  const { data, error, reload, more } = usePages<StylePack>("/v1/style-packs?others=1", [user?.id]);
   const mine = useApi<{ made: StylePack[]; bought: StylePack[]; earningsNetThb: number }>(user ? "/v1/style-packs/mine" : null, [user?.id]);
   const [editing, setEditing] = useState<StylePack | "new" | null>(null);
   const refresh = () => {
@@ -31,12 +33,22 @@ export function StylePacks() {
     mine.reload();
   };
   const made = mine.data?.made ?? [];
-  const others = (data?.items ?? []).filter((p) => p.authorId !== user?.id);
+  const others = data?.items ?? [];
 
   return (
     <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-8">
       {error && !data ? (
-        <Problem>{error}</Problem>
+        <Empty
+          icon="filter"
+          title="โหลดสไตล์ไม่ได้"
+          action={
+            <Button variant="line" onClick={reload}>
+              ลองอีกครั้ง
+            </Button>
+          }
+        >
+          {error}
+        </Empty>
       ) : !data ? (
         <div className={RACK} aria-busy>
           {[0, 1, 2, 3, 4].map((i) => (
@@ -48,11 +60,17 @@ export function StylePacks() {
           สไตล์ที่ครีเอเตอร์คนอื่นแบ่งปันจะขึ้นที่นี่ ระหว่างนี้ให้ Edity เรียนสไตล์จากคลิปของคุณเองได้ในสตูดิโอ
         </Empty>
       ) : (
-        <ul className={RACK}>
-          {others.map((p) => (
-            <Pack key={p.id} pack={p} onGot={refresh} />
-          ))}
-        </ul>
+        <div>
+          <p role="status" className="tnum mb-3 text-sm text-n-700">
+            {data.total.toLocaleString("th-TH")} สไตล์
+          </p>
+          <ul className={RACK}>
+            {others.map((p) => (
+              <Pack key={p.id} pack={p} onGot={refresh} />
+            ))}
+          </ul>
+          <LoadMore more={more} unit="สไตล์" />
+        </div>
       )}
 
       {user && (
@@ -218,7 +236,7 @@ function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
 function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () => void; onSaved: () => void }) {
   const user = useSession((s) => s.user);
   const mem = useApi<CreatorMemory>(pack ? null : "/v1/me/memory", [user?.id]);
-  const vids = useApi<{ items: CreatorVideo[] }>("/v1/hub/videos", [user?.id]);
+  const vids = usePages<CreatorVideo>("/v1/hub/videos", [user?.id]);
   const [styleId, setStyleId] = useState("");
   const [title, setTitle] = useState(pack?.title ?? "");
   const [description, setDescription] = useState(pack?.description ?? "");
@@ -231,7 +249,6 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
   const [err, setErr] = useState<string | null>(null);
 
   const own = (mem.data?.styles ?? []).filter((s) => !s.packId);
-  const clips = vids.data?.items ?? [];
   const badPrice = price > 0 && (price < STYLE_PACK_PRICE.min || price > STYLE_PACK_PRICE.max);
   const ready = (pack || styleId) && title.trim().length >= 3 && !badPrice && (price === 0 || !!after);
 
@@ -319,8 +336,8 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
         <Field label="ราคา" hint={`0 คือแจกฟรี หรือ ${STYLE_PACK_PRICE.min} ถึง ${STYLE_PACK_PRICE.max} บาท คุณได้รับ ${100 - FEES.stylePackPct}%`} error={badPrice ? `ราคาต้องเป็น 0 หรือ ${STYLE_PACK_PRICE.min} ถึง ${STYLE_PACK_PRICE.max} บาท` : null}>
           <NumberInput value={priceText} onChange={setPrice} suffix="บาท" />
         </Field>
-        <Clips label="คลิปตัวอย่างที่ตัดด้วยสไตล์นี้" hint={price > 0 ? "จำเป็นเมื่อตั้งราคา คนซื้อดูจากคลิปนี้" : undefined} clips={clips} value={after} onChange={setAfter} />
-        {after && <Clips label="คลิปก่อนตัด" hint="ไม่บังคับ ใส่แล้วคนเห็นความต่างชัดขึ้น" clips={clips} value={before} onChange={setBefore} />}
+        <Clips label="คลิปตัวอย่างที่ตัดด้วยสไตล์นี้" hint={price > 0 ? "จำเป็นเมื่อตั้งราคา คนซื้อดูจากคลิปนี้" : undefined} vids={vids} value={after} onChange={setAfter} />
+        {after && <Clips label="คลิปก่อนตัด" hint="ไม่บังคับ ใส่แล้วคนเห็นความต่างชัดขึ้น" vids={vids} value={before} onChange={setBefore} />}
         {pack && <Switch checked={live} onChange={setLive} label="แสดงให้คนอื่นเห็น" />}
         <Problem>{err}</Problem>
       </form>
@@ -328,12 +345,27 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
   );
 }
 
-function Clips({ label, hint, clips, value, onChange }: { label: string; hint?: string; clips: CreatorVideo[]; value: string; onChange: (url: string) => void }) {
+function Clips({ label, hint, vids, value, onChange }: { label: string; hint?: string; vids: ReturnType<typeof usePages<CreatorVideo>>; value: string; onChange: (url: string) => void }) {
+  const clips = vids.data?.items ?? [];
+  const { more } = vids;
   return (
     <div>
       <p className="text-sm font-medium">{label}</p>
       {hint && <p className="mt-0.5 text-sm text-ink-2">{hint}</p>}
-      {clips.length === 0 ? (
+      {vids.error && !vids.data ? (
+        <p role="alert" className="mt-1.5 flex flex-wrap items-center gap-x-3 text-sm text-bad">
+          โหลดคลิปไม่ได้ {vids.error}
+          <Button variant="line" size="sm" onClick={vids.reload}>
+            ลองอีกครั้ง
+          </Button>
+        </p>
+      ) : !vids.data ? (
+        <div className="mt-1.5 flex gap-2.5 py-1.5" aria-busy="true" aria-label="กำลังโหลดคลิป">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="aspect-[9/16] w-18 animate-pulse rounded-xl bg-ink/5" />
+          ))}
+        </div>
+      ) : clips.length === 0 ? (
         <p className="mt-1.5 text-sm text-ink-2">
           ยังไม่มีคลิปใน{" "}
           <Link href="/hub/videos" className="font-medium text-sky-deep hover:text-ink hover:underline">
@@ -357,6 +389,13 @@ function Clips({ label, hint, clips, value, onChange }: { label: string; hint?: 
               </button>
             </li>
           ))}
+          {more.left && (
+            <li className="flex shrink-0 items-center px-1">
+              <Button variant="line" size="sm" aria-disabled={more.busy} onClick={more.load}>
+                {more.busy ? "กำลังโหลด" : more.error ? "โหลดไม่ได้ ลองอีกครั้ง" : `ดูเพิ่ม (${more.shown} จาก ${more.total})`}
+              </Button>
+            </li>
+          )}
         </ul>
       )}
     </div>

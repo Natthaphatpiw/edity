@@ -11,6 +11,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
+import { fresh, usePages } from "@/lib/api/pages";
 import { VIDEO_TYPES } from "@/lib/api/media";
 import { useSession } from "@/lib/api/session";
 import type { CreatorVideo, HubProfile, PlanState, ReviewLink } from "@/lib/api/types";
@@ -22,6 +23,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, IconTile, Tag } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
 import { Facts } from "@/components/ui/Facts";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { chipClass } from "@/components/ui/Pick";
 import { ClipWindow, type ClipView } from "@/components/clips/ClipWindow";
 import { CopyButton, reviewUrl } from "@/components/clips/ReviewForm";
@@ -35,9 +37,9 @@ export function VideoLibraryPage() {
   const router = useRouter();
   const params = useSearchParams();
   const openCheckout = useCheckout((s) => s.openCheckout);
-  const vids = useApi<{ items: CreatorVideo[] }>("/v1/hub/videos", [user?.id]);
+  const vids = usePages<CreatorVideo>("/v1/hub/videos", [user?.id]);
   const plan = useApi<PlanState>("/v1/hub/plan", [user?.id, user?.plan]);
-  const links = useApi<{ items: ReviewLink[] }>("/v1/reviews/mine", [user?.id]);
+  const links = usePages<ReviewLink>("/v1/reviews/mine", [user?.id]);
   const profile = useApi<HubProfile>("/v1/hub/profile", [user?.id]);
   const input = useRef<HTMLInputElement>(null);
   const { job, error, run, cancel } = useJob();
@@ -45,7 +47,14 @@ export function VideoLibraryPage() {
   const order = params.get("order") ?? undefined;
   const tab = params.get("tab") === "links" ? "links" : "clips";
   const videos = vids.data?.items ?? [];
-  const open = videos.find((v) => v.id === params.get("clip"));
+  const clip = params.get("clip");
+  const listed = videos.find((v) => v.id === clip);
+  // a link can lead to a clip further down than what is loaded
+  const one = useApi<{ video: CreatorVideo }>(clip && vids.data && !listed ? `/v1/hub/videos/${encodeURIComponent(clip)}` : null, [user?.id]);
+  const open = listed ?? (one.data?.video.id === clip ? one.data?.video : undefined);
+  // the same goes for the clip it was made from and the versions made from it
+  const family = useApi<{ items: CreatorVideo[] }>(open ? `/v1/hub/videos?family=${encodeURIComponent(open.parentVideoId ?? open.id)}` : null, [user?.id]);
+  const near = [...videos, ...fresh(videos, family.data?.items ?? [])];
   const shown = new Set((profile.data?.creator?.portfolio ?? []).map((p) => p.videoUrl).filter(Boolean));
 
   const go = (next: { clip?: string; tab?: string; order?: string | null }) => {
@@ -58,7 +67,8 @@ export function VideoLibraryPage() {
     router.replace(s ? `/hub/videos?${s}` : "/hub/videos", { scroll: false });
   };
   const add = (v: CreatorVideo) => {
-    vids.setData((now) => ({ items: [v, ...(now?.items ?? []).filter((x) => x.id !== v.id)] }));
+    if (vids.data) vids.setItems((items) => [v, ...items.filter((x) => x.id !== v.id)]);
+    else vids.reload();
     plan.reload();
   };
 
@@ -80,7 +90,6 @@ export function VideoLibraryPage() {
   if (!user) return null;
   const st = plan.data?.storage;
   const used = st ? Math.min(1, st.usedBytes / Math.max(1, st.limitBytes)) : 0;
-  const count = links.data?.items.length ?? 0;
   const startView: ClipView = order ? "review" : "home";
 
   return (
@@ -122,13 +131,13 @@ export function VideoLibraryPage() {
         <div className="flex gap-1.5" role="tablist" aria-label="คลังวิดีโอ">
           {(
             [
-              ["clips", "คลิป", videos.length],
-              ["links", "ลิงก์ตรวจงาน", count],
+              ["clips", "คลิป", vids.data?.total ?? 0],
+              ["links", "ลิงก์ตรวจงาน", links.data?.total ?? 0],
             ] as const
           ).map(([k, label, n]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go({ tab: k })} className={chipClass(tab === k, "text-[0.9375rem]")}>
               {label}
-              {n > 0 && <span className={cn("tnum font-normal", tab === k ? "text-white/70" : "text-ink-2")}>{n}</span>}
+              {n > 0 && <span className={cn("tnum font-normal", tab === k ? "text-white/70" : "text-ink-2")}>{n.toLocaleString("th-TH")}</span>}
             </button>
           ))}
         </div>
@@ -162,7 +171,7 @@ export function VideoLibraryPage() {
       </div>
 
       {tab === "links" ? (
-        <Links data={links.data?.items} error={links.error} reload={links.reload} />
+        <Links list={links} />
       ) : vids.error && !vids.data ? (
         <div className="mt-5 grid justify-items-start gap-3">
           <Problem>{vids.error}</Problem>
@@ -183,42 +192,45 @@ export function VideoLibraryPage() {
           </Empty>
         </div>
       ) : (
-        <ul className="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-5 sm:gap-x-5 sm:gap-y-6 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5">
-          {videos.map((v) => (
-            <li key={v.id}>
-              <button type="button" onClick={() => go({ clip: v.id })} className="group block w-full rounded-[1.25rem] text-left">
-                <span className="relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-[1.25rem] bg-n-900 shadow-note transition-[translate,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-lift motion-reduce:group-hover:translate-y-0">
-                  {v.thumb ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- a poster frame the browser made at upload, served from the API
-                    <img src={v.thumb} alt="" loading="lazy" className="h-full w-full object-contain" />
-                  ) : (
-                    <video src={`${v.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-contain" aria-hidden tabIndex={-1} />
-                  )}
-                  {v.duration > 0 && <span className="tnum absolute bottom-2.5 right-2.5 rounded-full bg-ink/75 px-2 py-0.5 text-xs text-white">{clock(v.duration)}</span>}
-                </span>
-                <span className="mt-2.5 block truncate px-1 text-[0.9375rem] font-medium">{v.title}</span>
-                <span className="block truncate px-1 text-sm text-ink-2">{v.variantLabel || thDate(v.createdAt)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-5 sm:gap-x-5 sm:gap-y-6 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5">
+            {videos.map((v) => (
+              <li key={v.id}>
+                <button type="button" onClick={() => go({ clip: v.id })} className="group block w-full rounded-[1.25rem] text-left">
+                  <span className="relative grid aspect-[9/16] w-full place-items-center overflow-hidden rounded-[1.25rem] bg-n-900 shadow-note transition-[translate,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-lift motion-reduce:group-hover:translate-y-0">
+                    {v.thumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- a poster frame the browser made at upload, served from the API
+                      <img src={v.thumb} alt="" loading="lazy" className="h-full w-full object-contain" />
+                    ) : (
+                      <video src={`${v.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-contain" aria-hidden tabIndex={-1} />
+                    )}
+                    {v.duration > 0 && <span className="tnum absolute bottom-2.5 right-2.5 rounded-full bg-ink/75 px-2 py-0.5 text-xs text-white">{clock(v.duration)}</span>}
+                  </span>
+                  <span className="mt-2.5 block truncate px-1 text-[0.9375rem] font-medium">{v.title}</span>
+                  <span className="block truncate px-1 text-sm text-ink-2">{v.variantLabel || thDate(v.createdAt)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <LoadMore more={vids.more} unit="คลิป" />
+        </>
       )}
 
       {open && (
         <ClipWindow
           key={open.id}
           video={open}
-          parent={videos.find((v) => v.id === open.parentVideoId)}
-          variants={videos.filter((v) => v.id !== open.id && (v.parentVideoId === open.id || (!!open.parentVideoId && v.parentVideoId === open.parentVideoId)))}
+          parent={near.find((v) => v.id === open.parentVideoId)}
+          variants={near.filter((v) => v.id !== open.id && (v.parentVideoId === open.id || (!!open.parentVideoId && v.parentVideoId === open.parentVideoId)))}
           shown={shown.has(open.url)}
           orderId={order}
           initial={startView}
           onClose={() => go({})}
           onOpen={(v) => go({ clip: v.id })}
           onAdded={add}
-          onRenamed={(v) => vids.setData((now) => ({ items: (now?.items ?? []).map((x) => (x.id === v.id ? v : x)) }))}
+          onRenamed={(v) => vids.setItems((items) => items.map((x) => (x.id === v.id ? v : x)))}
           onRemoved={(v) => {
-            vids.setData((now) => ({ items: (now?.items ?? []).filter((x) => x.id !== v.id) }));
+            vids.setItems((items) => items.filter((x) => x.id !== v.id));
             plan.reload();
             go({});
           }}
@@ -242,11 +254,21 @@ function stateOf(r: ReviewLink): string {
   return r.openCount ? "เปิดดูแล้ว รอความเห็น" : "ยังไม่มีคนเปิด";
 }
 
-function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | null; reload: () => void }) {
+function Links({ list }: { list: ReturnType<typeof usePages<ReviewLink>> }) {
+  const { error, reload } = list;
+  const data = list.data?.items;
   const [asking, setAsking] = useState<ReviewLink | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (error && !data) return <Problem className="mt-5">{error}</Problem>;
+  if (error && !data)
+    return (
+      <div className="mt-5 grid justify-items-start gap-3">
+        <Problem>โหลดลิงก์ไม่ได้ {error}</Problem>
+        <Button variant="line" size="sm" onClick={reload}>
+          ลองอีกครั้ง
+        </Button>
+      </div>
+    );
   if (!data) return <div className="mt-5 h-40 animate-pulse rounded-3xl bg-ink/5" aria-busy />;
   if (!data.length)
     return (
@@ -299,6 +321,7 @@ function Links({ data, error, reload }: { data?: ReviewLink[]; error: string | n
           ))}
         </ul>
       </Card>
+      <LoadMore more={list.more} unit="ลิงก์" />
       {asking && (
         <Modal
           title="ลบลิงก์ตรวจงานนี้"

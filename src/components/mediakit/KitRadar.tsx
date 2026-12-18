@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { api } from "@/lib/api/client";
+import { usePages } from "@/lib/api/pages";
 import type { BrandViewRadar, MediaInquiry } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { baht, thDate } from "@/lib/util/format";
@@ -13,15 +14,31 @@ import { Card, CardHead } from "@/components/ui/Card";
 import { Chips, Empty } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Facts } from "@/components/ui/Facts";
+import { LoadMore } from "@/components/ui/LoadMore";
 
 const DID: Record<string, string> = { view: "เปิดหน้า", ratecard: "ดูเรตการ์ด", clip: "ดูคลิป", inquiry: "ส่งข้อความ" };
 
 export function KitRadar({ radar, onChange }: { radar: BrandViewRadar; onChange: () => void }) {
   const openCheckout = useCheckout((s) => s.openCheckout);
+  const asks = usePages<MediaInquiry>("/v1/mediakit/hub/inquiries", [], 20);
   const clip = (id?: string) => radar.topTargets?.find((t) => t.targetId === id)?.label;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-5 @4xl:grid-cols-[minmax(0,1fr)_356px]">
-      {radar.inquiries.length === 0 ? (
+      {!asks.data ? (
+        <Card aria-labelledby="asks-h">
+          <CardHead id="asks-h" title="ข้อความจากแบรนด์" />
+          {asks.error ? (
+            <div className="mt-3 grid justify-items-start gap-3">
+              <Problem>โหลดข้อความไม่ได้ {asks.error}</Problem>
+              <Button variant="line" size="sm" onClick={asks.reload}>
+                ลองอีกครั้ง
+              </Button>
+            </div>
+          ) : (
+            <div className="mt-3 h-32 animate-pulse rounded-2xl bg-ink/5" aria-busy="true" aria-label="กำลังโหลดข้อความ" />
+          )}
+        </Card>
+      ) : asks.data.items.length === 0 ? (
         <section aria-labelledby="asks-h">
           <h2 id="asks-h" className="sr-only">
             ข้อความจากแบรนด์
@@ -30,12 +47,20 @@ export function KitRadar({ radar, onChange }: { radar: BrandViewRadar; onChange:
         </section>
       ) : (
         <Card aria-labelledby="asks-h">
-          <CardHead id="asks-h" title="ข้อความจากแบรนด์" />
+          <CardHead
+            id="asks-h"
+            title={
+              <>
+                ข้อความจากแบรนด์ <span className="tnum font-normal text-ink-2">{asks.data.total.toLocaleString("th-TH")}</span>
+              </>
+            }
+          />
           <ul className="mt-1 divide-y divide-line-2">
-            {radar.inquiries.map((q) => (
+            {asks.data.items.map((q) => (
               <Inquiry key={q.id} q={q} onChange={onChange} />
             ))}
           </ul>
+          <LoadMore more={asks.more} unit="ข้อความ" />
         </Card>
       )}
 

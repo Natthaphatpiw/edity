@@ -6,8 +6,9 @@ import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
-import type { EmployerPublic, JobPost, Paged, Proposal } from "@/lib/api/types";
+import type { EmployerPublic, JobPost, Proposal } from "@/lib/api/types";
 import { DEAL_TYPES, EMPLOYER_KINDS, FEES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
 import { hasBrief, readBrief } from "@/lib/market/brief";
 import { JOB_GOAL, LEVEL_LABEL } from "@/lib/market/labels";
@@ -15,6 +16,7 @@ import { baht, cn, count, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, Pair, Tag } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Dash, Mark } from "@/components/ui/Marks";
 import { Page, PageHead } from "@/components/ui/PageHead";
 import { chipClass } from "@/components/ui/Pick";
@@ -52,7 +54,7 @@ export function JobsBoard() {
   if (dq) qs.set("q", dq);
   if (category) qs.set("category", category);
   if (platform) qs.set("platform", platform);
-  const { data, error } = useApi<Paged<JobPost>>(`/v1/market/jobs?${qs}`);
+  const { data, error, loading, reload, more } = usePages<JobPost>(`/v1/market/jobs?${qs}`);
 
   const clear = () => {
     setQ("");
@@ -92,7 +94,15 @@ export function JobsBoard() {
 
       <div className="mt-3">
         {error ? (
-          <Empty icon="megaphone" title="โหลดประกาศไม่ได้">
+          <Empty
+            icon="megaphone"
+            title="โหลดประกาศไม่ได้"
+            action={
+              <Button variant="line" onClick={reload}>
+                ลองโหลดอีกครั้ง
+              </Button>
+            }
+          >
             {error}
           </Empty>
         ) : !data ? (
@@ -112,11 +122,17 @@ export function JobsBoard() {
             ลองเลือกทุกหมวดหรือทุกช่องทาง ประกาศใหม่จะขึ้นที่หน้านี้
           </Empty>
         ) : (
-          <ul className={listCard}>
-            {data.items.map((j) => (
-              <JobRow key={j.id} j={j} />
-            ))}
-          </ul>
+          <>
+            <p role="status" className="tnum mb-2 text-sm text-n-700">
+              {data.total.toLocaleString("th-TH")} ประกาศ
+            </p>
+            <ul className={cn(listCard, "transition-opacity", loading && "opacity-60")}>
+              {data.items.map((j) => (
+                <JobRow key={j.id} j={j} />
+              ))}
+            </ul>
+            <LoadMore more={more} unit="ประกาศ" />
+          </>
         )}
       </div>
     </Page>

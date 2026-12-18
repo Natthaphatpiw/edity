@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Star } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
+import { useRest } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
 import type {
   CreatorProfile,
@@ -13,6 +14,7 @@ import type {
   EmployerPlanInfo,
   Order,
   PackageTier,
+  PageInfo,
   Review,
   Service,
   ServiceCard,
@@ -23,6 +25,7 @@ import { baht, cn, count, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, Pair } from "@/components/ui/Card";
 import { Facts } from "@/components/ui/Facts";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Dash, SampleTag } from "@/components/ui/Marks";
 import { Page } from "@/components/ui/PageHead";
 import { Options } from "@/components/ui/Pick";
@@ -41,6 +44,9 @@ type Data = {
   /** the API adds the Edity score once there are enough finished orders */
   creator: CreatorProfile & { score?: number };
   reviews: Review[];
+  reviewsPage: PageInfo;
+  /** averages over every review, not only those on screen */
+  reviewScores: Review["scores"] | null;
   more: ServiceCard[];
   similar: ServiceCard[];
 };
@@ -75,7 +81,7 @@ export function Stars({ value, size = 14 }: { value: number; size?: number }) {
 }
 
 function View({ d }: { d: Data }) {
-  const { service: s, creator: c, reviews } = d;
+  const { service: s, creator: c } = d;
   const router = useRouter();
   const user = useSession((st) => st.user);
   const [tier, setTier] = useState<PackageTier>(s.packages[0]?.tier ?? "basic");
@@ -295,7 +301,7 @@ function View({ d }: { d: Data }) {
             </Card>
           )}
 
-          <ReviewList reviews={reviews} scores />
+          <ReviewList creatorId={c.id} first={d.reviews} page={d.reviewsPage} scores={d.reviewScores} />
           <WorkRecord c={c} person />
         </div>
       </div>
@@ -321,19 +327,20 @@ function View({ d }: { d: Data }) {
 
 const SUB = { response: "ตอบไว", service: "บริการ", skill: "ฝีมือ", value: "คุ้มราคา" } as const;
 
-/** what people who hired said; `scores` adds the average for each side of the work */
-export function ReviewList({ reviews, scores }: { reviews: Review[]; scores?: boolean }) {
+/** what people who hired said, starting with the page that came with the profile; `scores` adds the average for each side of the work */
+export function ReviewList({ creatorId, first, page, scores }: { creatorId: string; first: Review[]; page: PageInfo; scores?: Review["scores"] | null }) {
+  const { items: reviews, more } = useRest<Review>(`/v1/market/creators/${creatorId}/reviews`, { items: first, page });
   return (
     <Card aria-labelledby="rev-h">
-      <CardHead id="rev-h" title="รีวิวล่าสุด" />
+      <CardHead id="rev-h" title={<>รีวิวล่าสุด {more.total > 0 && <span className="tnum font-normal text-ink-2">{more.total.toLocaleString("th-TH")}</span>}</>} />
       {reviews.length === 0 && <p className="mt-1 text-sm text-ink-2">ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น</p>}
-      {scores && reviews.length > 0 && (
+      {scores && (
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl bg-n-100 px-4 py-3.5 @xl:grid-cols-4">
           {(Object.keys(SUB) as (keyof typeof SUB)[]).map((k) => (
             <div key={k} className="flex flex-col text-sm">
               <dt className="text-ink-2">{SUB[k]}</dt>
               <dd className="order-first text-lg">
-                <Stars value={reviews.reduce((a, r) => a + r.scores[k], 0) / reviews.length} />
+                <Stars value={scores[k]} />
               </dd>
             </div>
           ))}
@@ -351,6 +358,7 @@ export function ReviewList({ reviews, scores }: { reviews: Review[]; scores?: bo
           </li>
         ))}
       </ul>
+      <LoadMore more={more} unit="รีวิว" />
     </Card>
   );
 }

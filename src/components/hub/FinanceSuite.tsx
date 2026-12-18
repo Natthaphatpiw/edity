@@ -7,7 +7,8 @@
  */
 import { useRef, useState } from "react";
 import { useApi } from "@/lib/api/hooks";
-import type { CreatorTaxInfo, FinanceSummary, PlannerItem } from "@/lib/api/types";
+import { everyRow } from "@/lib/api/pages";
+import type { CreatorTaxInfo, FinanceSummary, Payout, PlannerItem } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { baht, thDate } from "@/lib/util/format";
 import { Dropdown } from "@/components/workspace/form";
@@ -21,7 +22,7 @@ import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 import { DocumentModal } from "./finance/DocumentModal";
 import { JobMoneyModal } from "./finance/JobMoneyModal";
 import { LatePayments } from "./finance/LatePayments";
-import { be, dayOf, payoutYear, saveText, thaiDay, whtOf, yearCsv } from "./finance/money";
+import { be, dayOf, saveText, thaiDay, whtOf, yearCsv } from "./finance/money";
 import { TaxInfoForm } from "./finance/TaxInfoForm";
 import { Payouts, YearTables } from "./finance/YearTables";
 
@@ -40,6 +41,19 @@ export function FinanceSuite() {
 
   const pro = (heading = "ออกเอกสารและสรุปปีภาษีด้วย Edity Pro") =>
     openCheckout({ kind: "pro_plan", heading, sub: "ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ คลังใบ 50 ทวิ และไฟล์สรุปปีภาษี", onSuccess: reload });
+  const [file, setFile] = useState<{ busy: boolean; err: string | null }>({ busy: false, err: null });
+  // the file holds every transfer of the year, also those the page has not loaded yet
+  const save = async (f: FinanceSummary) => {
+    if (file.busy) return;
+    setFile({ busy: true, err: null });
+    try {
+      const payouts = await everyRow<Payout>(`/v1/hub/finance/payouts?year=${f.year}`, { items: f.payouts, page: f.payoutsPage });
+      saveText(yearCsv({ ...f, payouts }), `edity-รายได้-${be(f.year)}.csv`);
+      setFile({ busy: false, err: null });
+    } catch (e) {
+      setFile({ busy: false, err: (e as Error).message });
+    }
+  };
   const papers = (item: PlannerItem) => (f?.isPro ? setOpen({ what: "papers", item }) : pro());
   const money = (item: PlannerItem) => setOpen({ what: "money", item });
   const fillTax = () => {
@@ -50,7 +64,7 @@ export function FinanceSuite() {
     }, 0);
   };
 
-  const fromEdity = f ? f.payouts.filter((p) => payoutYear(p) === f.year).reduce((s, p) => s + p.netThb - p.whtThb, 0) : 0;
+  const fromEdity = f?.fromEdityThb ?? 0;
   const missingDocs = f ? f.items.filter((it) => it.pay === "paid" && (it.whtPct ?? 0) > 0 && !it.taxDocUrl).length : 0;
 
   return (
@@ -63,13 +77,14 @@ export function FinanceSuite() {
             <span className="w-[136px]">
               <Dropdown label="ปีภาษี" value={String(year)} onChange={(v) => setYear(Number(v))} options={years.map((y) => [String(y), `ปี ${be(y)}`] as const)} className="tnum !rounded-full !pl-5 !shadow-raise focus-visible:!shadow-[inset_0_0_0_2px_var(--ink)]" />
             </span>
-            <Button variant="line" disabled={!f || (f.isPro && f.paidCount === 0 && !fromEdity)} onClick={() => f && (f.isPro ? saveText(yearCsv(f), `edity-รายได้-${be(year)}.csv`) : pro("ไฟล์สรุปปีภาษีด้วย Edity Pro"))}>
-              <Duo name="download" size={18} /> ไฟล์ Excel
+            <Button variant="line" disabled={!f || file.busy || (f.isPro && f.paidCount === 0 && !fromEdity)} onClick={() => f && (f.isPro ? void save(f) : pro("ไฟล์สรุปปีภาษีด้วย Edity Pro"))}>
+              <Duo name="download" size={18} /> {file.busy ? "กำลังเตรียมไฟล์" : "ไฟล์ Excel"}
             </Button>
           </>
         }
       />
 
+      {file.err && <Problem className="mt-5">ทำไฟล์ไม่สำเร็จ กดไฟล์ Excel อีกครั้ง {file.err}</Problem>}
       {error ? (
         <div className="mt-5">
           <Problem>{error}</Problem>

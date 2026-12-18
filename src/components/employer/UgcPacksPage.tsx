@@ -4,28 +4,28 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApi } from "@/lib/api/hooks";
+import { usePages, type More } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
 import type { PaymentCatalog, UgcPackDef, UgcPackOrder } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { baht, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead } from "@/components/ui/Card";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Dash } from "@/components/ui/Marks";
 import { ListSkeleton } from "@/components/home/Sections";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
 
-type Packs = { packs: UgcPackDef[]; orders: UgcPackOrder[] };
-
 export function UgcPacksPage() {
   const userId = useSession((s) => s.user?.id);
-  const { data, error, reload } = useApi<Packs>("/v1/employer/packs", [userId]);
+  const { data, error, reload, more } = usePages<UgcPackOrder, { packs: UgcPackDef[] }>("/v1/employer/packs", [userId]);
   return (
     <Page>
       <PageHead title="แพ็กคลิปเหมา" sub="จ่ายครั้งเดียว ได้คลิปไปยิงแอดตามจำนวน เขียนบรีฟเดียวแล้วเลือกครีเอเตอร์เองทุกคลิป" />
       <div className="mt-5 md:mt-6">
         {data ? (
-          <Body data={data} reload={reload} />
+          <Body orders={data.items} packs={data.packs} more={more} reload={reload} />
         ) : error ? (
           <Empty
             icon="layers"
@@ -46,16 +46,16 @@ export function UgcPacksPage() {
   );
 }
 
-function Body({ data, reload }: { data: Packs; reload: () => void }) {
+function Body({ orders, packs, more, reload }: { orders: UgcPackOrder[]; packs: UgcPackDef[]; more: More; reload: () => void }) {
   const router = useRouter();
   const openCheckout = useCheckout((s) => s.openCheckout);
   const catalog = useApi<PaymentCatalog>("/v1/payments/catalog");
   const [done, setDone] = useState(false);
   const closed = catalog.data?.mode === "closed";
-  const nameOf = (o: UgcPackOrder) => data.packs.find((p) => p.id === o.packId)?.name ?? "แพ็กคลิป";
+  const nameOf = (o: UgcPackOrder) => packs.find((p) => p.id === o.packId)?.name ?? "แพ็กคลิป";
   // a pack that is paid but has no brief yet is the next thing to do
-  const waiting = data.orders.filter((o) => !o.campaignId);
-  const started = data.orders.filter((o) => o.campaignId);
+  const waiting = orders.filter((o) => !o.campaignId);
+  const started = orders.filter((o) => o.campaignId);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
@@ -77,12 +77,20 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
               ))}
             </Card>
           )}
+          {started.length === 0 && <LoadMore more={more} unit="แพ็ก" className="mt-1" />}
         </section>
       )}
 
       {started.length > 0 && (
         <Card aria-labelledby="mine-h">
-          <CardHead id="mine-h" title="แพ็กที่ใช้อยู่" />
+          <CardHead
+            id="mine-h"
+            title={
+              <>
+                แพ็กที่ใช้อยู่ <span className="tnum font-normal text-ink-2">{more.total - waiting.length}</span>
+              </>
+            }
+          />
           <ul className="-mb-2 mt-1.5 divide-y divide-line-2">
             {started.map((o) => (
               <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2.5 py-3.5 @2xl:grid-cols-[minmax(0,1fr)_14rem_auto]">
@@ -108,11 +116,12 @@ function Body({ data, reload }: { data: Packs; reload: () => void }) {
               </li>
             ))}
           </ul>
+          <LoadMore more={more} unit="แพ็ก" />
         </Card>
       )}
 
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 @2xl:grid-cols-2">
-        {data.packs.map((p, i) => (
+        {packs.map((p, i) => (
           <Card as="li" key={p.id} className="flex flex-col">
             <h2 className="text-xl font-semibold">{p.name}</h2>
             <p className="mt-2 flex flex-wrap items-baseline gap-x-2.5">

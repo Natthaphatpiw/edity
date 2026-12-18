@@ -7,14 +7,15 @@
  */
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, ExternalLink } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { isStoredFile } from "@/lib/api/blob-upload";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
-import type { OrderDelivery, OrderEvent, OrderMessage, OrderParty, OrderStatus } from "@/lib/api/types";
+import type { OrderDelivery, OrderEvent, OrderMessage, OrderParty, OrderStatus, Paged } from "@/lib/api/types";
 import { FEES } from "@/lib/api/types";
+import { CHAT_PAGE, withNewest, withOlder, type Chat as ChatPages } from "@/lib/market/chat";
 import { ORDER_PATH, ORDER_STATUS } from "@/lib/market/labels";
 import { baht, cn, thDate } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -27,7 +28,7 @@ import { Empty, Switch } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { Panel, ParcelPanel, ProjectPanel, SparkPanel, TermsPanel } from "@/components/deals/OrderPanels";
 import { Dispute, NextStep } from "@/components/deals/OrderSteps";
-import { BriefFacts, type RoomData } from "@/components/deals/shared";
+import { BriefFacts, roomPath, type RoomData } from "@/components/deals/shared";
 import { Face } from "./Cover";
 import { Crumb, NotHere, SplitSkeleton } from "./Shape";
 
@@ -41,7 +42,7 @@ export function OrderRoom() {
   const { id } = useParams<{ id: string }>();
   const ready = useSession((s) => s.ready);
   const user = useSession((s) => s.user);
-  const { data, error, reload, setData } = useApi<RoomData>(ready && user ? `/v1/market/orders/${encodeURIComponent(id)}` : null, [ready, user?.id]);
+  const { data, error, reload, setData } = useApi<RoomData>(ready && user ? roomPath(id) : null, [ready, user?.id]);
   const live = !!data && LIVE.includes(data.order.status);
   // the other side works in this room too: look again while the page is in view
   useEffect(() => {
@@ -380,9 +381,10 @@ const EVENT_ICON: Record<OrderStatus, DuoName> = {
 };
 type Line = { at: string; m: OrderMessage; e?: undefined } | { at: string; e: OrderEvent; m?: undefined };
 
-/** what was said and what was done, in the order it happened */
-function timeline(o: RoomData["order"]): Line[] {
-  const lines: Line[] = [...o.events.map((e): Line => ({ at: e.at, e })), ...o.messages.map((m): Line => ({ at: m.at, m }))];
+/** what was said and what was done, in the order it happened. While older messages are not read yet, what was done before the oldest one on screen waits for them (it is all in the history) */
+function timeline(o: RoomData["order"], chat: ChatPages): Line[] {
+  const from = chat.older && chat.messages.length ? Date.parse(chat.messages[0].at) : 0;
+  const lines: Line[] = [...o.events.filter((e) => Date.parse(e.at) >= from).map((e): Line => ({ at: e.at, e })), ...chat.messages.map((m): Line => ({ at: m.at, m }))];
   return lines.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
@@ -393,20 +395,50 @@ function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; o
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  /** how far the reader was from the end when older messages were about to come in above */
+  const hold = useRef<number | null>(null);
   const playing = asCreator && d.actingAsDemoCreator;
   const me: OrderParty = d.party === "creator" || playing ? "creator" : "buyer";
+  const [chat, setChat] = useState(() => withNewest(null, o.messages, d.messagesPage));
+  const [seen, setSeen] = useState(d);
+  if (seen !== d) {
+    setSeen(d);
+    setChat((c) => withNewest(c, o.messages, d.messagesPage));
+  }
+  const [back, setBack] = useState<{ busy: boolean; err: string | null }>({ busy: false, err: null });
+  const readBack = async () => {
+    if (!chat.older || back.busy) return;
+    setBack({ busy: true, err: null });
+    try {
+      const page = await api<Paged<OrderMessage>>(`/v1/market/orders/${o.id}/messages?limit=${CHAT_PAGE}&cursor=${encodeURIComponent(chat.older)}`);
+      const el = box.current;
+      hold.current = el ? el.scrollHeight - el.scrollTop : null;
+      setChat((c) => withOlder(c, page));
+      setBack({ busy: false, err: null });
+    } catch (e) {
+      setBack({ busy: false, err: (e as Error).message });
+    }
+  };
   // keep the newest message in view without scrolling the page itself
+  const newest = chat.messages.at(-1)?.id;
   useEffect(() => {
     const el = box.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [o.messages.length, o.events.length]);
+  }, [newest, o.events.length]);
+  // older ones came in above: the line that was being read stays where it is
+  const oldest = chat.messages[0]?.id;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && hold.current !== null) el.scrollTop = el.scrollHeight - hold.current;
+    hold.current = null;
+  }, [oldest]);
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
     setBusy(true);
     setErr(null);
     try {
-      onChange(await api<RoomData>(`/v1/market/orders/${o.id}/messages`, { body: { text: text.trim(), as: playing ? "creator" : undefined } }));
+      onChange(await api<RoomData>(roomPath(o.id, "/messages"), { body: { text: text.trim(), as: playing ? "creator" : undefined } }));
       setText("");
     } catch (er) {
       setErr(`ส่งข้อความไม่สำเร็จ ${(er as Error).message}`);
@@ -429,9 +461,24 @@ function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; o
       </div>
 
       <div ref={box} role="log" aria-label="ข้อความในออเดอร์" tabIndex={0} className="max-h-[min(60dvh,36rem)] min-h-56 space-y-3 overflow-y-auto overscroll-contain px-4.5 py-4 sm:px-6 lg:min-h-96">
-        {timeline(o).map((x, i) =>
+        {chat.older && (
+          <div className="flex flex-col items-center gap-2 pb-1 text-center">
+            {back.err && (
+              <p role="alert" className="text-sm text-bad">
+                โหลดข้อความก่อนหน้าไม่ได้ {back.err}
+              </p>
+            )}
+            <Button variant="line" size="sm" aria-disabled={back.busy} onClick={() => void readBack()}>
+              {back.busy ? "กำลังโหลด" : back.err ? "ลองอีกครั้ง" : "ดูข้อความก่อนหน้า"}
+            </Button>
+            <p className="tnum text-xs text-ink-2">
+              แสดงอยู่ {chat.messages.length.toLocaleString("th-TH")} จาก {chat.total.toLocaleString("th-TH")} ข้อความ
+            </p>
+          </div>
+        )}
+        {timeline(o, chat).map((x, i) =>
           x.e ? (
-            <Happened key={`e${i}`} e={x.e} o={o} />
+            <Happened key={`e${x.at}${x.e.status}${i}`} e={x.e} o={o} />
           ) : x.m.from === "system" ? (
             <p key={x.m.id} className="mx-auto max-w-[90%] text-center text-sm text-ink-2">
               {x.m.text.replaceAll(" · ", ", ")}
@@ -445,7 +492,7 @@ function Chat({ d, canCreator, onChange }: { d: RoomData; canCreator: boolean; o
             </div>
           ),
         )}
-        {o.messages.every((m) => m.from === "system") && <p className="py-2 text-center text-sm text-ink-2">ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย</p>}
+        {!chat.older && chat.messages.every((m) => m.from === "system") && <p className="py-2 text-center text-sm text-ink-2">ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย</p>}
       </div>
 
       <div className="px-3 pb-3 sm:px-4 sm:pb-4">

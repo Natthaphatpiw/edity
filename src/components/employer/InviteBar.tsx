@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { api, needsPlan } from "@/lib/api/client";
-import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
 import type { Campaign, CreatorCard } from "@/lib/api/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Chips, Dropdown } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { PlanLimit } from "./plan-state";
@@ -15,7 +16,7 @@ import { PlanLimit } from "./plan-state";
 /** invites several of the matched creators to a running campaign in one go */
 export function InviteBar({ creators }: { creators: CreatorCard[] }) {
   const userId = useSession((s) => s.user?.id);
-  const { data, error: loadError, reload } = useApi<{ items: Campaign[] }>(userId ? "/v1/employer/campaigns" : null, [userId]);
+  const { data, error: loadError, reload, more } = usePages<Campaign>(userId ? "/v1/employer/campaigns?open=1" : null, [userId], 50);
   const [campaignId, setCampaignId] = useState("");
   const [picked, setPicked] = useState<string[]>(() => creators.map((c) => c.id));
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,7 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
   const [limit, setLimit] = useState<string | null>(null);
   const [done, setDone] = useState<{ id: string; n: number; missed: number } | null>(null);
 
-  const open = data?.items.filter((c) => c.status !== "completed") ?? [];
+  const open = data?.items ?? [];
   const target = campaignId || open[0]?.id || "";
 
   const send = async () => {
@@ -72,6 +73,7 @@ export function InviteBar({ creators }: { creators: CreatorCard[] }) {
               {busy ? "กำลังชวน" : `ชวน ${picked.length} คน`}
             </Button>
           </div>
+          <LoadMore small more={more} unit="แคมเปญ" className="!mt-0 !items-start" />
           {error && <Problem>{error}</Problem>}
           {limit && <PlanLimit message={limit} onUpgraded={() => setLimit(null)} />}
           {done && (

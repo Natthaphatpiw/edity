@@ -7,10 +7,12 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
 import type { Campaign, EmployerProfile, UgcPackDef, UgcPackOrder } from "@/lib/api/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead } from "@/components/ui/Card";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { RowsSkeleton } from "@/components/market/ServiceCard";
 import { Empty } from "@/components/workspace/form";
 import { Page, PageHead } from "@/components/workspace/WorkspaceShell";
@@ -134,7 +136,7 @@ function One({ id, edit }: { id: string; edit: boolean }) {
       <CampaignForm
         campaign={one.data.campaign}
         plan={plan.data}
-        pack={def ? { order: packs.data?.orders.find((o) => o.id === one.data?.pack?.id), def } : undefined}
+        pack={def ? { order: one.data.pack, def } : undefined}
         onDone={(_, askedAgain) => {
           setNotice(askedAgain > 0 ? `บันทึกแล้ว เงื่อนไขเปลี่ยนไป เราถามครีเอเตอร์ ${askedAgain} คนที่ตอบรับไว้อีกครั้ง จ้างได้เมื่อเขาตอบ` : "บันทึกแล้ว");
           one.reload();
@@ -148,7 +150,8 @@ function One({ id, edit }: { id: string; edit: boolean }) {
 
 function List() {
   const userId = useSession((s) => s.user?.id);
-  const { data, error, reload } = useApi<{ items: Campaign[] }>("/v1/employer/campaigns", [userId]);
+  // those that are over come last, so both groups stay whole while the list grows
+  const { data, error, reload, more } = usePages<Campaign, { running: number }>("/v1/employer/campaigns", [userId]);
   if (!data) return <Wait title="แคมเปญ" error={error} retry={reload} />;
   const running = data.items.filter((c) => c.status !== "completed");
   const ended = data.items.filter((c) => c.status === "completed");
@@ -166,8 +169,9 @@ function List() {
           </Empty>
         ) : (
           <>
-            {running.length > 0 && <Rows id="running-h" title="กำลังเดินอยู่" items={running} />}
-            {ended.length > 0 && <Rows id="ended-h" title="จบแล้ว" items={ended} />}
+            {running.length > 0 && <Rows id="running-h" title="กำลังเดินอยู่" items={running} total={data.running} />}
+            {ended.length > 0 && <Rows id="ended-h" title="จบแล้ว" items={ended} total={data.total - data.running} />}
+            <LoadMore more={more} unit="แคมเปญ" className="mt-1" />
           </>
         )}
       </div>
@@ -175,14 +179,14 @@ function List() {
   );
 }
 
-function Rows({ id, title, items }: { id: string; title: string; items: Campaign[] }) {
+function Rows({ id, title, items, total }: { id: string; title: string; items: Campaign[]; total: number }) {
   return (
     <Card aria-labelledby={id}>
       <CardHead
         id={id}
         title={
           <>
-            {title} <span className="tnum font-normal text-ink-2">{items.length}</span>
+            {title} <span className="tnum font-normal text-ink-2">{total}</span>
           </>
         }
       />

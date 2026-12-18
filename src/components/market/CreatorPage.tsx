@@ -7,7 +7,7 @@ import { Play, Star } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { useSession } from "@/lib/api/session";
-import type { CreatorProfile, PortfolioItem, Review, ServiceCard, Template } from "@/lib/api/types";
+import type { CreatorProfile, PageInfo, PortfolioItem, Review, ServiceCard, Template } from "@/lib/api/types";
 import { CONTENT_STYLES, DEAL_TYPES, MARKET_CATEGORIES, PLATFORMS } from "@/lib/api/types";
 import { AVAILABILITY, LEVEL_LABEL } from "@/lib/market/labels";
 import { baht, cn, count, thDate } from "@/lib/util/format";
@@ -30,6 +30,7 @@ type Data = {
   creator: CreatorProfile;
   services: ServiceCard[];
   reviews: Review[];
+  reviewsPage: PageInfo;
   templates: Template[];
   /** the signed-in account owns this profile */
   mine?: boolean;
@@ -53,7 +54,7 @@ export function CreatorPage() {
 }
 
 function View({ d }: { d: Data }) {
-  const { creator: c, services, reviews, templates, mine } = d;
+  const { creator: c, services, templates, mine } = d;
   const user = useSession((s) => s.user);
   const path = usePathname();
   const [saved, setSaved] = useState(!!d.saved);
@@ -314,7 +315,7 @@ function View({ d }: { d: Data }) {
               </div>
             </Card>
           )}
-          <ReviewList reviews={reviews} />
+          <ReviewList creatorId={c.id} first={d.reviews} page={d.reviewsPage} />
         </div>
       </div>
 

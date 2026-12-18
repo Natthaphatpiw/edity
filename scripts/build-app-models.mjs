@@ -2,6 +2,8 @@
 //
 //   npx tsx scripts/build-app-models.mjs
 //
+// The two app repos sit next to this one; IOS_DIR and ANDROID_DIR point somewhere else, such as a worktree.
+//
 // Types come from the TypeScript checker, so `extends`, `Pick` and `&` arrive flattened. Everything decodes
 // forgivingly: a missing or odd value becomes the default, an unknown enum value stays as text.
 import fs from "node:fs";
@@ -10,8 +12,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const IOS = path.join(root, "../edity_ios/Edity/Core/Generated");
-const ANDROID = path.join(root, "../edity_android/app/src/main/java/com/edity/app/core/generated");
+const IOS = path.join(process.env.IOS_DIR ?? path.join(root, "../edity_ios"), "Edity/Core/Generated");
+const ANDROID = path.join(process.env.ANDROID_DIR ?? path.join(root, "../edity_android"), "app/src/main/java/com/edity/app/core/generated");
 const NOTE = "Generated from the web repo by scripts/build-app-models.mjs. Do not edit by hand.";
 
 /* ------------------------------------------------------------------ types */

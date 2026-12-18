@@ -5,10 +5,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { api, needsPlan, outOfCredits } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
-import type { CreatorProfile, JobPost, Order, OrderAction, ScriptComplianceFlag } from "@/lib/api/types";
+import type { CreatorProfile, JobPost, Order, OrderAction, PageInfo, ScriptComplianceFlag } from "@/lib/api/types";
 import { AD_RIGHTS_DAYS } from "@/lib/api/types";
 import { useCheckout } from "@/lib/billing/checkout-store";
 import { hasBrief, readBrief } from "@/lib/market/brief";
+import { CHAT_PAGE } from "@/lib/market/chat";
 import { cn } from "@/lib/util/format";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Tag } from "@/components/ui/Card";
@@ -28,7 +29,9 @@ export interface RoomBrief {
 
 /** GET /v1/market/orders/:id, and what every order action answers with */
 export interface RoomData {
+  /** with its newest messages only, see `roomPath` */
   order: Order;
+  messagesPage?: PageInfo;
   party: "buyer" | "creator" | null;
   /** a sample creator: the buyer presses both sides' buttons to see how an order runs */
   actingAsDemoCreator: boolean;
@@ -43,6 +46,9 @@ export interface RoomData {
   contact?: { handle: string; note: string; line?: string; phone?: string; email?: string };
 }
 
+/** an order's own address, or something under it, asked to answer with the newest messages instead of all of them */
+export const roomPath = (orderId: string, under = "") => `/v1/market/orders/${encodeURIComponent(orderId)}${under}?messages=${CHAT_PAGE}`;
+
 /** runs one order action; the error stays next to the button that caused it */
 export function useOrderAction(orderId: string, onChange: (d: RoomData) => void) {
   const [busy, setBusy] = useState<OrderAction | null>(null);
@@ -51,7 +57,7 @@ export function useOrderAction(orderId: string, onChange: (d: RoomData) => void)
     setBusy(action);
     setErr(null);
     try {
-      const d = await api<RoomData>(`/v1/market/orders/${orderId}/actions`, { body: { action, ...body } });
+      const d = await api<RoomData>(roomPath(orderId, "/actions"), { body: { action, ...body } });
       onChange(d);
       return d;
     } catch (e) {

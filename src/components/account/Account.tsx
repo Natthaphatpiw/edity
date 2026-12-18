@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
+import { usePages } from "@/lib/api/pages";
 import { useSession } from "@/lib/api/session";
 import { orderNet, orderTotal } from "@/lib/api/types";
 import type { CreatorMemory, CreatorProfile, MemoryEventKind, Order, StyleProfile, Template, User } from "@/lib/api/types";
@@ -15,6 +16,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, Row, Tag } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
 import { Facts } from "@/components/ui/Facts";
+import { LoadMore } from "@/components/ui/LoadMore";
 import { Mark } from "@/components/ui/Marks";
 import { Page, PageHead } from "@/components/ui/PageHead";
 import { Star } from "@/components/ui/Star";
@@ -499,13 +501,17 @@ function TemplatesSection() {
 
 /* ---------------- orders ---------------- */
 function OrdersSection({ userId }: { userId: string }) {
-  const { data } = useApi<Order[] | { items: Order[] }>("/v1/market/orders");
-  const orders = Array.isArray(data) ? data : (data?.items ?? null);
+  const { data, error, reload, more } = usePages<Order>("/v1/market/orders", [userId], 10);
+  const orders = data?.items ?? null;
   return (
     <Card id="orders" className={SECTION} aria-labelledby="orders-h">
       <CardHead
         id="orders-h"
-        title="ออเดอร์"
+        title={
+          <>
+            ออเดอร์ {!!data?.total && <span className="tnum font-normal text-ink-2">{data.total.toLocaleString("th-TH")}</span>}
+          </>
+        }
         action={
           <ButtonLink href="/hire" variant="line" size="sm">
             จ้างครีเอเตอร์
@@ -513,34 +519,46 @@ function OrdersSection({ userId }: { userId: string }) {
         }
       />
       {!orders ? (
-        <ListSkeleton rows={2} />
+        error ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+            <Problem className="min-w-0 flex-1 basis-60">โหลดออเดอร์ไม่ได้ {error}</Problem>
+            <Button variant="line" size="sm" onClick={reload}>
+              ลองอีกครั้ง
+            </Button>
+          </div>
+        ) : (
+          <ListSkeleton rows={2} />
+        )
       ) : orders.length === 0 ? (
         <p className="mt-2 max-w-[56ch] text-sm text-ink-2">ยังไม่มีออเดอร์ จ้างครีเอเตอร์จากหน้า จ้างครีเอเตอร์ หรือรับงานจากประกาศของแบรนด์</p>
       ) : (
-        <ul className="mt-2 divide-y divide-line-2">
-          {orders.map((o) => {
-            const st = ORDER_STATUS[o.status];
-            const asBuyer = o.buyerId === userId;
-            return (
-              <li key={o.id}>
-                <Row
-                  href={`/orders/${o.id}`}
-                  chevron={false}
-                  media={<Mark kind={st.mark} className={cn("self-start mt-0.5", st.mark === "tick" && "text-good")} />}
-                  title={<span className="line-clamp-2">{o.title}</span>}
-                  sub={
-                    <Facts as="span" className="tnum">
-                      {st.label}
-                      {asBuyer ? `จ้าง ${o.creatorName}` : `ลูกค้า ${o.buyerName}`}
-                      {thDate(o.createdAt)}
-                    </Facts>
-                  }
-                  right={<span className="tnum font-semibold">{baht(asBuyer ? orderTotal(o) : orderNet(o))}</span>}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <ul className="mt-2 divide-y divide-line-2">
+            {orders.map((o) => {
+              const st = ORDER_STATUS[o.status];
+              const asBuyer = o.buyerId === userId;
+              return (
+                <li key={o.id}>
+                  <Row
+                    href={`/orders/${o.id}`}
+                    chevron={false}
+                    media={<Mark kind={st.mark} className={cn("self-start mt-0.5", st.mark === "tick" && "text-good")} />}
+                    title={<span className="line-clamp-2">{o.title}</span>}
+                    sub={
+                      <Facts as="span" className="tnum">
+                        {st.label}
+                        {asBuyer ? `จ้าง ${o.creatorName}` : `ลูกค้า ${o.buyerName}`}
+                        {thDate(o.createdAt)}
+                      </Facts>
+                    }
+                    right={<span className="tnum font-semibold">{baht(asBuyer ? orderTotal(o) : orderNet(o))}</span>}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+          <LoadMore more={more} unit="ออเดอร์" />
+        </>
       )}
     </Card>
   );
