@@ -78,7 +78,7 @@ export function Row({
   );
   const cls = cn("flex min-h-14 items-center gap-3.5 py-3 text-left", className);
   // the wash of a hovered row reaches 8px past the text on both sides; the wrapper keeps the list's hairline straight
-  const hot = "-mx-2 w-[calc(100%+1rem)] rounded-2xl px-2 transition-colors hover:bg-n-100";
+  const hot = "-mx-2 w-[calc(100%+1rem)] rounded-2xl px-2 transition-colors hover:bg-n-100 active:bg-n-200";
   if (href)
     return (
       <div>

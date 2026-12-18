@@ -28,6 +28,8 @@ interface WaitingState {
   employer: number;
   employerOrders: number;
   employerOffers: number;
+  /** the sides whose numbers have been read: until then they are zero because nobody knows */
+  known: { hub: boolean; employer: boolean };
   /** the account the numbers belong to, and when they were read */
   userId: string | null;
   at: number;
@@ -36,21 +38,23 @@ interface WaitingState {
 
 const NO_HUB = { hub: 0, hubOrders: 0, invites: 0, inquiries: 0 };
 const NO_EMPLOYER = { employer: 0, employerOrders: 0, employerOffers: 0 };
+const UNKNOWN = { known: { hub: false, employer: false } };
 
 export const useWaitingStore = create<WaitingState>((set, get) => ({
   ...NO_HUB,
   ...NO_EMPLOYER,
+  ...UNKNOWN,
   userId: null,
   at: 0,
   load: (userId, force) => {
     const s = get();
     if (!userId) {
-      if (s.userId || s.hub || s.employer) set({ ...NO_HUB, ...NO_EMPLOYER, userId: null, at: 0 });
+      if (s.userId || s.hub || s.employer) set({ ...NO_HUB, ...NO_EMPLOYER, ...UNKNOWN, userId: null, at: 0 });
       return;
     }
     if (!force && s.userId === userId && Date.now() - s.at < FRESH_MS) return;
     // marked before the answer comes back, so two menus on one page ask once
-    set(s.userId === userId ? { at: Date.now() } : { ...NO_HUB, ...NO_EMPLOYER, userId, at: Date.now() });
+    set(s.userId === userId ? { at: Date.now() } : { ...NO_HUB, ...NO_EMPLOYER, ...UNKNOWN, userId, at: Date.now() });
     void Promise.allSettled([api<HubOverview>("/v1/hub/overview"), api<EmployerOverview>("/v1/employer/overview")]).then(([h, e]) => {
       if (get().userId !== userId) return;
       // a side that could not be read keeps its last number instead of dropping to zero
@@ -61,6 +65,7 @@ export const useWaitingStore = create<WaitingState>((set, get) => ({
         ...(e.status === "fulfilled"
           ? { employer: e.value.ordersToDo + e.value.proposalsNew, employerOrders: e.value.ordersToDo, employerOffers: e.value.proposalsNew }
           : { employer: now.employer }),
+        known: { hub: now.known.hub || h.status === "fulfilled", employer: now.known.employer || e.status === "fulfilled" },
       }));
     });
   },
@@ -76,4 +81,5 @@ export function useWaitingRefresh(path: string) {
   }, [ready, userId, path, load]);
 }
 
-export const useWaiting = (side: "hub" | "employer") => useWaitingStore((s) => s[side]);
+/** `null` until the number has been read */
+export const useWaiting = (side: "hub" | "employer") => useWaitingStore((s) => (s.known[side] ? s[side] : null));

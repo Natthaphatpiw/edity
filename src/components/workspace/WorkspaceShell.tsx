@@ -8,6 +8,7 @@ import { useSession } from "@/lib/api/session";
 import { chipClass, Tabs } from "@/components/ui/Pick";
 import { SiteFrame } from "@/components/shell/SiteFrame";
 import { WaitingCount } from "@/components/shell/WaitingCount";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export { Page, PageHead } from "@/components/ui/PageHead";
 
@@ -127,7 +128,14 @@ export function WorkspaceShell({ area, intro, children }: { area: Area; intro: R
           }
         />
       </div>
-      {!ready ? <div className="wrap min-h-[70vh] pt-8" aria-busy /> : children}
+      {ready ? (
+        children
+      ) : (
+        <div className="wrap min-h-[70vh] pt-8" aria-busy="true" aria-label="กำลังโหลด">
+          <Skeleton className="h-10 w-2/3 max-w-72" />
+          <Skeleton className="mt-6 h-72 rounded-3xl" />
+        </div>
+      )}
     </SiteFrame>
   );
 }

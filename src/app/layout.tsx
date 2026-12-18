@@ -7,6 +7,7 @@ import { SessionBridge } from "@/components/shell/SessionBridge";
 import { PageViews } from "@/components/shell/PageViews";
 import { BrokenPictures } from "@/components/shell/BrokenPictures";
 import { CheckoutModal } from "@/components/billing/CheckoutModal";
+import { ToastHost } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
   // absolute base for og:image; set NEXT_PUBLIC_SITE_URL to the deployed origin
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <BrokenPictures />
         <SessionBridge />
         <CheckoutModal />
+        <ToastHost />
         {/* reads the path, which on a dynamic route is known only at request time */}
         <Suspense fallback={null}>
           <PageViews />

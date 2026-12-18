@@ -20,8 +20,8 @@ export function LoadMore({ more, unit = "รายการ", small, className }
           โหลดส่วนที่เหลือไม่ได้ {more.error}
         </p>
       )}
-      <Button variant="line" size={small ? "sm" : "md"} aria-disabled={more.busy} onClick={more.load}>
-        {more.busy ? "กำลังโหลด" : more.error ? "ลองอีกครั้ง" : "ดูเพิ่ม"}
+      <Button variant="line" size={small ? "sm" : "md"} busy={more.busy} onClick={more.load}>
+        {more.error ? "ลองอีกครั้ง" : "ดูเพิ่ม"}
       </Button>
       <p role="status" className={cn("tnum text-ink-2", small ? "text-xs" : "text-sm")}>
         แสดงอยู่ {n(more.shown)} จาก {n(more.total)} {unit}

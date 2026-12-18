@@ -84,4 +84,4 @@ export function Dropdown({
 }
 
 /** one line of a header menu */
-export const menuRow = "flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-base transition-colors hover:bg-n-100 aria-[current=page]:bg-n-100 aria-[current=page]:font-medium";
+export const menuRow = "flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-base transition-colors hover:bg-n-100 active:bg-n-200 aria-[current=page]:bg-n-100 aria-[current=page]:font-medium";

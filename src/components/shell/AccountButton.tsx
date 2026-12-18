@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { signInHref } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import { cn, initialOf } from "@/lib/util/format";
+import { press } from "@/components/ui/Button";
 import { Duo } from "@/components/ui/Duo";
 import { Dropdown, menuRow } from "./Dropdown";
 import { MORE } from "./nav";
@@ -53,7 +54,7 @@ export function AccountButton() {
           e.preventDefault();
           router.push(signInHref(here));
         }}
-        className="inline-flex h-12 items-center whitespace-nowrap rounded-full bg-ink px-5.5 text-[0.9375rem] font-medium text-white transition-colors hover:bg-n-800"
+        className={cn("inline-flex h-12 items-center whitespace-nowrap rounded-full bg-ink px-5.5 text-[0.9375rem] font-medium text-white hover:bg-n-800", press)}
       >
         เข้าสู่ระบบ
       </Link>
@@ -64,11 +65,11 @@ export function AccountButton() {
       <Link
         href="/account#credits"
         title={user.status === "trial" ? "บัญชีทดลองใช้: ใช้ AI ได้โดยไม่หักเครดิต" : "เครดิตสำหรับงานที่ให้ AI ทำ"}
-        className={cn("tnum hidden h-12 shrink-0 items-center whitespace-nowrap rounded-full bg-white px-4.5 text-sm font-medium shadow-note transition-colors hover:bg-n-50 sm:inline-flex", out && "text-bad")}
+        className={cn("tnum hidden h-12 shrink-0 items-center whitespace-nowrap rounded-full bg-white px-4.5 text-sm font-medium shadow-note hover:bg-n-50 sm:inline-flex", press, out && "text-bad")}
       >
         {creditLabel(user)}
       </Link>
-      <Dropdown label={`บัญชีของ ${user.name}`} buttonClassName="grid size-12 shrink-0 place-items-center rounded-full" button={<Initial name={user.name} image={user.image} size={48} />}>
+      <Dropdown label={`บัญชีของ ${user.name}`} buttonClassName={cn("grid size-12 shrink-0 place-items-center rounded-full", press)} button={<Initial name={user.name} image={user.image} size={48} />}>
         {() => (
           <>
             <Link href="/account" className={cn(menuRow, "py-2")}>

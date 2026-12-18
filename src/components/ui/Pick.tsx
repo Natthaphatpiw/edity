@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/util/format";
+import { press } from "./Button";
 
 /**
  * The three ways to choose one thing:
@@ -14,7 +15,8 @@ import { cn } from "@/lib/util/format";
  */
 export const chipClass = (on: boolean, extra?: string) =>
   cn(
-    "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm transition-colors disabled:opacity-40",
+    "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm disabled:opacity-40",
+    press,
     on ? "bg-ink font-medium text-white" : "bg-raise text-n-700 shadow-raise hover:bg-raise-hover hover:text-ink",
     extra,
   );
@@ -63,7 +65,8 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
           onClick={() => onChange(k)}
           onKeyDown={(e) => step(e, options.length, i, (j) => onChange(options[j][0]))}
           className={cn(
-            "inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full transition-colors",
+            "inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full",
+            press,
             size === "sm" ? "min-h-9 px-3.5 text-sm pointer-coarse:min-h-11" : "min-h-11 px-5 text-base",
             k === value ? "bg-white font-medium text-ink shadow-knob" : "text-n-700 hover:text-ink",
           )}
@@ -105,7 +108,7 @@ export function Options<T extends string>({
             onClick={() => onChange(o.key)}
             onKeyDown={(e) => step(e, options.length, i, (j) => onChange(options[j].key))}
             className={cn(
-              "relative flex min-h-11 flex-col items-start rounded-2xl border-[1.5px] bg-white p-4 pr-12 text-left transition-[border-color,box-shadow] disabled:opacity-50",
+              "relative flex min-h-11 flex-col items-start rounded-2xl border-[1.5px] bg-white p-4 pr-12 text-left transition-[background-color,border-color,box-shadow] active:bg-n-50 disabled:opacity-50",
               on ? "border-ink" : "border-line shadow-note hover:border-n-300",
             )}
           >

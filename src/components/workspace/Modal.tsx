@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/util/format";
+import { Button } from "@/components/ui/Button";
 
 /**
  * A window over the page, on the browser's own <dialog>: the keyboard stays inside it, Escape
@@ -110,5 +111,47 @@ export function Problem({ children, className }: { children: ReactNode; classNam
     <p role="alert" className={cn("rounded-2xl bg-bad-tint px-4 py-3 text-sm text-bad", className)}>
       {children}
     </p>
+  );
+}
+
+/** asks before a step that cannot be taken back */
+export function Confirm({
+  title,
+  children,
+  yes,
+  danger,
+  busy,
+  error,
+  onYes,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  yes: string;
+  danger?: boolean;
+  busy?: boolean;
+  error?: string | null;
+  onYes: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <>
+          <Button variant="quiet" onClick={onClose} disabled={busy}>
+            ยังก่อน
+          </Button>
+          <Button variant={danger ? "delete" : "ink"} busy={busy} onClick={onYes}>
+            {yes}
+          </Button>
+        </>
+      }
+    >
+      <div className="text-base text-n-700">{children}</div>
+      <Problem className="mt-4">{error}</Problem>
+    </Modal>
   );
 }

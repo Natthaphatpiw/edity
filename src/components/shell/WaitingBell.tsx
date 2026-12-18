@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { press } from "@/components/ui/Button";
+import { Count, useRise } from "@/components/ui/Count";
 import { Duo, type DuoName } from "@/components/ui/Duo";
+import { cn } from "@/lib/util/format";
 import { useSession } from "@/lib/api/session";
 import { useWaitingStore } from "@/lib/site/waiting";
 import { Dropdown, menuRow } from "./Dropdown";
@@ -14,8 +17,10 @@ export function WaitingBell() {
   const inquiries = useWaitingStore((s) => s.inquiries);
   const orders = useWaitingStore((s) => s.employerOrders);
   const offers = useWaitingStore((s) => s.employerOffers);
-  if (!user) return null;
+  const known = useWaitingStore((s) => s.known.hub && s.known.employer);
   const total = hub + invites + inquiries + orders + offers;
+  const rises = useRise(known ? total : null);
+  if (!user) return null;
   const rows: { n: number; href: string; icon: DuoName; title: string; text: string }[] = [
     { n: hub, href: "/hub", icon: "briefcase", title: `งานที่รอคุณทำต่อ ${hub} งาน`, text: "ส่งร่าง แก้ตามที่ขอ หรือลงโพสต์" },
     { n: invites, href: "/hub/deals", icon: "deal", title: `แบรนด์ชวนร่วมงาน ${invites} คำเชิญ`, text: "ตอบรับหรือปฏิเสธคำชวน" },
@@ -26,11 +31,13 @@ export function WaitingBell() {
   return (
     <Dropdown
       label={total ? `การแจ้งเตือน มี ${total} เรื่องรอคุณ` : "การแจ้งเตือน"}
-      buttonClassName="relative grid size-12 place-items-center rounded-full bg-white shadow-note transition-colors hover:bg-n-50"
+      buttonClassName={cn("relative grid size-12 place-items-center rounded-full bg-white shadow-note hover:bg-n-50", press)}
       button={
         <>
-          <Duo name="bell" size={22} />
-          {total > 0 && <span className="tnum absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-alert px-1 text-xs font-medium leading-none text-white ring-2 ring-white">{total > 9 ? "9+" : total}</span>}
+          <span key={rises} className={cn("grid", rises > 0 && "tilt")}>
+            <Duo name="bell" size={22} />
+          </span>
+          <Count n={known ? total : null} className="absolute -right-0.5 -top-0.5 !px-1 ring-2 ring-white" />
         </>
       }
     >

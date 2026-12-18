@@ -272,6 +272,13 @@ textarea {
   outline-offset: 2px;
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--sky) 60%, transparent);
 }
+/* pressed: a control with no pressed look of its own (`press`, `active:` classes) dims a little. Not what
+   is dragged about (`touch-none`), and not the copied sign-in components, which have their own */
+@layer base {
+  :where(button, a[href], summary):where(:not([class*="active:"], [class*="touch-none"], [data-slot])):active {
+    opacity: 0.7;
+  }
+}
 /* the -style longhand only: the `text-wrap` shorthand also resets the wrap mode, which undoes
    `white-space: nowrap` and with it every `truncate` on these elements */
 h1,
@@ -424,6 +431,9 @@ input[type="range"] {
     border-color: var(--ink);
     background: #eef1f5;
   }
+  &:active {
+    background: var(--n-200);
+  }
   @media (min-width: 40rem) {
     border-radius: 1.5rem;
   }
@@ -510,6 +520,57 @@ input[type="range"] {
   animation: pop-in 160ms var(--ease-out-expo) both;
 }
 
+/* a waiting count that went up, and its bell */
+@keyframes bump {
+  40% {
+    transform: scale(1.25);
+  }
+}
+.bump {
+  animation: bump 260ms ease-out;
+}
+@keyframes tilt {
+  30% {
+    transform: rotate(13deg);
+  }
+  65% {
+    transform: rotate(-9deg);
+  }
+}
+.tilt {
+  transform-origin: 50% 10%;
+  animation: tilt 420ms ease-in-out;
+}
+
+/* hold to confirm: the ring fills while the button is held and runs back when it is let go */
+.hold-ring {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 150ms ease-out,
+    opacity 0s 150ms;
+}
+[data-holding] .hold-ring {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition: stroke-dashoffset 900ms linear;
+}
+
+/* the time left to take something back */
+@keyframes run-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+.run-out {
+  transform-origin: left;
+  animation: run-out 5s linear both;
+}
+[data-held] .run-out {
+  animation-play-state: paused;
+}
+
 /* the strip of light a phone gets while the AI reads it */
 @keyframes read-sweep {
   0% {
@@ -578,6 +639,8 @@ details[open] > summary:is(.flex, .inline-flex)::after {
   animation: none;
 }
 
+/* less motion: everything named here and Tailwind's own loops stand still. Things that move by script ask
+   for the same setting themselves (useReducedMotion, matchMedia) */
 @media (prefers-reduced-motion: reduce) {
   .note-stick,
   .bob,
@@ -585,7 +648,17 @@ details[open] > summary:is(.flex, .inline-flex)::after {
   .rise,
   .read-sweep,
   .scan,
-  .attn {
+  .attn,
+  .bump,
+  .tilt,
+  [class*="animate-"] {
     animation: none !important;
+  }
+  /* the ring still says how far the hold is, in four steps instead of a sweep */
+  [data-holding] .hold-ring {
+    transition-timing-function: steps(4, end);
+  }
+  .run-out {
+    display: none;
   }
 }

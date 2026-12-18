@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/util/format";
+import { Count } from "@/components/ui/Count";
 import { useWaiting } from "@/lib/site/waiting";
 
 /**
@@ -9,16 +9,5 @@ import { useWaiting } from "@/lib/site/waiting";
  */
 export function WaitingCount({ side, className }: { side: "hub" | "employer"; className?: string }) {
   const n = useWaiting(side);
-  if (n <= 0) return null;
-  return (
-    <span
-      className={cn(
-        "tnum inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-alert px-1.5 text-xs font-medium leading-none text-white",
-        className,
-      )}
-    >
-      <span aria-hidden>{n > 9 ? "9+" : n}</span>
-      <span className="sr-only"> มี {n} เรื่องรอคุณ</span>
-    </span>
-  );
+  return <Count n={n} spoken={`มี ${n} เรื่องรอคุณ`} className={className} />;
 }

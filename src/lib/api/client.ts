@@ -35,6 +35,8 @@ export class ApiError extends Error {
     public code?: string,
     /** what the answer is about, when the server names it: the job that does this already */
     public id?: string,
+    /** the whole answer, for an error that carries more than words (the newer version of a project) */
+    public body?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -63,7 +65,7 @@ export const setRun = (id: string | null) => {
   run = id;
 };
 
-type Opts = { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal; headers?: Record<string, string> };
+type Opts = { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal; headers?: Record<string, string>; /** goes on after the page is closed (64 KB at most) */ keepalive?: boolean };
 
 export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   const token = getToken();
@@ -79,6 +81,7 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
       headers,
       body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
       signal: opts.signal,
+      keepalive: opts.keepalive,
     });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
@@ -91,7 +94,7 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }
   // Vercel answers an oversized body (over 4.5 MB) with its own non-JSON 413 page
-  if (!r.ok) throw new ApiError(r.status, j.error || (r.status === 413 ? "ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้" : `เกิดข้อผิดพลาด (HTTP ${r.status})`), j.code, j.id);
+  if (!r.ok) throw new ApiError(r.status, j.error || (r.status === 413 ? "ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้" : `เกิดข้อผิดพลาด (HTTP ${r.status})`), j.code, j.id, j);
   return j as T;
 }
 

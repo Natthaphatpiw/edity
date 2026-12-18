@@ -144,7 +144,7 @@ export async function forget(id: string) {
 /** the creator does not want it any more: what still runs for it stops using credits */
 export async function discard(v: RunView) {
   await forget(v.run.id);
-  for (const j of v.jobs) if (j.status === "queued" || j.status === "running") void api(`/v1/ai/jobs/${encodeURIComponent(j.id)}`, { method: "DELETE" }).catch(() => undefined);
+  for (const j of v.jobs) if (j.status === "queued" || j.status === "running") void api(`/v1/ai/jobs/${encodeURIComponent(j.id)}`, { method: "DELETE", keepalive: true }).catch(() => undefined);
 }
 
 /* ---------------- how it stands ---------------- */

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Duo } from "@/components/ui/Duo";
+import { press } from "@/components/ui/Button";
 import { cn } from "@/lib/util/format";
 import { useWaitingRefresh } from "@/lib/site/waiting";
 import { Dropdown, menuRow } from "./Dropdown";
@@ -32,7 +33,8 @@ function NavLinksView({ path }: { path: string | null }) {
             href={n.href}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "inline-flex h-12 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[0.9375rem] transition-colors",
+              "inline-flex h-12 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[0.9375rem]",
+              press,
               on ? "bg-ink font-medium text-white" : "text-n-700 hover:bg-white hover:text-ink",
             )}
           >
@@ -50,7 +52,7 @@ export function MenuButton() {
   const path = usePathname();
   return (
     <div className="nav:hidden">
-      <Dropdown label="เมนู" button={<Menu size={20} />} buttonClassName="grid size-12 place-items-center rounded-full bg-white shadow-note transition-colors hover:bg-n-50">
+      <Dropdown label="เมนู" button={<Menu size={20} />} buttonClassName={cn("grid size-12 place-items-center rounded-full bg-white shadow-note hover:bg-n-50", press)}>
         {() => (
           <nav aria-label="เมนูหลัก" className="grid gap-0.5">
             {[...NAV, ...MORE].map((n) => (
