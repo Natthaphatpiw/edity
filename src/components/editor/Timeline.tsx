@@ -72,6 +72,7 @@ import {
 } from "./actions";
 import { IconButton, Kbd, cx, fmtTime, keyLabel, useMod } from "./ui";
 import { findAnyLibraryItem } from "@/lib/library/online";
+import { press } from "@/components/ui/Button";
 
 const HEADER_DESKTOP = 148;
 const HEADER_COMPACT = 78;
@@ -924,7 +925,8 @@ function Act({
       aria-label={name}
       title={keys ? `${name} (${keyLabel(keys, mod)})` : name}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center transition-colors active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 dock:[&_svg]:size-4 short:[&_svg]:size-4",
+        press,
+        "inline-flex shrink-0 items-center justify-center disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 dock:[&_svg]:size-4 short:[&_svg]:size-4",
         "h-15 min-w-17 flex-col gap-1 rounded-2xl px-2 text-xs dock:h-9 dock:min-w-9 dock:flex-row dock:gap-1.5 dock:rounded-full dock:text-sm short:h-11 short:min-w-11 short:flex-row short:rounded-full",
         quiet ? "dock:px-0" : late ? "dock:px-2.5 dock:2xl:px-3.5" : "dock:px-2.5 dock:xl:px-3.5",
         danger ? "bg-bad-tint text-bad hover:bg-bad/15" : strong ? "bg-ed-text text-white hover:bg-n-700" : "bg-n-100 text-ed-text hover:bg-n-200",

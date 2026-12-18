@@ -252,10 +252,6 @@ export function ErrorLine({ error, onRetry }: { error: string; onRetry?: () => v
   );
 }
 
-export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-2xl bg-ink/5", className)} />;
-}
-
 /** one line saying what an admin changed */
 export function describeAction(a: { action: string; detail: Record<string, unknown> }) {
   const d = a.detail;

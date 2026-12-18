@@ -23,6 +23,7 @@ import { cn } from "@/lib/util/format";
 import { CreditsNotice, SignInNotice } from "./SignInNotice";
 import { useSignedIn } from "@/lib/api/session";
 import { takeChat } from "@/lib/studio/handoff";
+import { press } from "@/components/ui/Button";
 
 const FIRST_PROMPTS = [
   "ตัดต่อคลิปรีวิวน้ำหอมอันนี้ให้ดูน่าสนใจหน่อย สำหรับกลุ่มวัยรุ่นที่ชอบน้ำหอม",
@@ -285,7 +286,7 @@ export function AIChat({ inputRef }: { inputRef?: RefObject<HTMLTextAreaElement 
                 disabled={!input.trim()}
                 aria-label="ส่ง"
                 title="ส่ง"
-                className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sky-deep text-white transition-[background-color,transform] hover:bg-sky-ink active:scale-95 disabled:opacity-30"
+                className={cn("ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sky-deep text-white hover:bg-sky-ink disabled:opacity-30", press)}
               >
                 <ArrowUp size={18} strokeWidth={2.5} />
               </button>

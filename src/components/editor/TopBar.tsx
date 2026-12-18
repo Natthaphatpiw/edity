@@ -7,6 +7,7 @@ import { useAssistant } from "@/lib/editor/assistant-store";
 import { ASPECT_SIZES, type AspectRatio } from "@/lib/editor/types";
 import { BRAND } from "@/lib/brand";
 import { btn, cx, keyLabel, useMod } from "./ui";
+import { press } from "@/components/ui/Button";
 
 /** the project's frame shape, as one compact menu under the player */
 export function AspectSelect({ className }: { className?: string }) {
@@ -31,7 +32,7 @@ export function AspectSelect({ className }: { className?: string }) {
   );
 }
 
-const round = "grid size-11 shrink-0 place-items-center rounded-full bg-white text-ed-text shadow-raise transition-colors hover:bg-raise-hover active:scale-[0.97] disabled:pointer-events-none disabled:text-n-400 short:size-10";
+const round = `grid size-11 shrink-0 place-items-center rounded-full bg-white text-ed-text shadow-raise hover:bg-raise-hover ${press} disabled:pointer-events-none disabled:text-n-400 short:size-10`;
 
 function RoundButton({ label, keys, className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; keys: string }) {
   const mod = useMod();

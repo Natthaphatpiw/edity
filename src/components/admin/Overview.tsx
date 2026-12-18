@@ -5,7 +5,8 @@ import { useApi } from "@/lib/api/hooks";
 import type { AdminDay, AdminOverview } from "@/lib/api/types";
 import { AdminPage } from "./AdminShell";
 import { DailyChart } from "./DailyChart";
-import { ErrorLine, Nothing, Panel, PanelLink, RangePicker, ShareBar, Skeleton, Stat, Stats, StatusBadge, TableBox, baht, bytes, kindLabel, num, thb, usd, useDays } from "./ui";
+import { ErrorLine, Nothing, Panel, PanelLink, RangePicker, ShareBar, Stat, Stats, StatusBadge, TableBox, baht, bytes, kindLabel, num, thb, usd, useDays } from "./ui";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const PAID = "var(--viz-1)";
 const TRIAL = "var(--viz-2)";

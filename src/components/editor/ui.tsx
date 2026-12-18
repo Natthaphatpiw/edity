@@ -2,6 +2,7 @@
 
 import { useRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { fmtClock } from "@/lib/editor/timescale";
+import { press } from "@/components/ui/Button";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -40,7 +41,8 @@ export function IconButton({
       aria-pressed={active === undefined ? undefined : active}
       title={keys ? `${label} (${keyLabel(keys, mod)})` : label}
       className={cx(
-        "grid h-8 min-w-10 shrink-0 place-items-center rounded-full px-1.5 transition-colors disabled:pointer-events-none disabled:opacity-35 pointer-coarse:h-11 pointer-coarse:min-w-11 mouse:min-w-8",
+        "grid h-8 min-w-10 shrink-0 place-items-center rounded-full px-1.5 disabled:pointer-events-none disabled:opacity-35 pointer-coarse:h-11 pointer-coarse:min-w-11 mouse:min-w-8",
+        press,
         active ? "bg-ed-text text-white" : "text-n-700 hover:bg-n-100 hover:text-ed-text",
         className,
       )}
@@ -216,11 +218,11 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cx(
-        "relative h-5 w-9 shrink-0 rounded-full transition-colors before:absolute before:-inset-2.5 before:content-['']",
-        checked ? "bg-ed-accent" : "bg-n-300",
+        "group relative h-5 w-9 shrink-0 rounded-full transition-colors before:absolute before:-inset-2.5 before:content-['']",
+        checked ? "bg-ed-accent active:bg-n-700" : "bg-n-300 active:bg-n-400",
       )}
     >
-      <span className={cx("absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform", checked && "translate-x-4")} />
+      <span className={cx("absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[translate,scale] duration-150 motion-safe:group-active:scale-90", checked && "translate-x-4")} />
     </button>
   );
 }
@@ -233,7 +235,8 @@ export function Chip({ active, onClick, children, disabled }: { active?: boolean
       disabled={disabled}
       aria-pressed={active === undefined ? undefined : active}
       className={cx(
-        "min-h-8 rounded-full px-3 py-1 text-xs transition-colors disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        "min-h-8 rounded-full px-3 py-1 text-xs disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        press,
         active ? "bg-ed-text font-medium text-white" : "bg-n-100 text-n-700 hover:bg-n-200 hover:text-ed-text",
       )}
     >
@@ -256,7 +259,8 @@ export function Tabs<T extends string>({ value, options, onChange, label }: { va
             aria-selected={on}
             onClick={() => onChange(o.value)}
             className={cx(
-              "min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-xs transition-colors pointer-coarse:min-h-11 pointer-coarse:px-4 pointer-coarse:text-sm",
+              "min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-xs pointer-coarse:min-h-11 pointer-coarse:px-4 pointer-coarse:text-sm",
+              press,
               on ? "bg-ed-text font-medium text-white" : "text-n-700 hover:bg-n-100 hover:text-ed-text",
             )}
           >
@@ -278,10 +282,11 @@ export function Kbd({ children }: { children: ReactNode }) {
 }
 
 /** buttons the editor shares: one ink pill for the main action of an area, a line button for the rest */
+const pill = `inline-flex items-center justify-center gap-1.5 rounded-full text-sm ${press} disabled:pointer-events-none disabled:opacity-40`;
 export const btn = {
-  ink: "inline-flex items-center justify-center gap-1.5 rounded-full bg-ed-text px-4 text-sm font-semibold text-white transition-colors hover:bg-n-700 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
-  line: "inline-flex items-center justify-center gap-1.5 rounded-full bg-n-100 px-3.5 text-sm font-medium text-ed-text transition-colors hover:bg-n-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
-  sky: "inline-flex items-center justify-center gap-1.5 rounded-full bg-note-sky px-3.5 text-sm font-semibold text-sky-ink transition-colors hover:bg-sky-2/70 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
+  ink: `${pill} bg-ed-text px-4 font-semibold text-white hover:bg-n-700`,
+  line: `${pill} bg-n-100 px-3.5 font-medium text-ed-text hover:bg-n-200`,
+  sky: `${pill} bg-note-sky px-3.5 font-semibold text-sky-ink hover:bg-sky-2/70`,
 };
 
 /** a quiet text action in a section header ("reset", "clear"); grows to a 40px target on phones */

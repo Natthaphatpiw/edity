@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { Tag } from "@/components/ui/Card";
 import { inputClass } from "@/components/workspace/form";
 import { AdminPage } from "./AdminShell";
-import { ErrorLine, PlanBadge, RangePicker, Select, Skeleton, StatusBadge, ago, baht, num, thb, useDays } from "./ui";
+import { ErrorLine, PlanBadge, RangePicker, Select, StatusBadge, ago, baht, num, thb, useDays } from "./ui";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const PAGE = 50;
 const SORTS = [

@@ -12,10 +12,11 @@ import { cn } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Mark } from "@/components/ui/Marks";
 import { AdminPage } from "../AdminShell";
-import { ago, baht, dateTime, ErrorLine, Nothing, Panel, Skeleton, Stat, Stats } from "../ui";
+import { ago, baht, dateTime, ErrorLine, Nothing, Panel, Stat, Stats } from "../ui";
 import { ConfirmPayment, PayPayout, RefundPayment, RejectPayment, SettleDispute, VoidPayout } from "./dialogs";
 import { OrderLook } from "./OrderLook";
 import { Royalties } from "./Royalties";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const MODE: Record<PaymentMode, string> = {
   auto: "สลิปตรวจกับธนาคารอัตโนมัติ ที่ขึ้นตรงนี้คือสลิปที่ระบบตัดสินเองไม่ได้",

@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Loader2 } from "lucide-react";
+import { Check } from "lucide-react";
 import {
   IMAGE_STUDIO_ASPECTS,
   IMAGE_STUDIO_STYLES,
@@ -35,6 +35,8 @@ import { chipClass, Options, Segmented } from "@/components/ui/Pick";
 import { SaveBar } from "@/components/ui/SaveBar";
 import { areaClass, Empty } from "@/components/workspace/form";
 import { cn } from "@/lib/util/format";
+import { Spinner } from "@/components/ui/Spinner";
+import { useUndo } from "@/components/ui/Toast";
 
 type StudioImage = ShelfImage & { previewUrl: string };
 
@@ -162,6 +164,7 @@ export function AIImageStudio({
 
   const uploadRef = useRef<HTMLInputElement>(null);
   const shelfRef = useRef<HTMLElement>(null);
+  const { offer } = useUndo();
   /** every preview URL made here, released when the picture leaves or the studio closes */
   const urls = useRef(new Map<string, string>());
   const withUrl = (img: ShelfImage): StudioImage => {
@@ -329,6 +332,8 @@ export function AIImageStudio({
   };
 
   const remove = (img: StudioImage) => {
+    const at = gallery.indexOf(img);
+    const picked = pickedForStudio.has(img.id);
     setGallery((cur) => cur.filter((g) => g.id !== img.id));
     setPickedForStudio((cur) => {
       const next = new Set(cur);
@@ -336,12 +341,21 @@ export function AIImageStudio({
       return next;
     });
     if (selectedId === img.id) setSelectedId(null);
-    const u = urls.current.get(img.id);
-    if (u) {
-      URL.revokeObjectURL(u);
-      urls.current.delete(img.id);
-    }
-    void dropShelf(img.id);
+    offer("ลบภาพแล้ว", {
+      commit: async () => {
+        const u = urls.current.get(img.id);
+        if (u) {
+          URL.revokeObjectURL(u);
+          urls.current.delete(img.id);
+        }
+        await dropShelf(img.id);
+      },
+      back: () => {
+        setGallery((cur) => [...cur.slice(0, at), img, ...cur.slice(at)]);
+        if (picked) setPickedForStudio((cur) => new Set(cur).add(img.id));
+        setSelectedId(img.id);
+      },
+    });
   };
 
   const downloadImage = (img: StudioImage) => {
@@ -565,7 +579,7 @@ export function AIImageStudio({
       {stopped && !busy && <ToolStopped stopped={stopped} asked={stopped.ask.words} onAgain={() => void drawings.again()} onLeave={() => drawings.giveUp()} />}
       {busy ? (
         <div className="flex min-h-12 w-full items-center gap-3 pl-2" role="status">
-          <Loader2 size={20} className="shrink-0 animate-spin text-ink motion-reduce:animate-none" aria-hidden />
+          <Spinner size={20} className="text-ink" />
           <div className="min-w-0 flex-1">
             <p className="font-medium">{going?.resumed ? "กำลังทำภาพที่ค้างไว้ต่อ" : (going ? going.ask.editedFrom : editing) ? "กำลังแก้ภาพ" : "กำลังวาดภาพ"}</p>
             {going?.resumed && <p className="truncate text-sm text-ink-2">{going.ask.words}</p>}

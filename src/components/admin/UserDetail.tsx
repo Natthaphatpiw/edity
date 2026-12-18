@@ -20,7 +20,7 @@ import {
   Panel,
   STATUS_LABEL,
   ShareBar,
-  Skeleton,
+  
   Stat,
   Stats,
   StatusBadge,
@@ -37,6 +37,8 @@ import {
   thb,
   usd,
 } from "./ui";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useSubmit } from "@/lib/util/use-submit";
 
 const STATUS_HELP: Record<UserStatus, string> = {
   standard: "ใช้ AI แล้วหักเครดิตตามต้นทุนจริง",
@@ -219,25 +221,14 @@ export function UserDetail() {
 
 type FormProps = { user: AdminUserRow; onDone: (u: AdminUserRow) => void };
 
-function useSubmit(onDone: (u: AdminUserRow) => void) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+function useChange(onDone: (u: AdminUserRow) => void) {
+  const submit = useSubmit();
   const [ok, setOk] = useState<string | null>(null);
   const run = async (fn: () => Promise<{ user: AdminUserRow }>, done: string) => {
-    setBusy(true);
-    setErr(null);
     setOk(null);
-    try {
-      const r = await fn();
-      onDone(r.user);
-      setOk(done);
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    if (await submit.run(async () => onDone((await fn()).user))) setOk(done);
   };
-  return { busy, err, ok, run, clear: () => (setErr(null), setOk(null)) };
+  return { busy: submit.busy, button: submit.button, err: submit.error, ok, run, clear: () => (submit.setError(null), setOk(null)) };
 }
 
 function Feedback({ err, ok }: { err: string | null; ok: string | null }) {
@@ -264,7 +255,7 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
   const [paid, setPaid] = useState("");
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const s = useSubmit(onDone);
+  const s = useChange(onDone);
   const n = Math.floor(Number(amount));
   const money = parseBaht(paid);
   const valid = Number.isFinite(n) && n > 0 && n <= 1_000_000 && money !== null;
@@ -369,8 +360,8 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
               ) : null}
             </p>
             <div className="mt-3 flex gap-2">
-              <Button type="submit" size="sm" disabled={s.busy} variant={mode === "take" ? "danger" : "ink"}>
-                {s.busy ? "กำลังบันทึก…" : "ยืนยัน"}
+              <Button type="submit" size="sm" {...s.button} variant={mode === "take" ? "danger" : "ink"}>
+                ยืนยัน
               </Button>
               <Button size="sm" variant="quiet" onClick={() => setConfirming(false)}>
                 ยกเลิก
@@ -390,7 +381,7 @@ function CreditForm({ user, onDone, packs }: FormProps & { packs: CreditPack[] }
 
 function StatusForm({ user, onDone }: FormProps) {
   const [pick, setPick] = useState<UserStatus>(user.status);
-  const s = useSubmit(onDone);
+  const s = useChange(onDone);
   const dirty = pick !== user.status;
   return (
     <Panel title="สถานะการใช้ AI" sub="เปลี่ยนแล้วมีผลกับงานถัดไปทันที">
@@ -417,8 +408,8 @@ function StatusForm({ user, onDone }: FormProps) {
             text: STATUS_HELP[k],
           }))}
         />
-        <Button type="submit" disabled={!dirty || s.busy} variant={pick === "suspended" && dirty ? "danger" : "ink"}>
-          {s.busy ? "กำลังบันทึก…" : dirty ? `เปลี่ยนเป็น ${STATUS_LABEL[pick]}` : "บันทึกสถานะ"}
+        <Button type="submit" {...s.button} disabled={!dirty} variant={pick === "suspended" && dirty ? "danger" : "ink"}>
+          {dirty ? `เปลี่ยนเป็น ${STATUS_LABEL[pick]}` : "บันทึกสถานะ"}
         </Button>
         <Feedback err={s.err} ok={s.ok} />
       </form>
@@ -435,7 +426,7 @@ function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
   const [days, setDays] = useState("30");
   const [forever, setForever] = useState(false);
   const [paid, setPaid] = useState("");
-  const s = useSubmit(onDone);
+  const s = useChange(onDone);
   const d = Math.floor(Number(days));
   const validDays = forever || (Number.isFinite(d) && d >= 1 && d <= 3650);
   const label = plan === "pro" ? (forever ? "ให้ Pro ไม่มีวันหมดอายุ" : `ให้ Pro ${num(d || 0)} วัน`) : "เปลี่ยนเป็นแพ็กเกจฟรี";
@@ -513,8 +504,8 @@ function PlanForm({ user, onDone, pro }: FormProps & { pro?: PlanInfo }) {
             />
           </label>
         )}
-        <Button type="submit" disabled={!canSave || s.busy}>
-          {s.busy ? "กำลังบันทึก…" : label}
+        <Button type="submit" {...s.button} disabled={!canSave}>
+          {label}
         </Button>
         <Feedback err={s.err} ok={s.ok} />
       </form>

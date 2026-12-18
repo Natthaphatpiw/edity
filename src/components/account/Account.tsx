@@ -23,10 +23,13 @@ import { Star } from "@/components/ui/Star";
 import { TemplateTile } from "@/components/templates/TemplateTile";
 import { Initial } from "@/components/shell/AccountButton";
 import { CreditsSection } from "./Credits";
-import { ListSkeleton } from "@/components/home/Sections";
-import { areaClass, Empty, Field, inputClass, Switch } from "@/components/workspace/form";
+import { areaClass, Empty, Field, inputClass, LiveSwitch, SaveNote } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { useWaiting } from "@/lib/site/waiting";
+import { ListSkeleton } from "@/components/ui/Skeleton";
+import { HoldButton } from "@/components/ui/HoldButton";
+import { sayProblem, useUndo } from "@/components/ui/Toast";
+import { useSubmit } from "@/lib/util/use-submit";
 
 const SECTIONS = [
   ["credits", "เครดิต"],
@@ -124,8 +127,8 @@ export function Account() {
 
 /* ---------------- what waits for this person on each side ---------------- */
 function WaitingRows() {
-  const hub = useWaiting("hub");
-  const employer = useWaiting("employer");
+  const hub = useWaiting("hub") ?? 0;
+  const employer = useWaiting("employer") ?? 0;
   if (hub <= 0 && employer <= 0) return null;
   return (
     <ul aria-label="งานที่รอคุณ" className="card mt-5 divide-y divide-line-2 !py-1.5">
@@ -169,31 +172,27 @@ function top(rec: Record<string, number>, labels: Record<string, string>) {
 
 function MemorySection() {
   const { data: mem, setData, loading, error } = useApi<CreatorMemory>("/v1/me/memory");
-  const [confirmForget, setConfirmForget] = useState(false);
-  const [switching, setSwitching] = useState(false);
-
-  const setEnabled = async (enabled: boolean) => {
-    if (!mem) return;
-    setSwitching(true);
-    setData({ ...mem, enabled });
-    try {
-      setData(await api<CreatorMemory>("/v1/me/memory/enabled", { method: "PUT", body: { enabled } }));
-    } catch {
-      setData(mem);
-    } finally {
-      setSwitching(false);
-    }
-  };
+  const forgetting = useSubmit();
+  // deleted, and it can still be brought back
+  const [gone, setGone] = useState<string[]>([]);
+  const { offer } = useUndo();
+  const styles = (mem?.styles ?? []).filter((s) => !gone.includes(s.id));
 
   const patchStyle = async (id: string, body: { name?: string; isDefault?: boolean }) => {
-    const m = await api<CreatorMemory>(`/v1/me/memory/styles/${id}`, { method: "PATCH", body });
-    setData(m);
+    try {
+      setData(await api<CreatorMemory>(`/v1/me/memory/styles/${id}`, { method: "PATCH", body }));
+    } catch (e) {
+      sayProblem(`บันทึกสไตล์ไม่สำเร็จ (${(e as Error).message})`);
+    }
   };
-  const deleteStyle = async (id: string) => setData(await api<CreatorMemory>(`/v1/me/memory/styles/${id}`, { method: "DELETE" }));
-  const forget = async () => {
-    setData(await api<CreatorMemory>("/v1/me/memory", { method: "DELETE" }));
-    setConfirmForget(false);
+  const deleteStyle = (s: StyleProfile) => {
+    offer(`ลบสไตล์ “${s.name}” แล้ว`, {
+      commit: async () => setData(await api<CreatorMemory>(`/v1/me/memory/styles/${s.id}`, { method: "DELETE", keepalive: true })),
+      back: () => setGone((l) => l.filter((id) => id !== s.id)),
+    });
+    setGone((l) => [...l, s.id]);
   };
+  const forget = () => forgetting.run(async () => setData(await api<CreatorMemory>("/v1/me/memory", { method: "DELETE" })));
 
   const habits = mem
     ? ([
@@ -225,10 +224,9 @@ function MemorySection() {
         ) : mem ? (
           <>
             <div className="mt-4 border-t border-line-2 pt-3.5">
-              <Switch
+              <LiveSwitch
                 checked={mem.enabled}
-                disabled={switching}
-                onChange={(v) => void setEnabled(v)}
+                onSave={async (enabled) => setData(await api<CreatorMemory>("/v1/me/memory/enabled", { method: "PUT", body: { enabled } }))}
                 label="ให้ AI ใช้ความจำตอนตัดคลิป"
                 sub={
                   mem.enabled
@@ -240,21 +238,16 @@ function MemorySection() {
             <NotesEditor notes={mem.notes} onSaved={setData} dim={!mem.enabled} />
             {(mem.styles.length > 0 || mem.notes.length > 0 || mem.habits.edits > 0) && (
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-2 pt-3.5">
-                {confirmForget ? (
-                  <>
-                    <span className="mr-1 text-sm">ลบทุกอย่างที่จำไว้?</span>
-                    <Button variant="delete" size="sm" onClick={() => void forget()}>
-                      ลบทั้งหมด
-                    </Button>
-                    <Button variant="line" size="sm" onClick={() => setConfirmForget(false)}>
-                      ไม่ลบ
-                    </Button>
-                  </>
-                ) : (
-                  <Button variant="danger" size="sm" onClick={() => setConfirmForget(true)}>
-                    ให้ลืมทั้งหมด
-                  </Button>
-                )}
+                <HoldButton
+                  busy={forgetting.busy}
+                  error={forgetting.error}
+                  ask={{ title: "ให้ AI ลืมทั้งหมด", text: "กฎ สไตล์ และสิ่งที่สังเกตได้จะถูกลบหมด กู้คืนไม่ได้", yes: "ลบทั้งหมด" }}
+                  onConfirm={forget}
+                >
+                  กดค้างเพื่อให้ลืมทั้งหมด
+                </HoldButton>
+                <p className="text-sm text-ink-2">ลบแล้วกู้คืนไม่ได้</p>
+                <Problem className="w-full">{forgetting.error}</Problem>
               </div>
             )}
           </>
@@ -265,7 +258,7 @@ function MemorySection() {
         <>
           <Card as="div" className={cn(!mem.enabled && "opacity-60")}>
             <CardHead as="h3" title="สไตล์จากคลิปตัวอย่าง" />
-            {mem.styles.length === 0 ? (
+            {styles.length === 0 ? (
               <p className="mt-2 max-w-[56ch] text-sm text-ink-2">
                 ยังไม่มีสไตล์ที่บันทึกไว้ ส่งคลิปต้นแบบใน{" "}
                 <Link href="/studio" className="font-medium text-sky-deep hover:text-ink hover:underline">
@@ -275,8 +268,8 @@ function MemorySection() {
               </p>
             ) : (
               <ul className="mt-1 divide-y divide-line-2">
-                {mem.styles.map((s) => (
-                  <StyleRow key={s.id} s={s} onPatch={(b) => void patchStyle(s.id, b)} onDelete={() => void deleteStyle(s.id)} />
+                {styles.map((s) => (
+                  <StyleRow key={s.id} s={s} onPatch={(b) => void patchStyle(s.id, b)} onDelete={() => deleteStyle(s)} />
                 ))}
               </ul>
             )}
@@ -385,22 +378,22 @@ function StyleRow({ s, onPatch, onDelete }: { s: StyleProfile; onPatch: (b: { na
 
 function NotesEditor({ notes, onSaved, dim }: { notes: string[]; onSaved: (m: CreatorMemory) => void; dim: boolean }) {
   const [text, setText] = useState(notes.join("\n"));
-  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const save = useSubmit();
   const [seen, setSeen] = useState(notes);
   if (seen !== notes) {
     setSeen(notes);
     setText(notes.join("\n"));
   }
   const dirty = text.trim() !== notes.join("\n").trim();
-  const save = async () => {
-    setState("saving");
-    const m = await api<CreatorMemory>("/v1/me/memory/notes", {
-      method: "PUT",
-      body: { notes: text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 20) },
-    });
-    onSaved(m);
-    setState("saved");
-  };
+  const send = () =>
+    save.run(async () =>
+      onSaved(
+        await api<CreatorMemory>("/v1/me/memory/notes", {
+          method: "PUT",
+          body: { notes: text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 20) },
+        }),
+      ),
+    );
   return (
     <div className={cn("mt-3.5 border-t border-line-2 pt-4", dim && "opacity-60")}>
       <label htmlFor="my-rules" className="font-medium">
@@ -410,23 +403,16 @@ function NotesEditor({ notes, onSaved, dim }: { notes: string[]; onSaved: (m: Cr
       <textarea
         id="my-rules"
         value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setState("idle");
-        }}
+        onChange={(e) => setText(e.target.value)}
         rows={5}
         className={cn(areaClass, "mt-2.5 block resize-y")}
         placeholder="ยังไม่มีกฎ พิมพ์ได้เลย"
       />
-      <div className="mt-3 flex items-center gap-3">
-        <Button size="sm" disabled={!dirty || state === "saving"} onClick={() => void save()}>
-          {state === "saving" ? "กำลังบันทึก…" : "บันทึกกฎ"}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button size="sm" {...save.button} disabled={!dirty} onClick={() => void send()}>
+          บันทึกกฎ
         </Button>
-        {state === "saved" && !dirty && (
-          <span role="status" className="flex items-center gap-1.5 text-sm text-ink-2">
-            <Mark kind="tick" className="h-4 w-4 text-good" /> บันทึกแล้ว
-          </span>
-        )}
+        <SaveNote beside state={save.note} error={save.error} />
       </div>
     </div>
   );
@@ -568,18 +554,14 @@ function OrdersSection({ userId }: { userId: string }) {
 function ProfileSection({ user, creator }: { user: User; creator: CreatorProfile | null }) {
   const setProfile = useSession((s) => s.setProfile);
   const [name, setName] = useState(user.name);
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const submit = useSubmit();
 
-  const save = async (e: React.FormEvent) => {
+  const save = (e: React.FormEvent) => {
     e.preventDefault();
-    setState("saving");
-    try {
+    void submit.run(async () => {
       const res = await api<{ user: User; creator?: CreatorProfile }>("/v1/auth/me", { method: "PATCH", body: { name: name.trim() || user.name } });
       setProfile(res.user, res.creator ?? creator);
-      setState("saved");
-    } catch {
-      setState("error");
-    }
+    });
   };
 
   const published = creator?.status === "published";
@@ -588,21 +570,12 @@ function ProfileSection({ user, creator }: { user: User; creator: CreatorProfile
       <CardHead id="profile-h" title="โปรไฟล์" sub="บัญชีเดียวเป็นได้ทั้งครีเอเตอร์และนายจ้าง ไม่ต้องเลือกอย่างใดอย่างหนึ่ง" />
       <form onSubmit={save} className="mt-4 flex flex-wrap items-end gap-2.5">
         <Field label="ชื่อที่แสดง" className="min-w-[200px] max-w-[420px] flex-1">
-          <input value={name} onChange={(e) => { setName(e.target.value); setState("idle"); }} maxLength={60} className={inputClass} />
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={inputClass} />
         </Field>
-        <Button type="submit" variant="line" disabled={state === "saving" || name.trim() === user.name}>
-          {state === "saving" ? "กำลังบันทึก…" : "บันทึกชื่อ"}
+        <Button type="submit" variant="line" {...submit.button} disabled={name.trim() === user.name}>
+          บันทึกชื่อ
         </Button>
-        {state === "saved" && (
-          <span role="status" className="flex min-h-12 items-center gap-1.5 text-sm text-ink-2">
-            <Mark kind="tick" className="h-4 w-4 text-good" /> บันทึกแล้ว
-          </span>
-        )}
-        {state === "error" && (
-          <span role="alert" className="flex min-h-12 items-center text-sm text-bad">
-            บันทึกไม่สำเร็จ ลองอีกครั้ง
-          </span>
-        )}
+        <SaveNote beside state={submit.note} error={submit.error} />
       </form>
 
       <div className="mt-4 divide-y divide-line-2 border-t border-line-2">

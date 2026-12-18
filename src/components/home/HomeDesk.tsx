@@ -14,6 +14,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { CardHead, MoreLink } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
 import { Star } from "@/components/ui/Star";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const MAX_CLIPS = 6;
 
@@ -172,7 +173,7 @@ function NextUp() {
       {!data && !error ? (
         <div className="mt-3 space-y-2" aria-busy="true">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-14 animate-pulse rounded-xl bg-n-100" />
+            <Skeleton key={i} className="h-14 rounded-xl" />
           ))}
         </div>
       ) : next.length ? (

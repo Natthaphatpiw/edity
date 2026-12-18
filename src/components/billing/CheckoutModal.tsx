@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
 import { useApi } from "@/lib/api/hooks";
 import { uploadDocument } from "@/lib/api/media";
@@ -22,11 +22,12 @@ import type { PaymentCatalog, PaymentKind, PaymentOrder } from "@/lib/api/types"
 import { useCheckout, type CheckoutTarget } from "@/lib/billing/checkout-store";
 import { cn } from "@/lib/util/format";
 import { encodeQrMatrix } from "@/lib/util/qr";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink, press } from "@/components/ui/Button";
 import { IconTile } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
 import { Star } from "@/components/ui/Star";
 import { Modal, Problem } from "@/components/workspace/Modal";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const baht = (n: number) => `${n.toLocaleString("th-TH")} บาท`;
 type Paid = { payment: PaymentOrder; credits: number; plan: string };
@@ -196,18 +197,23 @@ function Checkout({ target, close }: { target: CheckoutTarget; close: () => void
       ) : catalog.error ? (
         <Problem>{catalog.error}</Problem>
       ) : !catalog.data ? (
-        <p className="py-8 text-center text-sm text-ink-2" role="status">
-          กำลังเปิดรายการ…
-        </p>
+        choosing ? (
+          <div className="grid grid-cols-2 gap-2.5" aria-busy="true" aria-label="กำลังเปิดรายการ">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-23 rounded-2xl" />
+            ))}
+            <Skeleton className="col-span-2 h-28 rounded-2xl" />
+          </div>
+        ) : (
+          <PaySkeleton />
+        )
       ) : mode === "closed" ? (
         <p>ตอนนี้ Edity ยังไม่เปิดรับชำระเงิน เปิดเมื่อไรปุ่มนี้จะใช้ได้ทันที งานที่ทำค้างไว้ยังอยู่ครบ</p>
       ) : (
         <>
           {choosing && <Choices catalog={catalog.data} picked={payment} disabled={busy !== null} onPick={(k, i) => void start(k, i)} plan={user?.plan} />}
           {busy === "open" && !payment && (
-            <p className="flex items-center justify-center gap-2 py-8 text-sm text-ink-2" role="status">
-              <Loader2 size={16} className="animate-spin" /> กำลังสร้าง QR…
-            </p>
+            <PaySkeleton />
           )}
           {payment && <Pay payment={payment} busy={busy} onSlip={(f) => void sendSlip(f)} onTest={() => void send("test", {})} taxInvoice={catalog.data.taxInvoice} />}
         </>
@@ -221,7 +227,7 @@ function Choices({ catalog, picked, disabled, onPick, plan }: { catalog: Payment
   const pro = catalog.proPlan;
   const card = (on: boolean) =>
     cn(
-      "relative flex min-h-12 flex-col rounded-2xl border-[1.5px] bg-white p-4 text-left transition-[border-color,box-shadow] disabled:opacity-60",
+      `relative flex min-h-12 flex-col rounded-2xl border-[1.5px] bg-white p-4 text-left disabled:opacity-60 ${press}`,
       on ? "border-ink" : "border-line shadow-note hover:border-n-300",
     );
   const tick = (
@@ -256,6 +262,16 @@ function Choices({ catalog, picked, disabled, onPick, plan }: { catalog: Payment
   );
 }
 
+/** where the QR and the steps will stand */
+function PaySkeleton() {
+  return (
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-[216px_minmax(0,1fr)]" aria-busy="true" aria-label="กำลังสร้าง QR">
+      <Skeleton className="mx-auto aspect-square w-full max-w-[216px] rounded-2xl" />
+      <Skeleton className="h-40 rounded-2xl" />
+    </div>
+  );
+}
+
 function Pay({ payment: p, busy, onSlip, onTest, taxInvoice }: { payment: PaymentOrder; busy: string | null; onSlip: (f: File | undefined) => void; onTest: () => void; taxInvoice: boolean }) {
   const file = useRef<HTMLInputElement>(null);
   if (p.mode === "test")
@@ -265,8 +281,8 @@ function Pay({ payment: p, busy, onSlip, onTest, taxInvoice }: { payment: Paymen
         <p className="mt-0.5 text-n-700">
           {p.label} {baht(p.amountThb)}
         </p>
-        <Button className="mt-4 w-full" onClick={onTest} disabled={busy !== null}>
-          {busy === "slip" ? "กำลังบันทึก…" : "ทดลองว่าจ่ายแล้ว"}
+        <Button className="mt-4 w-full" onClick={onTest} busy={busy === "slip"}>
+          ทดลองว่าจ่ายแล้ว
         </Button>
       </div>
     );
@@ -298,9 +314,8 @@ function Pay({ payment: p, busy, onSlip, onTest, taxInvoice }: { payment: Paymen
           ))}
         </ol>
         <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => (onSlip(e.target.files?.[0]), (e.target.value = ""))} />
-        <Button className="mt-2.5 w-full" onClick={() => file.current?.click()} disabled={busy !== null}>
-          {busy === "slip" ? <Loader2 size={17} className="animate-spin" /> : <Duo name="upload" size={20} invert />}
-          {busy === "slip" ? "กำลังตรวจสลิป…" : "แนบสลิป"}
+        <Button className="mt-2.5 w-full" onClick={() => file.current?.click()} busy={busy === "slip"} disabled={busy !== null}>
+          <Duo name="upload" size={20} invert /> แนบสลิป
         </Button>
         {p.status === "rejected" && p.note && <Problem className="mt-3">สลิปก่อนหน้านี้ใช้ไม่ได้: {p.note}</Problem>}
         <p className="mt-3 text-sm text-ink-2">

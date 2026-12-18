@@ -6,7 +6,8 @@ import { ORDER_STATUS } from "@/lib/market/labels";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { Button } from "@/components/ui/Button";
 import { BY, ChatLines } from "../ChatLines";
-import { baht, dateTime, Skeleton } from "../ui";
+import { baht, dateTime } from "../ui";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 

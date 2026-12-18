@@ -5,6 +5,7 @@ import { Duo, type DuoName } from "@/components/ui/Duo";
 import { useAssistant } from "@/lib/editor/assistant-store";
 import { openColour } from "./actions";
 import { cx } from "./ui";
+import { press } from "@/components/ui/Button";
 
 /** the pages of the library panel */
 export type LibraryPage = "media" | "text" | "captions" | "audio" | "filters" | "size" | "stickers" | "effects" | "transitions" | "overlay" | "background" | "ai-image";
@@ -41,7 +42,8 @@ export const toolLabel = (page: LibraryPage) => TOOLS.find((t) => "page" in t &&
 
 const tile = (on: boolean) =>
   cx(
-    "flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs transition-colors active:scale-[0.97]",
+    "flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs",
+    press,
     on ? "bg-ed-text font-medium text-white" : "text-ed-text hover:bg-n-100",
   );
 

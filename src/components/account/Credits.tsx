@@ -8,8 +8,8 @@ import { cn, thDate } from "@/lib/util/format";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card, CardHead, Pair } from "@/components/ui/Card";
 import { LoadMore } from "@/components/ui/LoadMore";
-import { ListSkeleton } from "@/components/home/Sections";
 import { Problem } from "@/components/workspace/Modal";
+import { ListSkeleton } from "@/components/ui/Skeleton";
 
 const WHAT: Record<string, string> = {
   clip: "ให้ AI ตัดคลิป",

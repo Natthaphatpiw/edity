@@ -5,7 +5,7 @@
  * account's own styles, so the studio can cut with it. Authors put up one of their own styles with
  * a sample clip from their library; a paid one always shows what it looks like.
  */
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 import { api, signInHref } from "@/lib/api/client";
@@ -19,9 +19,13 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHead, IconTile, Row, Tag } from "@/components/ui/Card";
 import { Duo } from "@/components/ui/Duo";
 import { LoadMore } from "@/components/ui/LoadMore";
-import { areaClass, Chips, Empty, Field, inputClass, NumberInput, Switch } from "@/components/workspace/form";
+import { areaClass, Chips, Empty, Field, inputClass, NumberInput, Switch, focusFirstInvalid } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { RACK } from "./TemplateTile";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { HoldButton } from "@/components/ui/HoldButton";
+import { tooShort, useChecks } from "@/lib/util/checks";
+import { useSubmit } from "@/lib/util/use-submit";
 
 export function StylePacks() {
   const user = useSession((s) => s.user);
@@ -52,7 +56,7 @@ export function StylePacks() {
       ) : !data ? (
         <div className={RACK} aria-busy>
           {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="aspect-[9/16] animate-pulse rounded-2xl bg-ink/5" />
+            <Skeleton key={i} className="aspect-[9/16]" />
           ))}
         </div>
       ) : others.length === 0 ? (
@@ -164,20 +168,12 @@ function Sample({ url, label }: { url: string; label?: string }) {
 function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
   const user = useSession((s) => s.user);
   const openCheckout = useCheckout((s) => s.openCheckout);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const claim = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
+  const take = useSubmit();
+  const claim = () =>
+    take.run(async () => {
       await api(`/v1/style-packs/${p.id}/claim`, { method: "POST" });
       onGot();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
   const full = "w-full !px-3";
   return (
     <li className="flex flex-col">
@@ -214,8 +210,8 @@ function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
             เข้าสู่ระบบเพื่อรับสไตล์
           </ButtonLink>
         ) : p.price === 0 ? (
-          <Button size="sm" variant="line" className={full} disabled={busy} onClick={() => void claim()}>
-            {busy ? "กำลังเก็บ…" : "เก็บฟรี"}
+          <Button size="sm" variant="line" className={full} {...take.button} onClick={() => void claim()}>
+            เก็บฟรี
           </Button>
         ) : (
           <Button
@@ -227,7 +223,7 @@ function Pack({ pack: p, onGot }: { pack: StylePack; onGot: () => void }) {
             ซื้อ {baht(p.price)}
           </Button>
         )}
-        <Problem className="mt-2">{err}</Problem>
+        <Problem className="mt-2">{take.error}</Problem>
       </div>
     </li>
   );
@@ -245,40 +241,34 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
   const [after, setAfter] = useState(pack?.sampleAfter ?? "");
   const [before, setBefore] = useState(pack?.sampleBefore ?? "");
   const [live, setLive] = useState(pack ? pack.status === "published" : true);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const root = useRef<HTMLFormElement>(null);
+  const save = useSubmit();
+  const drop = useSubmit();
+  const busy = save.busy || drop.busy;
 
   const own = (mem.data?.styles ?? []).filter((s) => !s.packId);
-  const badPrice = price > 0 && (price < STYLE_PACK_PRICE.min || price > STYLE_PACK_PRICE.max);
-  const ready = (pack || styleId) && title.trim().length >= 3 && !badPrice && (price === 0 || !!after);
+  const c = useChecks({
+    style: !pack && !styleId && "เลือกสไตล์ที่จะแบ่งปันก่อน",
+    title: tooShort(title, 3),
+    price: price > 0 && (price < STYLE_PACK_PRICE.min || price > STYLE_PACK_PRICE.max) && `ราคาต้องเป็น 0 หรือ ${STYLE_PACK_PRICE.min} ถึง ${STYLE_PACK_PRICE.max} บาท`,
+    after: price > 0 && !after && "เลือกคลิปตัวอย่างก่อน คนซื้อดูจากคลิปนี้",
+  });
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
-    if (!ready) return;
-    setBusy(true);
-    setErr(null);
-    try {
+    c.showAll();
+    if (!c.ok) return focusFirstInvalid(root.current);
+    await save.run(async () => {
       const body = { title: title.trim(), description: description.trim(), price, sampleAfter: after, sampleBefore: before, publish: live, ...(pack ? {} : { styleProfileId: styleId }) };
       await api(pack ? `/v1/style-packs/${pack.id}` : "/v1/style-packs", { method: pack ? "PATCH" : "POST", body });
       onSaved();
-    } catch (x) {
-      setErr((x as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    }, "leave");
   };
-  const remove = async () => {
-    if (!pack) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      await api(`/v1/style-packs/${pack.id}`, { method: "DELETE" });
+  const remove = () =>
+    drop.run(async () => {
+      await api(`/v1/style-packs/${pack!.id}`, { method: "DELETE" });
       onSaved();
-    } catch (x) {
-      setErr((x as Error).message);
-      setBusy(false);
-    }
-  };
+    }, "leave");
 
   return (
     <Modal
@@ -287,20 +277,25 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
       onClose={onClose}
       footer={
         <>
-          {pack && (
-            <Button variant="danger" className="mr-auto" disabled={busy} onClick={() => void remove()}>
-              {pack.sales > 0 ? "หยุดแจกหรือขาย" : "ลบ"}
+          {pack && pack.sales > 0 && (
+            <Button variant="danger" className="mr-auto" {...drop.button} disabled={busy} onClick={() => void remove()}>
+              หยุดแจกหรือขาย
             </Button>
           )}
-          <Button type="submit" form="pack-form" disabled={busy || !ready}>
-            {busy ? "กำลังบันทึก…" : pack ? "บันทึก" : "เผยแพร่"}
+          {pack && !pack.sales && (
+            <HoldButton size="md" className="mr-auto" busy={drop.busy} error={drop.error} disabled={busy} onConfirm={remove} ask={{ title: "ลบสไตล์ที่แบ่งปัน", text: `“${pack.title}” จะหายไปจากหน้าเทมเพลต เอากลับมาไม่ได้ สไตล์ในบัญชีของคุณยังอยู่`, yes: "ลบ" }}>
+              กดค้างเพื่อลบ
+            </HoldButton>
+          )}
+          <Button type="submit" form="pack-form" {...save.button} disabled={busy}>
+            {pack ? "บันทึก" : "เผยแพร่"}
           </Button>
         </>
       }
     >
-      <form id="pack-form" onSubmit={(e) => void send(e)} className="grid grid-cols-1 gap-5">
+      <form id="pack-form" ref={root} noValidate onSubmit={(e) => void send(e)} className="grid grid-cols-1 gap-5">
         {!pack && (
-          <div>
+          <div data-invalid={c.error("style") ? "" : undefined}>
             <p className="text-sm font-medium">สไตล์ไหน</p>
             {mem.data && own.length === 0 ? (
               <p className="mt-1.5 text-sm text-ink-2">
@@ -323,29 +318,34 @@ function PackForm({ pack, onClose, onSaved }: { pack?: StylePack; onClose: () =>
                     if (s && !description) setDescription(s.dna.summary);
                   }}
                 />
+                {c.error("style") && (
+                  <p role="alert" className="mt-1 text-sm text-bad">
+                    {c.error("style")}
+                  </p>
+                )}
               </div>
             )}
           </div>
         )}
-        <Field label="ชื่อ">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} className={inputClass} placeholder="เช่น รีวิวน้ำหอม ตัดช้า โทนอุ่น" />
+        <Field label="ชื่อ" {...c.field("title")}>
+          <input {...c.input("title")} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} className={inputClass} placeholder="เช่น รีวิวน้ำหอม ตัดช้า โทนอุ่น" />
         </Field>
         <Field label="คลิปที่ได้เป็นแบบไหน" optional>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={400} className={areaClass} />
         </Field>
-        <Field label="ราคา" hint={`0 คือแจกฟรี หรือ ${STYLE_PACK_PRICE.min} ถึง ${STYLE_PACK_PRICE.max} บาท คุณได้รับ ${100 - FEES.stylePackPct}%`} error={badPrice ? `ราคาต้องเป็น 0 หรือ ${STYLE_PACK_PRICE.min} ถึง ${STYLE_PACK_PRICE.max} บาท` : null}>
-          <NumberInput value={priceText} onChange={setPrice} suffix="บาท" />
+        <Field label="ราคา" hint={`0 คือแจกฟรี หรือ ${STYLE_PACK_PRICE.min} ถึง ${STYLE_PACK_PRICE.max} บาท คุณได้รับ ${100 - FEES.stylePackPct}%`} {...c.field("price")}>
+          <NumberInput {...c.input("price")} value={priceText} onChange={setPrice} suffix="บาท" />
         </Field>
-        <Clips label="คลิปตัวอย่างที่ตัดด้วยสไตล์นี้" hint={price > 0 ? "จำเป็นเมื่อตั้งราคา คนซื้อดูจากคลิปนี้" : undefined} vids={vids} value={after} onChange={setAfter} />
+        <Clips error={c.error("after")} label="คลิปตัวอย่างที่ตัดด้วยสไตล์นี้" hint={price > 0 ? "จำเป็นเมื่อตั้งราคา คนซื้อดูจากคลิปนี้" : undefined} vids={vids} value={after} onChange={setAfter} />
         {after && <Clips label="คลิปก่อนตัด" hint="ไม่บังคับ ใส่แล้วคนเห็นความต่างชัดขึ้น" vids={vids} value={before} onChange={setBefore} />}
         {pack && <Switch checked={live} onChange={setLive} label="แสดงให้คนอื่นเห็น" />}
-        <Problem>{err}</Problem>
+        <Problem>{save.error ?? drop.error}</Problem>
       </form>
     </Modal>
   );
 }
 
-function Clips({ label, hint, vids, value, onChange }: { label: string; hint?: string; vids: ReturnType<typeof usePages<CreatorVideo>>; value: string; onChange: (url: string) => void }) {
+function Clips({ label, hint, error, vids, value, onChange }: { label: string; hint?: string; error?: string | null; vids: ReturnType<typeof usePages<CreatorVideo>>; value: string; onChange: (url: string) => void }) {
   const clips = vids.data?.items ?? [];
   const { more } = vids;
   return (
@@ -362,7 +362,7 @@ function Clips({ label, hint, vids, value, onChange }: { label: string; hint?: s
       ) : !vids.data ? (
         <div className="mt-1.5 flex gap-2.5 py-1.5" aria-busy="true" aria-label="กำลังโหลดคลิป">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="aspect-[9/16] w-18 animate-pulse rounded-xl bg-ink/5" />
+            <Skeleton key={i} className="aspect-[9/16] w-18 rounded-xl" />
           ))}
         </div>
       ) : clips.length === 0 ? (
@@ -391,12 +391,17 @@ function Clips({ label, hint, vids, value, onChange }: { label: string; hint?: s
           ))}
           {more.left && (
             <li className="flex shrink-0 items-center px-1">
-              <Button variant="line" size="sm" aria-disabled={more.busy} onClick={more.load}>
-                {more.busy ? "กำลังโหลด" : more.error ? "โหลดไม่ได้ ลองอีกครั้ง" : `ดูเพิ่ม (${more.shown} จาก ${more.total})`}
+              <Button variant="line" size="sm" busy={more.busy} onClick={more.load}>
+                {more.error ? "โหลดไม่ได้ ลองอีกครั้ง" : `ดูเพิ่ม (${more.shown} จาก ${more.total})`}
               </Button>
             </li>
           )}
         </ul>
+      )}
+      {error && (
+        <p role="alert" className="mt-1 text-sm text-bad">
+          {error}
+        </p>
       )}
     </div>
   );

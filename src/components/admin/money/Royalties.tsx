@@ -7,8 +7,9 @@ import { FEES, type AdminRoyalties } from "@/lib/api/types";
 import { Button } from "@/components/ui/Button";
 import { Facts } from "@/components/ui/Facts";
 import { Field, NumberInput } from "@/components/workspace/form";
-import { baht, ErrorLine, num, Panel, Select, Skeleton, TableBox } from "../ui";
+import { baht, ErrorLine, num, Panel, Select, TableBox } from "../ui";
 import { ConfirmMoney } from "./ConfirmMoney";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 /** Bangkok's month, `back` months ago, as YYYY-MM */
 function monthOf(now: number, back: number) {

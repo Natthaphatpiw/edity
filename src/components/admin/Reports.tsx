@@ -14,7 +14,8 @@ import { Empty, Field, areaClass } from "@/components/workspace/form";
 import { Modal, Problem } from "@/components/workspace/Modal";
 import { AdminPage } from "./AdminShell";
 import { ChatLines } from "./ChatLines";
-import { ErrorLine, Skeleton, StatusBadge, ago, dateTime, num } from "./ui";
+import { ErrorLine, StatusBadge, ago, dateTime, num } from "./ui";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const PAGE = 30;
 type Which = "open" | "resolved";
@@ -197,9 +198,9 @@ const TAKES_DOWN: Record<RemovableTarget, string> = {
   job: "คนอื่นจะไม่เห็นประกาศนี้ และจ้างใครจากประกาศนี้ไม่ได้ ออเดอร์ที่จ่ายเงินแล้วทำต่อได้ ที่ยังไม่จ่ายทำได้แค่ยกเลิก เจ้าของยังเห็น พร้อมบอกว่าทีม Edity นำออก",
   service: "คนอื่นจะไม่เห็นบริการนี้ และสั่งซื้อไม่ได้ ออเดอร์ที่จ่ายเงินแล้วทำต่อได้ ที่ยังไม่จ่ายทำได้แค่ยกเลิก เจ้าของยังเห็น พร้อมบอกว่าทีม Edity นำออก",
   review: "คนอื่นจะไม่เห็นรีวิวนี้ และคะแนนจะไม่ถูกนับ คนเขียนยังเห็น พร้อมบอกว่าทีม Edity นำออก",
-};
   template: "คนอื่นจะไม่เห็นเทมเพลตนี้ คนที่ใช้เครดิตเปิดไว้แล้วยังใช้ต่อได้ เจ้าของยังเห็น พร้อมบอกว่าทีม Edity นำออก",
   style_pack: "คนอื่นจะไม่เห็น Style Pack นี้ และซื้อไม่ได้ คนที่มีอยู่แล้วใช้ต่อได้ เจ้าของยังเห็น พร้อมบอกว่าทีม Edity นำออก",
+};
 /** in a button or a question, where "ข้อความในแชต" is too long */
 const SHORT: Record<RemovableTarget, string> = { message: "ข้อความ", job: "ประกาศ", service: "บริการ", review: "รีวิว", template: "เทมเพลต", style_pack: "Style Pack" };
 const STATE = { shown: "ยังแสดงอยู่", removed: "นำออกแล้ว", gone: "เจ้าของลบไปแล้ว" } as const;
@@ -234,8 +235,8 @@ export function Answer({ r, onChanged, onClose, onDone }: { r: AdminReport; /** 
             <Button variant="quiet" onClick={onClose} disabled={!!busy}>
               ยังก่อน
             </Button>
-            <Button onClick={() => void save()} disabled={!!busy || !outcome}>
-              {busy === "save" ? "กำลังบันทึก…" : "บันทึกผล"}
+            <Button onClick={() => void save()} busy={busy === "save"} disabled={!!busy || !outcome}>
+              บันทึกผล
             </Button>
           </>
         ) : undefined
@@ -317,8 +318,8 @@ function Content({ r, what, busy, setBusy, onChanged }: { r: AdminReport; what: 
             <Button variant="quiet" size="sm" autoFocus disabled={busy} onClick={() => setAsking(false)}>
               ยังไม่นำออก
             </Button>
-            <Button variant="delete" size="sm" disabled={busy} onClick={() => void act("takedown")}>
-              {busy ? "กำลังนำออก…" : `นำ${name}ออก`}
+            <Button variant="delete" size="sm" busy={busy} onClick={() => void act("takedown")}>
+              {`นำ${name}ออก`}
             </Button>
           </div>
         </div>
@@ -342,8 +343,8 @@ function Content({ r, what, busy, setBusy, onChanged }: { r: AdminReport; what: 
             </Button>
           )}
           {state === "removed" && (
-            <Button variant="line" size="sm" disabled={busy} onClick={() => void act("restore")}>
-              {busy ? "กำลังเอากลับมา…" : "เอากลับมาแสดง"}
+            <Button variant="line" size="sm" busy={busy} onClick={() => void act("restore")}>
+              เอากลับมาแสดง
             </Button>
           )}
         </div>
@@ -375,8 +376,8 @@ function ChatAround({ r }: { r: AdminReport }) {
       <div className="mt-4 border-t border-line-2 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="min-w-0 flex-1 basis-56 text-sm text-ink-2">อ่านข้อความก่อนและหลังข้อความนี้ได้ ทุกครั้งที่เปิดดูจะเก็บไว้ในบันทึกการแก้ไข</p>
-          <Button variant="line" size="sm" disabled={busy} onClick={() => void show()}>
-            {busy ? "กำลังเปิด…" : "ดูแชตรอบข้อความนี้"}
+          <Button variant="line" size="sm" busy={busy} onClick={() => void show()}>
+            ดูแชตรอบข้อความนี้
           </Button>
         </div>
         <Problem className="mt-3">{err}</Problem>

@@ -91,7 +91,7 @@ export function TemplateMaker() {
   const [tweak, setTweak] = useState("");
   const going = templates.useGoing();
   const stopped = templates.useStopped();
-  const [own, setOwn] = useState<"idle" | "opening" | "publishing">("idle");
+  const [own, setOwn] = useState<"idle" | "opening" | "publishing" | "keeping">("idle");
   const state = going ? "making" : own;
   const [error, setError] = useState<string | null>(null);
   const ideaId = useId();
@@ -147,7 +147,7 @@ export function TemplateMaker() {
 
   const publish = async (publishIt: boolean) => {
     if (!spec) return;
-    setOwn("publishing");
+    setOwn(publishIt ? "publishing" : "keeping");
     setError(null);
     try {
       const s = named(spec);
@@ -229,8 +229,8 @@ export function TemplateMaker() {
               <Segmented label="ยาวราว" value={String(seconds)} onChange={(v) => setSeconds(Number(v))} options={LENGTHS} size="sm" className="w-full" />
             </Choice>
           </div>
-          <Button size="lg" variant={spec ? "line" : "ink"} className="mt-5 w-full" onClick={() => void make()} disabled={state !== "idle"}>
-            {state === "making" && !spec ? "AI กำลังวางเทมเพลต…" : spec ? "วางใหม่จากไอเดียนี้" : "ให้ AI วางเทมเพลต"}
+          <Button size="lg" variant={spec ? "line" : "ink"} className="mt-5 w-full" onClick={() => void make()} busy={state === "making"} disabled={state !== "idle"}>
+            {spec ? "วางใหม่จากไอเดียนี้" : "ให้ AI วางเทมเพลต"}
           </Button>
           {error && <Problem className="mt-3">{error}</Problem>}
           {going && (
@@ -357,15 +357,15 @@ export function TemplateMaker() {
               )}
 
               <div className="mt-5 flex flex-wrap gap-2.5">
-                <Button onClick={() => void tryInEditor()} disabled={state !== "idle"} className="max-sm:w-full">
-                  {state === "opening" ? "กำลังเปิด Editor…" : "ลองใช้ใน Editor"}
+                <Button onClick={() => void tryInEditor()} busy={state === "opening"} disabled={state !== "idle"} className="max-sm:w-full">
+                  ลองใช้ใน Editor
                 </Button>
                 {user ? (
                   <>
-                    <Button variant="line" onClick={() => void publish(true)} disabled={state !== "idle"} className="max-sm:w-full">
-                      {state === "publishing" ? "กำลังเผยแพร่…" : premium ? "เผยแพร่แบบพรีเมียม" : "เผยแพร่ให้ใช้ฟรี"}
+                    <Button variant="line" onClick={() => void publish(true)} busy={state === "publishing"} disabled={state !== "idle"} className="max-sm:w-full">
+                      {premium ? "เผยแพร่แบบพรีเมียม" : "เผยแพร่ให้ใช้ฟรี"}
                     </Button>
-                    <Button variant="quiet" onClick={() => void publish(false)} disabled={state !== "idle"} className="max-sm:w-full">
+                    <Button variant="quiet" onClick={() => void publish(false)} busy={state === "keeping"} disabled={state !== "idle"} className="max-sm:w-full">
                       เก็บไว้ใช้เอง
                     </Button>
                   </>

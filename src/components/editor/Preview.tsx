@@ -14,6 +14,7 @@ import { editorApi, stepFrames, togglePlay } from "./actions";
 import { fmtClock, parseClock, tickFor } from "@/lib/editor/timescale";
 import { IconButton, cx } from "./ui";
 import { safeAreaFor, type SafeSurface } from "@/lib/ai/catalog";
+import { press } from "@/components/ui/Button";
 
 /** the app screens a creator can check the frame against */
 const SAFE_VIEWS: { id: string; label: string; platform: string; surface: SafeSurface }[] = [
@@ -628,7 +629,7 @@ function PlayerBar({
           aria-label={playing ? "หยุด" : "เล่น"}
           title={playing ? "หยุด (Space)" : "เล่น (Space)"}
           onClick={togglePlay}
-          className="mr-1.5 grid size-11 shrink-0 place-items-center rounded-full bg-white text-ed-text shadow-raise transition-colors hover:bg-raise-hover active:scale-[0.96] mouse:size-10"
+          className={cx("mr-1.5 grid size-11 shrink-0 place-items-center rounded-full bg-white text-ed-text shadow-raise hover:bg-raise-hover mouse:size-10", press)}
         >
           {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="translate-x-px" />}
         </button>

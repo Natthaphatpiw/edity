@@ -10,7 +10,8 @@ import { chipClass } from "@/components/ui/Pick";
 import { inputClass } from "@/components/workspace/form";
 import { AdminPage } from "./AdminShell";
 import { creditCostThb, creditsFor, margin } from "./economics";
-import { ErrorLine, Nothing, Panel, RangePicker, Skeleton, Stat, Stats, TIER_LABEL, TableBox, baht, dateTime, num, pct, thb, useDays } from "./ui";
+import { ErrorLine, Nothing, Panel, RangePicker, Stat, Stats, TIER_LABEL, TableBox, baht, dateTime, num, pct, thb, useDays } from "./ui";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 /** margins under this are printed in red */
 const LOW_MARGIN = 0.1;

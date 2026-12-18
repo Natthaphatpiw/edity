@@ -6,7 +6,8 @@ import type { AdminDay, AdminOverview, AiProvider } from "@/lib/api/types";
 import { Tag } from "@/components/ui/Card";
 import { AdminPage } from "./AdminShell";
 import { DailyChart } from "./DailyChart";
-import { ErrorLine, Nothing, PROVIDER_LABEL, Panel, PanelLink, RangePicker, ShareBar, Skeleton, Stat, Stats, StatusBadge, TIER_LABEL, TableBox, compact, kindLabel, num, thb, usd, useDays } from "./ui";
+import { ErrorLine, Nothing, PROVIDER_LABEL, Panel, PanelLink, RangePicker, ShareBar, Stat, Stats, StatusBadge, TIER_LABEL, TableBox, compact, kindLabel, num, thb, usd, useDays } from "./ui";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const PAID = "var(--viz-1)";
 const TRIAL = "var(--viz-2)";

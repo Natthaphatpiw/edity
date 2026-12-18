@@ -13,7 +13,6 @@ import {
   Clapperboard,
   Download,
   Film,
-  LoaderCircle,
   PencilLine,
   Plus,
   RotateCcw,
@@ -32,6 +31,7 @@ import { ClarifyCards } from "@/components/ai/ClarifyCards";
 import { resetAIMemory, type AIRunResult, type StepId, type StepState } from "@/lib/ai/pipeline-client";
 import { STYLE_PRESETS, type StylePreset } from "@/lib/ai/contracts";
 import { BRAND } from "@/lib/brand";
+import { Spinner } from "@/components/ui/Spinner";
 
 type Phase = "compose" | "working" | "rendering" | "done" | "revising" | "error";
 type Platform = "tiktok" | "lemon8";
@@ -546,7 +546,7 @@ export function QuickStudio() {
                 {phase !== "done" && (
                   <div className="absolute inset-0 grid place-items-center rounded-3xl bg-black/55 p-6 text-center text-white backdrop-blur-[2px]">
                     <div>
-                      <LoaderCircle className="mx-auto animate-spin text-white motion-reduce:animate-none" size={32} />
+                      <Spinner className="mx-auto text-white" size={32} />
                       <p className="mt-3 font-medium">{phase === "rendering" ? `กำลังสร้างวิดีโอใหม่ ${Math.round(render.p * 100)}%` : "กำลังปรับแต่งคลิป…"}</p>
                       <p className="mt-1 text-xs tabular-nums text-white/60">{fmt(elapsed)}</p>
                     </div>

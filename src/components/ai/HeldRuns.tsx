@@ -10,6 +10,7 @@ import { discard, useHeldRuns, type RunState, type RunView } from "@/lib/ai/held
 import { thDate } from "@/lib/util/format";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHead, Tag } from "@/components/ui/Card";
+import { useUndo } from "@/components/ui/Toast";
 
 type Tone = "sky" | "good" | "bad" | "warn" | "plain";
 /** one wording for every place that shows a held clip */
@@ -25,8 +26,11 @@ export const HELD_WORDS: Record<RunState, { tag: string; tone: Tone; line: strin
 
 export function HeldRuns({ onGo, className }: { onGo: (v: RunView) => void; className?: string }) {
   const userId = useSession((s) => s.user?.id);
-  const views = useHeldRuns((s) => s.views);
-  const [asking, setAsking] = useState<string | null>(null);
+  const all = useHeldRuns((s) => s.views);
+  // deleted, and it can still be taken back
+  const [hidden, setHidden] = useState<string[]>([]);
+  const views = all.filter((v) => !hidden.includes(v.run.id));
+  const { offer } = useUndo();
   useEffect(() => {
     if (userId) void useHeldRuns.getState().refresh();
   }, [userId]);
@@ -35,6 +39,10 @@ export function HeldRuns({ onGo, className }: { onGo: (v: RunView) => void; clas
   const go = (v: RunView) => {
     if (v.state === "offline") void useHeldRuns.getState().refresh();
     else onGo(v);
+  };
+  const remove = (v: RunView) => {
+    offer(`ลบ “${v.run.project.name || v.run.display}” แล้ว`, { commit: () => discard(v), back: () => setHidden((l) => l.filter((id) => id !== v.run.id)) });
+    setHidden((l) => [...l, v.run.id]);
   };
   return (
     <Card className={className} aria-labelledby="held-runs">
@@ -55,27 +63,16 @@ export function HeldRuns({ onGo, className }: { onGo: (v: RunView) => void; clas
                   {w.line} <span className="inline-block">เริ่มไว้ {thDate(new Date(v.run.startedAt).toISOString())}</span>
                 </p>
               </div>
-              {asking === v.run.id ? (
-                <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1" role="group" aria-label="ยืนยันการลบ">
-                  <Button size="sm" variant="line" onClick={() => setAsking(null)}>
-                    เก็บไว้
+              <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+                <Button size="sm" variant="quiet" onClick={() => remove(v)}>
+                  ลบ
+                </Button>
+                {w.action && (
+                  <Button size="sm" variant="line" onClick={() => go(v)}>
+                    {w.action}
                   </Button>
-                  <Button size="sm" variant="danger" onClick={() => void discard(v)}>
-                    ลบงานนี้
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
-                  <Button size="sm" variant="quiet" onClick={() => (v.state === "expired" || v.state === "lost" ? void discard(v) : setAsking(v.run.id))}>
-                    ลบ
-                  </Button>
-                  {w.action && (
-                    <Button size="sm" variant="line" onClick={() => go(v)}>
-                      {w.action}
-                    </Button>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </li>
           );
         })}

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useApi } from "@/lib/api/hooks";
 import type { AdminAction } from "@/lib/api/types";
 import { AdminPage } from "./AdminShell";
-import { ErrorLine, Skeleton, dateTime, describeAction } from "./ui";
+import { ErrorLine, dateTime, describeAction } from "./ui";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 /** what is done from a report may be about a sample profile, which has no account */
 const ABOUT_REPORT = new Set(["report", "takedown", "restore", "report_chat"]);

@@ -65,8 +65,8 @@ export function ConfirmMoney({
           <Button variant="quiet" onClick={onClose} disabled={busy}>
             กลับไปตรวจ
           </Button>
-          <Button variant={danger ? "delete" : "ink"} onClick={() => void go()} disabled={busy}>
-            {busy ? "กำลังบันทึก" : action}
+          <Button variant={danger ? "delete" : "ink"} onClick={() => void go()} busy={busy}>
+            {action}
           </Button>
         </>
       }

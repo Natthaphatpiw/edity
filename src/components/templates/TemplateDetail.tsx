@@ -24,6 +24,8 @@ import { SaveBar } from "@/components/ui/SaveBar";
 import { Empty } from "@/components/workspace/form";
 import { Problem } from "@/components/workspace/Modal";
 import { TemplateTile } from "./TemplateTile";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { sayProblem } from "@/components/ui/Toast";
 
 type View = Template & { saved?: boolean; owned?: boolean };
 
@@ -60,12 +62,12 @@ const CLIP = "mx-auto w-full max-w-[min(100%,36dvh)] short:max-w-none md:sticky 
 export function DetailSkeleton() {
   return (
     <Page>
-      <div className="h-11 w-2/3 max-w-96 animate-pulse rounded-2xl bg-ink/5" />
-      <div className="mt-2 h-6 w-1/2 max-w-72 animate-pulse rounded-xl bg-ink/5" />
+      <Skeleton className="h-11 w-2/3 max-w-96" />
+      <Skeleton className="mt-2 h-6 w-1/2 max-w-72 rounded-xl" />
       <div className={GRID} aria-busy>
-        <div className={cn(CLIP, "aspect-[9/16] animate-pulse rounded-3xl bg-ink/5")} />
-        <div className="h-72 animate-pulse rounded-3xl bg-ink/5 xl:order-last" />
-        <div className="h-96 animate-pulse rounded-3xl bg-ink/5" />
+        <Skeleton className={cn(CLIP, "aspect-[9/16] rounded-3xl")} />
+        <Skeleton className="h-72 rounded-3xl xl:order-last" />
+        <Skeleton className="h-96 rounded-3xl" />
       </div>
     </Page>
   );
@@ -76,7 +78,10 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
   const user = useSession((s) => s.user);
   const openCheckout = useCheckout((s) => s.openCheckout);
   const files = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<null | "use" | "credits" | "save">(null);
+  const [busy, setBusy] = useState<null | "use" | "credits">(null);
+  // the bookmark moves at once and goes back if the server says no
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const saved = asked ?? !!t.saved;
   const [error, setError] = useState<string | null>(null);
   const locked = t.price > 0 && !t.owned;
   const creditCost = t.creditPrice ?? 12;
@@ -108,13 +113,15 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
     }
   };
   const save = async () => {
-    setBusy("save");
+    if (asked !== null) return;
+    setAsked(!t.saved);
     try {
       const r = await api<{ saved: boolean } | { template: View }>(`/v1/templates/${t.id}/save`, { method: "POST" });
       onChange({ ...t, saved: "saved" in r ? r.saved : r.template.saved });
-    } finally {
-      setBusy(null);
+    } catch (e) {
+      sayProblem(`บันทึกเทมเพลตไม่สำเร็จ ${(e as Error).message}`);
     }
+    setAsked(null);
   };
 
   const spec = t.spec;
@@ -126,12 +133,12 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
   /** the one main action; a phone gets it in the bar at the bottom, wider screens in the card */
   const main = (className: string) =>
     !locked ? (
-      <Button size="lg" className={className} onClick={() => files.current?.click()} disabled={!!busy}>
-        <Upload size={18} /> {busy === "use" ? "กำลังเตรียม Editor…" : `เลือกคลิปใส่ ${t.slotCount} ช่อง`}
+      <Button size="lg" className={className} onClick={() => files.current?.click()} busy={busy === "use"} disabled={!!busy}>
+        <Upload size={18} /> {`เลือกคลิปใส่ ${t.slotCount} ช่อง`}
       </Button>
     ) : user ? (
-      <Button size="lg" className={className} onClick={() => void unlockWithCredits()} disabled={busy === "credits"}>
-        {busy === "credits" ? "กำลังปลดล็อก…" : `ปลดล็อกด้วย ${creditCost} เครดิต`}
+      <Button size="lg" className={className} onClick={() => void unlockWithCredits()} busy={busy === "credits"} disabled={!!busy}>
+        {`ปลดล็อกด้วย ${creditCost} เครดิต`}
       </Button>
     ) : (
       <ButtonLink size="lg" href={signInHref(`/templates/${t.id}`)} className={className}>
@@ -220,9 +227,9 @@ function Detail({ t, related, onChange }: { t: View; related: Template[]; onChan
           {t.tags.length > 0 && <p className="mt-2 text-sm text-ink-2">{t.tags.map((x) => `#${x}`).join("  ")}</p>}
 
           {user && (
-            <Button variant="quiet" size="sm" onClick={() => void save()} disabled={busy === "save"} className="-mx-2 mt-3 !px-3">
-              {t.saved ? <BookmarkCheck size={17} className="text-sky-deep" /> : <Bookmark size={17} />}
-              {t.saved ? "บันทึกไว้แล้ว" : "บันทึกไว้ดูทีหลัง"}
+            <Button variant="quiet" size="sm" onClick={() => void save()} aria-pressed={saved} className="-mx-2 mt-3 !px-3">
+              {saved ? <BookmarkCheck size={17} className="text-sky-deep" /> : <Bookmark size={17} />}
+              {saved ? "บันทึกไว้แล้ว" : "บันทึกไว้ดูทีหลัง"}
             </Button>
           )}
         </Card>

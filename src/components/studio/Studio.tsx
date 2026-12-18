@@ -52,6 +52,7 @@ import { OutOfCredits } from "./OutOfCredits";
 import { Stage } from "./Stage";
 import { StyleDesk } from "./StyleDesk";
 import { Facts as FileFacts } from "@/components/ui/Facts";
+import { CopyButton } from "@/components/ui/CopyButton";
 
 type Phase = "compose" | "signin" | "credits" | "working" | "rendering" | "done" | "revising" | "error";
 const VIBE_NAMES: Partial<Record<StylePreset, string>> = {
@@ -552,8 +553,8 @@ export function Studio() {
         }
       >
         <div className="mt-6 flex flex-wrap justify-center gap-2.5 max-sm:[&>*]:w-full">
-          <Button size="lg" onClick={() => void goSignIn()} disabled={leaving}>
-            {leaving ? "กำลังเก็บคลิปไว้ให้…" : "เข้าสู่ระบบหรือสมัครฟรี"}
+          <Button size="lg" onClick={() => void goSignIn()} busy={leaving}>
+            เข้าสู่ระบบหรือสมัครฟรี
           </Button>
           {intake && !video && (
             <Button size="lg" variant="line" onClick={() => openEditorWith(intake, router)}>
@@ -839,7 +840,6 @@ function HeldNote() {
 
 /** where the illustrations came from: free pictures need their credit under the post */
 function Credits({ credits }: { credits: ImageCredit[] }) {
-  const [copied, setCopied] = useState(false);
   const free = credits.filter((c) => c.source === "openverse" || c.source === "wikimedia");
   const text = credits.map(creditLine).join("\n");
   return (
@@ -859,19 +859,7 @@ function Credits({ credits }: { credits: ImageCredit[] }) {
           </li>
         ))}
       </ul>
-      <Button
-        size="sm"
-        variant="line"
-        className="mt-3"
-        onClick={() => {
-          void navigator.clipboard?.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1600);
-          });
-        }}
-      >
-        {copied ? "คัดลอกแล้ว" : "คัดลอกเครดิต"}
-      </Button>
+      <CopyButton text={text} label="คัดลอกเครดิต" className="mt-3" />
       {credits.some((c) => c.source === "openverse") && <p className="mt-2 text-xs text-ink-2">ค้นภาพผ่าน Openverse ซึ่งไม่ได้รับรองหรือเกี่ยวข้องกับ Edity</p>}
     </details>
   );
@@ -944,8 +932,8 @@ function RememberStyle({ dna, sourceName, alreadySaved }: { dna: StyleDNA; sourc
           </p>
         ) : user ? (
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Button variant="sky" onClick={() => void save()} disabled={state === "saving"}>
-              {state === "saving" ? "กำลังบันทึก…" : "จำสไตล์นี้ไว้ใช้ครั้งหน้า"}
+            <Button variant="sky" onClick={() => void save()} busy={state === "saving"}>
+              จำสไตล์นี้ไว้ใช้ครั้งหน้า
             </Button>
             <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink-2">
               <input type="checkbox" checked={asDefault} onChange={(e) => setAsDefault(e.target.checked)} className="size-5 shrink-0 accent-[var(--ink)]" />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, Image as ImageIcon, Loader2, MessageSquareText, Pause, Play, Plus, Search, TriangleAlert } from "lucide-react";
+import { AudioLines, Image as ImageIcon, MessageSquareText, Pause, Play, Plus, Search, TriangleAlert } from "lucide-react";
 import { Duo } from "@/components/ui/Duo";
 import { LoadMore } from "@/components/ui/LoadMore";
 import { Segmented } from "@/components/ui/Pick";
@@ -35,6 +35,7 @@ import { Chip, btn, cx, fmtTime } from "./ui";
 import { AIImageTab } from "./AIImageTab";
 import { BackgroundControls } from "./Inspector";
 import type { LibraryPage } from "./tools";
+import { Spinner } from "@/components/ui/Spinner";
 
 /** one page of the library: what it shows is picked on the rail (or the bottom dock of a phone) */
 export function SidePanel({ page }: { page: LibraryPage }) {
@@ -189,7 +190,7 @@ function MediaTab({ layer }: { layer?: boolean }) {
         action={
           assets.length > 0 && (
             <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={cx(btn.ink, "h-9 shrink-0 font-medium undock:ml-auto pointer-coarse:h-11")}>
-              {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
+              {busy && <Spinner size={15} />}
               {busy ? "กำลังนำเข้า" : "เพิ่มคลิป"}
             </button>
           )
@@ -211,7 +212,7 @@ function MediaTab({ layer }: { layer?: boolean }) {
       {assets.length === 0 && (
         <div className="px-4">
           <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className="dropzone flex w-full flex-col items-center gap-2 px-4 py-9 text-sm text-ed-text">
-            {busy ? <Loader2 size={26} className="animate-spin" /> : <Duo name="upload" size={30} />}
+            {busy ? <Spinner size={26} /> : <Duo name="upload" size={30} />}
             <span className="font-medium">{busy ? "กำลังนำเข้า…" : "เพิ่มคลิป"}</span>
             {!busy && <span className="text-xs text-ed-muted undock:hidden">หรือลากไฟล์มาวางตรงนี้</span>}
           </button>
@@ -567,7 +568,7 @@ function LibraryTab({ kind, builtIn }: { kind: SoundKind; builtIn: LibraryItem[]
         {shown.length === 0 && !stale && (sounds || error) && <p>ไม่พบเสียงที่ตรงกับที่ค้นหา ลองคำอื่นหรือเลือกหมวดอื่น</p>}
         {!sounds && !error && (
           <p className="flex items-center gap-2">
-            <Loader2 size={12} className="animate-spin" aria-hidden /> กำลังโหลดคลังเสียงเพิ่มเติม
+            <Spinner size={12} /> กำลังโหลดคลังเสียงเพิ่มเติม
           </p>
         )}
         {error && (

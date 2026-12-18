@@ -11,7 +11,7 @@
  * One that was being drawn when the page was closed is placed the next time its project is open.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Loader2, RefreshCw, X } from "lucide-react";
+import { Check, RefreshCw, X } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { aiStatus } from "@/lib/api/ai";
 import { LIBRARY_LOOKS, LOOK_NAMES, lookSample, type ImageLook, type ImageSource } from "@/lib/ai/contracts";
@@ -23,7 +23,9 @@ import type { MediaAsset } from "@/lib/editor/types";
 import { addPicture, swapPicture } from "./actions";
 import { CreditsNotice, SignInNotice } from "./SignInNotice";
 import { useSignedIn } from "@/lib/api/session";
-import { cx, fmtTime } from "./ui";
+import { btn, cx, fmtTime } from "./ui";
+import { Spinner } from "@/components/ui/Spinner";
+import { CopyButton } from "@/components/ui/CopyButton";
 
 const ALL_LOOKS: ImageLook[] = ["photo-cutout", "cartoon", "3d", "flat-icon", "realistic", "painting"];
 
@@ -100,7 +102,6 @@ export function AIImageTab() {
   const stopped = placedPictures.useStopped(projectId);
   const [now, setNow] = useState(0);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   const signedIn = useSignedIn();
 
   // remembered choice: the source picked last time here, if the server can still draw with it
@@ -178,16 +179,6 @@ export function AIImageTab() {
     setNow(Date.now());
     const body = await pictureBody({ source, text: prompt, look: activeLook });
     void placedPictures.begin({ project: projectId, words: prompt, look: activeLook, at: time, ...(swap && picked ? { swap: picked.clip.id } : {}), body }, projectId);
-  };
-
-  const copyCredits = async () => {
-    try {
-      await navigator.clipboard.writeText(placedCredits.join("\n"));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      /* clipboard blocked: the lines stay visible below */
-    }
   };
 
   const seconds = busy ? Math.max(0, Math.round((now - busy.since) / 1000)) : 0;
@@ -305,7 +296,7 @@ export function AIImageTab() {
             <SignInNotice what="การทำภาพประกอบ" />
           ) : busy ? (
             <div ref={busy.resumed ? bringUp : undefined} className="flex items-center gap-2 rounded-lg bg-ed-panel-2 px-3 py-2.5 text-xs" role="status">
-              <Loader2 size={15} className="shrink-0 animate-spin text-ed-accent motion-reduce:animate-none" />
+              <Spinner size={15} className="text-ed-accent" />
               <span className="min-w-0 flex-1">
                 {busy.resumed ? "กำลังทำภาพที่ค้างไว้ต่อ" : busy.ask.body.mode === "generate" ? "กำลังวาด" : "กำลังหาภาพ"}… <span className="tabular-nums text-ed-muted">{seconds} วิ</span>
                 {busy.resumed && <span className="block truncate text-ed-muted">{busy.ask.words}</span>}
@@ -324,7 +315,7 @@ export function AIImageTab() {
               <button
                 type="button"
                 onClick={() => void make(false)}
-                className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full bg-ed-text px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-n-700 active:scale-[0.98]"
+                className={cx(btn.ink, "min-h-10 w-full py-2.5")}
               >
                 {isAI ? "วาดแล้ววางลงคลิป" : "หาภาพแล้ววางลงคลิป"}
               </button>
@@ -366,14 +357,7 @@ export function AIImageTab() {
         <div className="mx-4 mt-4 rounded-lg bg-ed-panel-2 p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium">เครดิตภาพจากคลัง</p>
-            <button
-              type="button"
-              onClick={() => void copyCredits()}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ed-muted hover:bg-n-100 hover:text-ed-text"
-            >
-              {copied ? <Check size={12} /> : <Copy size={12} />}
-              {copied ? "คัดลอกแล้ว" : "คัดลอก"}
-            </button>
+            <CopyButton text={placedCredits.join("\n")} variant="quiet" className="-my-1.5 -mr-2 !h-8 !px-3 !text-xs pointer-coarse:!h-11" />
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ed-muted">วางไว้ใต้โพสต์ ตามเงื่อนไขของผู้ถ่ายภาพ</p>
           <ul className="mt-1.5 space-y-1">

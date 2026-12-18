@@ -19,6 +19,7 @@ import { Select } from "@/components/market/HireBrowse";
 import { Empty, inputClass } from "@/components/workspace/form";
 import { StylePacks } from "./StylePacks";
 import { RACK, TemplateTile } from "./TemplateTile";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const SORTS: { v: TemplateSort; label: string }[] = [
   { v: "recommended", label: "แนะนำ" },
@@ -103,7 +104,7 @@ export function TemplatesFeed() {
             ) : !data ? (
               <div className={RACK}>
                 {Array.from({ length: 10 }, (_, i) => (
-                  <div key={i} className="aspect-[9/16] animate-pulse rounded-2xl bg-ink/5" />
+                  <Skeleton key={i} className="aspect-[9/16]" />
                 ))}
               </div>
             ) : data.items.length === 0 ? (

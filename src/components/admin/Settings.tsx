@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useApi } from "@/lib/api/hooks";
 import type { AdminSettings } from "@/lib/api/types";
 import { AdminPage } from "./AdminShell";
-import { ErrorLine, Panel, Skeleton, TIER_LABEL, TableBox, bytes, kindLabel, num, usd } from "./ui";
+import { ErrorLine, Panel, TIER_LABEL, TableBox, bytes, kindLabel, num, usd } from "./ui";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 /** what the server charges with right now; changed through the backend's environment variables */
 export function Settings() {

@@ -63,8 +63,8 @@ export function DeleteAccount() {
               <Button variant="quiet" onClick={close} disabled={busy}>
                 ไม่ลบ
               </Button>
-              <Button variant="delete" onClick={() => void remove()} disabled={busy || word.trim() !== WORD}>
-                {busy ? "กำลังลบ…" : "ลบบัญชีถาวร"}
+              <Button variant="delete" onClick={() => void remove()} busy={busy} disabled={word.trim() !== WORD}>
+                ลบบัญชีถาวร
               </Button>
             </>
           }

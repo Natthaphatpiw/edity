@@ -6,12 +6,13 @@ import type { JobPost, MarketCategory, Paged, ServiceCard, Template } from "@/li
 import { MARKET_CATEGORIES } from "@/lib/api/types";
 import { useIntake, type DeskMode } from "@/lib/studio/intake";
 import { onePerKind } from "@/lib/templates/mix";
-import { baht, cn, count, thDate } from "@/lib/util/format";
+import { baht, count, thDate } from "@/lib/util/format";
 import { TemplateTile } from "@/components/templates/TemplateTile";
 import { Duo, type DuoName } from "@/components/ui/Duo";
 import { chipClass } from "@/components/ui/Pick";
 import { Initial } from "@/components/shell/AccountButton";
 import { SampleTag } from "@/components/ui/Marks";
+import { ListSkeleton } from "@/components/ui/Skeleton";
 
 /** shown when the API can't be reached, so the page never renders empty */
 const FALLBACK_TEMPLATES: Template[] = (
@@ -169,16 +170,6 @@ export function JobsList() {
             <span className="tnum text-right text-lg font-semibold">{j.budgetMin === j.budgetMax ? baht(j.budgetMax) : `${baht(j.budgetMin)}–${j.budgetMax.toLocaleString("en-US")}`}</span>
           </Link>
         </li>
-      ))}
-    </ul>
-  );
-}
-
-export function ListSkeleton({ rows, className }: { rows: number; className?: string }) {
-  return (
-    <ul className={cn("mt-4 space-y-2", className)} aria-busy="true" aria-label="กำลังโหลด">
-      {Array.from({ length: rows }, (_, i) => (
-        <li key={i} className="h-16 animate-pulse rounded-2xl bg-ink/5" />
       ))}
     </ul>
   );
