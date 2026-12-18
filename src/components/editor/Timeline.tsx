@@ -1044,7 +1044,8 @@ const ClipView = memo(function ClipView({
   desktop: boolean;
 }) {
   const asset = "assetId" in clip ? project.assets.find((a) => a.id === clip.assetId) : undefined;
-  const strip = useFilmstrip(clip.type === "video" ? asset : undefined);
+  const gap = asset?.source === "upload" && !asset.url;
+  const strip = useFilmstrip(clip.type === "video" && !gap ? asset : undefined);
   // where the whole clip lies, and the part of it that is drawn
   const from = (clip.start - span.origin) * pps;
   const full = Math.max(4, clip.duration * pps);
@@ -1081,7 +1082,8 @@ const ClipView = memo(function ClipView({
         onContextMenu={(e) => onMenu(e, clip)}
         title={clip.aiNote ? `น้อง Edity ใส่ให้: ${clip.aiNote}` : undefined}
       >
-        {dark && asset && (
+        {gap && <span aria-hidden className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,var(--color-n-300)_0_8px,var(--color-n-200)_8px_16px)]" />}
+        {dark && asset && !gap && (
           <Frames
             strip={strip}
             thumb={asset.thumbnail ?? (asset.kind === "image" ? asset.url : undefined)}
@@ -1110,7 +1112,7 @@ const ClipView = memo(function ClipView({
                 <span className="sr-only">น้อง Edity ใส่ให้</span>
               </span>
             )}
-            <span className="truncate">{clipLabel(clip, project)}</span>
+            <span className="truncate">{gap ? `ขาดไฟล์ ${clipLabel(clip, project)}` : clipLabel(clip, project)}</span>
           </div>
         </div>
         {selected && width > 96 && (

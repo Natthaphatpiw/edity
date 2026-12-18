@@ -33,9 +33,9 @@ function openDb(scope = active): Promise<IDBDatabase> {
   });
 }
 
-export async function putBlob(id: string, blob: Blob) {
+export async function putBlob(id: string, blob: Blob, scope = active) {
   try {
-    const db = await openDb();
+    const db = await openDb(scope);
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
       tx.objectStore(STORE).put(blob, id);
@@ -47,9 +47,9 @@ export async function putBlob(id: string, blob: Blob) {
   }
 }
 
-export async function getBlob(id: string): Promise<Blob | null> {
+export async function getBlob(id: string, scope = active): Promise<Blob | null> {
   try {
-    const db = await openDb();
+    const db = await openDb(scope);
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, "readonly");
       const req = tx.objectStore(STORE).get(id);
@@ -73,6 +73,8 @@ export async function blobForAsset(id: string, url: string): Promise<Blob> {
     cache.set(id, fromDb);
     return fromDb;
   }
+  // an upload of another device that has not come here (an empty address would read this very page)
+  if (!url) throw new Error("ไฟล์ของคลิปนี้ยังไม่อยู่ในเครื่องนี้ เลือกไฟล์หรือรอให้โหลดเสร็จก่อน");
   const res = await fetch(url);
   // a page that says "not found" is not the file
   if (!res.ok) throw new Error(`file ${id}: ${res.status}`);
@@ -102,8 +104,8 @@ async function draftRecord(scope: typeof active, key: string, value?: string | n
   }
 }
 
-/** what else is kept per account next to its drafts: "run" = an AI edit under way, "run-files" = the files it was given, "tool" = a request to one of the smaller AI tools, "made" = what those tools answered (lib/ai/held-tools.ts) */
-type RowKind = "run" | "run-files" | "tool" | "made";
+/** what else is kept per account next to its drafts: "run" = an AI edit under way, "run-files" = the files it was given, "tool" = a request to one of the smaller AI tools, "made" = what those tools answered (lib/ai/held-tools.ts), "project" and "timeline" = the projects of this device (./projects.ts), "gone" = projects deleted here that the account has not heard about */
+type RowKind = "run" | "run-files" | "tool" | "made" | "project" | "timeline" | "gone";
 export type DraftScope = typeof active;
 async function rows<T>(scope: DraftScope, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDb(scope);
@@ -122,6 +124,10 @@ export const putRow = (scope: DraftScope, kind: RowKind, id: string, value: unkn
 export const getRow = <T,>(scope: DraftScope, kind: RowKind, id: string) => rows<T | undefined>(scope, "readonly", (s) => s.get([kind, id]));
 export const dropRow = (scope: DraftScope, kind: RowKind, id: string) => rows(scope, "readwrite", (s) => s.delete([kind, id]));
 export const allRows = <T,>(scope: DraftScope, kind: RowKind) => rows<T[]>(scope, "readonly", (s) => s.getAll(IDBKeyRange.bound([kind], [kind, []])));
+
+/** which files are on this device */
+export const heldFiles = async (scope: DraftScope) => new Set((await rows(scope, "readonly", (s) => s.getAllKeys(IDBKeyRange.bound("", "\uffff")))) as string[]);
+export const dropBlob = (scope: DraftScope, id: string) => rows(scope, "readwrite", (s) => s.delete(id));
 
 function discard(scope: typeof active, key: string | null) {
   if (key?.startsWith(pointer)) void draftRecord(scope, key, null).catch(() => {});
@@ -151,15 +157,20 @@ async function storeDraft(scope: typeof active, p: Project, version: number): Pr
   }
 }
 
+let saved: ((p: Project, scope: DraftScope) => void) | null = null;
+/** the list of projects (./projects.ts) hears about every draft that was saved */
+export const onSaved = (hear: typeof saved) => void (saved = hear);
+
 export function saveProject(p: Project, scope = active) {
   scope.pending = storeDraft(scope, p, ++scope.generation);
+  saved?.(p, scope);
   return scope.pending;
 }
 
 /**
  * Gives a stored project its files back: uploaded media is read from this browser's storage.
- * `missing` counts the files that are not here (another device, or storage was cleared); clips
- * that used them are left out.
+ * `missing` counts the files that are not here (another device, or storage was cleared). Their
+ * clips stay on the timeline with an asset that has no `url`: a gap to fill, never a lost edit.
  */
 export async function reviveProject(p: Project): Promise<{ project: Project; missing: number }> {
   const scope = active;
@@ -171,14 +182,14 @@ export async function reviveProject(p: Project): Promise<{ project: Project; mis
       if (scope !== active) throw new Error("บัญชีเปลี่ยนแล้ว กรุณาเปิดงานอีกครั้ง");
       if (!blob) {
         missing++;
+        assets.push({ ...a, url: "" });
         continue;
       }
       blobCache.set(a.id, blob);
       assets.push({ ...a, url: URL.createObjectURL(blob) });
     } else assets.push(a);
   }
-  const ids = new Set(assets.map((a) => a.id));
-  return { project: { ...p, assets, clips: p.clips.filter((c) => !("assetId" in c) || ids.has(c.assetId)) }, missing };
+  return { project: { ...p, assets }, missing };
 }
 
 /** Loads the saved project and re-creates object URLs for uploaded media. */

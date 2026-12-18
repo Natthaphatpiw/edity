@@ -73,7 +73,8 @@ export class PreviewMedia {
 
     for (const c of [...active, ...upcoming]) {
       const asset = project.assets.find((a) => a.id === c.assetId);
-      if (!asset) continue;
+      // no address: the file is not on this device yet, and that stretch stays empty
+      if (!asset?.url) continue;
       let el = this.assigned.get(c.id);
       if (!el) {
         el = this.take(asset.id, asset.kind === "video" ? "video" : "audio", asset.url);
@@ -125,7 +126,7 @@ export class PreviewMedia {
     let img = this.images.get(assetId);
     if (!img) {
       const a = project.assets.find((x) => x.id === assetId);
-      if (!a) return null;
+      if (!a?.url) return null;
       img = new Image();
       img.onload = () => this.onFrameReady?.();
       img.src = a.url;

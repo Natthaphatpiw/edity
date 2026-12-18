@@ -8,7 +8,9 @@ import { goOnHere, useAIChat } from "@/lib/ai/chat-store";
 import { useAssistant } from "@/lib/editor/assistant-store";
 import { useSession } from "@/lib/api/session";
 import { currentDraft, loadProject, saveProject } from "@/lib/editor/persist";
-import { createProject } from "@/lib/editor/ops";
+import { keep, useProjects } from "@/lib/editor/projects";
+import { bringFiles, syncProjects, syncSoon } from "@/lib/editor/cloud";
+import { createProject, uid } from "@/lib/editor/ops";
 import { useIntake } from "@/lib/studio/intake";
 import { TopBar } from "./TopBar";
 import { SidePanel } from "./SidePanel";
@@ -19,6 +21,7 @@ import { Timeline } from "./Timeline";
 import { Inspector } from "./Inspector";
 import { Assistant } from "./Assistant";
 import { ExportDialog } from "./ExportDialog";
+import { Gaps } from "./Gaps";
 import { ShortcutsSheet } from "./ShortcutsSheet";
 import { editorApi, ensureSignals, importFiles } from "./actions";
 import { useShortcuts } from "./shortcuts";
@@ -58,6 +61,8 @@ function AccountEditor() {
   // restore last project (IndexedDB blobs + localStorage JSON) after mount
   useEffect(() => {
     let alive = true;
+    // the list of the account that was here before is not this one's
+    useProjects.setState({ cards: null, busy: {}, sync: "off", max: undefined });
     track("editor_open");
     void ensureVideoFonts();
     // "ตัดต่อเองใน Editor" from the desk: start a fresh project with the chosen clips
@@ -95,10 +100,16 @@ function AccountEditor() {
     loadProject(scope)
       .then((p) => {
         if (!alive) return;
-        if (p) {
-          useEditor.getState().replaceProject(p);
-          p.assets.forEach(ensureSignals);
+        if (!p) {
+          // every project starts under an id of its own: the one a fresh page has is the same everywhere
+          useEditor.setState((s) => ({ project: { ...s.project, id: uid("prj") } }));
+          return;
         }
+        const own = p.id === "prj_initial" ? { ...p, id: uid("prj") } : p;
+        useEditor.getState().replaceProject(own);
+        // a draft from before there was a list gets its line in it
+        void (own === p ? keep(p, scope) : saveProject(own, scope));
+        if (own.assets.some((a) => a.source === "upload" && !a.url)) void bringFiles(own.id).catch(() => undefined);
       })
       .finally(() => alive && setReady(true));
     return () => {
@@ -133,6 +144,34 @@ function AccountEditor() {
     };
   }, [ready, projectId]);
 
+  // the sound of a clip is read once its file is here
+  const assets = useEditor((s) => s.project.assets);
+  useEffect(() => {
+    if (ready) assets.forEach(ensureSignals);
+  }, [assets, ready]);
+
+  // in step with the account: when the editor opens, when somebody comes back to it, and after a change
+  useEffect(() => {
+    if (!ready) return;
+    void syncProjects();
+    let last = Date.now();
+    const back = () => {
+      if (document.hidden) return syncSoon(0);
+      if (Date.now() - last < 15_000) return;
+      last = Date.now();
+      void syncProjects();
+    };
+    const online = () => void syncProjects();
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    window.addEventListener("online", online);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+      window.removeEventListener("online", online);
+    };
+  }, [ready]);
+
   // debounced autosave
   const project = useEditor((s) => s.project);
   const first = useRef(true);
@@ -148,7 +187,10 @@ function AccountEditor() {
     const flush = () => {
       if (started) return;
       started = true;
-      void saveProject(project, scope).then((ok) => { if (live) setSaved(ok ? true : null); });
+      void saveProject(project, scope).then((ok) => {
+        if (live) setSaved(ok ? true : null);
+        if (ok) syncSoon();
+      });
     };
     const hide = () => { if (document.hidden) flush(); };
     const t = setTimeout(flush, 600);
@@ -229,8 +271,9 @@ function AccountEditor() {
         </section>
 
         {/* centre: the player, always on screen */}
-        <section aria-label="จอภาพ" className="min-h-0 min-w-0 flex-1 overflow-clip dock:rounded-3xl dock:border-[1.5px] dock:border-white dock:bg-white/50">
+        <section aria-label="จอภาพ" className="relative min-h-0 min-w-0 flex-1 overflow-clip dock:rounded-3xl dock:border-[1.5px] dock:border-white dock:bg-white/50">
           <Preview />
+          <Gaps />
         </section>
 
         {/* right: settings of whatever is selected (a sheet on small screens) */}

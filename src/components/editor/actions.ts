@@ -55,7 +55,7 @@ import type { LibraryItem } from "@/lib/library/catalog";
 const st = () => useEditor.getState();
 
 export function ensureSignals(asset: MediaAsset) {
-  if (asset.kind === "image" || asset.source === "library") return;
+  if (asset.kind === "image" || asset.source === "library" || !asset.url) return;
   const s = st();
   if (s.signals[asset.id]) return;
   s.setSignals(asset.id, "pending");

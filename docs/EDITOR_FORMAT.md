@@ -1778,12 +1778,13 @@ The editor puts **no plan limit on exporting**: no limit on length, size, count 
 
 ### 7.1 On the device
 
-Everything the editor needs lives in the browser. There is **no account copy of a project being worked on**.
+Everything the editor needs lives in the browser, under names of the account it belongs to (`<owner>` is `guest` or `user:<id>`). For somebody who is signed in, the account keeps a copy (7.7).
 
 | Where | Key | Holds |
 |---|---|---|
-| localStorage | `edity:project:v1` | the one open project, as JSON. Saved 600 ms after the last change. Only one project exists at a time; opening another replaces it |
-| IndexedDB `edity-media`, store `blobs` | asset id | the file of every uploaded asset. Nothing removes old ones |
+| localStorage | `edity:project:v2:<owner>` | the project that is open, as JSON. Saved 600 ms after the last change |
+| IndexedDB `edity-media:v2:<owner>`, store `blobs` | asset id | the file of every uploaded asset. Deleting a project removes the files nothing else uses |
+| the same store | `["project", id]`, `["timeline", id]` | every project of this device: a line for the list, and its timeline (`src/lib/editor/projects.ts`) |
 | IndexedDB `edity-park`, store `intake` | `pending` | files picked before signing in; read once, dropped after 30 minutes |
 | IndexedDB `edity-images`, store `shelf` | image id | the newest 40 pictures per account from the AI picture page |
 | localStorage | `edity:token` | the sign-in token |
@@ -1794,7 +1795,7 @@ Everything the editor needs lives in the browser. There is **no account copy of 
 | localStorage | `edity:stage` | `off` turns the shader off, for testing |
 | sessionStorage | `edity:studio-brief`, `edity:pending-ai-revision` | text handed to the next page, read once |
 
-Opening a stored project (`reviveProject`): every asset with `source: "upload"` gets a new object URL from its stored file. If the file is not there, **the asset and every clip that uses it are dropped without a word**. Library and placeholder assets keep the `url` they have.
+Opening a stored project (`reviveProject`): every asset with `source: "upload"` gets a new object URL from its stored file. If the file is not there, the asset stays with `url: ""` and its clips stay on the timeline: a **gap**. It is drawn as nothing, makes no sound, and stops the export with the file's name. Never drop a clip because its file is missing: the project would lose it on every other device too. Library and placeholder assets keep the `url` they have.
 
 `thumbnail` is a data URL and is saved with the project locally, so a project with many files can pass the browser's storage limit; the save then fails silently (section 8).
 
@@ -1806,7 +1807,7 @@ Opening a stored project (`reviveProject`): every asset with `source: "upload"` 
 | Clip library, `projectJson` | `""` | `thumbnail`, `gemini` | 1,000,000 characters; bigger ones are not stored, silently |
 | Order hand-over, `editableProject` | address of the uploaded file | `thumbnail`, `gemini`, assets no clip uses | 1,500,000 characters, refused with a message |
 
-**There is no version number inside the project.** The `v1` is only in the storage key.
+**There is no version number inside the project.** The `v2` is only in the storage key.
 
 ### 7.3 Asset addresses, and what the apps should do
 
@@ -1871,15 +1872,41 @@ Lists return `hasProject: true`; `GET /v1/hub/videos/{id}` returns `projectJson`
 
 Filling a slot (`fillSlot`) swaps the image clip for a video clip with the same id of row, start, filter, transition and zoom, `fit: cover`. Footage shorter than the slot is slowed, to 0.5× at most: `speed = max(0.5, footage / slot)`. Footage shorter than half the slot leaves a gap after it. A picture keeps the clip and only changes its asset. Exporting with unfilled slots exports the cards.
 
-### 7.7 What has to be built for the apps
+### 7.7 Projects in the account
 
-A project cannot move from the web to a phone today. The library keeps the JSON but not the footage, and the one route that carries footage is the order hand-over. Opening "the same project" on a phone needs a decision and new backend work:
+The API is `docs/MOBILE_API.md` 4.22 in the API repo; the web's code is `src/lib/editor/projects.ts` (this device) and `src/lib/editor/cloud.ts` (the account). All three editors follow the same rules.
 
-1. a place for work in progress (a project with an id, an owner, a version number and a time of last change);
-2. upload of original footage, counted against the plan's storage, with resume;
-3. a rule for two devices editing one project (last write wins, with a copy of the loser, is the least work).
+**What is kept.** The timeline of every project of a signed-in person, by itself. The footage only for a project with "เก็บไฟล์บนคลาวด์" switched on (`keepFiles`), counted in the plan's storage. A guest's projects stay on the device and are not moved into an account by signing in. Every project needs an id of its own (`prj_` and random characters) before it is kept: `prj_initial`, the id of a fresh page, is the same everywhere and must be replaced.
 
-Until then an app can open: projects it made itself, handed-over orders, templates, and finished clips as one piece.
+**What a device remembers about each project**
+
+| Field | Meaning |
+|---|---|
+| `base` | the account's version this device has; 0 = the account has none |
+| `changed`, `synced` | time of the last change, and the `changed` that was last sent or received. Different = there is something to send |
+| `saveId` | the save under way. Written down **before** it is sent, cleared by its answer |
+| `keepFiles`, `stay` | `stay` says why a project only lives here: `plan` (no room for another project), `storage` (no room for its files), `big` (over 3.5 MB of timeline) |
+
+A change is a change of the timeline without `url`, `thumbnail` and `gemini` of its assets. Giving an asset its address back, or drawing its thumbnail, is not one; otherwise two devices answer each other for ever.
+
+**One round**, when the editor or the project list opens, when the app comes back to the front, when the line comes back, and 4 s after the last save:
+
+1. Send the deletions that were made without a line. Then read the whole list.
+2. For every project of this device, the one changed last first:
+   - the account has another version than `base`, and its `saveId` is ours: the answer to our save got lost. Take the version number, nothing else.
+   - the account has another version and nothing changed here: the account's takes its place. On the open project the playhead stays, undo starts again, and one line says which device it came from.
+   - the account has another version and this one changed too: this device's work moves to a new id, named "… (สำเนาจากเครื่องนี้)", and the account's takes the old id. When it is open, the editor goes on with the copy, so nothing on screen moves.
+   - the account no longer has it (asked by id, 404 `deleted`), nothing changed and it is not open: it is removed here too. When it is open or changed, it stays with `base: 0` and is sent as a new project after the next change.
+   - something to send: `PUT`. `stay: "plan"` is tried again only once the list has room.
+3. Upload the files in `missing` that are on this device.
+
+While น้อง Edity is at work on the open project it is not replaced or renamed; the next round does that.
+
+**Opening a project of another device.** The timeline opens at once with its gaps. Files the account has are then read, those used first on the timeline first, in pieces of 8 MB by `Range`, so a lost line costs one piece and no answer takes the server longer than it may. Each file is stored under the asset's own id. Phones wait for Wi-Fi unless the person allows mobile data, for uploads and for these downloads.
+
+**Filling a gap by hand.** The person picks the original on this device. It is accepted when it is the same kind and the length is within 0.5 s (a picture: the same width and height), and takes the place of the missing file under the same asset id.
+
+**Words for the list**: อยู่ในเครื่องนี้, กำลังซิงก์, ซิงก์แล้ว, กำลังอัปโหลดไฟล์ 40%, กำลังโหลดไฟล์ 40%, รอ Wi-Fi, อยู่ในเครื่องนี้ รอเชื่อมต่อ, ไฟล์ยังไม่ครบ ขาด 2 ไฟล์, ซิงก์แล้ว แต่พื้นที่ไม่พอเก็บไฟล์, อยู่ในเครื่องนี้ บัญชีเก็บครบ 10 โปรเจกต์แล้ว, and ตัดล่าสุดบน iPhone for one that is only in the account.
 
 ---
 
@@ -1935,7 +1962,7 @@ Found by reading; none of them was changed. "Native" says what the apps should d
 | 32 | The selection box ignores zoom and animated rotation | `hitBoxes` in `render.ts` |
 | 33 | Highlights cannot contain a comma in the inspector and are missed across a line break | `Inspector.tsx`, `render.ts` |
 | 34 | A failed save (storage full) is silent, while the top bar says บันทึกในเครื่องแล้ว | `saveProject` in `persist.ts` |
-| 35 | Files that are gone remove their clips silently on load | `reviveProject` |
+| 35 | Fixed 2026-12-18: files that are gone leave a gap to fill, their clips stay (7.7) | `reviveProject` |
 | 36 | `docs/EDITOR.md` says volume goes to 150%; the code allows 200% | docs |
 | 37 | The watermark asks for `IBM Plex Sans Thai`, but on this branch the page loads only the eight video fonts (`src/app/fonts.ts`). Unless that font is installed on the computer, the watermark is drawn in the browser's default font. Noto Sans Thai is the likely intent | `drawWatermark` in `export.ts` |
 | 38 | [unverified] Safari support for the canvas `filter` and `letterSpacing` properties is recent or missing in older versions; filters and letter spacing would then be lost in preview and export | `render.ts` |

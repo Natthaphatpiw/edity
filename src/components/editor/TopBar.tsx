@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, Keyboard, MessageCircle, Redo2, Undo2 } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronLeft, FolderOpen, Keyboard, MessageCircle, Redo2, Undo2 } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
 import { useAssistant } from "@/lib/editor/assistant-store";
 import { ASPECT_SIZES, type AspectRatio } from "@/lib/editor/types";
 import { BRAND } from "@/lib/brand";
 import { btn, cx, keyLabel, useMod } from "./ui";
+import { ProjectsDialog, useStanding } from "./Projects";
 import { press } from "@/components/ui/Button";
 
 /** the project's frame shape, as one compact menu under the player */
@@ -44,6 +46,8 @@ export function TopBar({ saved }: { saved: boolean | null }) {
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
   const helperAway = useAssistant((s) => s.hidden);
+  const [listOpen, setListOpen] = useState(false);
+  const standing = useStanding();
   const { undo, redo, setExportOpen, setShortcutsOpen } = useEditor.getState();
 
   return (
@@ -52,6 +56,9 @@ export function TopBar({ saved }: { saved: boolean | null }) {
         <Link href="/" aria-label={`กลับไป ${BRAND.short}`} title={`กลับไป ${BRAND.short}`} className={round}>
           <ChevronLeft size={20} aria-hidden />
         </Link>
+        <button type="button" aria-label="โปรเจกต์ของฉัน" title="โปรเจกต์ของฉัน" onClick={() => setListOpen(true)} className={cx(round, "undock:hidden")}>
+          <FolderOpen size={18} aria-hidden />
+        </button>
         <RoundButton label="ย้อนกลับ" keys="mod+z" onClick={undo} disabled={!canUndo}>
           <Undo2 size={18} />
         </RoundButton>
@@ -71,10 +78,15 @@ export function TopBar({ saved }: { saved: boolean | null }) {
           maxLength={80}
           onChange={(e) => useEditor.setState((s) => ({ project: { ...s.project, name: e.target.value } }))}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className="h-9 w-full min-w-0 max-w-96 pointer-coarse:h-11 truncate rounded-full bg-transparent px-3 text-center text-base font-medium text-ed-text outline-none transition-colors [field-sizing:content] hover:bg-white/60 focus:bg-white focus:ring-1 focus:ring-ed-accent"
+          className="h-9 w-full min-w-0 max-w-96 pointer-coarse:h-11 truncate undock:hidden rounded-full bg-transparent px-3 text-center text-base font-medium text-ed-text outline-none transition-colors [field-sizing:content] hover:bg-white/60 focus:bg-white focus:ring-1 focus:ring-ed-accent"
         />
+        {/* a small screen has no room for both: the name opens the list, and is changed there */}
+        <button type="button" onClick={() => setListOpen(true)} aria-label={`โปรเจกต์ ${name || "ยังไม่ตั้งชื่อ"} เปิดรายการโปรเจกต์`} className="flex h-11 max-w-full items-center gap-1 rounded-full px-2 text-base font-medium hover:bg-white/60 dock:hidden">
+          <span className="truncate">{name || "ยังไม่ตั้งชื่อ"}</span>
+          <ChevronDown size={16} className="shrink-0 text-n-700" aria-hidden />
+        </button>
         <span className="-mt-1 hidden text-xs leading-4 text-n-700 dock:block" role="status">
-          {saved === null ? "ยังไม่ได้บันทึก" : saved ? "บันทึกในเครื่องแล้ว" : "กำลังบันทึก…"}
+          {saved === null ? "ยังไม่ได้บันทึก" : saved ? (standing ?? "บันทึกในเครื่องแล้ว") : "กำลังบันทึก…"}
         </span>
       </div>
 
@@ -97,6 +109,7 @@ export function TopBar({ saved }: { saved: boolean | null }) {
           ส่งออก
         </button>
       </div>
+      {listOpen && <ProjectsDialog onClose={() => setListOpen(false)} />}
     </header>
   );
 }

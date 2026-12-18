@@ -83,9 +83,16 @@ export async function importFile(file: File, opts: { keep?: boolean } = {}): Pro
   const kind = kindOf(file);
   if (!kind) throw new Error(`ไม่รองรับไฟล์ ${file.name}`);
   const id = uid("ast");
-  const url = URL.createObjectURL(file);
   blobCache.set(id, file);
   if (opts.keep !== false) void putBlob(id, file);
+  return probeFile(file, id);
+}
+
+/** what a file is, without keeping it */
+export async function probeFile(file: File, id: string): Promise<MediaAsset> {
+  const kind = kindOf(file);
+  if (!kind) throw new Error(`ไม่รองรับไฟล์ ${file.name}`);
+  const url = URL.createObjectURL(file);
   if (kind === "video") {
     const [meta, info] = await Promise.all([loadVideoMeta(url), probe(file)]);
     // browser-recorded WebM often reports Infinity — fall back to the container scan

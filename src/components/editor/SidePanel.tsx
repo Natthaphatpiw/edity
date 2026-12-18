@@ -186,7 +186,7 @@ function MediaTab({ layer }: { layer?: boolean }) {
       }}
     >
       <PanelTitle
-        hint={layer ? "เลือกรูปหรือวิดีโอมาวางทับคลิปหลักตรงหัวอ่าน" : "วิดีโอ เสียง หรือรูป แนะนำแนวตั้ง 9:16 ไฟล์อยู่ในเครื่องคุณ"}
+        hint={layer ? "เลือกรูปหรือวิดีโอมาวางทับคลิปหลักตรงหัวอ่าน" : "วิดีโอ เสียง หรือรูป แนะนำแนวตั้ง 9:16"}
         action={
           assets.length > 0 && (
             <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={cx(btn.ink, "h-9 shrink-0 font-medium undock:ml-auto pointer-coarse:h-11")}>
@@ -247,7 +247,7 @@ function MediaTab({ layer }: { layer?: boolean }) {
               className="group relative min-w-0 cursor-grab"
             >
               <div className="relative grid aspect-[6/5] place-items-center overflow-hidden rounded-2xl bg-n-100">
-                {a.thumbnail || a.kind === "image" ? (
+                {a.thumbnail || (a.kind === "image" && a.url) ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={a.thumbnail ?? a.url} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 ) : a.kind === "audio" ? (
