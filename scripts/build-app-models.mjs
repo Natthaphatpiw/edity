@@ -123,7 +123,7 @@ function fill(name, type) {
 for (const [name, type] of todo) {
   const parts = type.isUnion() ? type.types.filter((t) => !isNullish(t)) : [type];
   if (parts.every(isStr)) { if (parts.every((t) => t.isStringLiteral())) enums.set(name, parts.map((t) => t.value)); }
-  else if (parts.every((t) => t.flags & F.Object || t.isIntersection()) && !parts.some((t) => checker.isArrayType(t))) structs.set(name, null);
+  else if (parts.every((t) => t.flags & F.Object || t.isIntersection()) && !parts.some((t) => checker.isArrayType(t) || checker.isTupleType(t))) structs.set(name, null);
 }
 for (const [name, type] of todo) if (structs.get(name) === null) fill(name, type);
 
