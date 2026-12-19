@@ -128,17 +128,20 @@ export async function openHeld(v: RunView, router: { push: (href: string) => voi
  * Opens a library clip in the editor: its project when the footage is on this device, otherwise
  * the finished clip as one piece. Says which one it was.
  */
-export async function editClip(v: CreatorVideo, onMissing?: () => void): Promise<"project" | "clip" | "missing"> {
+export async function editClip(v: CreatorVideo, o: { onMissing?: () => void; signal?: AbortSignal; onProgress?: (pct: number) => void } = {}): Promise<"project" | "clip" | "missing"> {
   const project = v.hasProject ? await clipProject(v.id) : null;
+  o.signal?.throwIfAborted();
   if (project) {
     await openProject(project);
     return "project";
   }
-  if (v.hasProject && onMissing) {
-    onMissing();
+  if (v.hasProject && o.onMissing) {
+    o.onMissing();
     return "missing";
   }
-  await openProject(singleClipProject(await importFile(await clipFile(v)), v.title));
+  const file = await importFile(await clipFile(v, o.signal, o.onProgress));
+  o.signal?.throwIfAborted();
+  await openProject(singleClipProject(file, v.title));
   return "clip";
 }
 

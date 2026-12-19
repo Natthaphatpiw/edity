@@ -64,9 +64,8 @@ export function ClipWindow({
     if (t && t !== video.title) void run("กำลังบันทึกชื่อ", async () => onRenamed({ ...video, ...(await api<{ video: CreatorVideo }>(`/v1/hub/videos/${video.id}`, { method: "PATCH", body: { title: t } })).video, hasProject: video.hasProject }));
   };
   const openEditor = () =>
-    void run("กำลังเปิดใน Editor", async ({ step }) => {
-      step("กำลังเปิดใน Editor", 40);
-      const opened = await editClip(flatten ? { ...video, hasProject: false } : video, () => setFlatten(true));
+    void run("กำลังเปิดใน Editor", async ({ step, signal }) => {
+      const opened = await editClip(flatten ? { ...video, hasProject: false } : video, { onMissing: () => setFlatten(true), signal, onProgress: (pct) => step("กำลังโหลดคลิป", pct * 0.95) });
       if (opened === "missing") return;
       router.push("/editor");
     });

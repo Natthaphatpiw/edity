@@ -458,10 +458,9 @@ function OwnerPanel({ room, current, onRoom }: { room: OpenRoom; current: Review
   const next = `/hub/videos?clip=${encodeURIComponent(review.videoId ?? "")}${order ? `&order=${encodeURIComponent(order.id)}` : ""}`;
 
   const fix = () =>
-    void run("กำลังเปิดใน Editor", async ({ step }) => {
-      step("กำลังเปิดใน Editor", 40);
+    void run("กำลังเปิดใน Editor", async ({ step, signal }) => {
       const { video } = await api<{ video: CreatorVideo }>(`/v1/hub/videos/${review.videoId}`);
-      const how = await editClip({ ...video, hasProject: !!video.projectJson });
+      const how = await editClip({ ...video, hasProject: !!video.projectJson }, { signal, onProgress: (pct) => step("กำลังโหลดคลิป", pct * 0.95) });
       giveChat(
         `แก้ตามที่ลูกค้าคอมเมนต์ ${todo.length} จุด\n${todo.map((c) => `- วินาทีที่ ${mmss(c.timeSec)}${c.tag ? ` (${REVIEW_TAGS[c.tag as ReviewTag] ?? c.tag})` : ""}: ${c.text}`).join("\n")}${how === "clip" ? "\n(คลิปนี้เป็นไฟล์ที่เรนเดอร์แล้ว ข้อความเดิมอยู่ในภาพ)" : ""}`,
       );

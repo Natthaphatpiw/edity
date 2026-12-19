@@ -36,7 +36,7 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
   );
   useEffect(() => () => void (cover && URL.revokeObjectURL(cover)), [cover]);
 
-  const source = async (signal?: AbortSignal) => (asset.current ??= await tempAsset(await clipFile(video, signal)));
+  const source = async (signal?: AbortSignal, onProgress?: (pct: number) => void) => (asset.current ??= await tempAsset(await clipFile(video, signal, onProgress)));
   const draw = async (words: string, sec: number) => setCover(URL.createObjectURL(await lemon8Cover(await source(), words, sec)));
 
   const make = () => {
@@ -51,11 +51,11 @@ export function Lemon8Tool({ video, onBusy, onAdded }: { video: CreatorVideo; on
         setTitle(words.coverTitle);
         void useSession.getState().refreshCredits();
       }
-      step("กำลังจัดคลิปเป็น 3:4", 8);
-      const clip = await source(signal);
+      const clip = await source(signal, (pct) => step("กำลังโหลดคลิป", 8 + pct * 0.2));
+      step("กำลังจัดคลิปเป็น 3:4", 28);
       const editable = video.hasProject ? await clipProject(video.id).catch(() => null) : null;
       const name = `${video.title} Lemon8`;
-      const r = await renderProject(lemon8Project(editable ? { project: editable } : { clip }, name), { fps: 30, signal, onProgress: (pct) => step("กำลังจัดคลิปเป็น 3:4", 8 + pct * 0.7) });
+      const r = await renderProject(lemon8Project(editable ? { project: editable } : { clip }, name), { fps: 30, signal, onProgress: (pct) => step("กำลังจัดคลิปเป็น 3:4", 28 + pct * 0.5) });
       const v = await saveClip({ blob: r.blob, name: `${name}.${r.ext}`, title: name, aspectRatio: "3:4", parentVideoId: video.id, variantLabel: "Lemon8 3:4", signal, onProgress: (pct) => step("กำลังเก็บเข้าคลัง", 78 + pct * 0.2) });
       onAdded(v);
       setMade(v);

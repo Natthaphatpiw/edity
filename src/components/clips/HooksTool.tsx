@@ -95,7 +95,7 @@ function Made({ items }: { items: CreatorVideo[] }) {
 
 type Opening = HookPick & { on: boolean };
 interface Choice {
-  video: Pick<CreatorVideo, "id" | "url" | "title" | "duration">;
+  video: Pick<CreatorVideo, "id" | "url" | "title" | "duration" | "bytes">;
   product: string;
   /** what is said, when the clip's own captions say it; else Edity listens first */
   lines: Line[] | null;
@@ -103,13 +103,14 @@ interface Choice {
 const picksOf = (id: string) => `openings:${id}`;
 const choices = heldTool<Choice, Opening[]>("openings", async ({ video, product, lines }, t) => {
   if (!lines) {
-    t.say("กำลังฟังเสียงในคลิป", 10);
+    t.say("กำลังเตรียมคลิป", 0);
     const opened: MediaAsset[] = [];
     try {
       lines = await hear(
         `video:${video.id}`,
         async () => {
-          opened.push(await tempAsset(await clipFile(video, t.signal)));
+          opened.push(await tempAsset(await clipFile(video, t.signal, (pct) => t.say("กำลังโหลดคลิป", pct * 0.1))));
+          t.say("กำลังฟังเสียงในคลิป", 10);
           return opened[0];
         },
         t.signal,
@@ -165,7 +166,7 @@ function FromClip({ video, onBusy, onAdded }: Props) {
   }, [tied]);
 
   const choose = () =>
-    void choices.begin({ video: { id: video.id, url: video.url, title: video.title, duration: video.duration }, product: product.trim(), lines: known.length ? known : null }, video.id);
+    void choices.begin({ video: { id: video.id, url: video.url, title: video.title, duration: video.duration, bytes: video.bytes }, product: product.trim(), lines: known.length ? known : null }, video.id);
 
   const build = () => {
     let all = picks ?? [];
@@ -401,7 +402,7 @@ function FromTakes({ video, onBusy, onAdded }: Props) {
           void useSession.getState().refreshCredits();
         }
       }
-      const body = await tempAsset(await clipFile(video, signal));
+      const body = await tempAsset(await clipFile(video, signal, (pct) => step("กำลังโหลดคลิป", 4 + pct * 0.04)));
       try {
         for (const [i, t] of takes.entries()) {
           const name = `${video.title} เทคเปิด ${t.no}`;
