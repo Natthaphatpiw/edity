@@ -579,7 +579,6 @@ export async function runAIEdit(
                 duration: a.duration,
                 silences: compact(sil),
                 brief,
-                fps: a.duration <= 150 ? 1.5 : 1,
                 tier,
               },
               signal,
