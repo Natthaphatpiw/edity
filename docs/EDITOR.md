@@ -113,9 +113,9 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Linked clips, groups, compound (nested) clips | | not yet: the project model is one flat list of clips; nesting needs a sub-timeline renderer |
 | Detach a video's sound into its own clip | Right-click a clip, แยกเสียงออกเป็นคลิป: the sound lands on a sound row at the same time with the same trim, speed, level and fades, and the picture goes silent | added on 2026-12-19 |
 | Replace a clip's media and keep its edits | Right-click a clip, แทนที่ด้วยไฟล์อื่น (same kind of file; a shorter file shortens the clip) | added on 2026-12-19 |
-| Reverse | | not yet: playing backwards means decoding each group of frames in reverse and flipping the sound; the preview's video element cannot do it |
+| Reverse | เล่นถอยหลัง in the speed tab, ถอยหลัง in the toolbar, and the right-click menu | yes: writes a new file with picture and sound backwards (up to 2 minutes); again to go back |
 | Multicam | | not yet: no sync or angle model |
-| Markers placed on the beat automatically | | not yet: needs beat detection on the music; markers are placed by hand |
+| Beats found automatically | จังหวะเพลง in the sound tab of a sound clip | yes: dots on the clip that edges and the playhead snap to (they are not markers) |
 
 ## Inspector: picture
 
@@ -136,7 +136,7 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Hue, green-magenta tint, lifted blacks (fade) | ปรับสี | added now |
 | Keyframes for position, size, rotation and opacity: a diamond beside each slider adds or removes a key at the playhead, arrows jump to the previous or next key, a กราฟ button opens the graph of the stretch the playhead is in (18 ready curves in four groups with their drawings, or a curve drawn by hand with two handles; it can apply to every value moving in that stretch, and the stretch plays once after a choice), "ล้างคีย์" clears them; once a value has keys, moving its slider or dragging the picture writes a key at the playhead | พื้นฐาน, and diamonds on the clip in the timeline (drag to retime, click to jump there, ← → nudge one frame, Delete removes) | added now |
 | One-press techniques: ซูมเข้ากระแทก (punch-in), ซูมออกกลับที่เดิม (punch-out), ซูมช้าทั้งคลิป, เลื่อนกรอบไปที่จุดนี้ (re-frame), เด้งขึ้นตอนเข้า (pop), สั่นกระแทก. Strength, pace, a 3×3 focus point and an optional matching sound; each writes ordinary keyframes with the right graph, so it can be edited afterwards | แอนิเมชัน, section เทคนิคสำเร็จรูป | added on 2026-12-19 |
-| Motion blur on keyframed moves, parallax layers | | not yet: motion blur needs several sub-frames drawn for every frame, in preview and export alike; parallax needs the subject cut out from its background |
+| Motion blur on keyframed moves, parallax layers | เบลอตามการเคลื่อนไหว in the animation tab; พารัลแลกซ์ in the basic tab | yes: blur follows the clip's own movement only; parallax cuts the people out onto a row above |
 | Highlights, shadows, sharpen, film grain | ปรับสี | added now (per-pixel stage, below) |
 | Tone curve with draggable points (click to add, arrows to move, Delete to remove) and four ready shapes | ปรับสี | added now (per-pixel stage) |
 | Shift hue, saturation and lightness of one colour family (red, yellow, green, cyan, blue, magenta) | ปรับสี | added now (per-pixel stage) |
@@ -144,8 +144,8 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Rectangle and ellipse masks with feather and invert, moved and sized by handles on the picture | ปรับสี, handles on the preview | added now (per-pixel stage) |
 | LUT files | | not yet: needs a file format reader and a 3D texture; left out of this pass |
 | A rotate handle on the picture, keyframes for colour, mask, crop or zoom focus | | not yet: only position, size, rotation, opacity and volume take keyframes |
-| Background removal, auto cut-out | | not yet: needs a segmentation model on every frame, in preview and export alike; a browser cannot hold 30 frames a second with one |
-| Stabilise | | not yet: needs motion analysis of the whole clip and a warp of every frame; no browser API does it |
+| Background removal, auto cut-out | ลบพื้นหลัง in the basic tab | yes: people only (MediaPipe selfie segmenter in the browser); slower on weak machines, a frame without a person comes out empty |
+| Stabilise | กันสั่น in the basic tab | yes: sideways and up-down only, the picture is enlarged up to about 16 % |
 | Auto reframe, object tracking | | not yet: needs a tracking model |
 
 ## Inspector: sound and speed
@@ -158,8 +158,8 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Speed presets; the main track re-closes after a speed change | ความเร็ว | added now |
 | Preview and export sound the same at changed speed (pitch follows speed in both) | automatic | added now |
 | Keep the original pitch when changing speed | | not yet: the exporter resamples sound, which shifts pitch; holding pitch needs a time-stretch algorithm that is not in the project |
-| Speed curves (ramps) | | not yet: a clip has one constant speed; a ramp needs variable time mapping for picture and sound |
-| Voice changer and voice effects | | not yet: needs pitch and formant processing; none in the mixer |
+| Speed curves (ramps) | เส้นโค้งความเร็ว in the speed tab | yes: six shapes or your own points; sound follows |
+| Voice changer and voice effects | เปลี่ยนเสียง in the sound tab | yes: five voices, written to a new sound file |
 | Noise reduction, voice enhance, loudness normalise | | not yet: needs a denoising model; Web Audio has none |
 | Volume keyframes inside a clip | เสียง (same diamond and key controls as the picture); exported as a gain curve | added now |
 | Volume above 100% heard in the preview | | not yet: the preview plays through the media element, whose volume stops at 100%; the export does go up to 150% |
