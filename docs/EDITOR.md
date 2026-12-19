@@ -245,6 +245,28 @@ All optional, so saved projects, the AI compiler and templates load unchanged:
 - `VideoClip`, `ImageClip`: `chroma` (green screen), `mask`.
 - `Project`: `markers`.
 
+- `VideoClip`, `AudioClip`: `speedCurve`, `todo`. `VideoClip`, `ImageClip`: `motionBlur`, `cutout`. `VideoClip`: `stabilize`. `AudioClip`: `beats`. `MediaAsset`: `madeFrom`.
+
+## Clip tools added 2026-12-19
+
+Formulas and limits are in `EDITOR_FORMAT.md` 1.15.
+
+| Tool | Where | What it does |
+|---|---|---|
+| เส้นโค้งความเร็ว | Inspector, ความเร็ว (video) | Six ready-made shapes or กำหนดเอง: drag points on the graph, arrow keys move the picked point, เพิ่มจุดที่หัวอ่าน, ลบจุดที่เลือก. The clip gets longer or shorter with the shape; the label on the clip reads `2.27x โค้ง` |
+| เล่นถอยหลัง | Same tab; toolbar ถอยหลัง; right-click menu | Writes a new file with picture and sound backwards and points the clip at it. Again = back to normal. Up to 2 minutes |
+| แยกเสียง | Inspector, เสียง (video); toolbar แยกเสียง; right-click menu | The clip's sound becomes its own clip on a sound row, the video clip is muted. A speed curve goes with it |
+| จังหวะเพลง | Inspector, เสียง (sound clip) | หาจังหวะให้ marks the beats as dots along the clip; edges and the playhead snap to them. หาจังหวะใหม่, ล้างจุด |
+| เปลี่ยนเสียง | Inspector, เสียง | เสียงสูง, เสียงทุ้ม, หุ่นยนต์, โทรศัพท์, ก้อง, or เสียงเดิม. Writes a new sound file; on a video clip the sound is detached first |
+| กันสั่น | Inspector, พื้นฐาน (video) | ปิด, เบา, กลาง, แรง. Measures the shake once, then moves and enlarges the picture (up to about 16 %). Sideways and up-down only |
+| ลบพื้นหลัง | Inspector, พื้นฐาน (video, picture) | เหลือแต่คน. People only; a frame without a person is empty. The model (about 250 KB) loads the first time |
+| พารัลแลกซ์ | Inspector, พื้นฐาน | A cut-out copy on a row above grows while the clip eases back. Strength เบา, กลาง, แรง |
+| เบลอตามการเคลื่อนไหว | Inspector, แอนิเมชัน | Blurs the clip along its own movement (keyframes, zooms, ways in and out). No effect on a clip that stays still |
+
+Work that takes time (reverse, voice, shake, beats) shows its progress under the button and in the timeline's notice line; one job per clip at a time.
+
+The AI can use all of them: see `EDITOR_FORMAT.md` Appendix B and the tool guide in `src/lib/ai/catalog.ts` (sections 11 and 12).
+
 ## Sources for the shortcut conventions
 
 Third-party cheat sheets, read for the key assignments only:

@@ -119,6 +119,7 @@ interface MediaAsset {
   picture?: PictureInfo;   // what the AI read from a user picture
   overlay?: OverlayClipInfo; // what the AI read from a second video
   userPrompt?: string;     // "where should this go" note, up to 300 characters
+  madeFrom?: { assetId: string; how: "reverse" | "voice"; from?: number; to?: number; voice?: "high" | "low" | "robot" | "phone" | "echo" };  // 1.15
 }
 interface ImageCredit { source: "openverse" | "wikimedia" | "gemini" | "openai"; title: string; creator: string; license: string; licenseUrl?: string; pageUrl?: string; query?: string; look?: string }
 interface PictureInfo { description: string; shows: string; text: string; kind: string; orientation: "portrait" | "landscape" | "square"; readsSmall: boolean; focusX: number; focusY: number; /* 0..100 */ userPrompt?: string }
@@ -167,6 +168,12 @@ interface ClipBase {
 | `role` | audio | `music` \| `sfx` \| `voice` | by how it was added | Only labels and icons use it |
 | `duck` | audio | | music true | Lower under speech |
 | `loop` | audio | | music true | Repeat the file when the clip is longer |
+| `speedCurve` | video, audio | `{ preset?, points: [x, speed][] }` | absent | 1.15. `speed` is then the clip's average |
+| `motionBlur` | video, image | 0..1 | absent = 0 | 1.15 |
+| `stabilize` | video | `{ level, rate, from, path, zoom }` | absent | 1.15. Measured on the device, never typed |
+| `cutout` | video, image | | absent = false | 1.15. People only |
+| `beats` | audio | s in the **source**, ascending | absent | 1.15 |
+| `todo` | video, audio | `{ reverse?, stabilize?, voice?, beats? }` | absent | 1.15. Work the AI left for the device |
 | `transform` | video, image | | 1.6 | |
 | `fit` | video, image | `cover` \| `contain` | `cover`; a picture added as a layer gets `contain` | |
 | `filter` | video, image | FilterSettings | neutral | 1.8 |
@@ -778,6 +785,45 @@ Two switches, both on at start, neither stored in the project: **magnet** (แ�
 | `flat-icon` | none | same | 0.28 |
 | `realistic` | polaroid | no | 0.46 |
 | `painting` | torn | no | 0.46 |
+
+### 1.15 Speed curve, steadying, cut-out, motion blur, beats (added 2026-12-19)
+
+All optional. A project without them draws exactly as before. Code: `src/lib/editor/speed.ts`, `stabilize.ts`, `stabilize-run.ts`, `cutout.ts`, `beats.ts`, `bake.ts`, and `drawMoving` in `render.ts`.
+
+**Speed curve.** `points` are `[x, speed]` pairs, x from 0 to 1 along the clip **on the timeline**, speed 0.1..10, straight lines between them; a missing end point repeats the nearest one. Only the shape matters: the clip's `speed` stays its **average**, so `duration × speed` is still the length of file the clip plays, and everything that reads `speed` and `duration` (trims, the AI's time mapping, an app that ignores the curve) stays right.
+
+```
+area(x)      = area under the points from 0 to x (trapezoids)
+share(x)     = area(x) / area(1)                      // how much of the stretch of file has played
+sourceTime   = trimStart + speed × duration × share((t − start) / duration)
+speedNow     = speed × height(x) / area(1)            // what the sound's playback rate is set to
+```
+
+Past either end the clip goes on at that end's speed (a clip going out in a transition keeps moving). Cutting a curved clip (`pieceOf`) gives each piece the part of the curve it covers, stretched back over 0..1, with `speed = file seconds in the piece / piece length`, so the picture does not jump at the cut. Putting a curve on (`setSpeedCurve`) with a ready-made shape sets `speed` to that shape's own average and `duration` to `file length / speed`, and rescales the clip's keys and zoom keys by the change in length. Ready-made shapes (`SPEED_PRESETS`): `montage`, `hero`, `bullet`, `jump`, `flash-in`, `flash-out`. Sound follows the same curve (pitch rises and falls with it, as with plain speed).
+
+**Motion blur.** `motionBlur × 0.07 s` is the shutter. When the clip's own pose (x, y, scale, zoom keys, rotation, way in or out) differs between the two ends of the shutter by more than 0.75 px, the clip is drawn at 6 moments spread evenly over the shutter, each at 1/6 strength, added together. The footage itself is read once at `t`: only the movement the editor gives the clip is blurred, not movement inside the footage. A clip that is not moving is drawn once.
+
+**Steadying.** `path` holds one `[x, y]` pair per sample, `rate` samples a second starting at source second `from`; each is how far the window on the file sits off centre, as a share of the picture's width and height. The sample used is the one **at or before** the moment, with no blending between samples (when the file's frames are evenly spaced there is one sample per frame):
+
+```
+i  = clamp(floor((sourceTime − from) × rate + 0.05), 0, n − 1)
+window width  = crop width / zoom      (same for height)
+window left   = crop left + (crop width − window width) / 2 + path[2i] × crop width, kept inside the crop
+```
+
+`zoom` is `1 + 2 × largest offset + 0.004`. Measuring (`measureShake`): frames are shrunk to grey (short side 96 px, long side at most 192), the shift between neighbours is the offset with the lowest mean absolute difference inside ±12 % of the short side, refined to a part of a pixel; a pair whose best match is still poor is a cut to another shot and adds no movement. The camera's path is the running total; the steady path is that total smoothed with a Gaussian of 0.2, 0.45 or 0.9 s (level 1, 2, 3); the offset is the difference, limited to 3, 5 or 8 % of the picture. Sideways and up-down only: no rotation, no rolling-shutter repair. A clip whose largest offset is under 0.2 % gets no `stabilize` at all.
+
+**Cut-out.** `cutout: true` keeps the people in the picture and makes the rest see-through, before crop, filter and everything else. The web uses MediaPipe's selfie segmenter (`public/vendor/mediapipe/selfie_segmenter.tflite`, one mask: how sure it is that a pixel is a person) on each frame. A frame with no person in it comes out empty. [native] Use the platform's own person segmentation (Vision on iPhone, ML Kit selfie segmentation on Android) and compare edges against a web export; the masks will not match pixel for pixel.
+
+**Parallax** is not a field. It is a second clip: a copy of the clip with `cutout: true` on a new overlay row, muted, same times, with `keys.scale` going 1 → 1+a, while the clip itself gets `keys.scale` 1+a → 1+0.35a (a = 0.06, 0.10, 0.15 for light, medium, strong) and loses its own `cutout`.
+
+**Reverse and voice** change no clip field. Each writes a **new file** and points the clip at it: the new asset carries `madeFrom` (`how: "reverse"` with the stretch `from`..`to` of the first file that was turned round; `how: "voice"` with the voice). Pressing reverse again points the clip back at `madeFrom.assetId` with `trimStart = to − (trimStart + duration × speed)`. A voice on a video clip first detaches its sound to a sound row (the video clip becomes `muted`), then changes that sound clip. Files of 30 s or less are reversed whole; longer ones only the stretch the clip shows, up to 2 minutes.
+
+**Beats.** `beats` are the moments of the beat in the file. On the timeline a beat sits at `start + (beat − trimStart) / speed` when that falls inside the clip. They are drawn as dots on the clip, and clip edges and the playhead snap to them. Nothing in the picture or the sound depends on them.
+
+**To-do.** `todo` is set only by the AI (Appendix B): work that needs the footage itself, which the planner cannot do. The web editor does each wish once the clip is on the timeline, in the order reverse, stabilize, voice, beats, and removes the wish **before** starting it, so a failure is not tried again. [native] An app that cannot do one of them should leave `todo` where it is: the web will finish it the next time the project is opened there.
+
+[native] The app builds of 2026-12-19 do not draw any of these: a curved clip plays at its average speed (same length), steadied and cut-out clips show the plain picture, blur is off, a parallax pair shows as the same picture twice. Reversed and voice-changed clips play correctly, because they are ordinary files. Keep all the fields when writing a project back (1.1).
 
 ---
 
@@ -2204,8 +2250,10 @@ The AI never writes a project. It writes an `EditScript`, and `compileScript` tu
 ```ts
 interface EditScript { version: 1; summary: string; aspectRatio: AspectRatio; filterPreset: string;
   sourceVolume: number;              // 0..2
-  segments: { assetId; from; to; speed /* 0.5..3 */; transition; why }[];   // seconds in the file
-  ops: PlanOp[] }                    // tool: text | captions | sfx | music | zoom | sticker | effect | image | overlay
+  voice?: string;                    // a voice on all the speech: high | low | robot | phone | echo
+  segments: { assetId; from; to; speed /* 0.5..3 */; transition; why;
+              speedCurve?; reverse?; stabilize? /* 1..3 */ }[];             // seconds in the file
+  ops: PlanOp[] }                    // tool: text | captions | sfx | music | zoom | sticker | effect | image | overlay | move
 ```
 
 (Shortened; the full types are in `src/lib/ai/contracts.ts`.) An op's times are in the footage (`timeRef: "source"`), on the timeline, or counted back from the end. Op positions are in percent, 0..100.
@@ -2229,9 +2277,13 @@ interface EditScript { version: 1; summary: string; aspectRatio: AspectRatio; fi
 | User's own picture | by layout. Width: full 1, center 0.56, packshot 0.6, pip 0.42, side 0.34, sticker 0.22. Seconds: 2.6, 2, 6, 3, 3, 2.5. `packshot` holds in the middle, then glides to a corner with `keys.x`, `keys.y` and `keys.scale` over 0.4 s (`in-out`) |
 | Second video | on an overlay row, muted unless asked (then 0.65), at most 8 s. `cutaway`: full frame, fade 0.2. `split`: width 0.92 at y 0.28, `rounded`. `pip`: width 0.42 (0.28..0.54), `rounded`, slides in 0.32 s |
 | Effect | intensity 0.7 (0..1), at least 0.15 s |
+| Move (`tool: "move"`) | `technique` `punch-in`, `punch-out`, `slow-zoom`, `reframe`: the editor's own one-press techniques (`applyTechnique`), written as `keys` on the main clip under that moment, strength 0..2, 0.2..1.2 s, held to the end of the clip. `motionBlur` 0..1 goes on that clip. `parallax` makes the pair of 1.15 |
+| Segment `speedCurve` | one of the six ready-made shapes on the clip; the segment's `speed` becomes the shape's average. Dropped on a segment shorter than 1.2 s |
+| Segment `reverse`, `stabilize`; script `voice`; music `beats: true` | written as `todo` on the clip (1.15): the device makes them after the cut is on the timeline |
+| Second video with `cutout: true` | `cutout` on that clip (not on a `cutaway`, which fills the frame) |
 
 Afterwards every text, sticker and picture the AI added is moved inside the platform's safe area (2.13), unless it has x or y keys, is meant to fill the frame, or is a video. Moving is all it does; sizes do not change.
 
-The AI uses **none** of these: the shader tools (2.10), blend modes, flips, volume keys, markers, online sounds. [native] An app that has not built those yet can still show every AI cut correctly, except for what a user added on the web afterwards.
+The AI uses **none** of these: the shader tools (2.10), blend modes, flips, crop, rotation, free keyframes other than the moves above, per-clip colour, freeze frame, replace media, volume keys, markers, online sounds. Chat changes can also set `speedCurve`, `reverse`, `stabilize`, `motionBlur`, `cutout`, `voice` and `beats` on clips that are already there. [native] An app that has not built those yet can still show every AI cut correctly, except for what a user added on the web afterwards.
 
 [native] The least an app needs before AI cuts look right: the main row with trims, speed, cover fit and crop; zoom keys; `keys` on x, y and scale; the 9 transitions; all text presets with strokes, plates and highlights; the animations in B.3 (and the other ones, since the AI may choose any of the 27); pictures with frames; stickers; motion; effects; filter presets; music with loop and duck; sound effects.

@@ -8,6 +8,8 @@
 import type { AudioClip, Clip, Project, VideoClip } from "./types";
 import { clipEnd } from "./types";
 import { sourceTimeAt } from "./ops";
+import { speedAt } from "./speed";
+import { cutoutOf } from "./cutout";
 import type { Drawable } from "./render";
 import { volumeAt } from "./keyframes";
 import { blobForAsset } from "./persist";
@@ -22,6 +24,12 @@ export function fadeGain(c: { start: number; duration: number; fadeIn: number; f
   if (c.fadeIn > 0 && lt < c.fadeIn) g *= Math.max(0, lt / c.fadeIn);
   if (c.fadeOut > 0 && c.duration - lt < c.fadeOut) g *= Math.max(0, (c.duration - lt) / c.fadeOut);
   return g;
+}
+
+/** a media element's speed, inside what browsers accept; a speed curve moves it a little every frame */
+function setRate(el: HTMLMediaElement, speed: number) {
+  const rate = Math.max(0.0625, Math.min(16, speed));
+  if (Math.abs(el.playbackRate - rate) > 0.005) el.playbackRate = rate;
 }
 
 export class PreviewMedia {
@@ -96,7 +104,7 @@ export class PreviewMedia {
         const last = asset.duration > 0 ? Math.max(0, asset.duration - 0.05) : Infinity;
         el.volume = 0;
         el.muted = true;
-        if (el.playbackRate !== c.speed) el.playbackRate = c.speed;
+        setRate(el, speedAt(c, c.duration));
         if (st >= last || !playing) {
           if (!el.paused) el.pause();
           const hold = Math.min(st, last);
@@ -120,7 +128,7 @@ export class PreviewMedia {
       el.volume = Math.max(0, Math.min(1, gain));
       el.muted = gain <= 0;
       if (c.type === "audio" && c.loop) el.loop = true;
-      if (el.playbackRate !== c.speed) el.playbackRate = c.speed;
+      setRate(el, speedAt(c, t - c.start));
       // the exporter resamples, so pitch follows speed there; keep the preview sounding the same
       if (el.preservesPitch !== false) el.preservesPitch = false;
 
@@ -141,12 +149,19 @@ export class PreviewMedia {
   videoFrame(clip: Clip): Drawable | null {
     const el = this.assigned.get(clip.id);
     if (el instanceof HTMLVideoElement && el.readyState >= 2 && el.videoWidth > 0) {
-      return { src: el, w: el.videoWidth, h: el.videoHeight };
+      const d = { src: el, w: el.videoWidth, h: el.videoHeight };
+      // while the element is still finding a frame its time says nothing about the picture it holds
+      return clip.type === "video" && clip.cutout ? cutoutOf(d, clip.id, el.seeking ? -1 : el.currentTime) : d;
     }
     return null;
   }
 
-  image(project: Project, assetId: string): Drawable | null {
+  image(project: Project, assetId: string, clip?: { cutout?: boolean }): Drawable | null {
+    const d = this.wholeImage(project, assetId);
+    return d && clip?.cutout ? cutoutOf(d, `img:${assetId}`, 0) : d;
+  }
+
+  private wholeImage(project: Project, assetId: string): Drawable | null {
     let img = this.images.get(assetId);
     if (!img) {
       const a = project.assets.find((x) => x.id === assetId);

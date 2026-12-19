@@ -282,7 +282,7 @@ export function Preview() {
         layout,
         sources: {
           video: (c) => engine.videoFrame(c),
-          image: (id) => engine.image(st.project, id),
+          image: (id, c) => engine.image(st.project, id, c),
         },
       });
       layoutRef.current = layout;
@@ -340,7 +340,7 @@ export function Preview() {
       width: c.width,
       height: c.height,
       fonts: FONT_FAMILIES,
-      sources: { video: (cl) => engine.videoFrame(cl), image: (aid) => engine.image(project, aid) },
+      sources: { video: (cl) => engine.videoFrame(cl), image: (aid, c) => engine.image(project, aid, c) },
     });
     try {
       const px = g.getImageData(Math.max(0, Math.min(c.width - 3, Math.round(x) - 1)), Math.max(0, Math.min(c.height - 3, Math.round(y) - 1)), 3, 3).data;

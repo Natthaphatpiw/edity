@@ -22,6 +22,7 @@ import { sourceTimeAt } from "./ops";
 import { transformAt } from "./keyframes";
 import { needsStage, runStage, type StageResult } from "./stage";
 import { cutInto, drawTransition, type PictureClip } from "./transitions";
+import { steadyAt } from "./stabilize";
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -34,7 +35,7 @@ export interface Drawable {
 
 export interface FrameSources {
   video: (clip: VideoClip, sourceTime: number) => Drawable | null;
-  image: (assetId: string) => Drawable | null;
+  image: (assetId: string, clip?: ImageClip) => Drawable | null;
 }
 
 export interface LayoutBox {
@@ -493,6 +494,18 @@ function drawMedia(
   // framed pictures get crop and mirror baked into the picture; plain ones and live video frames crop as drawn
   let d = frame === "none" || isVid ? src : baked(src, c.crop, !!c.flipH, !!c.flipV);
   let box = frame === "none" || isVid ? cropBox(d, c.crop) : { sx: 0, sy: 0, sw: d.w, sh: d.h };
+  if (c.type === "video" && c.stabilize?.path?.length) {
+    // shake taken out: the picture is enlarged a little and the window on it follows the camera's jumps
+    const [ox, oy] = steadyAt(c.stabilize, sourceTimeAt(c, t));
+    const zoomIn = Math.max(1, c.stabilize.zoom);
+    const sw = box.sw / zoomIn, sh = box.sh / zoomIn;
+    box = {
+      sx: Math.max(box.sx, Math.min(box.sx + box.sw - sw, box.sx + (box.sw - sw) / 2 + ox * box.sw)),
+      sy: Math.max(box.sy, Math.min(box.sy + box.sh - sh, box.sy + (box.sh - sh) / 2 + oy * box.sh)),
+      sw,
+      sh,
+    };
+  }
   const { w, h } = fitRect(box.sw, box.sh, W, H, c.fit);
   const z = zoomAt(c.zoom, te - c.start);
 
@@ -1221,7 +1234,7 @@ function applyEffect(ctx: Ctx, e: EffectClip, t: number, W: number, H: number, s
 
 /* ------------------------------ transitions ------------------------------ */
 
-const pictureOf = (c: PictureClip, t: number, o: RenderOptions) => (c.type === "video" ? o.sources.video(c, sourceTimeAt(c, t)) : o.sources.image(c.assetId));
+const pictureOf = (c: PictureClip, t: number, o: RenderOptions) => (c.type === "video" ? o.sources.video(c, sourceTimeAt(c, t)) : o.sources.image(c.assetId, c));
 
 /** two full-frame layers: the clip going out and the clip coming in are each drawn whole, then mixed */
 const cutLayers: { canvas: Canvasish; g: Ctx }[] = [];
@@ -1265,6 +1278,49 @@ function drawCut(ctx: Ctx, project: Project, b: PictureClip, t: number, o: Rende
   });
 }
 
+/* ------------------------------ motion blur ------------------------------ */
+
+/** how many moments of the movement are laid over each other, and the longest stretch of time they cover */
+const BLUR_SAMPLES = 6;
+export const BLUR_SHUTTER = 0.07;
+
+/** where a clip sits at a moment, in pixels (and degrees), for telling whether it is moving */
+function poseOf(c: PictureClip, at: number, W: number, H: number) {
+  const tr = transformAt(c, at - c.start);
+  const z = zoomAt(c.zoom, at - c.start);
+  const a = clipAnimState(c, at, W, H);
+  const size = Math.max(W, H) / 2;
+  return [tr.x * W + a.dx, tr.y * H + a.dy, tr.scale * a.scale * a.scaleX * size, tr.scale * a.scale * a.scaleY * size, (z?.scale ?? 1) * size, (z?.x ?? 0) * W, (z?.y ?? 0) * H, (tr.rotation + a.rot) * 8];
+}
+
+/**
+ * A clip drawn with motion blur: while it moves (keyframes, zoom, animations) the picture is drawn at several
+ * moments around t and averaged, so the movement smears along its own path. A clip that is not moving costs nothing extra.
+ */
+function drawMoving(ctx: Ctx, project: Project, c: PictureClip, d: Drawable, t: number, W: number, H: number, isMain: boolean, layout?: LayoutBox[]) {
+  const shutter = clamp01(c.motionBlur ?? 0) * BLUR_SHUTTER;
+  const from = Math.max(c.start, t - shutter / 2), to = Math.min(clipEnd(c) - 1e-4, t + shutter / 2);
+  let moving = false;
+  if (shutter > 0 && to > from) {
+    const a = poseOf(c, from, W, H), b = poseOf(c, to, W, H);
+    moving = a.some((v, i) => Math.abs(v - b[i]) > 0.75);
+  }
+  if (!moving) return drawMedia(ctx, project, c, d, t, W, H, isMain, layout);
+  const sum = cutLayer(3, W, H);
+  sum.g.globalCompositeOperation = "lighter";
+  sum.g.globalAlpha = 1 / BLUR_SAMPLES;
+  for (let i = 0; i < BLUR_SAMPLES; i++) {
+    const one = cutLayer(2, W, H);
+    drawMedia(one.g, project, c, d, t, W, H, isMain, i === BLUR_SAMPLES >> 1 ? layout : undefined, { plain: true, at: from + ((to - from) * i) / (BLUR_SAMPLES - 1) });
+    sum.g.drawImage(one.canvas as CanvasImageSource, 0, 0);
+  }
+  const blend = blendOf(c);
+  ctx.save();
+  if (blend) ctx.globalCompositeOperation = blend;
+  ctx.drawImage(sum.canvas as CanvasImageSource, 0, 0);
+  ctx.restore();
+}
+
 /* ------------------------------ frame ------------------------------ */
 
 export function renderFrame(ctx: Ctx, project: Project, t: number, o: RenderOptions) {
@@ -1290,7 +1346,7 @@ export function renderFrame(ctx: Ctx, project: Project, t: number, o: RenderOpti
       if (tr && tr.type !== "none" && tr.duration > 0 && t - c.start < tr.duration) drawCut(ctx, project, c, t, o, c.trackId === mainId);
       else {
         const d = pictureOf(c, t, o);
-        if (d) drawMedia(ctx, project, c, d, t, W, H, c.trackId === mainId, o.layout);
+        if (d) drawMoving(ctx, project, c, d, t, W, H, c.trackId === mainId, o.layout);
       }
     } else if (c.type === "text") drawText(ctx, c, t, W, H, o.fonts, o.layout);
     else if (c.type === "sticker") drawSticker(ctx, c, t, W, H, o.layout);

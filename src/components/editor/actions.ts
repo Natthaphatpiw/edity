@@ -1,6 +1,7 @@
 "use client";
 
 import { TRANSITION_DEFAULT, TRANSITION_MIN, cutInto, cutsOf, isPictureClip, maxTransition, nearestCut, transitionSpan, type Cut, type PictureClip } from "@/lib/editor/transitions";
+import { create } from "zustand";
 import { useEditor } from "@/lib/editor/store";
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
 import {
@@ -23,6 +24,8 @@ import {
   makeVideoClip,
   pasteClips,
   projectDuration,
+  setSpeedCurve,
+  makeParallax,
   removeClips,
   removeTrack,
   shiftTrack,
@@ -33,7 +36,12 @@ import {
 import { importFile, libraryAsset } from "@/lib/editor/media";
 import { getAssetPrompt } from "@/lib/studio/intake";
 import { blobForAsset } from "@/lib/editor/persist";
-import { analyzeAudio } from "@/lib/editor/audio-analysis";
+import { analyzeAudio, decodeAssetAudio } from "@/lib/editor/audio-analysis";
+import { detectBeats } from "@/lib/editor/beats";
+import { reverseVideo, voiceFile, voiceLabel } from "@/lib/editor/bake";
+import { measureShake } from "@/lib/editor/stabilize-run";
+import { speedPreset } from "@/lib/editor/speed";
+import { loadCutout } from "@/lib/editor/cutout";
 import { clipTime, propAt, writeValues } from "@/lib/editor/keyframes";
 import { fmtClock, roundTime, tickFor } from "@/lib/editor/timescale";
 import { DEFAULT_FILTER, DEFAULT_TRANSFORM, FILTER_PRESETS, MOTION_DEFAULTS, textPreset } from "@/lib/editor/presets";
@@ -45,11 +53,14 @@ import {
   type ImageClip,
   type ImageFrame,
   type MediaAsset,
+  type AudioClip,
   type Project,
+  type SpeedCurve,
   type TextClip,
   type TrackKind,
   type TransitionType,
   type VideoClip,
+  type VoiceKind,
 } from "@/lib/editor/types";
 import { findLibraryItem, type LibraryItem } from "@/lib/library/catalog";
 import { TECHNIQUE_LABELS, TECHNIQUE_SOUND, applyTechnique, type TechniqueId, type TechniqueOptions } from "@/lib/editor/techniques";
@@ -527,6 +538,8 @@ export function detachAudio() {
           fadeIn: c.fadeIn,
           fadeOut: c.fadeOut,
           role: "voice",
+          // the sound speeds up and slows down with its picture
+          ...(c.speedCurve ? { speedCurve: c.speedCurve } : {}),
           ...(c.keys?.volume?.length ? { keys: { volume: c.keys.volume } } : {}),
         });
         made.push(sound.id);
@@ -581,6 +594,262 @@ export async function replaceClipMedia(clipId: string, file: File) {
   );
   ensureSignals(asset);
   st().say(short ? "แทนที่แล้ว คลิปสั้นลงตามไฟล์ใหม่" : "แทนที่คลิปแล้ว");
+}
+
+/* ------------------------------ tools that take a moment ------------------------------ */
+
+/** what the editor is busy making, by clip: the buttons that started it show the text and wait */
+export const useWork = create<{ jobs: Record<string, string> }>(() => ({ jobs: {} }));
+const work = (key: string, text: string | null) =>
+  useWork.setState((w) => {
+    const jobs = { ...w.jobs };
+    if (text === null) delete jobs[key];
+    else jobs[key] = text;
+    return { jobs };
+  });
+const busy = (key: string) => key in useWork.getState().jobs;
+const percent = (p: number) => `${Math.round(Math.max(0, Math.min(1, p)) * 100)}%`;
+
+/** a speed curve by its ready-made name, the curve itself, or null for one steady speed */
+export function applySpeedCurve(clipId: string, curve: string | SpeedCurve | null, live = false) {
+  const preset = typeof curve === "string" ? speedPreset(curve) : null;
+  const next: SpeedCurve | null = typeof curve === "string" ? (preset ? { preset: preset.id, points: preset.points } : null) : curve;
+  const run = (p: Project) => fitMain(setSpeedCurve(p, clipId, next), clipId);
+  if (live) st().live(run);
+  else st().commit(run);
+}
+
+/**
+ * Plays the selected video clip backwards. The stretch it shows is written to a new file (picture and sound),
+ * and the clip is pointed at it; pressed again, the clip goes back to the file it came from.
+ */
+export async function reverseSelected() {
+  const s = st();
+  const clip = editable().find((c): c is VideoClip => c.type === "video");
+  if (!clip || s.selection.length !== 1) return s.say("เลือกคลิปวิดีโอที่จะเล่นถอยหลังทีละคลิป");
+  return reverseClip(clip.id);
+}
+
+/** the same for one clip by id (the AI plan asks for it this way) */
+export async function reverseClip(clipId: string) {
+  const s = st();
+  const clip = s.project.clips.find((c): c is VideoClip => c.id === clipId && c.type === "video");
+  if (!clip) return;
+  const asset = s.project.assets.find((a) => a.id === clip.assetId);
+  if (!asset?.url) return s.say("ไฟล์ของคลิปนี้ยังไม่อยู่ในเครื่อง");
+  if (busy(clip.id)) return;
+  const span = clip.duration * clip.speed;
+  const origin = asset.madeFrom?.how === "reverse" ? s.project.assets.find((a) => a.id === asset.madeFrom!.assetId) : undefined;
+  if (origin?.url && asset.madeFrom?.to !== undefined) {
+    const to = asset.madeFrom.to;
+    s.commit((p) => ({
+      ...p,
+      clips: p.clips.map((c) => (c.id === clip.id && c.type === "video" ? { ...c, assetId: origin.id, name: origin.name, trimStart: Math.max(0, to - (c.trimStart + span)) } : c)),
+    }));
+    return s.say("กลับมาเล่นตามปกติแล้ว");
+  }
+  // a short file is turned round whole, so the clip can still be made longer afterwards
+  const whole = asset.duration <= 30;
+  const from = whole ? 0 : clip.trimStart;
+  const to = whole ? asset.duration : Math.min(asset.duration, clip.trimStart + span);
+  work(clip.id, "กำลังทำไฟล์ถอยหลัง");
+  try {
+    const file = await reverseVideo(asset, from, to, (p) => work(clip.id, `กำลังทำไฟล์ถอยหลัง ${percent(p)}`));
+    const made: MediaAsset = { ...(await importFile(file)), madeFrom: { assetId: asset.id, how: "reverse", from, to } };
+    let done = false;
+    st().commit((p) => {
+      const now = p.clips.find((c) => c.id === clip.id);
+      if (!now || now.type !== "video" || now.assetId !== asset.id) return p;
+      done = true;
+      const need = now.duration * now.speed;
+      const trimStart = Math.max(0, Math.min(to - (now.trimStart + need), made.duration - need));
+      const { stabilize: _measured, ...rest } = now;
+      void _measured;
+      const next: VideoClip = { ...rest, assetId: made.id, name: made.name, trimStart, duration: Math.max(0.1, Math.min(now.duration, (made.duration - trimStart) / now.speed)) };
+      return settle({ ...addAsset(p, made), clips: p.clips.map((c) => (c.id === clip.id ? next : c)) });
+    });
+    if (done) ensureSignals(made);
+    st().say(done ? "เล่นถอยหลังแล้ว กดอีกครั้งเพื่อกลับเป็นปกติ" : "คลิปถูกเปลี่ยนไประหว่างทำ จึงไม่ได้ย้อนกลับ");
+  } catch (e) {
+    st().say((e as Error).message || "ทำไฟล์ถอยหลังไม่สำเร็จ");
+  } finally {
+    work(clip.id, null);
+  }
+}
+
+/** the voice a sound clip carries now (none when it plays its own file) */
+export function voiceOf(p: Project, clip: Clip): VoiceKind | null {
+  if (clip.type !== "audio") return null;
+  const made = p.assets.find((a) => a.id === clip.assetId)?.madeFrom;
+  return made?.how === "voice" ? (made.voice ?? null) : null;
+}
+
+/**
+ * Puts a voice on a clip's sound, or takes it off (null). The sound is written to a new file of the same length.
+ * On a video clip the sound is first taken out into a sound clip of its own, and the voice goes on that.
+ */
+export async function setVoice(clipId: string, voice: VoiceKind | null) {
+  const s = st();
+  let clip = s.project.clips.find((c) => c.id === clipId);
+  if (!clip || (clip.type !== "audio" && clip.type !== "video")) return;
+  if (busy(clipId)) return;
+  let detached = false;
+  if (clip.type === "video") {
+    if (!voice) return;
+    s.select([clip.id]);
+    detachAudio();
+    const made = st().project.clips.find((c) => st().selection.includes(c.id) && c.type === "audio");
+    if (!made) return;
+    clip = made;
+    detached = true;
+  }
+  const target = clip as AudioClip;
+  const current = st().project.assets.find((a) => a.id === target.assetId);
+  if (!current) return;
+  const base = current.madeFrom?.how === "voice" ? (st().project.assets.find((a) => a.id === current.madeFrom!.assetId) ?? current) : current;
+  const point = (assetId: string, add?: MediaAsset) =>
+    st().commit((p) => {
+      const q = add && !p.assets.some((a) => a.id === add.id) ? addAsset(p, add) : p;
+      return { ...q, clips: q.clips.map((c) => (c.id === target.id && c.type === "audio" ? { ...c, assetId } : c)) };
+    });
+  if (!voice) {
+    if (base.id !== current.id) point(base.id);
+    return st().say("กลับเป็นเสียงเดิมแล้ว");
+  }
+  const ready = st().project.assets.find((a) => a.madeFrom?.how === "voice" && a.madeFrom.assetId === base.id && a.madeFrom.voice === voice && a.url);
+  if (ready) {
+    point(ready.id);
+    return st().say(`เปลี่ยนเป็น${voiceLabel(voice)}แล้ว`);
+  }
+  if (!base.url) return st().say("ไฟล์เสียงนี้ยังไม่อยู่ในเครื่อง");
+  work(target.id, `กำลังทำ${voiceLabel(voice)}`);
+  try {
+    const made: MediaAsset = { ...(await importFile(await voiceFile(base, voice))), madeFrom: { assetId: base.id, how: "voice", voice } };
+    point(made.id, made);
+    st().say(detached ? `แยกเสียงลงแถวเสียง แล้วเปลี่ยนเป็น${voiceLabel(voice)}` : `เปลี่ยนเป็น${voiceLabel(voice)}แล้ว`);
+  } catch (e) {
+    st().say((e as Error).message || "เปลี่ยนเสียงไม่สำเร็จ");
+  } finally {
+    work(target.id, null);
+  }
+}
+
+/** takes camera shake out of a video clip at a level of 1 to 3, or puts the clip back as it was shot (0) */
+export async function stabilizeClip(clipId: string, level: number) {
+  const s = st();
+  const clip = s.project.clips.find((c) => c.id === clipId);
+  if (!clip || clip.type !== "video" || busy(clipId)) return;
+  if (!level) {
+    s.commit((p) => ({ ...p, clips: p.clips.map((c) => (c.id === clipId && c.type === "video" ? { ...c, stabilize: undefined } : c)) }));
+    return s.say("ปิดกันสั่นแล้ว");
+  }
+  const asset = s.project.assets.find((a) => a.id === clip.assetId);
+  if (!asset?.url) return s.say("ไฟล์ของคลิปนี้ยังไม่อยู่ในเครื่อง");
+  const from = Math.max(0, clip.trimStart - 0.5);
+  const to = Math.min(asset.duration || Infinity, clip.trimStart + clip.duration * clip.speed + 0.5);
+  work(clipId, "กำลังวัดการสั่น");
+  try {
+    const steady = await measureShake(asset, from, to, level, (p) => work(clipId, `กำลังวัดการสั่น ${percent(p)}`));
+    if (!steady) {
+      if (clip.stabilize) st().commit((p) => ({ ...p, clips: p.clips.map((c) => (c.id === clipId && c.type === "video" ? { ...c, stabilize: undefined } : c)) }));
+      return st().say("คลิปนี้นิ่งอยู่แล้ว ไม่ต้องกันสั่น");
+    }
+    st().commit((p) => ({ ...p, clips: p.clips.map((c) => (c.id === clipId && c.type === "video" && c.assetId === asset.id ? { ...c, stabilize: steady } : c)) }));
+    st().say(`กันสั่นแล้ว ภาพขยายเข้า ${Math.round((steady.zoom - 1) * 100)}% เพื่อซ่อนขอบ`);
+  } catch (e) {
+    st().say((e as Error).message || "วัดการสั่นไม่สำเร็จ");
+  } finally {
+    work(clipId, null);
+  }
+}
+
+/** finds the beats of a sound clip and marks them on it (clips and the playhead then snap to them), or clears them */
+export async function findBeats(clipId: string, clear = false) {
+  const s = st();
+  const clip = s.project.clips.find((c) => c.id === clipId);
+  if (!clip || clip.type !== "audio" || busy(clipId)) return;
+  if (clear) {
+    s.commit((p) => ({ ...p, clips: p.clips.map((c) => (c.id === clipId && c.type === "audio" ? { ...c, beats: undefined } : c)) }));
+    return s.say("ล้างจุดจังหวะแล้ว");
+  }
+  const asset = s.project.assets.find((a) => a.id === clip.assetId);
+  if (!asset?.url) return s.say("ไฟล์เสียงนี้ยังไม่อยู่ในเครื่อง");
+  work(clipId, "กำลังฟังจังหวะ");
+  try {
+    const sound = await decodeAssetAudio(asset.id, asset.url, 11025);
+    if (!sound) return st().say("อ่านเสียงของไฟล์นี้ไม่ได้");
+    const mono = new Float32Array(sound.length);
+    for (let ch = 0; ch < sound.numberOfChannels; ch++) {
+      const data = sound.getChannelData(ch);
+      for (let i = 0; i < mono.length; i++) mono[i] += data[i] / sound.numberOfChannels;
+    }
+    const found = detectBeats(mono, sound.sampleRate);
+    if (found.beats.length < 4) return st().say("หาจังหวะในเสียงนี้ไม่เจอ ลองกับเพลงที่มีกลองหรือเบสชัด");
+    st().commit((p) => ({ ...p, clips: p.clips.map((c) => (c.id === clipId && c.type === "audio" ? { ...c, beats: found.beats } : c)) }));
+    st().say(`เจอ ${found.beats.length} จังหวะ ราว ${Math.round(found.bpm)} ครั้งต่อนาที ลากคลิปเข้าใกล้จุดจะดูดเข้าเอง`);
+  } catch {
+    st().say("อ่านเสียงของไฟล์นี้ไม่ได้");
+  } finally {
+    work(clipId, null);
+  }
+}
+
+/**
+ * Depth from one clip: a copy with its background taken away goes on a row above, and the two move apart slowly
+ * over the whole clip (the people come forward, what is behind them drifts back). Strength 0 to 2.
+ */
+export function addParallax(clipId: string, strength: number) {
+  const s = st();
+  const clip = s.project.clips.find((c) => c.id === clipId);
+  if (!clip || (clip.type !== "video" && clip.type !== "image")) return;
+  s.commit((p) => makeParallax(p, clipId, strength), { select: [clipId] });
+  void loadCutout();
+  s.say("ทำพารัลแลกซ์แล้ว ชั้นคนอยู่แถวบน อย่าเลื่อนสองคลิปนี้ให้เหลื่อมกัน");
+  s.playRange(clip.start, clipEnd(clip), clip.start);
+}
+
+/* ---------------- what the AI plan left for the browser to make ---------------- */
+
+let todoRunning = false;
+
+/**
+ * Clips the AI placed can carry wishes only a browser can fulfil (a file played backwards, camera shake measured,
+ * a voice, the beats of a song). They are done here one at a time; each wish leaves its clip before its work
+ * starts, so one that fails is not tried again and again.
+ */
+export async function runClipTodos() {
+  if (todoRunning) return;
+  todoRunning = true;
+  try {
+    for (let guard = 0; guard < 60; guard++) {
+      const clip = st().project.clips.find((c): c is VideoClip | AudioClip => (c.type === "video" || c.type === "audio") && !!c.todo && Object.keys(c.todo).length > 0);
+      if (!clip) break;
+      const todo = clip.todo!;
+      const kind = (["reverse", "stabilize", "voice", "beats"] as const).find((k) => todo[k]);
+      const { [kind ?? "reverse"]: _taken, ...left } = todo;
+      void _taken;
+      // quietly: the wish going away is not a step the person should have to undo
+      useEditor.setState((state) => ({ project: { ...state.project, clips: state.project.clips.map((c) => (c.id === clip.id ? ({ ...c, todo: Object.keys(left).length ? left : undefined } as Clip) : c)) } }));
+      if (kind === "reverse" && clip.type === "video") await reverseClip(clip.id);
+      else if (kind === "stabilize" && clip.type === "video") await stabilizeClip(clip.id, Math.max(1, Math.min(3, Math.round(todo.stabilize ?? 2))));
+      else if (kind === "voice" && todo.voice) await setVoice(clip.id, todo.voice);
+      else if (kind === "beats" && clip.type === "audio") await findBeats(clip.id);
+    }
+  } finally {
+    todoRunning = false;
+  }
+}
+
+if (typeof window !== "undefined") {
+  let waiting: ReturnType<typeof setTimeout> | null = null;
+  useEditor.subscribe((state, before) => {
+    if (state.project === before.project || todoRunning || waiting) return;
+    if (!state.project.clips.some((c) => (c.type === "video" || c.type === "audio") && c.todo)) return;
+    waiting = setTimeout(() => {
+      waiting = null;
+      void runClipTodos();
+    }, 600);
+  });
 }
 
 /** opens the file picker for the one selected clip and replaces its media */

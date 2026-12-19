@@ -27,6 +27,8 @@ import {
 import type { AudioClip, Project, VideoClip } from "./types";
 import { clipEnd } from "./types";
 import { projectDuration, sourceTimeAt } from "./ops";
+import { speedAt } from "./speed";
+import { cutoutOf, loadCutout } from "./cutout";
 import { renderFrame, type Drawable } from "./render";
 import { blobForAsset } from "./persist";
 import { decodeAssetAudio } from "./audio-analysis";
@@ -108,6 +110,13 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = c.speed;
+    if (c.speedCurve && c.duration > 0.02) {
+      // the sound follows the same speed curve as the picture
+      const steps = Math.max(2, Math.min(8000, Math.ceil(c.duration * 200) + 1));
+      const rates = new Float32Array(steps);
+      for (let i = 0; i < steps; i++) rates[i] = speedAt(c, (i / (steps - 1)) * c.duration);
+      src.playbackRate.setValueCurveAtTime(rates, c.start, c.duration);
+    }
     const gain = ctx.createGain();
     // a keyframed volume is drawn as a curve on its own gain stage; fades and ducking then work on a level of 1
     const volumeKeys = c.keys?.volume?.length ? c.keys.volume : null;
@@ -297,6 +306,10 @@ export async function exportProject(
   const videoClips = project.clips.filter((c): c is VideoClip => c.type === "video" && !hidden.has(c.trackId));
   const iters = new Map<string, AsyncGenerator<WrappedCanvas | null, void, unknown>>();
   const current = new Map<string, Drawable | null>();
+  // which frame each clip holds, so a held frame is not put through the background model again
+  const frameNo = new Map<string, number>();
+  if (project.clips.some((c) => (c.type === "video" || c.type === "image") && c.cutout && !hidden.has(c.trackId)) && !(await loadCutout()))
+    throw new Error("โหลดตัวลบพื้นหลังไม่สำเร็จ ลองส่งออกอีกครั้ง หรือปิดลบพื้นหลังของคลิปก่อน");
   const images = new Map<string, Drawable>();
   for (const a of project.assets.filter((x) => x.kind === "image")) {
     const bmp = await blobForAsset(a.id, a.url)
@@ -353,7 +366,10 @@ export async function exportProject(
           iters.set(c.id, it);
         }
         const r = await it.next();
-        if (!r.done && r.value) current.set(c.id, { src: r.value.canvas as CanvasImageSource, w: r.value.canvas.width, h: r.value.canvas.height });
+        if (!r.done && r.value) {
+          current.set(c.id, { src: r.value.canvas as CanvasImageSource, w: r.value.canvas.width, h: r.value.canvas.height });
+          frameNo.set(c.id, (frameNo.get(c.id) ?? 0) + 1);
+        }
       }
       renderFrame(ctx, project, t, {
         width: W,
@@ -361,8 +377,14 @@ export async function exportProject(
         fonts,
         scratch,
         sources: {
-          video: (c) => current.get(c.id) ?? null,
-          image: (id) => images.get(id) ?? null,
+          video: (c) => {
+            const d = current.get(c.id) ?? null;
+            return d && c.cutout ? cutoutOf(d, c.id, frameNo.get(c.id) ?? 0) : d;
+          },
+          image: (id, c) => {
+            const d = images.get(id) ?? null;
+            return d && c?.cutout ? cutoutOf(d, `img:${id}`, 0) : d;
+          },
         },
       });
       if (settings.watermarkText) drawWatermark(ctx, settings.watermarkText, W, H, t, fonts["noto-sans-thai"]);

@@ -46,6 +46,7 @@ import { KeyedSlider, editClip, nowIn } from "./KeyframeControls";
 import { clearKeys, propAt, writeValues } from "@/lib/editor/keyframes";
 import { needsStage } from "@/lib/editor/stage";
 import { typedAccents, typedAccentsLabel } from "@/lib/editor/accents";
+import { BeatSection, DetachSection, MotionBlurRow, PictureHelpers, SpeedCurveSection, VoiceSection } from "./ClipTools";
 import { ColorFamilies, GreenScreen, LightDetailRows, MaskSection, SharpGrainRows, StageMissing, ToneCurve, useStageSupport } from "./StageControls";
 
 const animOptions = Object.entries(ANIMATION_LABELS).map(([value, label]) => ({ value: value as AnimationType, label }));
@@ -402,6 +403,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
                 </Row>
               </Section>
             )}
+            {media && <PictureHelpers clip={media} />}
             {timing}
           </>
         )}
@@ -438,11 +440,14 @@ function ClipInspector({ clip }: { clip: Clip }) {
             )}
           </Section>
         )}
+        {tab === "audio" && clip.type === "video" && <DetachSection clip={clip} />}
+        {tab === "audio" && clip.type === "audio" && <BeatSection clip={clip} />}
+        {tab === "audio" && (clip.type === "video" || clip.type === "audio") && <VoiceSection clip={clip} />}
         {tab === "audio" && clip.type === "audio" && timing}
 
         {tab === "speed" && (clip.type === "video" || clip.type === "audio") && (
           <Section title="ความเร็ว">
-            <Row label="ความเร็ว">
+            <Row label={clip.speedCurve ? "ความเร็วเฉลี่ย" : "ความเร็ว"}>
               <Slider
                 value={clip.speed}
                 min={0.25}
@@ -465,10 +470,12 @@ function ClipInspector({ clip }: { clip: Clip }) {
             </p>
           </Section>
         )}
+        {tab === "speed" && clip.type === "video" && <SpeedCurveSection clip={clip} />}
 
         {tab === "animation" && (clip.type === "text" || clip.type === "sticker" || clip.type === "video" || clip.type === "image") && (
           <>
             <Techniques clip={clip} isMain={isMain} />
+            {media && <MotionBlurRow clip={media} />}
             <Section title="ตอนเข้าและตอนออก">
               <AnimRow label="เข้า" value={clip.animationIn} showGroups={clip.type === "text"} onChange={(a) => patch({ animationIn: a } as Partial<Clip>)} />
               <AnimRow label="ออก" value={clip.animationOut} onChange={(a) => patch({ animationOut: a } as Partial<Clip>)} />

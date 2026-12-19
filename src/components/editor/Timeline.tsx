@@ -25,6 +25,7 @@ import {
   MousePointer2,
   Music2,
   Plus,
+  Rewind,
   RotateCw,
   Scissors,
   SlidersHorizontal,
@@ -44,7 +45,7 @@ import { useEditor, type AssetSignals } from "@/lib/editor/store";
 import { cutInto } from "@/lib/editor/transitions";
 import type { Clip, Marker, Project, Track, TrackKind } from "@/lib/editor/types";
 import { clipEnd } from "@/lib/editor/types";
-import { appendToMain, compactMain, findTrackFor, insertOnMain, isFree, mainCoversTime, mainTrack, projectDuration, removeMarker, shiftTrack, snapPoints, trimClip } from "@/lib/editor/ops";
+import { appendToMain, compactMain, findTrackFor, insertOnMain, isFree, mainCoversTime, mainTrack, projectDuration, removeMarker, shiftTrack, snapPoints, sourceTimeAt, trimClip, beatTimes } from "@/lib/editor/ops";
 import { EFFECT_LABELS } from "@/lib/editor/presets";
 import { keyTimes, moveKeysAt, removeKeysAt } from "@/lib/editor/keyframes";
 import { PPS_MAX, PPS_MIN, fmtClock, ppsForStep, ppsToSlider, roundTime, sliderToPps, stepLabel, tickFor } from "@/lib/editor/timescale";
@@ -61,6 +62,8 @@ import {
   deleteSelection,
   detachAudio,
   pickReplacement,
+  reverseSelected,
+  useWork,
   deleteSide,
   duplicateSelection,
   editorApi,
@@ -140,7 +143,7 @@ function clipLabel(c: Clip, p: Project) {
   if (c.type === "sticker") return c.emoji;
   if (c.type === "effect") return EFFECT_LABELS[c.effect] ?? c.effect;
   const a = p.assets.find((x) => "assetId" in c && x.id === c.assetId);
-  const speed = (c.type === "video" || c.type === "audio") && c.speed !== 1 ? ` ${c.speed}x` : "";
+  const speed = (c.type === "video" || c.type === "audio") && (Math.abs(c.speed - 1) > 0.005 || c.speedCurve) ? ` ${+c.speed.toFixed(2)}x${c.speedCurve ? " โค้ง" : ""}` : "";
   return (a?.name ?? c.name ?? "") + speed;
 }
 
@@ -607,6 +610,8 @@ export function Timeline() {
     s().setPxPerSec(ppsForStep(step));
   };
 
+  const job = useWork((w) => Object.values(w.jobs)[0]);
+  const working = !!job;
   const runFreeze = () => {
     if (freezing) return;
     setFreezing(true);
@@ -668,6 +673,8 @@ export function Timeline() {
         <Act icon={<Copy />} label="ทำสำเนา" keys="mod+d" disabled={!hasSel} onClick={duplicateSelection} />
         <Act icon={<Gauge />} label="ความเร็ว" onClick={openSpeed} />
         <Act icon={<VolumeX />} label="ปิดเสียง" hint="ปิดหรือเปิดเสียงของคลิป" onClick={muteSelection} late />
+        <Act icon={<AudioLines />} label="แยกเสียง" hint="แยกเสียงของคลิปวิดีโอลงแถวเสียง" onClick={detachAudio} late />
+        <Act icon={<Rewind className={working ? "animate-pulse" : undefined} />} label="ถอยหลัง" hint="เล่นคลิปวิดีโอถอยหลัง" disabled={working} onClick={() => void reverseSelected()} late />
         <Act icon={<Snowflake className={freezing ? "animate-pulse" : undefined} />} label="หยุดภาพ" hint="หยุดภาพ 3 วินาทีที่หัวอ่าน" disabled={freezing} onClick={runFreeze} late />
         <Act icon={<RotateCw />} label="หมุน" hint="หมุน 90 องศา" onClick={rotateSelection} late />
         <Act icon={<FlipHorizontal2 />} label="กลับด้าน" hint="กลับด้านซ้ายขวา" onClick={mirrorSelection} late />
@@ -681,7 +688,7 @@ export function Timeline() {
         </span>
 
         <p className="ml-1 hidden min-w-0 flex-1 truncate text-right text-xs text-ed-muted mouse:block" role="status" aria-live="polite">
-          {notice ? <span className="text-ed-text">{notice.text}</span> : null}
+          {job ? <span className="text-ed-text">{job}</span> : notice ? <span className="text-ed-text">{notice.text}</span> : null}
         </p>
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-1 undock:hidden">
@@ -1098,12 +1105,13 @@ const ClipView = memo(function ClipView({
             from={from - left}
             width={width}
             height={height}
-            sourceAt={(px) => (clip.type === "video" ? clip.trimStart + (px / pps) * clip.speed : 0)}
+            sourceAt={(px) => (clip.type === "video" ? sourceTimeAt(clip, clip.start + px / pps) : 0)}
           />
         )}
         {signals && signals !== "pending" && (clip.type === "video" || clip.type === "audio") && (
           <Waveform signals={signals} from={clip.trimStart + ((left - from) / pps) * clip.speed} len={(width / pps) * clip.speed} width={width} over={dark} className={look.wave} />
         )}
+        {clip.type === "audio" && clip.beats?.length ? <BeatDots times={beatTimes(clip)} pps={pps} origin={span.origin} left={left} width={width} /> : null}
         <div className={cx("pointer-events-none relative flex h-full", dark ? "items-start" : "items-center")}>
           <div
             className={cx(
@@ -1321,6 +1329,21 @@ function KeyDiamond({
 }
 
 /** loudness along the drawn part of the clip. Between two measured peaks the line is drawn straight, so it stays smooth up close */
+/** the beats found in a sound clip, as dots along its lower edge; zoomed far out, only every second or fourth is drawn */
+function BeatDots({ times, pps, origin, left, width }: { times: number[]; pps: number; origin: number; left: number; width: number }) {
+  const gap = times.length > 1 ? ((times[times.length - 1] - times[0]) / (times.length - 1)) * pps : 99;
+  const every = gap >= 7 ? 1 : gap >= 3.5 ? 2 : gap >= 1.75 ? 4 : 8;
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0.5 h-1.5">
+      {times.map((t, i) => {
+        const x = (t - origin) * pps - left;
+        if (i % every || x < 0 || x > width) return null;
+        return <span key={i} className="absolute top-0 size-1.5 -translate-x-1/2 rounded-full bg-lime ring-1 ring-ed-text/60" style={{ left: x }} />;
+      })}
+    </span>
+  );
+}
+
 function Waveform({ signals, from, len, width, over, className }: { signals: AssetSignals; from: number; len: number; width: number; over: boolean; className: string }) {
   const path = useMemo(() => {
     const n = Math.max(2, Math.floor(width / 2));
@@ -1366,6 +1389,7 @@ function ClipMenu({ menu, onClose, onFreeze }: { menu: Menu; onClose: () => void
         "sep",
         { label: "แทนที่ด้วยไฟล์อื่น", icon: <Replace size={15} />, run: pickReplacement },
         { label: "แยกเสียงออกเป็นคลิป", icon: <AudioLines size={15} />, run: detachAudio },
+        { label: "เล่นถอยหลัง", icon: <Rewind size={15} />, run: () => void reverseSelected() },
         "sep",
         { label: "ลบ", keys: "Delete", icon: <Trash2 size={15} />, run: deleteSelection, danger: true },
       ]
