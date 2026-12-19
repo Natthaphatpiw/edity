@@ -888,9 +888,9 @@ between a and b:  p = (lt - a.t) / max(0.0001, b.t - a.t);   v = a.v + (b.v - a.
 | `back-in`, `back-out`, `back-in-out` | ถอยก่อนแล้วพุ่ง, เลยเป้าแล้วเด้งกลับ, ถอย พุ่ง เด้งกลับ | c1 = 1.70158, c3 = 2.70158, c2 = c1·1.525: `c3·p^3 - c1·p^2`, `1 + c3(p-1)^3 + c1(p-1)^2`, `p < 0.5 ? ((2p)^2((c2+1)2p - c2)) / 2 : ((2p-2)^2((c2+1)(2p-2) + c2) + 2) / 2` |
 | `bounce-out` | กระดอนตอนถึง | easeOutBounce (2.6) |
 | `elastic-out` | สปริง | `2^(-10p) · sin((10p - 0.75) · 2π/3) + 1`; exactly 0 at p = 0 and 1 at p = 1 |
-| `custom` | กำหนดเส้นโค้งเอง | the key carries `curve: [x1, y1, x2, y2]`, a CSS-style cubic bezier from (0,0) to (1,1): find t with `3(1-t)^2·t·x1 + 3(1-t)·t^2·x2 + t^3 = p` (24 halvings, tolerance 1e-6), then the value is the same polynomial with y1, y2. x1, x2 are kept in 0..1 and y1, y2 in -1..2, rounded to 3 decimals. A missing or broken `curve` reads as `[0.42, 0, 0.58, 1]` |
+| `custom` | กำหนดเส้นโค้งเอง | the key carries `curve: [x1, y1, x2, y2]`, a CSS-style cubic bezier from (0,0) to (1,1): find t with `3(1-t)^2·t·x1 + 3(1-t)·t^2·x2 + t^3 = p` (24 halvings, tolerance 1e-6), then the value is the same polynomial with y1, y2. x1, x2 are kept in 0..1 and y1, y2 in -1..2, rounded to 3 decimals. With `curve` missing or broken the stretch is a straight line; `[0.42, 0, 0.58, 1]` is only what the picker starts a new curve from |
 
-The names `in`, `out`, `in-out` are the cubic ones and are shown as เร่งแรง, พุ่งแล้วชะลอ, ช้า เร็ว ช้า (Cubic). **A name a reader does not know is a straight line**, so an older app opens a newer project without failing. The back, bounce and elastic curves leave 0..1 on the way; after interpolation scale is held at 0.01 or more, opacity in 0..1 and volume in 0..2.
+The names `in`, `out`, `in-out` are the cubic ones and are the Cubic In, Cubic Out and Cubic In-Out of the picker; the Thai label of every curve is in `EASE_GROUPS` (`src/lib/editor/easing.ts`), which is what the apps show. **A name a reader does not know is a straight line**, so an older app opens a newer project without failing. The back, bounce and elastic curves leave 0..1 on the way; after interpolation scale is held at 0.01 or more, opacity in 0..1 and volume in 0..2.
 
 "Graph" in the interface (กราฟ) sets `ease` (and `curve`) on the key at the **left** of the stretch the playhead is in. With "ใช้กับทุกค่าที่ขยับในช่วงนี้" on, every keyed value whose stretch covers the playhead gets the same one.
 
@@ -982,9 +982,9 @@ Groups shown in the text inspector:
 
 `fract(x) = x - floor(x)`. Use 64-bit floats here; 32-bit gives different jumps.
 
-**Transitions** belong to the clip that **comes in** and run over its first `span = min(transition.duration, clip.duration)` seconds. `p = lt / span`, active for `0 <= p < 1`. Nothing on the timeline moves or gets shorter.
+**Transitions** belong to the clip that **comes in** and run over its first `transition.duration` seconds. `p = lt / transition.duration`, active for `0 <= p < 1`. A transition longer than its clip (possible after a trim; the interface never sets one) is simply cut off where the clip ends. Nothing on the timeline moves or gets shorter.
 
-**Two pictures are mixed.** The clip going out is the picture clip (video or image) on the **same row** whose end is within 0.001 s of the incoming clip's start. While the transition runs it is still drawn, as it looked at its last moment (animation, keys, zoom and filter read at `end - 0.0001`), and its footage **keeps playing past its out-point**: source time `trimStart + (t - start)·speed`, held on the last frame once the file has no more (a picture simply stays). It is silent there. Each of the two clips is first drawn whole, with everything of its own, onto a layer of the full frame; the transition then places the two layers. On the main row the pivot of zoom, spin and circle is the centre of the frame; on any other row it is the centre of the incoming clip. A clip with a blend mode keeps it on its layer.
+**Two pictures are mixed.** The clip going out is the picture clip (video or image) on the **same row** whose end is within 0.001 s of the incoming clip's start. While the transition runs it is still drawn, as it looked at its last moment (animation, keys, zoom and filter read at `end - 0.0001`, so a clip with an out-animation stays in that animation's last pose, often invisible, for the whole transition), and its footage **keeps playing past its out-point**: source time `trimStart + (t - start)·speed`, held on the last frame once the file has no more (a picture simply stays). It is silent there. Each of the two clips is first drawn whole, with everything of its own, onto a layer of the full frame; the transition then places the two layers. On the main row the pivot of zoom, spin and circle is the centre of the frame; on any other row it is the centre of the incoming clip. A clip with a blend mode keeps it on its layer.
 
 With `e = in-out(p)`, `o = 1 - (1-p)^3`, `i = p^3`, `h = sin(πp)`, A = outgoing layer, B = incoming layer, drawn in the order written:
 
@@ -1009,7 +1009,7 @@ Alpha values are held in 0..1. Blur is in pixels of a 1080-wide frame and scales
 
 **With no clip going out** (the first clip of a row, or a gap before it) only B is drawn: `fade` alpha e; `blur` blur 30(1-p); `dip-*` and `flash` run only their second half (q = 0.5 + p/2, and 0.3 + 0.7p); slides as above without A; `whip` dx (1-o)·0.5W, blur 26(1-p); `zoom` scale 1 + 0.35(1-o), blur 14(1-p); `zoom-out` scale 0.7 + 0.3o, alpha e; `spin` as above with alpha e. This is also what a reader that knows only the first nine types should fall back to. **A type a reader does not know is a straight cut.**
 
-[native] The phone apps still draw the first nine types one-sided (the incoming clip over the background) and do not know the eleven added on 2026-12-19; `/v1/app/config` offers them only those nine. To match the web they need the outgoing clip's layer and its tail of footage, as above. The timeline must not get shorter: do not build this on an `AVMutableVideoComposition` transition or a Media3 overlap.
+[native] The app builds released before 2026-12-19 draw the first nine types one-sided (the incoming clip over the background) and show the eleven newer ones as a straight cut. From branch `feat/editor-capcut` (iPhone `3dfd84c`, Android `31253da`) the apps draw all twenty as above, with the outgoing clip's layer and its tail of footage. The timeline must not get shorter: do not build this on an `AVMutableVideoComposition` transition or a Media3 overlap.
 
 ### 2.7 Filters and colour
 
@@ -1485,7 +1485,7 @@ The Web Audio compressor also adds a small make-up gain and looks ahead a few ms
 
 ### 4.3 Ducking (เบาลงตอนพูด)
 
-Audio clips with `duck: true` drop to **0.32** of their level while speech plays. "Speech" is not detected: it is the time covered by every sounding video clip (not muted, row not muted) whose asset has `hasAudio: true`, and since 2026-12-19 on the web also by every sounding audio clip with `role: "voice"` (a voice recording, or sound taken out of a video). A voice clip itself never ducks. [native] The phone apps still count video clips only. Intervals less than 0.45 s apart are joined, so quick cuts do not pump the music.
+Audio clips with `duck: true` drop to **0.32** of their level while speech plays. "Speech" is not detected: it is the time covered by every sounding video clip (not muted, row not muted) whose asset has `hasAudio: true`, and since 2026-12-19 on the web also by every sounding audio clip with `role: "voice"` (a voice recording, or sound taken out of a video). A voice clip itself never ducks. [native] The apps do the same from branch `feat/editor-capcut`; builds released before 2026-12-19 count video clips only. Intervals less than 0.45 s apart are joined, so quick cuts do not pump the music.
 
 For each interval inside the clip (after the fade-in, before the fade-out): ramp down linearly over the 0.15 s **before** it starts, hold, ramp up over the 0.15 s after it ends. If the interval begins within 0.02 s of the end of the fade-in, or ends within 0.02 s of the fade-out, that ramp is left out and the level is simply already down.
 
@@ -1974,7 +1974,7 @@ Found by reading; none of them was changed. "Native" says what the apps should d
 
 | # | What | Consequence |
 |---|---|---|
-| 10 | Transitions mix two clips on the web only (2.6) | Since 2026-12-19 the web draws the outgoing clip under the incoming one. The phone apps still draw the incoming clip alone, so `fade` there dips to the background colour, and the eleven newer types are a straight cut |
+| 10 | Older app builds draw transitions one-sided (2.6) | The web since 2026-12-19, and the apps from branch `feat/editor-capcut`, draw the outgoing clip under the incoming one. An app build released before that draws the incoming clip alone, so `fade` there dips to the background colour, and the eleven newer types are a straight cut |
 | 11 | `flash` and `dip-black` cover the whole frame | also when the clip is a small overlay |
 | 12 | Effect rows change the text | because they sit above it |
 | 13 | A hidden row still sounds | hide and mute are separate |
