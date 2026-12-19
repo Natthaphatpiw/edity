@@ -1,5 +1,6 @@
 "use client";
 
+import { CutMarkers } from "./Transitions";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   AudioLines,
@@ -8,6 +9,7 @@ import {
   ClipboardPaste,
   Copy,
   Crop,
+  Replace,
   Eye,
   EyeOff,
   Film,
@@ -39,6 +41,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useEditor, type AssetSignals } from "@/lib/editor/store";
+import { cutInto } from "@/lib/editor/transitions";
 import type { Clip, Marker, Project, Track, TrackKind } from "@/lib/editor/types";
 import { clipEnd } from "@/lib/editor/types";
 import { appendToMain, compactMain, findTrackFor, insertOnMain, isFree, mainCoversTime, mainTrack, projectDuration, removeMarker, shiftTrack, snapPoints, trimClip } from "@/lib/editor/ops";
@@ -56,6 +59,8 @@ import {
   copySelection,
   cutSelection,
   deleteSelection,
+  detachAudio,
+  pickReplacement,
   deleteSide,
   duplicateSelection,
   editorApi,
@@ -198,6 +203,7 @@ export function Timeline() {
   const contentW = windowed ? WINDOW_PX : totalW;
   const maxOrigin = windowed ? (totalW - WINDOW_PX) / pps : 0;
   const hasSel = selection.length > 0;
+  const hasCut = useEditor((s) => !!s.cut && !!cutInto(s.project, s.cut)?.b.transition && cutInto(s.project, s.cut)?.b.transition?.type !== "none");
 
   /** what React draws: the window's start in seconds, the scroll position in coarse steps, the width of the lanes */
   const [view, setView] = useState({ origin: 0, left: 0, width: 1400 });
@@ -655,7 +661,7 @@ export function Timeline() {
           </span>
         )}
         <Act icon={<SquareSplitHorizontal />} label="แยก" hint="ตัดคลิปที่หัวอ่าน" keys="mod+b" onClick={splitSelectionAtPlayhead} />
-        <Act icon={<Trash2 />} label="ลบ" keys="Delete" danger disabled={!hasSel} onClick={deleteSelection} />
+        <Act icon={<Trash2 />} label={hasCut && !hasSel ? "เอาทรานสิชันออก" : "ลบ"} keys="Delete" danger disabled={!hasSel && !hasCut} onClick={deleteSelection} />
         <Act icon={<CutSideIcon side="left" />} label="ตัดซ้าย" hint="ตัดทิ้งด้านซ้ายของหัวอ่าน" keys="q" quiet onClick={() => deleteSide("left")} />
         <Act icon={<CutSideIcon side="right" />} label="ตัดขวา" hint="ตัดทิ้งด้านขวาของหัวอ่าน" keys="w" quiet onClick={() => deleteSide("right")} />
         {sep}
@@ -858,6 +864,7 @@ export function Timeline() {
                           desktop={desktop}
                         />
                       ))}
+                    <CutMarkers track={track} project={project} pps={pps} origin={span.origin} x0={span.x0} x1={span.x1} height={laneH(track)} />
                     {track.kind === "video" && project.clips.every((c) => c.trackId !== track.id) && (
                       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center px-4 text-xs text-ed-muted">ลากวิดีโอจากคลังสื่อมาวางที่นี่ หรือกด “เพิ่มคลิป”</div>
                     )}
@@ -1356,6 +1363,9 @@ function ClipMenu({ menu, onClose, onFreeze }: { menu: Menu; onClose: () => void
         { label: "กลับด้านซ้ายขวา", icon: <FlipHorizontal2 size={15} />, run: mirrorSelection },
         { label: "หมุน 90 องศา", icon: <RotateCw size={15} />, run: rotateSelection },
         { label: "ครอปภาพ", icon: <Crop size={15} />, run: openCrop },
+        "sep",
+        { label: "แทนที่ด้วยไฟล์อื่น", icon: <Replace size={15} />, run: pickReplacement },
+        { label: "แยกเสียงออกเป็นคลิป", icon: <AudioLines size={15} />, run: detachAudio },
         "sep",
         { label: "ลบ", keys: "Delete", icon: <Trash2 size={15} />, run: deleteSelection, danger: true },
       ]

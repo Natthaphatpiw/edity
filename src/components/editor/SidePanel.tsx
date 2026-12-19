@@ -12,9 +12,10 @@ import { mainTrack } from "@/lib/editor/ops";
 import { handOver, handOverOverlays } from "@/lib/studio/intake";
 import { AssetPromptModal, type PromptModalItem } from "@/components/studio/AssetPromptModal";
 import { useEditor } from "@/lib/editor/store";
-import type { EffectKind, TransitionType } from "@/lib/editor/types";
+import { TransitionsTab } from "./Transitions";
+import type { EffectKind } from "@/lib/editor/types";
 import { useAssistant } from "@/lib/editor/assistant-store";
-import { EFFECT_LABELS, FILTER_PRESETS, STICKER_SET, TEXT_PRESETS, TRANSITION_LABELS, textPreset } from "@/lib/editor/presets";
+import { EFFECT_LABELS, FILTER_PRESETS, STICKER_SET, TEXT_PRESETS, textPreset } from "@/lib/editor/presets";
 import { MUSIC_LIBRARY, SFX_LIBRARY, type LibraryItem } from "@/lib/library/catalog";
 import { previewSound, stopPreview } from "@/lib/editor/playback";
 import { soundToItem, useSounds } from "@/lib/library/online";
@@ -28,7 +29,6 @@ import {
   addSticker,
   addText,
   applyFilter,
-  applyTransition,
   importFiles,
 } from "./actions";
 import { Chip, btn, cx, fmtTime } from "./ui";
@@ -68,7 +68,7 @@ export function SidePanel({ page }: { page: LibraryPage }) {
       {page === "captions" && <CaptionsTab />}
       {page === "stickers" && <StickersTab />}
       {page === "effects" && <EffectsTab />}
-      {page === "transitions" && <TransitionsTab />}
+      {page === "transitions" && <TransitionsTab title={<PanelTitle hint="อยู่ตรงรอยต่อของสองคลิป">ทรานสิชัน</PanelTitle>} />}
       {page === "filters" && <FiltersTab />}
       {page === "size" && <SizeTab />}
       {page === "background" && (
@@ -610,28 +610,6 @@ function EffectsTab() {
           </button>
         ))}
       </div>
-    </div>
-  );
-}
-
-function TransitionsTab() {
-  const [msg, setMsg] = useState("");
-  return (
-    <div>
-      <PanelTitle hint="ใส่ที่ต้นคลิปที่เลือก (หรือคลิปใต้หัวอ่าน)">ทรานสิชัน</PanelTitle>
-      <div className="grid grid-cols-2 gap-2 px-4">
-        {(Object.keys(TRANSITION_LABELS) as TransitionType[]).map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setMsg(applyTransition(k) ? `ใส่ “${TRANSITION_LABELS[k]}” แล้ว` : "เลือกคลิปวิดีโอก่อน")}
-            className="min-h-12 rounded-2xl bg-n-100 px-3 py-2.5 text-xs text-ed-text transition-colors hover:bg-n-200"
-          >
-            {TRANSITION_LABELS[k]}
-          </button>
-        ))}
-      </div>
-      {msg && <p role="status" className="px-4 pt-3 text-xs text-ed-muted">{msg}</p>}
     </div>
   );
 }

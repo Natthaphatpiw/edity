@@ -197,8 +197,13 @@ function AccountEditor() {
 
   useEffect(() => {
     editorApi.openInspector = () => setMobileSheet("inspector");
+    editorApi.openPage = (p) => {
+      setPage(p as LibraryPage);
+      setMobileSheet("tools");
+    };
     return () => {
       editorApi.openInspector = undefined;
+      editorApi.openPage = undefined;
     };
   }, []);
 

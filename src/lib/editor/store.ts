@@ -36,6 +36,12 @@ interface EditorState {
   gestureBase: Project | null;
 
   selection: string[];
+  /** the cut whose transition is being chosen: the id of the clip that comes in there (a cut and clips are never selected together) */
+  cut: string | null;
+  /** playback started to show one moment stops by itself here (timeline seconds) */
+  playUntil: number | null;
+  /** where the playhead returns once a short look ends; null leaves it where the look stopped */
+  playBack: number | null;
   currentTime: number;
   playing: boolean;
   pxPerSec: number;
@@ -67,6 +73,9 @@ interface EditorState {
   replaceProject: (p: Project) => void;
 
   select: (ids: string[], additive?: boolean) => void;
+  selectCut: (clipId: string | null) => void;
+  /** plays from `from` and stops at `to` */
+  playRange: (from: number, to: number, back?: number) => void;
   setTime: (t: number) => void;
   setPlaying: (v: boolean) => void;
   setPxPerSec: (v: number) => void;
@@ -87,6 +96,9 @@ export const useEditor = create<EditorState>((set, get) => ({
   future: [],
   gestureBase: null,
   selection: [],
+  cut: null,
+  playUntil: null,
+  playBack: null,
   currentTime: 0,
   playing: false,
   pxPerSec: 60,
@@ -132,12 +144,14 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (!next) return {};
       return { project: next, future: s.future.slice(1), past: [...s.past, s.project], selection: [] };
     }),
-  replaceProject: (p) => set({ project: p, past: [], future: [], selection: [], currentTime: 0 }),
+  replaceProject: (p) => set({ project: p, past: [], future: [], selection: [], cut: null, currentTime: 0 }),
 
   select: (ids, additive) =>
-    set((s) => ({ selection: additive ? [...new Set([...s.selection, ...ids])] : ids })),
+    set((s) => ({ selection: additive ? [...new Set([...s.selection, ...ids])] : ids, cut: ids.length || additive ? null : s.cut })),
+  selectCut: (clipId) => set(clipId ? { cut: clipId, selection: [] } : { cut: null }),
+  playRange: (from, to, back) => set({ currentTime: Math.max(0, from), playUntil: to, playBack: back ?? null, playing: true }),
   setTime: (t) => set((s) => ({ currentTime: Math.max(0, Math.min(t, Math.max(projectDuration(s.project), 0))) })),
-  setPlaying: (v) => set({ playing: v }),
+  setPlaying: (v) => set({ playing: v, playUntil: null, playBack: null }),
   setPxPerSec: (v) => set({ pxPerSec: clampPps(v) }),
   setSnapping: (v) => set({ snapping: v }),
   setMagnet: (v) => set({ magnet: v }),

@@ -32,6 +32,7 @@ import { blobForAsset } from "./persist";
 import { decodeAssetAudio } from "./audio-analysis";
 import { volumeAt } from "./keyframes";
 import { needsStage, stageSupported } from "./stage";
+import { shownUntil } from "./transitions";
 
 export interface ExportSettings {
   width: number;
@@ -90,7 +91,8 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
 
   // merge adjacent speech intervals (gap < 0.45s) so jump cuts don't pump music volume up & down
   const rawSpeech = clips
-    .filter((c) => c.type === "video" && project.assets.find((a) => a.id === c.assetId)?.hasAudio)
+    // speech is every sounding video clip, and a voice clip (a recording, or sound taken out of a video)
+    .filter((c) => (c.type === "video" && project.assets.find((a) => a.id === c.assetId)?.hasAudio) || (c.type === "audio" && c.role === "voice"))
     .map((c) => [c.start, clipEnd(c)] as [number, number])
     .sort((a, b) => a[0] - b[0]);
   const speech: [number, number][] = [];
@@ -115,7 +117,7 @@ async function mixAudio(project: Project, duration: number): Promise<AudioBuffer
     const microFade = c.type === "video" ? Math.min(0.012, c.duration * 0.1) : 0;
     const fIn = Math.max(c.fadeIn, microFade);
     const fOut = Math.max(c.fadeOut, microFade);
-    const ducked = c.type === "audio" && c.duck;
+    const ducked = c.type === "audio" && c.duck && c.role !== "voice";
     const isSpoken = (t: number) => ducked && speech.some(([s, e]) => t >= s && t <= e);
     const levelAt = (t: number) => (isSpoken(t) ? v * 0.32 : v);
 
@@ -305,10 +307,17 @@ export async function exportProject(
     images.set(a.id, { src: bmp, w: bmp.width, h: bmp.height });
   }
 
+  // a clip going out is still drawn while the transition into the next clip runs: its footage goes on, or its last frame holds
+  const endOf = (c: VideoClip) => shownUntil(project, c);
   const frameTimes = (c: VideoClip) => {
     const out: number[] = [];
     const first = Math.ceil(c.start * fps - 1e-6);
-    for (let i = first; i / fps < clipEnd(c) - 1e-6; i++) out.push(Math.max(0, sourceTimeAt(c, i / fps) + FRAME_GRACE));
+    const len = project.assets.find((a) => a.id === c.assetId)?.duration ?? 0;
+    const last = len > 0 ? Math.max(0, len - 1 / fps) : Infinity;
+    for (let i = first; i / fps < endOf(c) - 1e-6; i++) {
+      const st = sourceTimeAt(c, i / fps) + FRAME_GRACE;
+      out.push(Math.max(0, i / fps < clipEnd(c) - 1e-6 ? st : Math.min(st, last)));
+    }
     return out;
   };
 
@@ -323,10 +332,10 @@ export async function exportProject(
       const t = i / fps;
       // advance decoders of active clips
       for (const c of videoClips) {
-        const active = c.start <= t && t < clipEnd(c);
+        const active = c.start <= t && t < endOf(c);
         if (!active) {
           const it = iters.get(c.id);
-          if (it && t >= clipEnd(c)) {
+          if (it && t >= endOf(c)) {
             void it.return(undefined);
             iters.delete(c.id);
             current.delete(c.id);

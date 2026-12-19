@@ -1,18 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Diamond } from "lucide-react";
 import { useEditor } from "@/lib/editor/store";
-import type { Clip, KeyEase, KeyProp } from "@/lib/editor/types";
-import { KEY_EPS, clearKeys, clipTime, easeAt, hasKeys, hiddenKeyCount, keyAt, keyTimes, propAt, setEaseAt, toggleKey, writeValues } from "@/lib/editor/keyframes";
+import type { Clip, KeyProp } from "@/lib/editor/types";
+import { KEY_EPS, clearKeys, clipTime, curveAt, easeAt, hasKeys, hiddenKeyCount, keyAt, keyTimes, propAt, toggleKey, writeValues } from "@/lib/editor/keyframes";
+import { CurveIcon, GraphPicker, easeLabel } from "./Graph";
 import { IconButton, Row, Slider, cx, textAction } from "./ui";
-
-const EASE_LABEL: Record<KeyEase, string> = {
-  linear: "สม่ำเสมอ",
-  in: "ออกตัวช้า",
-  out: "ช้าลงตอนถึง",
-  "in-out": "ช้าทั้งต้นและปลาย",
-};
 
 const st = () => useEditor.getState();
 const mapClip = (id: string, fn: (c: Clip) => Clip) => (p: ReturnType<typeof st>["project"]) => ({ ...p, clips: p.clips.map((c) => (c.id === id ? fn(c) : c)) });
@@ -66,6 +60,8 @@ function KeyNav({ clip, prop, name }: { clip: Clip; prop: KeyProp; name: string 
   const next = times.find((t) => t > lt + KEY_EPS);
   const hidden = hiddenKeyCount(clip, prop);
   const go = (t: number | undefined) => t !== undefined && st().setTime(clip.start + t);
+  const [open, setOpen] = useState(false);
+  const ease = easeAt(clip, prop, lt);
   return (
     <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 rounded-xl bg-n-100 px-1.5 py-1 text-xs">
       <IconButton label={`ไปคีย์เฟรม${name}ก่อนหน้า`} disabled={prev === undefined} className="mouse:h-7 mouse:min-w-7" onClick={() => go(prev)}>
@@ -77,22 +73,21 @@ function KeyNav({ clip, prop, name }: { clip: Clip; prop: KeyProp; name: string 
       <IconButton label={`ไปคีย์เฟรม${name}ถัดไป`} disabled={next === undefined} className="mouse:h-7 mouse:min-w-7" onClick={() => go(next)}>
         <ChevronRight size={14} aria-hidden />
       </IconButton>
-      <select
-        aria-label={`จังหวะการเปลี่ยน${name}จากคีย์นี้ไปคีย์ถัดไป`}
-        value={easeAt(clip, prop, lt)}
-        onChange={(e) => editClip(clip.id, (c) => setEaseAt(c, prop, nowIn(c), e.target.value as KeyEase))}
-        className="h-7 min-w-28 flex-1 rounded-lg bg-white px-1.5 text-xs text-ed-text outline-none ring-1 ring-transparent focus:ring-ed-accent pointer-coarse:h-11"
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`กราฟการเคลื่อนของ${name} ตอนนี้ ${easeLabel(ease)}`}
+        onClick={() => setOpen(!open)}
+        className={cx("flex h-7 min-w-24 flex-1 items-center gap-1.5 rounded-lg px-1.5 text-left pointer-coarse:h-11", open ? "bg-ed-text text-white" : "bg-white text-ed-text hover:bg-n-200")}
       >
-        {(Object.keys(EASE_LABEL) as KeyEase[]).map((e) => (
-          <option key={e} value={e}>
-            {EASE_LABEL[e]}
-          </option>
-        ))}
-      </select>
+        <CurveIcon ease={ease} curve={curveAt(clip, prop, lt)} w={22} h={16} />
+        <span className="min-w-0 truncate">{easeLabel(ease)}</span>
+      </button>
       <button type="button" onClick={() => editClip(clip.id, (c) => clearKeys(c, prop, nowIn(c)))} className={cx(textAction, "whitespace-nowrap text-ed-muted hover:text-bad")}>
         ล้างคีย์
       </button>
       {hidden > 0 && <p className="basis-full leading-relaxed text-ed-muted">อีก {hidden} คีย์อยู่ในช่วงที่ตัดออกไป ยังมีผลกับการเคลื่อนของส่วนที่เหลือ</p>}
+      {open && <GraphPicker clip={clip} prop={prop} />}
     </div>
   );
 }

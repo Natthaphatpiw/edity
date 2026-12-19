@@ -11,6 +11,7 @@ import { sourceTimeAt } from "./ops";
 import type { Drawable } from "./render";
 import { volumeAt } from "./keyframes";
 import { blobForAsset } from "./persist";
+import { shownUntil } from "./transitions";
 
 type MediaClip = VideoClip | AudioClip;
 const LOOKAHEAD = 0.8;
@@ -57,8 +58,10 @@ export class PreviewMedia {
     const mutedTracks = new Set(project.tracks.filter((tr) => tr.muted).map((tr) => tr.id));
     const media = project.clips.filter((c): c is MediaClip => c.type === "video" || c.type === "audio");
     const active = media.filter((c) => c.start <= t && t < clipEnd(c));
+    // a clip going out stays on screen (silent) until the transition into the next clip is over
+    const tails = media.filter((c): c is VideoClip => c.type === "video" && t >= clipEnd(c) && t < shownUntil(project, c));
     const upcoming = playing ? media.filter((c) => c.start > t && c.start - t < LOOKAHEAD) : [];
-    const relevant = new Set([...active, ...upcoming].map((c) => c.id));
+    const relevant = new Set([...active, ...tails, ...upcoming].map((c) => c.id));
 
     for (const [clipId, el] of this.assigned) {
       if (!relevant.has(clipId)) {
@@ -68,10 +71,13 @@ export class PreviewMedia {
     }
 
     const speechActive = active.some(
-      (c) => c.type === "video" && !c.muted && !mutedTracks.has(c.trackId) && project.assets.find((a) => a.id === c.assetId)?.hasAudio,
+      (c) =>
+        !c.muted &&
+        !mutedTracks.has(c.trackId) &&
+        ((c.type === "video" && project.assets.find((a) => a.id === c.assetId)?.hasAudio) || (c.type === "audio" && c.role === "voice")),
     );
 
-    for (const c of [...active, ...upcoming]) {
+    for (const c of [...active, ...tails, ...upcoming]) {
       const asset = project.assets.find((a) => a.id === c.assetId);
       // no address: the file is not on this device yet, and that stretch stays empty
       if (!asset?.url) continue;
@@ -81,8 +87,26 @@ export class PreviewMedia {
         this.assigned.set(c.id, el);
       }
       const isActive = c.start <= t && t < clipEnd(c);
-      let st = isActive ? sourceTimeAt(c, t) : c.trimStart;
+      const isTail = !isActive && t >= clipEnd(c);
+      let st = isActive || isTail ? sourceTimeAt(c, t) : c.trimStart;
       if (c.type === "audio" && c.loop && asset.duration > 0) st = st % asset.duration;
+
+      if (isTail) {
+        // the footage goes on past the cut; when the file has no more, its last frame holds (playing an ended file would jump to its start)
+        const last = asset.duration > 0 ? Math.max(0, asset.duration - 0.05) : Infinity;
+        el.volume = 0;
+        el.muted = true;
+        if (el.playbackRate !== c.speed) el.playbackRate = c.speed;
+        if (st >= last || !playing) {
+          if (!el.paused) el.pause();
+          const hold = Math.min(st, last);
+          if (Math.abs(el.currentTime - hold) > 0.03 && !el.seeking) el.currentTime = hold;
+        } else if (el.paused) {
+          if (Math.abs(el.currentTime - st) > 0.05) el.currentTime = st;
+          void el.play().catch(() => {});
+        } else if (Math.abs(el.currentTime - st) > 0.3 && !el.seeking) el.currentTime = st;
+        continue;
+      }
 
       if (!isActive) {
         if (!el.paused) el.pause();
@@ -92,7 +116,7 @@ export class PreviewMedia {
       }
 
       let gain = c.muted || mutedTracks.has(c.trackId) ? 0 : volumeAt(c, t - c.start) * fadeGain(c, t);
-      if (c.type === "audio" && c.duck && speechActive) gain *= 0.35;
+      if (c.type === "audio" && c.duck && c.role !== "voice" && speechActive) gain *= 0.35;
       el.volume = Math.max(0, Math.min(1, gain));
       el.muted = gain <= 0;
       if (c.type === "audio" && c.loop) el.loop = true;

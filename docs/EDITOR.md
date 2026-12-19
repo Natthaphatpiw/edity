@@ -111,8 +111,8 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Jump to the previous or next cut | Up and Down arrows | added now |
 | Selection by dragging a rectangle | | not yet: not built; Shift-click and select-all cover it for now |
 | Linked clips, groups, compound (nested) clips | | not yet: the project model is one flat list of clips; nesting needs a sub-timeline renderer |
-| Detach a video's sound into its own clip | | not yet: a sound clip must point at a sound file, and the preview plays one element per clip; it needs sound clips that read a video file |
-| Replace a clip's media and keep its edits | | not yet: only template placeholders and placed pictures can be swapped |
+| Detach a video's sound into its own clip | Right-click a clip, แยกเสียงออกเป็นคลิป: the sound lands on a sound row at the same time with the same trim, speed, level and fades, and the picture goes silent | added on 2026-12-19 |
+| Replace a clip's media and keep its edits | Right-click a clip, แทนที่ด้วยไฟล์อื่น (same kind of file; a shorter file shortens the clip) | added on 2026-12-19 |
 | Reverse | | not yet: playing backwards means decoding each group of frames in reverse and flipping the sound; the preview's video element cannot do it |
 | Multicam | | not yet: no sync or angle model |
 | Markers placed on the beat automatically | | not yet: needs beat detection on the music; markers are placed by hand |
@@ -125,7 +125,7 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Fill or fit the frame | พื้นฐาน | had |
 | Picture frames for placed pictures | พื้นฐาน | had |
 | In and out animation | แอนิเมชัน | had |
-| Transition at the start of a clip (fade, flash, zoom, slide, whip, blur, dip to black) | แอนิเมชัน, or the ทรานสิชัน shelf | had |
+| Transitions between two clips, 19 kinds in five groups (ละลาย, เบลอ, จางดำ, จางขาว; ดันสี่ทิศ, วิปแพน; ซูมเข้า, ซูมออก, หมุน; ปาดสี่ทิศ, วงกลมเปิด; แฟลชขาว, สั่นกระแทก). Both clips are on screen while it runs; the timeline does not get shorter | A round button sits on every cut in the timeline ("+" when empty, the kind's icon when set): click it to pick the cut and open the ทรานสิชัน shelf, click a tile to apply (it plays once and the playhead comes back to the cut), or drag a tile onto a cut. Length 0.1 to 2 s, ดูตัวอย่าง, ใช้กับทุกรอยต่อ, เอาออก, and Delete with the cut picked | added on 2026-12-19 (before: nine kinds that only brought the incoming clip in, reachable only with a clip selected) |
 | Looping motion on text and stickers | แอนิเมชัน | had |
 | Filter presets; brightness, contrast, saturation, warmth, vignette, blur | ปรับสี | had |
 | Blend modes (screen, multiply, overlay, soft light, hard light, lighten, darken, difference) | พื้นฐาน | added now |
@@ -134,8 +134,9 @@ Below 1024px the library and the inspector become bottom sheets opened from a th
 | Looping motion on video and pictures | แอนิเมชัน | added now |
 | Zoom keyframes: add at the playhead, edit time, zoom and focus point, delete | แอนิเมชัน (before, zoom keys could only be made by the AI and deleted) | added now |
 | Hue, green-magenta tint, lifted blacks (fade) | ปรับสี | added now |
-| Keyframes for position, size, rotation and opacity: a diamond beside each slider adds or removes a key at the playhead, arrows jump to the previous or next key, four easings, "ล้างคีย์" clears them; once a value has keys, moving its slider or dragging the picture writes a key at the playhead | พื้นฐาน, and diamonds on the clip in the timeline (drag to retime, click to jump there, ← → nudge one frame, Delete removes) | added now |
-| Cross-dissolve where both clips are visible | | not yet: clips on the main track never overlap, so a transition only brings the incoming clip in; a true dissolve needs spare frames from the outgoing clip and a second decoder during export |
+| Keyframes for position, size, rotation and opacity: a diamond beside each slider adds or removes a key at the playhead, arrows jump to the previous or next key, a กราฟ button opens the graph of the stretch the playhead is in (18 ready curves in four groups with their drawings, or a curve drawn by hand with two handles; it can apply to every value moving in that stretch, and the stretch plays once after a choice), "ล้างคีย์" clears them; once a value has keys, moving its slider or dragging the picture writes a key at the playhead | พื้นฐาน, and diamonds on the clip in the timeline (drag to retime, click to jump there, ← → nudge one frame, Delete removes) | added now |
+| One-press techniques: ซูมเข้ากระแทก (punch-in), ซูมออกกลับที่เดิม (punch-out), ซูมช้าทั้งคลิป, เลื่อนกรอบไปที่จุดนี้ (re-frame), เด้งขึ้นตอนเข้า (pop), สั่นกระแทก. Strength, pace, a 3×3 focus point and an optional matching sound; each writes ordinary keyframes with the right graph, so it can be edited afterwards | แอนิเมชัน, section เทคนิคสำเร็จรูป | added on 2026-12-19 |
+| Motion blur on keyframed moves, parallax layers | | not yet: motion blur needs several sub-frames drawn for every frame, in preview and export alike; parallax needs the subject cut out from its background |
 | Highlights, shadows, sharpen, film grain | ปรับสี | added now (per-pixel stage, below) |
 | Tone curve with draggable points (click to add, arrows to move, Delete to remove) and four ready shapes | ปรับสี | added now (per-pixel stage) |
 | Shift hue, saturation and lightness of one colour family (red, yellow, green, cyan, blue, magenta) | ปรับสี | added now (per-pixel stage) |

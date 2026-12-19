@@ -1,5 +1,8 @@
 "use client";
 
+import { Techniques } from "./Techniques";
+import { CutPanel } from "./Transitions";
+import { TRANSITION_DEFAULT, TRANSITION_MIN, cutInto, maxTransition } from "@/lib/editor/transitions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Flag, FlipHorizontal2, FlipVertical2, Layers, Plus, RotateCw, Trash2 } from "lucide-react";
 import { useEditor, type InspectorTab } from "@/lib/editor/store";
@@ -90,8 +93,10 @@ const BLEND_LABELS: Record<BlendMode, string> = {
 export function Inspector() {
   const clip = useEditor((s) => (s.selection.length === 1 ? s.project.clips.find((c) => c.id === s.selection[0]) : undefined));
   const count = useEditor((s) => s.selection.length);
+  const cut = useEditor((s) => (s.cut && cutInto(s.project, s.cut) ? s.cut : null));
   if (clip) return <ClipInspector key={clip.id} clip={clip} />;
   if (count > 1) return <ManySelected count={count} />;
+  if (cut) return <CutPanel />;
   return <ProjectDetails />;
 }
 
@@ -463,6 +468,7 @@ function ClipInspector({ clip }: { clip: Clip }) {
 
         {tab === "animation" && (clip.type === "text" || clip.type === "sticker" || clip.type === "video" || clip.type === "image") && (
           <>
+            <Techniques clip={clip} isMain={isMain} />
             <Section title="ตอนเข้าและตอนออก">
               <AnimRow label="เข้า" value={clip.animationIn} showGroups={clip.type === "text"} onChange={(a) => patch({ animationIn: a } as Partial<Clip>)} />
               <AnimRow label="ออก" value={clip.animationOut} onChange={(a) => patch({ animationOut: a } as Partial<Clip>)} />
@@ -477,15 +483,17 @@ function ClipInspector({ clip }: { clip: Clip }) {
                     <Select
                       value={media.transition?.type ?? "none"}
                       options={Object.entries(TRANSITION_LABELS).map(([value, label]) => ({ value: value as TransitionType, label }))}
-                      onChange={(v) => patch({ transition: v === "none" ? undefined : { type: v, duration: media.transition?.duration ?? 0.4 } } as Partial<Clip>)}
+                      onChange={(v) =>
+                        patch({ transition: v === "none" ? undefined : { type: v, duration: Math.min(maxTransition(media), media.transition?.duration ?? TRANSITION_DEFAULT) } } as Partial<Clip>)
+                      }
                     />
                   </Row>
                   {media.transition && (
                     <Row label="ยาว">
                       <Slider
-                        value={media.transition.duration}
-                        min={0.1}
-                        max={2}
+                        value={Math.min(media.transition.duration, maxTransition(media))}
+                        min={TRANSITION_MIN}
+                        max={maxTransition(media)}
                         step={0.05}
                         {...g}
                         onChange={(v) => livePatch({ transition: { ...media.transition!, duration: v } } as Partial<Clip>)}
@@ -493,6 +501,11 @@ function ClipInspector({ clip }: { clip: Clip }) {
                       />
                     </Row>
                   )}
+                  <p className="text-xs leading-relaxed text-ed-muted">
+                    {cutInto(useEditor.getState().project, media.id)
+                      ? "ผสมกับคลิปที่อยู่ชิดข้างหน้า กดปุ่มกลมบนรอยต่อในไทม์ไลน์เพื่อเลือกจากรายการเต็ม"
+                      : "คลิปนี้ไม่มีคลิปอื่นชิดอยู่ข้างหน้า จึงเข้ามาจากพื้นหลัง"}
+                  </p>
                 </Section>
                 <ZoomKeys clip={media} patch={patch} />
               </>

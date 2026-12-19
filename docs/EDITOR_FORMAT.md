@@ -250,7 +250,7 @@ The text style is stored **whole** on each clip. The preset id is not stored, so
 
 ```ts
 type ClipKeys = Partial<Record<"x" | "y" | "scale" | "rotation" | "opacity" | "volume", PropKey[]>>;
-interface PropKey { t: number; v: number; ease?: "linear" | "in" | "out" | "in-out" }  // t = s from the clip's start; absent ease = linear
+interface PropKey { t: number; v: number; ease?: KeyEase; curve?: [number, number, number, number] }  // t = s from the clip's start; absent ease = linear; curve only with ease "custom" (2.4)
 interface ZoomKey { t: number; scale: number; x: number; y: number }                    // always eased in-out, see 2.5
 interface Marker  { id: string; t: number; label?: string }                             // label up to 40 characters
 ```
@@ -763,7 +763,10 @@ Two switches, both on at start, neither stored in the project: **magnet** (แ�
 | Text | 3 s at the playhead, x 0.5; y by role: caption 0.64, cta 0.8, price 0.62, others 0.2. `animationIn` fade 0.2 (caption: `none`). Text is `พิมพ์ซับตรงนี้` for captions, else the preset's label. `name` = the first 24 UTF-16 units of the text. |
 | Sticker | 2 s, size 160, x 0.75, y 0.35, `animationIn` pop 0.3. |
 | Effect | intensity 0.8; length flash 0.4, zoom-pulse 0.6, others 1.5. |
-| Transition from the shelf | `{type, duration: 0.4}` on the selected media clips, else on the first media clip in the list under the playhead. |
+| Transition from the shelf, or dropped on a cut | `{type, duration}` on the incoming clip of the picked cut; with no cut picked, the cut nearest the playhead on the main row, else the selected picture clips, else the picture clip under the playhead. `duration` keeps what the clip had, else 0.5, never above `min(2, clip.duration)`. "ใช้กับทุกรอยต่อ" writes the same transition on every cut of the project. ตัดตรง stores `{type: "none", …}`. Delete with a cut picked does the same as ตัดตรง. |
+| Detach sound (แยกเสียงออกเป็นคลิป) | For each selected video clip that sounds: a new audio clip (`role: "voice"`) on a sound row with the same `assetId`, `start`, `duration`, `trimStart`, `speed`, `volume`, `fadeIn`, `fadeOut` and volume keys; the video clip gets `muted: true`. **An audio clip may therefore point at a video asset**: read the sound of whatever file the asset is. It still counts as speech for ducking (4.3). |
+| Replace media (แทนที่ด้วยไฟล์อื่น) | The clip keeps its id and everything on it; `assetId` and `name` change. The new file must be of the same kind. Video and sound keep `trimStart` when the new file has that stretch, else it moves back to fit; `duration` only ever gets shorter (never below 0.1), and the main row closes up when the magnet is on. A looping sound clip restarts at `trimStart: 0`. |
+| One-press techniques (เทคนิคสำเร็จรูป) | Plain keys, nothing new in the file. `punch-in`: scale ×1.15, 1.25 or 1.35 over 0.25, 0.35 or 0.5 s from the playhead with ease `out`, x and y moving toward the chosen point (kept so a cover clip still fills the frame). `punch-out`: back to the clip's own transform fields with ease `out`. `slow-zoom`: scale ×1.06, 1.12 or 1.2 from the first to the last moment of the clip, `linear`. `reframe`: scale ×1.2, 1.35 or 1.5 and the chosen point brought to the centre, ease `in-out`, 0.2 s longer. `pop-in`: scale 0.01 to the clip's scale over the first 0.25 to 0.5 s with `back-out`. With the sound switch on, a library sound (`zoom-whoosh`, `swoosh-smooth`, `swoosh-fast`, `pop-clean`) is added 0.04 s before the move as an `sfx` clip. |
 | Filter from the shelf | Replaces the whole `filter` of the selected media clips. **With nothing selected it changes every media clip in the project.** |
 | Picture from ภาพ AI | 3 s at the playhead, x 0.72, y 0.56, `fit: contain`, in pop 0.35, out fade 0.2, frame and width by look (below). `scale = width / max(0.05, containWidth)` where `containWidth` is the share of the frame's width the picture fills at scale 1. |
 
@@ -879,6 +882,17 @@ between a and b:  p = (lt - a.t) / max(0.0001, b.t - a.t);   v = a.v + (b.v - a.
 | `in` | ออกตัวช้า | `p^3` |
 | `out` | ช้าลงตอนถึง | `1 - (1 - p)^3` |
 | `in-out` | ช้าทั้งต้นและปลาย | `p < 0.5 ? 4p^3 : 1 - (-2p + 2)^3 / 2` |
+| `sine-in`, `sine-out`, `sine-in-out` | เร่งเบา ๆ, ชะลอเบา ๆ, นุ่มทั้งต้นและปลาย | `1 - cos(pπ/2)`, `sin(pπ/2)`, `-(cos(πp) - 1) / 2` |
+| `quad-in`, `quad-out`, `quad-in-out` | เร่ง, ชะลอ, ช้า เร็ว ช้า | `p^2`, `1 - (1-p)^2`, `p < 0.5 ? 2p^2 : 1 - (-2p + 2)^2 / 2` |
+| `expo-in`, `expo-out`, `expo-in-out` | นิ่งแล้วพุ่ง, พุ่งแรงแล้วชะลอ, นิ่ง พุ่ง นิ่ง | `2^(10p - 10)`, `1 - 2^(-10p)`, `p < 0.5 ? 2^(20p - 10) / 2 : (2 - 2^(-20p + 10)) / 2`; exactly 0 at p = 0 and 1 at p = 1 |
+| `back-in`, `back-out`, `back-in-out` | ถอยก่อนแล้วพุ่ง, เลยเป้าแล้วเด้งกลับ, ถอย พุ่ง เด้งกลับ | c1 = 1.70158, c3 = 2.70158, c2 = c1·1.525: `c3·p^3 - c1·p^2`, `1 + c3(p-1)^3 + c1(p-1)^2`, `p < 0.5 ? ((2p)^2((c2+1)2p - c2)) / 2 : ((2p-2)^2((c2+1)(2p-2) + c2) + 2) / 2` |
+| `bounce-out` | กระดอนตอนถึง | easeOutBounce (2.6) |
+| `elastic-out` | สปริง | `2^(-10p) · sin((10p - 0.75) · 2π/3) + 1`; exactly 0 at p = 0 and 1 at p = 1 |
+| `custom` | กำหนดเส้นโค้งเอง | the key carries `curve: [x1, y1, x2, y2]`, a CSS-style cubic bezier from (0,0) to (1,1): find t with `3(1-t)^2·t·x1 + 3(1-t)·t^2·x2 + t^3 = p` (24 halvings, tolerance 1e-6), then the value is the same polynomial with y1, y2. x1, x2 are kept in 0..1 and y1, y2 in -1..2, rounded to 3 decimals. A missing or broken `curve` reads as `[0.42, 0, 0.58, 1]` |
+
+The names `in`, `out`, `in-out` are the cubic ones and are shown as เร่งแรง, พุ่งแล้วชะลอ, ช้า เร็ว ช้า (Cubic). **A name a reader does not know is a straight line**, so an older app opens a newer project without failing. The back, bounce and elastic curves leave 0..1 on the way; after interpolation scale is held at 0.01 or more, opacity in 0..1 and volume in 0..2.
+
+"Graph" in the interface (กราฟ) sets `ease` (and `curve`) on the key at the **left** of the stretch the playhead is in. With "ใช้กับทุกค่าที่ขยับในช่วงนี้" on, every keyed value whose stretch covers the playhead gets the same one.
 
 Editing rules: two keys closer than 0.004 s are the same key. Moving a slider or dragging the picture writes a key at the playhead if that value has keys, otherwise it changes the field. Removing the last key copies its value into the field, so nothing jumps. ล้างคีย์ removes all keys of a value and keeps the value shown at the playhead. Rotation is interpolated as a plain number: 350 to 10 turns backwards through 340°.
 
@@ -968,21 +982,34 @@ Groups shown in the text inspector:
 
 `fract(x) = x - floor(x)`. Use 64-bit floats here; 32-bit gives different jumps.
 
-**Transitions** belong to the clip that **comes in** and run over its first `duration` seconds. `p = lt / duration`, active for `0 <= p < 1`, `e = in-out(p)`, `o = 1 - (1-p)^3`.
+**Transitions** belong to the clip that **comes in** and run over its first `span = min(transition.duration, clip.duration)` seconds. `p = lt / span`, active for `0 <= p < 1`. Nothing on the timeline moves or gets shorter.
 
-| id | Thai label | Formula |
-|---|---|---|
-| `none` | ตัดตรง | nothing |
-| `fade` | เฟด | alpha ×e |
-| `flash` | แฟลชขาว | white over the whole frame at (1-p)^2 |
-| `zoom` | ซูมพุ่ง | scale ×(1 + 0.35(1-o)); blur +14(1-p) |
-| `slide-left` | สไลด์ | dx +(1-o)·W |
-| `slide-up` | ปัดขึ้น | dy +(1-o)·H |
-| `whip` | วิป (เบลอเร็ว) | dx +(1-o)·0.5W; blur +26(1-p) |
-| `blur` | เบลอ | blur +30(1-p) |
-| `dip-black` | ดำ | black over the whole frame at 1-e |
+**Two pictures are mixed.** The clip going out is the picture clip (video or image) on the **same row** whose end is within 0.001 s of the incoming clip's start. While the transition runs it is still drawn, as it looked at its last moment (animation, keys, zoom and filter read at `end - 0.0001`), and its footage **keeps playing past its out-point**: source time `trimStart + (t - start)·speed`, held on the last frame once the file has no more (a picture simply stays). It is silent there. Each of the two clips is first drawn whole, with everything of its own, onto a layer of the full frame; the transition then places the two layers. On the main row the pivot of zoom, spin and circle is the centre of the frame; on any other row it is the centre of the incoming clip. A clip with a blend mode keeps it on its layer.
 
-**The outgoing clip is not there.** Clips on the main row never overlap, so `fade` fades up from the project background, `slide-left` slides in over the background and `dip-black` starts at full black. This is the web's real behaviour. [native] Do not build a cross-dissolve on an `AVMutableVideoComposition` transition or a Media3 overlap: it would look different and would shorten the timeline.
+With `e = in-out(p)`, `o = 1 - (1-p)^3`, `i = p^3`, `h = sin(πp)`, A = outgoing layer, B = incoming layer, drawn in the order written:
+
+| id | Thai label | Group | Formula |
+|---|---|---|---|
+| `none` | ตัดตรง | | nothing |
+| `fade` | ละลาย | นุ่ม | A; B alpha e |
+| `blur` | เบลอ | นุ่ม | A blur 30p; B alpha e, blur 30(1-p) |
+| `dip-black`, `dip-white` | จางดำ, จางขาว | นุ่ม | p < 0.5: A, then the colour at in-out(2p). Else B, then the colour at 1 - in-out(2p - 1) |
+| `slide-left`, `slide-right` | ดันไปซ้าย, ดันไปขวา | เลื่อน | A dx ∓o·W; B dx ±(1-o)·W (B comes from the right for `slide-left`) |
+| `slide-up`, `slide-down` | ดันขึ้น, ดันลง | เลื่อน | A dy ∓o·H; B dy ±(1-o)·H (B comes from below for `slide-up`) |
+| `whip` | วิปแพน | เลื่อน | A dx -e·W, blur 26h; B dx (1-e)·W, blur 26h |
+| `zoom` | ซูมเข้า | ซูมและหมุน | A scale 1 + 1.2i, blur 14h; B scale 0.5 + 0.5o, alpha (p - 0.1)/0.4, blur 14h |
+| `zoom-out` | ซูมออก | ซูมและหมุน | B scale 1 + 1.2(1-o), blur 14h; then A on top, scale 1 - 0.5i, alpha 1 - (p - 0.45)/0.4, blur 14h |
+| `spin` | หมุน | ซูมและหมุน | A rotate 90i°, scale 1 + 0.8i, blur 12h; B rotate -90(1-o)°, scale 1 + 0.8(1-o), alpha (p - 0.2)/0.4, blur 12h |
+| `wipe-left`, `wipe-right`, `wipe-up`, `wipe-down` | ปาดไปซ้าย, ปาดไปขวา, ปาดขึ้น, ปาดลง | ปาดเปิด | A; B only inside a rectangle that grows to the whole frame with e (`wipe-left` grows from the right edge leftwards, `wipe-up` from the bottom upwards) |
+| `circle` | วงกลมเปิด | ปาดเปิด | A; B only inside a circle at the pivot, radius e × the distance to the farthest corner |
+| `flash` | แฟลชขาว | แรง | p < 0.3: A, then white at (p/0.3)^2. Else B, then white at (1 - (p - 0.3)/0.7)^2 |
+| `shake` | สั่นกระแทก | แรง | one layer (A while p < 0.5, then B) with dx sin(38p)·0.035W·h, dy cos(31p)·0.02H·h, scale 1 + 0.08h, blur 10h |
+
+Alpha values are held in 0..1. Blur is in pixels of a 1080-wide frame and scales with the frame; a blurred layer is drawn slightly larger (× (1 + 3·blur/min(W, H))) so its soft edge stays outside.
+
+**With no clip going out** (the first clip of a row, or a gap before it) only B is drawn: `fade` alpha e; `blur` blur 30(1-p); `dip-*` and `flash` run only their second half (q = 0.5 + p/2, and 0.3 + 0.7p); slides as above without A; `whip` dx (1-o)·0.5W, blur 26(1-p); `zoom` scale 1 + 0.35(1-o), blur 14(1-p); `zoom-out` scale 0.7 + 0.3o, alpha e; `spin` as above with alpha e. This is also what a reader that knows only the first nine types should fall back to. **A type a reader does not know is a straight cut.**
+
+[native] The phone apps still draw the first nine types one-sided (the incoming clip over the background) and do not know the eleven added on 2026-12-19; `/v1/app/config` offers them only those nine. To match the web they need the outgoing clip's layer and its tail of footage, as above. The timeline must not get shorter: do not build this on an `AVMutableVideoComposition` transition or a Media3 overlap.
 
 ### 2.7 Filters and colour
 
@@ -1458,7 +1485,7 @@ The Web Audio compressor also adds a small make-up gain and looks ahead a few ms
 
 ### 4.3 Ducking (เบาลงตอนพูด)
 
-Audio clips with `duck: true` drop to **0.32** of their level while speech plays. "Speech" is not detected: it is the time covered by every sounding video clip (not muted, row not muted) whose asset has `hasAudio: true`. Intervals less than 0.45 s apart are joined, so quick cuts do not pump the music.
+Audio clips with `duck: true` drop to **0.32** of their level while speech plays. "Speech" is not detected: it is the time covered by every sounding video clip (not muted, row not muted) whose asset has `hasAudio: true`, and since 2026-12-19 on the web also by every sounding audio clip with `role: "voice"` (a voice recording, or sound taken out of a video). A voice clip itself never ducks. [native] The phone apps still count video clips only. Intervals less than 0.45 s apart are joined, so quick cuts do not pump the music.
 
 For each interval inside the clip (after the fade-in, before the fade-out): ramp down linearly over the 0.15 s **before** it starts, hold, ramp up over the 0.15 s after it ends. If the interval begins within 0.02 s of the end of the fade-in, or ends within 0.02 s of the fade-out, that ramp is left out and the level is simply already down.
 
@@ -1577,7 +1604,7 @@ The checklist for the apps. "Where" is the place on a wide screen; when the wind
 | ให้น้อง Edity ถอดเสียงทำซับ | ข้อความ, ซับไตเติล | opens the AI chat | needs sign-in and credits |
 | สติกเกอร์ | สติกเกอร์ | sticker clip | 20 emoji |
 | เอฟเฟกต์ | เอฟเฟกต์ | effect clip | 7 |
-| ทรานสิชัน | ทรานสิชัน | `transition` | 9 with ตัดตรง, which stores `{type: "none", duration: 0.4}` |
+| ทรานสิชัน | ทรานสิชัน | `transition` | 20 with ตัดตรง, in five groups, applied to a cut (see the ops table); each tile can also be dragged onto a cut |
 | ฟิลเตอร์ | ฟิลเตอร์ | `filter` | 9; nothing selected = every clip |
 | ภาพ AI: คลังภาพฟรี, Gemini, OpenAI | ภาพ AI | image asset and clip | six looks; needs sign-in; AI pictures cost credits; a picture can also replace the one in the selected clip (แทนภาพที่เลือกอยู่) |
 
@@ -1947,7 +1974,7 @@ Found by reading; none of them was changed. "Native" says what the apps should d
 
 | # | What | Consequence |
 |---|---|---|
-| 10 | Transitions are one-sided (2.6) | `fade` on the main row dips to the background colour, not to the clip before. With a blurred background the blur is there at full strength from the first frame |
+| 10 | Transitions mix two clips on the web only (2.6) | Since 2026-12-19 the web draws the outgoing clip under the incoming one. The phone apps still draw the incoming clip alone, so `fade` there dips to the background colour, and the eleven newer types are a straight cut |
 | 11 | `flash` and `dip-black` cover the whole frame | also when the clip is a small overlay |
 | 12 | Effect rows change the text | because they sit above it |
 | 13 | A hidden row still sounds | hide and mute are separate |
@@ -2187,7 +2214,7 @@ interface EditScript { version: 1; summary: string; aspectRatio: AspectRatio; fi
 
 | Thing | Values |
 |---|---|
-| Main clips | `fit: cover`, speed 0.5..3, volume `sourceVolume`, the chosen filter preset. Edges move to a nearby silence or the end of a sentence. Transition 0.35 s, `flash` 0.25 s |
+| Main clips | `fit: cover`, speed 0.5..3, volume `sourceVolume`, the chosen filter preset. Edges move to a nearby silence or the end of a sentence. Transition 0.35 s, except `flash` 0.25, `shake`, `whip`, `zoom`, `zoom-out` 0.3, `fade`, `blur`, `dip-white` 0.4, `dip-black` 0.5, and never more than half the clip |
 | Footage wider than the frame | `transform.x` set, or `keys.x` that slide the window to keep the subject in view (0.5 s, `in-out`) |
 | Zoom | 4 zoom keys per use: 1 → scale → scale → 1, scale 1.02..2 (1.2), ramps `min(0.18, length/3)` |
 | Text | a preset (default `kol-note`), then changes to font, size (20..220), colours, underline, arc (±120), tilt (±20). Position names: top 0.17, upper 0.26, center 0.5, lower 0.67, bottom 0.7 |

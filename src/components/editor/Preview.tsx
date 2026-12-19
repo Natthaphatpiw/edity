@@ -262,6 +262,11 @@ export function Preview() {
         if (t >= dur) {
           t = dur;
           st.setPlaying(false);
+        } else if (st.playUntil !== null && t >= st.playUntil) {
+          // a short look at one moment (a transition just chosen) ends here, and the playhead goes back to where the work is
+          const back = st.playBack;
+          st.setPlaying(false);
+          if (back !== null) t = Math.min(back, dur);
         }
         lastSet = t;
         useEditor.setState({ currentTime: t });

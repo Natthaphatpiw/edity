@@ -21,6 +21,7 @@ import { clipEnd } from "./types";
 import { sourceTimeAt } from "./ops";
 import { transformAt } from "./keyframes";
 import { needsStage, runStage, type StageResult } from "./stage";
+import { cutInto, drawTransition, type PictureClip } from "./transitions";
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -94,8 +95,6 @@ interface AnimState {
   split: number; // 0..1 visible fraction expanding from horizontal center
   glitch: number; // 0..1 RGB chromatic offset intensity
   blur: number;
-  flash: number; // white overlay alpha
-  dark: number; // black overlay alpha
 }
 
 function baseAnim(): AnimState {
@@ -116,8 +115,6 @@ function baseAnim(): AnimState {
     split: 1,
     glitch: 0,
     blur: 0,
-    flash: 0,
-    dark: 0,
   };
 }
 
@@ -336,42 +333,6 @@ function clipAnimState(
   return s;
 }
 
-function applyTransition(s: AnimState, c: VideoClip | ImageClip, t: number, W: number, H: number) {
-  const tr = c.transition;
-  if (!tr || tr.type === "none" || tr.duration <= 0) return;
-  const p = (t - c.start) / tr.duration;
-  if (p >= 1 || p < 0) return;
-  const e = easeInOut(p);
-  switch (tr.type) {
-    case "fade":
-      s.alpha *= e;
-      break;
-    case "dip-black":
-      s.dark = Math.max(s.dark, 1 - e);
-      break;
-    case "flash":
-      s.flash = Math.max(s.flash, Math.pow(1 - p, 2));
-      break;
-    case "zoom":
-      s.scale *= 1 + 0.35 * (1 - easeOut(p));
-      s.blur += (1 - p) * 14;
-      break;
-    case "slide-left":
-      s.dx += (1 - easeOut(p)) * W;
-      break;
-    case "slide-up":
-      s.dy += (1 - easeOut(p)) * H;
-      break;
-    case "whip":
-      s.dx += (1 - easeOut(p)) * W * 0.5;
-      s.blur += (1 - p) * 26;
-      break;
-    case "blur":
-      s.blur += (1 - p) * 30;
-      break;
-  }
-}
-
 function zoomAt(keys: ZoomKey[] | undefined, lt: number) {
   if (!keys || keys.length === 0) return null;
   const ks = [...keys].sort((a, b) => a.t - b.t);
@@ -517,18 +478,23 @@ function drawMedia(
   H: number,
   isMain: boolean,
   layout?: LayoutBox[],
+  /**
+   * `plain`: drawn onto a layer of its own for a transition, so its blend mode waits until the layer is put down.
+   * `at`: the moment its animation, keyframes and zoom are read at (a clip going out is past its end; it holds its last pose).
+   */
+  opts?: { plain?: boolean; at?: number },
 ) {
   const k = Math.min(W, H) / 1080;
-  const anim = clipAnimState(c, t, W, H);
-  applyTransition(anim, c, t, W, H);
-  const tr: Transform = transformAt(c, t - c.start);
+  const te = opts?.at ?? t;
+  const anim = clipAnimState(c, te, W, H);
+  const tr: Transform = transformAt(c, te - c.start);
   const frame = !isMain ? (c.frame ?? "none") : "none";
   const isVid = c.type === "video";
   // framed pictures get crop and mirror baked into the picture; plain ones and live video frames crop as drawn
   let d = frame === "none" || isVid ? src : baked(src, c.crop, !!c.flipH, !!c.flipV);
   let box = frame === "none" || isVid ? cropBox(d, c.crop) : { sx: 0, sy: 0, sw: d.w, sh: d.h };
   const { w, h } = fitRect(box.sw, box.sh, W, H, c.fit);
-  const z = zoomAt(c.zoom, t - c.start);
+  const z = zoomAt(c.zoom, te - c.start);
 
   // Per-pixel work (curve, colour families, green screen, mask…) happens first, on the cropped picture.
   // Its result is then drawn like any other picture, with the colour settings already inside it.
@@ -559,7 +525,7 @@ function drawMedia(
     ctx.restore();
   }
 
-  const blend = c.blend && c.blend !== "normal" ? c.blend : null;
+  const blend = !opts?.plain && c.blend && c.blend !== "normal" ? c.blend : null;
   const alpha = clamp01(tr.opacity * anim.alpha);
   // colour overlays are drawn over the clip's rectangle, so a blended clip is finished on its own layer first
   const layer = blend && hasTone(filter) ? layerFor(W, H) : null;
@@ -620,20 +586,6 @@ function drawMedia(
     ctx.restore();
   }
 
-  if (anim.flash > 0) {
-    ctx.save();
-    ctx.globalAlpha = anim.flash;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
-  if (anim.dark > 0) {
-    ctx.save();
-    ctx.globalAlpha = anim.dark;
-    ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
   layout?.push({ clipId: c.id, cx, cy, w: Math.min(w * sc, W * 4), h: Math.min(h * sc, H * 4), rotation: tr.rotation });
 }
 
@@ -1267,6 +1219,52 @@ function applyEffect(ctx: Ctx, e: EffectClip, t: number, W: number, H: number, s
   }
 }
 
+/* ------------------------------ transitions ------------------------------ */
+
+const pictureOf = (c: PictureClip, t: number, o: RenderOptions) => (c.type === "video" ? o.sources.video(c, sourceTimeAt(c, t)) : o.sources.image(c.assetId));
+
+/** two full-frame layers: the clip going out and the clip coming in are each drawn whole, then mixed */
+const cutLayers: { canvas: Canvasish; g: Ctx }[] = [];
+function cutLayer(i: number, W: number, H: number) {
+  let l = cutLayers[i];
+  if (!l || l.canvas.width !== W || l.canvas.height !== H) {
+    const canvas = makeCanvas(W, H);
+    l = cutLayers[i] = { canvas, g: canvas.getContext("2d") as Ctx };
+  }
+  l.g.setTransform(1, 0, 0, 1, 0, 0);
+  l.g.globalAlpha = 1;
+  l.g.globalCompositeOperation = "source-over";
+  l.g.filter = "none";
+  l.g.clearRect(0, 0, W, H);
+  return l;
+}
+
+const blendOf = (c: PictureClip) => (c.blend && c.blend !== "normal" ? (c.blend as GlobalCompositeOperation) : null);
+
+/** a clip inside its transition: it, and the clip going out before it when there is one, drawn as layers and mixed */
+function drawCut(ctx: Ctx, project: Project, b: PictureClip, t: number, o: RenderOptions, isMain: boolean) {
+  const { width: W, height: H } = o;
+  const srcB = pictureOf(b, t, o);
+  if (!srcB) return;
+  const lb = cutLayer(1, W, H);
+  drawMedia(lb.g, project, b, srcB, t, W, H, isMain, o.layout, { plain: true });
+  const a = cutInto(project, b.id)?.a;
+  const srcA = a ? pictureOf(a, t, o) : null;
+  let la: ReturnType<typeof cutLayer> | null = null;
+  if (a && srcA) {
+    la = cutLayer(0, W, H);
+    drawMedia(la.g, project, a, srcA, t, W, H, isMain, undefined, { plain: true, at: clipEnd(a) - 1e-4 });
+  }
+  const pose = isMain ? null : transformAt(b, t - b.start);
+  drawTransition(ctx, b.transition!.type, (t - b.start) / b.transition!.duration, la ? (la.canvas as CanvasImageSource) : null, lb.canvas as CanvasImageSource, W, H, {
+    px: pose ? pose.x * W : W / 2,
+    py: pose ? pose.y * H : H / 2,
+    k: Math.min(W, H) / 1080,
+    blendA: a ? blendOf(a) : null,
+    blendB: blendOf(b),
+  });
+}
+
 /* ------------------------------ frame ------------------------------ */
 
 export function renderFrame(ctx: Ctx, project: Project, t: number, o: RenderOptions) {
@@ -1287,12 +1285,13 @@ export function renderFrame(ctx: Ctx, project: Project, t: number, o: RenderOpti
     .sort((a, b) => (trackIndex.get(b.trackId) ?? 0) - (trackIndex.get(a.trackId) ?? 0));
 
   for (const c of active) {
-    if (c.type === "video") {
-      const d = o.sources.video(c, sourceTimeAt(c, t));
-      if (d) drawMedia(ctx, project, c, d, t, W, H, c.trackId === mainId, o.layout);
-    } else if (c.type === "image") {
-      const d = o.sources.image(c.assetId);
-      if (d) drawMedia(ctx, project, c, d, t, W, H, c.trackId === mainId, o.layout);
+    if (c.type === "video" || c.type === "image") {
+      const tr = c.transition;
+      if (tr && tr.type !== "none" && tr.duration > 0 && t - c.start < tr.duration) drawCut(ctx, project, c, t, o, c.trackId === mainId);
+      else {
+        const d = pictureOf(c, t, o);
+        if (d) drawMedia(ctx, project, c, d, t, W, H, c.trackId === mainId, o.layout);
+      }
     } else if (c.type === "text") drawText(ctx, c, t, W, H, o.fonts, o.layout);
     else if (c.type === "sticker") drawSticker(ctx, c, t, W, H, o.layout);
     else if (c.type === "effect") applyEffect(ctx, c, t, W, H, o.scratch);

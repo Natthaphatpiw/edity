@@ -1,5 +1,6 @@
 "use client";
 
+import { TRANSITION_DEFAULT, TRANSITION_MIN, cutInto, cutsOf, isPictureClip, maxTransition, nearestCut, transitionSpan, type Cut, type PictureClip } from "@/lib/editor/transitions";
 import { useEditor } from "@/lib/editor/store";
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
 import {
@@ -34,7 +35,7 @@ import { getAssetPrompt } from "@/lib/studio/intake";
 import { blobForAsset } from "@/lib/editor/persist";
 import { analyzeAudio } from "@/lib/editor/audio-analysis";
 import { clipTime, propAt, writeValues } from "@/lib/editor/keyframes";
-import { roundTime, tickFor } from "@/lib/editor/timescale";
+import { fmtClock, roundTime, tickFor } from "@/lib/editor/timescale";
 import { DEFAULT_FILTER, DEFAULT_TRANSFORM, FILTER_PRESETS, MOTION_DEFAULTS, textPreset } from "@/lib/editor/presets";
 import {
   ASPECT_SIZES,
@@ -50,7 +51,8 @@ import {
   type TransitionType,
   type VideoClip,
 } from "@/lib/editor/types";
-import type { LibraryItem } from "@/lib/library/catalog";
+import { findLibraryItem, type LibraryItem } from "@/lib/library/catalog";
+import { TECHNIQUE_LABELS, TECHNIQUE_SOUND, applyTechnique, type TechniqueId, type TechniqueOptions } from "@/lib/editor/techniques";
 
 const st = () => useEditor.getState();
 
@@ -288,25 +290,106 @@ export function addEffect(effect: EffectKind) {
   s.commit((p) => addClip(p, { id, type: "effect", effect, intensity: 0.8, start: s.currentTime, duration }), { select: [id] });
 }
 
-/** Applies a transition to the selected media clips, or the media clip under the playhead. */
-export function applyTransition(type: TransitionType, duration = 0.4) {
+const span = (b: PictureClip, wanted: number) => Math.max(TRANSITION_MIN, Math.min(maxTransition(b), wanted));
+
+/** shows a cut: plays from just before it to just after its transition */
+export function previewCut(clipId: string) {
   const s = st();
-  let ids = s.selection.filter((id) => {
-    const c = s.project.clips.find((x) => x.id === id);
-    return c?.type === "video" || c?.type === "image";
-  });
-  if (ids.length === 0) {
-    const c = s.project.clips.find(
-      (x) => (x.type === "video" || x.type === "image") && x.start <= s.currentTime && s.currentTime < x.start + x.duration,
-    );
-    if (c) ids = [c.id];
+  const b = s.project.clips.find((c) => c.id === clipId);
+  if (!b || !isPictureClip(b)) return;
+  s.playRange(b.start - 0.9, b.start + Math.max(0.3, transitionSpan(b)) + 0.5, b.start);
+}
+
+/** the cut a transition goes to when none is picked: the one picked before, else the one nearest the playhead (main row first) */
+export function currentCut(): Cut | undefined {
+  const s = st();
+  const picked = s.cut ? cutInto(s.project, s.cut) : undefined;
+  if (picked) return picked;
+  const main = s.project.tracks.find((t) => t.kind === "video")?.id;
+  return nearestCut(s.project, s.currentTime, main) ?? nearestCut(s.project, s.currentTime);
+}
+
+/**
+ * Puts a transition on the cut being worked on (see currentCut). With no cut anywhere it goes on the
+ * start of the selected picture clip, or the one under the playhead, which then comes in over the background.
+ * Returns the clip it went on, or null when there is nothing to put it on.
+ */
+export function applyTransition(type: TransitionType, duration?: number): PictureClip | null {
+  const s = st();
+  const cut = currentCut();
+  let target: PictureClip | undefined = cut?.b;
+  if (!target) {
+    const own = s.project.clips.filter(isPictureClip);
+    target = own.find((c) => s.selection.includes(c.id)) ?? own.find((c) => c.start <= s.currentTime && s.currentTime < c.start + c.duration);
   }
-  if (!ids.length) return false;
+  if (!target) return null;
+  const id = target.id;
+  const len = span(target, duration ?? target.transition?.duration ?? TRANSITION_DEFAULT);
   s.commit((p) => ({
     ...p,
-    clips: p.clips.map((c) => (ids.includes(c.id) && (c.type === "video" || c.type === "image") ? { ...c, transition: { type, duration } } : c)),
+    clips: p.clips.map((c) => {
+      if (c.id !== id || !isPictureClip(c)) return c;
+      if (type !== "none") return { ...c, transition: { type, duration: len } };
+      const { transition: _gone, ...rest } = c;
+      return rest as Clip;
+    }),
   }));
-  return true;
+  if (cut) st().selectCut(id);
+  if (type !== "none") previewCut(id);
+  return target;
+}
+
+/** the same transition on every cut of the project; returns how many cuts got it */
+export function applyTransitionEverywhere(type: TransitionType, duration: number): number {
+  const s = st();
+  const ids = new Set(cutsOf(s.project).map((c) => c.b.id));
+  if (!ids.size) return 0;
+  s.commit((p) => ({
+    ...p,
+    clips: p.clips.map((c) => {
+      if (!ids.has(c.id) || !isPictureClip(c)) return c;
+      if (type !== "none") return { ...c, transition: { type, duration: span(c, duration) } };
+      const { transition: _gone, ...rest } = c;
+      return rest as Clip;
+    }),
+  }));
+  return ids.size;
+}
+
+/** changes how long the transition into a clip runs (`live` while a slider is dragged) */
+export function setTransitionLength(clipId: string, duration: number, live = false) {
+  const fn = (p: Project) => ({
+    ...p,
+    clips: p.clips.map((c) => (c.id === clipId && isPictureClip(c) && c.transition ? { ...c, transition: { ...c.transition, duration: span(c, duration) } } : c)),
+  });
+  if (live) st().live(fn);
+  else st().commit(fn);
+}
+
+/**
+ * One-press technique on the selected clip at the playhead (keyframes and graph written for the user),
+ * optionally with its sound, as one undo step; then plays the move once. Returns a line saying what happened.
+ */
+export function runTechnique(clipId: string, id: TechniqueId, o: Omit<TechniqueOptions, "fill">, withSound: boolean): string {
+  const s = st();
+  const clip = s.project.clips.find((c) => c.id === clipId);
+  if (!clip) return "";
+  const fill = clip.trackId === mainTrack(s.project).id && (clip.type === "video" || clip.type === "image") && clip.fit === "cover";
+  const done = applyTechnique(clip, id, clipTime(clip, s.currentTime), { ...o, fill });
+  if (!done) return id === "punch-out" ? "ตรงนี้ภาพอยู่ที่เดิมอยู่แล้ว ไม่มีอะไรให้ซูมออก" : "ตรงนี้ภาพอยู่ตรงจุดนั้นอยู่แล้ว";
+  const item = withSound && TECHNIQUE_SOUND[id] ? findLibraryItem(TECHNIQUE_SOUND[id]!) : undefined;
+  const at = clip.start + done.from;
+  s.commit((p) => {
+    let next: Project = { ...p, clips: p.clips.map((c) => (c.id === clipId ? done.clip : c)) };
+    if (item) {
+      const asset = libraryAsset(item);
+      // the sound starts a hair early, so its attack lands on the fastest part of the move
+      next = addClip(addAsset(next, asset), makeAudioClip(asset, Math.max(0, at - 0.04), { role: "sfx", volume: item.meta?.recommendedVolume ?? 0.5 }));
+    }
+    return next;
+  });
+  if (id !== "slow-zoom") st().playRange(at - 0.5, clip.start + done.to + 0.6, clip.start + done.to);
+  return `วาง “${TECHNIQUE_LABELS[id]}” ที่ ${fmtClock(at, 2)} แล้ว${item ? " พร้อมเสียงประกอบ" : ""}`;
 }
 
 export function applyFilter(presetId: string, all = false) {
@@ -410,10 +493,109 @@ export function deleteSide(side: "left" | "right") {
 
 export function deleteSelection() {
   const s = st();
+  // a picked cut and no clip: Delete takes its transition off
+  if (!s.selection.length && s.cut) {
+    const b = cutInto(s.project, s.cut)?.b;
+    if (b?.transition && b.transition.type !== "none") applyTransition("none");
+    return;
+  }
   if (!s.selection.length) return;
   const ids = editable().map((c) => c.id);
   if (!ids.length) return s.say("แทร็กนี้ล็อกอยู่ ปลดล็อกก่อนจึงจะลบได้");
   s.commit((p) => removeClips(p, ids, { ripple: s.magnet ? undefined : false }), { select: [] });
+}
+
+/**
+ * Takes the sound of the selected video clips out into sound clips of their own, at the same time and with the
+ * same trim, speed, level and fades; the pictures go silent. One undo step.
+ */
+export function detachAudio() {
+  const s = st();
+  const clips = editable().filter((c): c is VideoClip => c.type === "video" && !c.muted && s.project.assets.find((a) => a.id === c.assetId)?.hasAudio !== false);
+  if (!clips.length) return s.say("เลือกคลิปวิดีโอที่มีเสียงก่อน");
+  const made: string[] = [];
+  s.commit(
+    (p) =>
+      clips.reduce((q, c) => {
+        const asset = q.assets.find((a) => a.id === c.assetId);
+        if (!asset) return q;
+        const sound = makeAudioClip(asset, c.start, {
+          duration: c.duration,
+          trimStart: c.trimStart,
+          speed: c.speed,
+          volume: c.volume,
+          fadeIn: c.fadeIn,
+          fadeOut: c.fadeOut,
+          role: "voice",
+          ...(c.keys?.volume?.length ? { keys: { volume: c.keys.volume } } : {}),
+        });
+        made.push(sound.id);
+        const next = addClip(q, sound);
+        return { ...next, clips: next.clips.map((x) => (x.id === c.id ? ({ ...x, muted: true } as Clip) : x)) };
+      }, p),
+    {},
+  );
+  st().select(made);
+  s.say(made.length > 1 ? `แยกเสียง ${made.length} คลิปลงแถวเสียงแล้ว` : "แยกเสียงลงแถวเสียงแล้ว");
+}
+
+/**
+ * Puts another file inside a clip and keeps everything done to it: place on the timeline, size, colour,
+ * keyframes, transition, text over it. A shorter file shortens the clip; it never stretches.
+ */
+export async function replaceClipMedia(clipId: string, file: File) {
+  const s = st();
+  const clip = s.project.clips.find((c) => c.id === clipId);
+  if (!clip || (clip.type !== "video" && clip.type !== "image" && clip.type !== "audio")) return;
+  let asset: MediaAsset;
+  try {
+    asset = await importFile(file);
+  } catch (e) {
+    return s.say((e as Error).message);
+  }
+  if (asset.kind !== clip.type) {
+    const want = clip.type === "video" ? "ไฟล์วิดีโอ" : clip.type === "image" ? "ไฟล์รูป" : "ไฟล์เสียง";
+    return s.say(`คลิปนี้ต้องแทนด้วย${want}`);
+  }
+  let short = false;
+  st().commit(
+    (p) => {
+      const q = addAsset(p, asset);
+      return settle({
+        ...q,
+        clips: q.clips.map((c) => {
+          if (c.id !== clipId) return c;
+          if (c.type === "image") return { ...c, assetId: asset.id, name: asset.name };
+          if (c.type !== "video" && c.type !== "audio") return c;
+          if (c.type === "audio" && c.loop) return { ...c, assetId: asset.id, name: asset.name, trimStart: 0 };
+          // the same stretch of the new file when it has it, else as much as it has from its start
+          const need = c.duration * c.speed;
+          const trimStart = asset.duration >= c.trimStart + need ? c.trimStart : Math.max(0, Math.min(c.trimStart, asset.duration - need));
+          const duration = Math.max(0.1, Math.min(c.duration, (asset.duration - trimStart) / c.speed));
+          short = duration < c.duration - 1e-3;
+          return { ...c, assetId: asset.id, name: asset.name, trimStart, duration };
+        }),
+      });
+    },
+    { select: [clipId] },
+  );
+  ensureSignals(asset);
+  st().say(short ? "แทนที่แล้ว คลิปสั้นลงตามไฟล์ใหม่" : "แทนที่คลิปแล้ว");
+}
+
+/** opens the file picker for the one selected clip and replaces its media */
+export function pickReplacement() {
+  const s = st();
+  const clip = editable().find((c) => c.type === "video" || c.type === "image" || c.type === "audio");
+  if (!clip || s.selection.length !== 1) return s.say("เลือกคลิปที่จะแทนที่ทีละคลิป");
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = clip.type === "video" ? "video/*" : clip.type === "image" ? "image/*" : "audio/*";
+  input.onchange = () => {
+    const f = input.files?.[0];
+    if (f) void replaceClipMedia(clip.id, f);
+  };
+  input.click();
 }
 
 export function duplicateSelection() {
@@ -616,6 +798,8 @@ export const editorApi: {
   toggleFullscreen?: () => void;
   /** on a small screen the settings are a sheet; on a wide one they are always on show and this does nothing */
   openInspector?: () => void;
+  /** shows a page of the library (on a phone, as a sheet) */
+  openPage?: (page: string) => void;
   /** the player's own zoom: a factor, or back to the whole picture */
   zoomPreview?: (factor: number) => void;
   fitPreview?: () => void;
